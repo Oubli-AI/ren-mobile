@@ -38,8 +38,6 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
     preferredDepth,
     preferredModel,
     formationView,
-    topology,
-    topologies,
     outcomes,
     preferredOutcome,
     runs,
@@ -191,7 +189,6 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
               starting={starting}
               available={available}
               error={error}
-              topology={topology}
               containerWidth={workspaceWidth || pageWidth}
               onDepthChange={setPreferredDepth}
               onOutcomeChange={setPreferredOutcome}
@@ -265,7 +262,6 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
                   {pane === 'formation' && (
                     <DeepResearchFormationWorkbench
                       snapshot={activeSnapshot}
-                      topology={(activeSnapshot.outcome && topologies[activeSnapshot.outcome]) || topology}
                       view={formationView}
                       onViewChange={setFormationView}
                       onCancel={() => void cancelRun(activeSnapshot.session_id, userId)}

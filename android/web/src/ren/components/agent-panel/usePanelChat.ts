@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
 import {
   emptyPanelState, hydratePanelSession, isTerminalEvent, readPanelStream, reconcilePanelSession, reducePanelEvent, resolveBrowserSelection, responseError, shouldFollowPanel,
-  PanelReplayOverflow, type BrowserSelection, type PanelEvent, type PanelState, type RuntimeOptions,
+  PanelReplayOverflow, MAIN_AGENT, steeringText, type BrowserSelection, type PanelEvent, type PanelState, type RuntimeOptions,
 } from '@/lib/panel-stream'
 import { ARTICLE_PREFIX, type AgentDestination, type ArticleAttachment } from '@/lib/articles'
 import { attachmentBlock, type PromptAttachment } from '@/lib/prompt-attachments'
@@ -225,7 +225,7 @@ export function usePanelChat(selection: Selection) {
   }, [commit])
   const newChat = useCallback(() => openThread(newSessionId()), [openThread])
 
-  const sendControl = useCallback(async (kind: 'steer' | 'cancel', message?: string) => {
+  const sendControl = useCallback(async (kind: 'steer' | 'cancel', message?: string, agent: string = MAIN_AGENT) => {
     if (controlPending.current) return false
     const token = generation.current
     const id = current.current.sessionId
@@ -235,14 +235,14 @@ export function usePanelChat(selection: Selection) {
     try {
       const response = await fetch(`${sessionUrl(id)}/${kind}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId, ...(message ? { message } : {}) }),
+        body: JSON.stringify({ user_id: userId, ...(message ? { message } : {}), ...(agent === MAIN_AGENT ? {} : { agent }) }),
       })
       if (!response.ok) throw await responseError(response)
       if (token !== generation.current) return false
       if (kind === 'steer' && message) {
         const messages = [...current.current.messages]
         const index = messages.findIndex((item) => item.role === 'assistant' && item.runId === current.current.runId)
-        const part = { kind: 'activity' as const, key: crypto.randomUUID(), path: [], text: `You · steering sent · ${message}` }
+        const part = { kind: 'activity' as const, key: crypto.randomUUID(), path: [], text: steeringText('steering_accepted', agent, message) }
         const existing = index >= 0 ? messages[index] : undefined
         if (existing) messages[index] = { ...existing, parts: [...existing.parts, part] }
         else messages.push({ id: `steer-${crypto.randomUUID()}`, role: 'user', parts: [part] })
@@ -486,7 +486,10 @@ export function usePanelChat(selection: Selection) {
   // every hydrated snapshot; `runId` alone lags until run_started arrives.
   const browserLocked = Boolean(state.configurationLocked)
   return { ...state, connection, transportError, controlBusy, browser, setBrowser, browserLocked, browserHydrated, newChat, openThread, sendMessage,
-    stop: () => sendControl('cancel'), reconnect, repairAction }
+    stop: () => sendControl('cancel'),
+    /** Message one running agent: `MAIN_AGENT`, `SUBAGENT` or a node id (`runningAgents`). */
+    steerAgent: (agent: string, message: string) => sendControl('steer', message, agent),
+    reconnect, repairAction }
 }
 
 export type PanelChat = ReturnType<typeof usePanelChat>

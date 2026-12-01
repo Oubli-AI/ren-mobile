@@ -10,7 +10,8 @@
  * - A nested formation is not drawn as a frame inside the canvas: clicking its node enters it, and
  *   the same canvas shows that formation's own graph; the Panel leads back out.
  */
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { SteerTarget, SteeringProvider, type PanelSteeringValue } from '@/components/agent-panel/AgentPanel'
 import { useReactFlow } from '@xyflow/react'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import {
@@ -69,9 +70,11 @@ import {
 } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
 import {
+  humanizeIdentifier,
+  LEAD_NODE_ID,
   nodePathKey,
+  steerDeepResearchRun,
   type DeepResearchSnapshot,
-  type FormationTopology,
   type FormationTopologyNode,
 } from '@/lib/deep-research-api'
 import {
@@ -329,6 +332,7 @@ function AgentCard({ data }: { data: FormationNodeData }) {
   const excerpt = transcript.latestText.length > 480 ? `…${transcript.latestText.slice(-480)}` : transcript.latestText
 
   return (
+    <SteerTarget agent={node.id === LEAD_NODE_ID ? '' : node.id}>
     <Node
       aria-expanded={expanded}
       aria-label={`${node.label} — Agent${node.skill ? `, skill ${node.skill}` : ''}, ${status}. Activate to show its work.`}
@@ -395,6 +399,7 @@ function AgentCard({ data }: { data: FormationNodeData }) {
         </AccordionItem>
       </Accordion>
     </Node>
+    </SteerTarget>
   )
 }
 
@@ -429,17 +434,47 @@ const edgeTypes = {
   temporary: Edge.Temporary,
 }
 
-export interface FormationGraphProps {
-  snapshot: DeepResearchSnapshot
-  topology: FormationTopology
+/** The run's agents still working, each one a message can name: the lead is `""`, a node its id. */
+function useSquadSteering(snapshot: DeepResearchSnapshot): PanelSteeringValue {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const { session_id: sessionId, user_id: userId, nodes, steering } = snapshot
+  const steer = useCallback(async (agent: string, message: string) => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await steerDeepResearchRun(sessionId, agent, message, userId)
+      return true
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The message was not sent')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }, [sessionId, userId])
+  const running = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const node of Object.values(nodes)) {
+      if (node.status !== 'executing' || node.node_type !== 'agent') continue
+      const agent = node.node_id === LEAD_NODE_ID ? '' : node.node_id
+      counts.set(agent, (counts.get(agent) ?? 0) + 1)
+    }
+    return [...counts].map(([agent, count]) => ({ agent, count, detail: '', label: agent ? humanizeIdentifier(agent) : 'Lead' }))
+  }, [nodes])
+  return useMemo(() => ({ running, busy, steer, error, records: steering ?? [] }), [running, busy, steer, error, steering])
 }
 
-export function FormationGraph({ snapshot, topology }: FormationGraphProps) {
+export interface FormationGraphProps {
+  snapshot: DeepResearchSnapshot
+}
+
+export function FormationGraph({ snapshot }: FormationGraphProps) {
+  const topology = snapshot.formation
   const [scopePath, setScopePath] = useState<string[]>([])
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
 
   const scopeKey = nodePathKey(scopePath)
-  // A path that no longer names a formation (the topology changed) falls back to the root graph.
+  // A path that names no formation yet falls back to the root.
   const scope = useMemo(
     () => resolveScope(topology, scopePath) ?? resolveScope(topology, []),
     [topology, scopePath],
@@ -507,11 +542,14 @@ export function FormationGraph({ snapshot, topology }: FormationGraphProps) {
     [snapshot],
   )
 
+  const steering = useSquadSteering(snapshot)
+
   if (!scope || nodes.length === 0) return null
   const parent = trail.length > 1 ? trail[trail.length - 2] : null
   const scopeStatus = scope.path.length > 0 ? deriveNodeState(snapshot, scope.path).status : snapshot.status
 
   return (
+    <SteeringProvider value={steering}>
     <FormationGraphContext.Provider value={context}>
       <div className="ron-formation-canvas h-full min-h-0 w-full bg-surface-50 dark:bg-surface-900">
         <Canvas
@@ -581,5 +619,6 @@ export function FormationGraph({ snapshot, topology }: FormationGraphProps) {
         </Canvas>
       </div>
     </FormationGraphContext.Provider>
+    </SteeringProvider>
   )
 }

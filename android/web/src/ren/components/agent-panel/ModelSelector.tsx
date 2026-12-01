@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { API_BASE_URL } from '@/lib/api-base'
@@ -191,6 +191,8 @@ interface ModelSelectorProps {
   className?: string | undefined
   onChange: (modelId: string, provider: string, effort: string) => void
   onOpen?: (() => void) | undefined
+  /** A last row under the reasoning levels: Squad's research depth, and only Squad's. */
+  footer?: ReactNode
 }
 
 /**
@@ -201,7 +203,7 @@ interface ModelSelectorProps {
  * with none.
  */
 export function ModelSelector({ value, provider = '', effort = '', models, providers = {}, providersLoading = false,
-  providersError = '', modelsLoading = false, modelsError = '', providerErrors = {}, disabled, className, onChange, onOpen }: ModelSelectorProps) {
+  providersError = '', modelsLoading = false, modelsError = '', providerErrors = {}, disabled, className, onChange, onOpen, footer }: ModelSelectorProps) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [selectedProvider, setSelectedProvider] = useState<string | null>(null)
@@ -312,6 +314,7 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
           {option ? capitalize(option) : 'Auto'}
         </button>)}
       </div>}
+      {footer}
     </PopoverContent>
   </Popover>
 }

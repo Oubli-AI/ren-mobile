@@ -4,7 +4,7 @@ import { LIVE_API_BASE_URL } from '@/lib/api-base'
 import { useAuthStore } from '@/stores/authStore'
 import { projectsRequestFor, useProjectsStore } from '@/stores/projectsStore'
 import { projectEndpoint } from '@/lib/project-endpoint'
-import { MessageBubble, ModeSelector, MODEL_SELECTOR_CLASS, PanelComposer, PanelRunNotices, usePanelComposer } from '@/components/agent-panel/AgentPanel'
+import { MessageBubble, ModeSelector, MODEL_SELECTOR_CLASS, PanelComposer, PanelRunNotices, PanelSteering, usePanelComposer } from '@/components/agent-panel/AgentPanel'
 import { DEFAULT_AGENT_MODEL, ModelSelector, useAgentModels, type AgentModelSelection } from '@/components/agent-panel/ModelSelector'
 import { usePanelChat } from '@/components/agent-panel/usePanelChat'
 import { ContextPicker } from '@/components/agent-panel/ContextPicker'
@@ -240,7 +240,9 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
             Ask me to edit this issue’s content, create child issues, link related issues, save work products, or work from its Context. I can’t change its status.
           </p>
         </div>}
-        {messages.map((message) => <MessageBubble key={message.id} message={message} status={message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} superseded={supersededViews} />)}
+        <PanelSteering chat={chat}>
+          {messages.map((message) => <MessageBubble key={message.id} message={message} status={message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} superseded={supersededViews} />)}
+        </PanelSteering>
         {liveTurns.length > 0 && <section aria-label="Live turns (read-only)" className="rounded-xl border border-blurple-200 bg-blurple-50/60 p-3.5 text-[12.5px] text-ink dark:border-blurple-900 dark:bg-blurple-950/30 dark:text-ink-inverse">
           <p className="mb-2.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-secondary dark:text-ink-inverse-secondary">Live · {liveTurns.length} turn{liveTurns.length === 1 ? '' : 's'} · not part of this chat</p>
           <ul className="space-y-2">{liveTurns.map((turn) => <li key={turn.id} className="flex gap-2.5"><span className="w-8 shrink-0 font-semibold">{turn.role === 'user' ? 'You' : 'Ren'}</span><span className="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{turn.text}</span></li>)}</ul>

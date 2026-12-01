@@ -6,7 +6,7 @@
  * Includes:
  * - `.ron-field` research prompt composer with `ContextPicker`, `@` mention autocomplete
  *   (`ContextMentionList` over `useContextSources`), and `ComposerAttachmentTray`
- * - Depth segmented control (`Standard`, `Deep`, `Exhaustive`)
+ * - The model picker, whose last row is the research depth (Fast to Max)
  * - Horizontal side-scrolling bar of 10 equal-fixed-width (`w-60`) glassmorphic `<Suggestion>` pills
  *   (`@/components/ai-elements/suggestion`) that populate rich scholarly prompts into the composer on click.
  */
@@ -44,7 +44,6 @@ import {
   DEPTH_METADATA,
   REPORT_OUTCOMES,
   type DeepResearchSelection,
-  type FormationTopology,
   type ResearchDepth,
   type SquadOutcome,
 } from '@/lib/deep-research-api'
@@ -185,7 +184,6 @@ export interface DeepResearchHeroProps {
   starting: boolean
   available: boolean
   error: string | null
-  topology: FormationTopology
   containerWidth: number
   onDepthChange: (depth: ResearchDepth) => void
   onOutcomeChange: (outcome: SquadOutcome) => void
@@ -212,7 +210,6 @@ export function DeepResearchHero({
   starting,
   available,
   error,
-  topology: _topology,
   containerWidth,
   onDepthChange,
   onOutcomeChange,
@@ -559,7 +556,7 @@ export function DeepResearchHero({
                 compactControls && 'flex-wrap',
               )}
             >
-              {/* Context Picker + ModelSelector + Depth Segmented Control */}
+              {/* Context Picker + ModelSelector (Model Provider, Model, Reasoning Effort, Research Depth) */}
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span
                   onPointerDownCapture={() =>
@@ -588,37 +585,36 @@ export function DeepResearchHero({
                   disabled={busy || !available}
                   onChange={(model, provider, effort) => onModelChange({ model, provider, effort })}
                   onOpen={refreshModels}
+                  footer={
+                    <div
+                      role="radiogroup"
+                      aria-label="Research depth"
+                      className="flex shrink-0 flex-wrap items-center gap-1 border-t border-surface-200 px-2 py-2 dark:border-surface-700"
+                    >
+                      <span className="mr-auto px-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-inverse-muted">
+                        Research depth
+                      </span>
+                      {DEPTH_METADATA.filter((item) => depths.includes(item.id)).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={depth === item.id}
+                          onClick={() => onDepthChange(item.id)}
+                          title={item.description}
+                          className={cn(
+                            'rounded-md px-2 py-1 text-[11px] font-medium transition-colors hover:bg-surface-100 dark:hover:bg-surface-800',
+                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-surface-900',
+                            depth === item.id && 'bg-indigo-600 text-white hover:bg-indigo-600 dark:hover:bg-indigo-600',
+                          )}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  }
                   className="h-8 min-w-0 max-w-[210px] rounded-full border-surface-200 bg-surface-50 px-3 font-sans text-[12px] font-medium shadow-none dark:border-surface-700 dark:bg-surface-800/70"
                 />
-
-                <div
-                  role="radiogroup"
-                  aria-label="Research depth"
-                  className="inline-flex items-center rounded-full bg-surface-100/90 p-0.5 dark:bg-surface-800/90"
-                >
-                  {DEPTH_METADATA.filter((item) => depths.includes(item.id)).map((item) => {
-                    const selected = depth === item.id
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        disabled={busy || !available}
-                        onClick={() => onDepthChange(item.id)}
-                        title={item.description}
-                        className={cn(
-                          'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 font-sans text-[12.5px] font-medium transition-colors duration-150',
-                          selected
-                            ? 'bg-blurple-600 text-white dark:bg-blurple-400 dark:text-ink'
-                            : 'text-ink-secondary hover:text-ink dark:text-ink-inverse-secondary dark:hover:text-ink-inverse',
-                        )}
-                      >
-                        {item.label}
-                      </button>
-                    )
-                  })}
-                </div>
               </div>
 
               <button

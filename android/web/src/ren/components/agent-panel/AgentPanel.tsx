@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo, Fragment, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { createContext, useState, useRef, useEffect, useCallback, useContext, useMemo, Fragment, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { Transition } from '@headlessui/react'
 import { XMarkIcon, PlusIcon, QueueListIcon, LightBulbIcon, HandRaisedIcon, BookmarkIcon, ChatBubbleOvalLeftIcon, MicrophoneIcon } from '@heroicons/react/24/outline'
 import { useContextAgentStore } from '@/stores/contextAgentStore'
@@ -14,8 +14,9 @@ import { MessageResponse } from '@/components/ai-elements/response'
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import { detectPreviewUrl, fileFromToolCall, filesFromListDir, getToolView, toolOutputText } from '@/components/ai-elements/ide-tool-mapping'
-import { displayValue, groupThinkParts, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
+import { displayValue, groupThinkParts, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { UiView } from './UiView'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { ContextMentionList, ContextPicker, type ContextItem } from './ContextPicker'
 import { ComposerAttachmentTray, SentAttachments } from './PromptAttachments'
 import { useComposerAttachments, type ComposerAttachmentsState } from './useComposerAttachments'
@@ -611,7 +612,9 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
                     </button>)}
                   </div>}
                 </div>}
-                {messages.map((message) => <MessageBubble key={message.id} message={message} status={message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} superseded={supersededViews} />)}
+                <PanelSteering chat={chat}>
+                  {messages.map((message) => <MessageBubble key={message.id} message={message} status={message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} superseded={supersededViews} />)}
+                </PanelSteering>
                 {!hero && (ideState.files.length > 0 || ideState.output) && <details className="rounded-xl border border-surface-200 dark:border-surface-700 p-3">
                   <summary className="cursor-pointer text-xs font-medium">Workspace · files and terminal</summary>
                   <IDE className="mt-3 max-h-[420px]" files={ideState.files} output={ideState.output} isStreaming={active} previewUrl={ideState.previewUrl} title="Workspace" />
@@ -752,7 +755,9 @@ export type PanelComposerState = ReturnType<typeof usePanelComposer>
 /** The panel composer card: suggestions above, the message box, then tools (left) and Stop / Send or Steer (right). */
 export function PanelComposer({ composer, active, label, placeholder, disabled, onSend, sendDisabled, onStop, stopDisabled, before, tools, onPaste, large = false }: {
   composer: PanelComposerState; active: boolean; label: string; placeholder: string; disabled?: boolean | undefined
-  onSend: () => void; sendDisabled?: boolean | undefined; onStop: () => void; stopDisabled?: boolean | undefined
+  onSend: () => void; sendDisabled?: boolean | undefined
+  /** Without it there is no Stop key (a running subagent can't be stopped alone). */
+  onStop?: (() => void) | undefined; stopDisabled?: boolean | undefined
   /** A long paste becomes an attachment card (`useComposerAttachments.onPaste`). */
   onPaste?: ComposerAttachmentsState['onPaste'] | undefined
   /** Rendered inside the card above the message box (selected contexts). */
@@ -792,7 +797,7 @@ export function PanelComposer({ composer, active, label, placeholder, disabled, 
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-1">{tools}</div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {active && <button type="button" onClick={onStop} disabled={stopDisabled} aria-label="Stop agent run" title="Stop"
+          {active && onStop && <button type="button" onClick={onStop} disabled={stopDisabled} aria-label="Stop agent run" title="Stop"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink text-surface-0 transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-ink-inverse dark:text-ink"><Square aria-hidden className="h-3 w-3 fill-current" /></button>}
           <button type="button" onClick={onSend} disabled={sendDisabled} aria-label={active ? 'Send steering' : 'Send message'} title={active ? 'Steer' : 'Send'}
             className={cn('inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blurple-600 text-white transition-colors hover:bg-blurple-700 dark:bg-blurple-500 dark:hover:bg-blurple-400',
@@ -931,6 +936,96 @@ export function InterruptForm({ interrupts, onSubmit }: {
 export type UiActionHandler = (viewId: string, action: unknown, payload: unknown) => void
 
 /** One panel message (Agent Panel, Build, and Ask Ron's writing chats). */
+export interface PanelSteeringValue {
+  running: RunningAgent[]
+  records: SteeringRecord[]
+  busy: boolean
+  steer: (agent: string, message: string) => Promise<boolean>
+  /** Why the last message was refused, where the page has no error line of its own. */
+  error?: string | undefined
+}
+const PanelSteeringContext = createContext<PanelSteeringValue | null>(null)
+
+/** The running agents `SteerTarget` can message, for a page that isn't a panel chat (Squad's run page). */
+export function SteeringProvider({ value, children }: { value: PanelSteeringValue; children: ReactNode }) {
+  return <PanelSteeringContext.Provider value={value}>{children}</PanelSteeringContext.Provider>
+}
+
+/** Lets the conversation's running subagents and graph or swarm nodes take a message of their own (`SteerTarget`). */
+export function PanelSteering({ chat, children }: { chat: PanelChat; children: ReactNode }) {
+  const message = chat.status === 'running'
+    ? chat.messages.find((item) => item.role === 'assistant' && item.runId === chat.runId) : undefined
+  const running = useMemo(() => runningAgents(message), [message])
+  const { steering, runId, controlBusy, steerAgent } = chat
+  const value = useMemo(() => ({ running, busy: controlBusy, steer: steerAgent,
+    records: (steering ?? []).filter((item) => item.runId === runId) }), [running, controlBusy, steerAgent, steering, runId])
+  return <PanelSteeringContext.Provider value={value}>{children}</PanelSteeringContext.Provider>
+}
+
+/**
+ * A running agent in the conversation. Hovering it (a mouse) or tapping it (touch) opens the panel's own composer
+ * for that agent; the message reaches it at its next model call (Strands' `Guide` intervention).
+ */
+export function SteerTarget({ agent, children }: { agent: string; children: ReactNode }) {
+  const steering = useContext(PanelSteeringContext)
+  const [open, setOpen] = useState(false)
+  const [focusOnOpen, setFocusOnOpen] = useState(false)
+  const [input, setInput] = useState('')
+  const closing = useRef<number | undefined>(undefined)
+  const content = useRef<HTMLDivElement>(null)
+  const target = steering?.running.find((item) => item.agent === agent)
+  if (!steering || !target) return <>{children}</>
+  const hold = () => window.clearTimeout(closing.current)
+  const leave = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'mouse') return
+    hold()
+    closing.current = window.setTimeout(() => {
+      if (!input.trim() && !content.current?.contains(document.activeElement)) setOpen(false)
+    }, 300)
+  }
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverAnchor asChild>
+      <div onPointerEnter={(event) => { if (event.pointerType === 'mouse') { hold(); setFocusOnOpen(false); setOpen(true) } }}
+        onPointerLeave={leave}
+        onPointerUp={(event) => { if (event.pointerType !== 'mouse') { setFocusOnOpen(true); setOpen(true) } }}>
+        {children}
+      </div>
+    </PopoverAnchor>
+    <PopoverContent ref={content} align="start" side="top" onPointerEnter={hold} onPointerLeave={leave}
+      onOpenAutoFocus={(event) => { if (!focusOnOpen) event.preventDefault() }}
+      className="w-[min(26rem,calc(100vw-2rem))] rounded-2xl border-surface-200 bg-surface-0 p-3 dark:border-surface-700 dark:bg-surface-900">
+      <AgentComposer target={target} input={input} setInput={setInput} steering={steering} />
+    </PopoverContent>
+  </Popover>
+}
+
+function AgentComposer({ target, input, setInput, steering }: {
+  target: RunningAgent; input: string; setInput: (value: string) => void; steering: PanelSteeringValue
+}) {
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const composer = usePanelComposer(input, setInput, inputRef)
+  const last = steering.records.filter((item) => item.agent === target.agent).at(-1)
+  const send = () => {
+    const text = input.trim()
+    if (text) void steering.steer(target.agent, text).then((sent) => { if (sent) setInput('') })
+  }
+  return <>
+    <p className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-ink dark:text-ink-inverse">
+      <span aria-hidden className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-volt" />
+      Message {target.label}
+      {target.count > 1 && <span className="font-normal text-ink-muted dark:text-ink-inverse-muted">· {target.count} running; the first to take its next step reads it</span>}
+    </p>
+    <PanelComposer composer={composer} active label={`Message ${target.label}`} placeholder={`Tell ${target.label} what to focus on`}
+      onSend={send} sendDisabled={steering.busy || !input.trim()} />
+    {steering.error && <p role="alert" className="mt-2 text-[11px] text-red-700 dark:text-red-300">{steering.error}</p>}
+    {last && <p role="status" className="mt-2 text-[11px] text-ink-secondary dark:text-ink-inverse-secondary">
+      {last.status === 'queued' ? `Sent. ${target.label} reads it at its next step.`
+        : last.status === 'applied' ? `${target.label} read your message.` : `${target.label} finished before reading it.`}
+      <span className="ml-1 text-ink-muted dark:text-ink-inverse-muted">“{last.message}”</span>
+    </p>}
+  </>
+}
+
 export function MessageBubble({ message, status, onUiAction, superseded }: { message: PanelMessage; status: RunStatus; onUiAction: UiActionHandler; superseded: ReadonlySet<string> }) {
   // A user message's prompt attachments (pastes, picked context) show as cards above its bubble.
   const sent = useMemo(() => {
@@ -948,7 +1043,9 @@ export function MessageBubble({ message, status, onUiAction, superseded }: { mes
     {sent.size > 0 && <SentAttachments attachments={[...sent.values()]} />}
     {items.length > 0 && <MessageContent variant={message.role === 'assistant' ? 'flat' : 'contained'} className={cn('min-w-0 w-full', message.role === 'user' && 'group-[.is-user]:bg-surface-100 group-[.is-user]:text-ink dark:group-[.is-user]:bg-surface-800 dark:group-[.is-user]:text-ink-inverse')}>
       {items.map((item) => item.kind === 'think'
-        ? <ThinkChain key={item.tool.key} tool={item.tool} steps={item.steps} running={status === 'running'} />
+        ? item.tool.name === SUBAGENT
+          ? <SteerTarget key={item.tool.key} agent={SUBAGENT}><ThinkChain tool={item.tool} steps={item.steps} running={status === 'running'} /></SteerTarget>
+          : <ThinkChain key={item.tool.key} tool={item.tool} steps={item.steps} running={status === 'running'} />
         : <PartView key={item.part.key} part={item.part} allParts={message.parts} isUser={message.role === 'user'} status={status} onUiAction={onUiAction} superseded={superseded.has(item.part.key)} />)}
     </MessageContent>}
   </Message>
@@ -1068,6 +1165,7 @@ function PartView({ part, allParts, isUser, status, onUiAction, superseded }: { 
   if (part.kind === 'retry') return <div className="my-3 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20 p-2 text-xs"><p className="font-medium">{part.text}</p></div>
   if (part.discarded) return <details className="my-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><summary className="cursor-pointer">Discarded attempt · {part.kind === 'reasoning' ? 'reasoning' : 'draft'}</summary><pre className="mt-2 whitespace-pre-wrap break-words opacity-60">{part.text}</pre></details>
   if (part.kind === 'reasoning') return <ReasoningChain text={part.text} path={path} streaming={status === 'running'} />
+  if (part.kind === 'activity' && part.node?.phase === 'start') return <SteerTarget agent={part.node.id}><details className="my-2 text-xs"><summary className="cursor-pointer truncate">{part.text.split('\n')[0] || 'Activity'}{path ? ` · ${path}` : ''}</summary><pre className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap break-words">{part.text}</pre></details></SteerTarget>
   if (part.kind === 'activity') return <details className="my-2 text-xs"><summary className="cursor-pointer truncate">{part.text.split('\n')[0] || 'Activity'}{path ? ` · ${path}` : ''}</summary><pre className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap break-words">{part.text}</pre></details>
   if (isUser) {
     const article = parseArticle(part.text)
