@@ -3,7 +3,7 @@
  * (`FormationGraph`) or as the stage list, switched from the strip.
  */
 import { List, Workflow } from 'lucide-react'
-import type { DeepResearchSnapshot, FormationTopology } from '@/lib/deep-research-api'
+import type { DeepResearchSnapshot } from '@/lib/deep-research-api'
 import { cn } from '@/utils/cn'
 import { FormationStageList, FormationTelemetry } from './DeepResearchFormationView'
 import { FormationGraph } from './FormationGraph'
@@ -17,7 +17,6 @@ const MODES = [
 
 export interface DeepResearchFormationWorkbenchProps {
   snapshot: DeepResearchSnapshot
-  topology: FormationTopology
   view: FormationViewMode
   onViewChange: (view: FormationViewMode) => void
   onCancel: () => void
@@ -25,7 +24,6 @@ export interface DeepResearchFormationWorkbenchProps {
 
 export function DeepResearchFormationWorkbench({
   snapshot,
-  topology,
   view,
   onViewChange,
   onCancel,
@@ -72,13 +70,12 @@ export function DeepResearchFormationWorkbench({
       {view === 'graph' ? (
         <div className="min-h-0 flex-1">
           {/* Keyed by run: a different run starts at its root graph with every agent closed. */}
-          <FormationGraph key={snapshot.session_id} snapshot={snapshot} topology={topology} />
+          <FormationGraph key={snapshot.session_id} snapshot={snapshot} />
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
           <FormationStageList
             snapshot={snapshot}
-            topology={topology}
             className="mx-auto w-full max-w-3xl flex-none overflow-visible"
           />
         </div>

@@ -30,7 +30,6 @@ import {
   type DeepResearchSkillExecution,
   type DeepResearchSnapshot,
   type FormationNodeKind,
-  type FormationTopology,
   type FormationTopologyNode,
 } from '@/lib/deep-research-api'
 import { deriveNodeState } from '@/lib/deep-research-graph'
@@ -598,13 +597,12 @@ export function FormationTelemetry({ snapshot, onCancel, actions }: FormationTel
 /** The formation as a scrolling list of stages: objective, each stage's agents, skills and handoffs. */
 export function FormationStageList({
   snapshot,
-  topology,
   className,
 }: {
   snapshot: DeepResearchSnapshot
-  topology: FormationTopology
   className?: string
 }) {
+  const stages = snapshot.formation.nodes
   return (
     <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 scrollbar-thin', className)}>
       {/* Research Objective Card */}
@@ -632,12 +630,12 @@ export function FormationStageList({
         )}
       </div>
 
-      {/* The outer graph's stages, in edge order */}
+      {/* The lead, then each graph and swarm it started */}
       <div className="space-y-1.5">
-        {topology.nodes.map((stage, idx) => (
+        {stages.map((stage, idx) => (
           <div key={stage.id}>
             <OuterFormationStage stage={stage} index={idx} snapshot={snapshot} />
-            {idx < topology.nodes.length - 1 && (
+            {idx < stages.length - 1 && (
               <div className="my-2 flex flex-col items-center gap-1">
                 <ArrowDown className="h-4 w-4 text-surface-300 dark:text-surface-600" aria-hidden />
               </div>
@@ -651,14 +649,12 @@ export function FormationStageList({
 
 export interface DeepResearchFormationViewProps {
   snapshot: DeepResearchSnapshot
-  topology: FormationTopology
   onCancel: () => void
 }
 
 /** The formation as a list: status strip above the stage list. */
 export function DeepResearchFormationView({
   snapshot,
-  topology,
   onCancel,
 }: DeepResearchFormationViewProps) {
   return (
@@ -667,7 +663,7 @@ export function DeepResearchFormationView({
       className="flex h-full min-h-0 flex-col bg-surface-50/50 font-sans dark:bg-surface-900"
     >
       <FormationTelemetry snapshot={snapshot} onCancel={onCancel} />
-      <FormationStageList snapshot={snapshot} topology={topology} />
+      <FormationStageList snapshot={snapshot} />
     </section>
   )
 }

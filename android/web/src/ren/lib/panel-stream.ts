@@ -63,6 +63,74 @@ export type PanelPart = ToolPart | NativePart | {
   discarded?: boolean | undefined
   modelAttempt?: unknown
   cycle?: unknown
+  /** A graph or swarm node starting or stopping (`multiagent_node_start` / `multiagent_node_stop`). */
+  node?: NodeChange | undefined
+}
+export interface NodeChange { id: string; phase: 'start' | 'stop' }
+
+/** The agent a steering message names: `""` is the main agent, `subagent` the subagent tool's child, else a node id. */
+export const MAIN_AGENT = ''
+export const SUBAGENT = 'subagent'
+export interface SteeringRecord {
+  id: string
+  agent: string
+  message: string
+  /** The run that accepted it. */
+  runId: string
+  /** `queued` until the agent reads it at its next model call; `expired` when it finished first. */
+  status: 'queued' | 'applied' | 'expired'
+}
+
+export function agentLabel(agent: string): string {
+  return agent === MAIN_AGENT ? 'Ren' : agent === SUBAGENT ? 'Subagent' : agent
+}
+
+function nodeChange(value: unknown): NodeChange | undefined {
+  const event = record(value)
+  const phase = event["type"] === 'multiagent_node_start' ? 'start' : event["type"] === 'multiagent_node_stop' ? 'stop' : undefined
+  return phase && typeof event["node_id"] === 'string' ? { id: event["node_id"], phase } : undefined
+}
+
+function steeringFrom(value: unknown): SteeringRecord[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item) => {
+    const entry = record(item)
+    const status = entry["status"]
+    if (typeof entry["id"] !== 'string' || typeof entry["message"] !== 'string' ||
+        (status !== 'queued' && status !== 'applied' && status !== 'expired')) return []
+    return [{ id: entry["id"], agent: typeof entry["agent"] === 'string' ? entry["agent"] : MAIN_AGENT, message: entry["message"],
+      runId: typeof entry["run_id"] === 'string' ? entry["run_id"] : '', status }]
+  })
+}
+
+export interface RunningAgent {
+  /** What a steering message names (`SteeringRecord.agent`). */
+  agent: string
+  label: string
+  /** The task it was given, when the stream says. */
+  detail: string
+  /** How many running agents answer to this name; the first to call its model reads the message. */
+  count: number
+}
+
+/** The subagents and graph or swarm nodes still running in a message, each addressable by `agent`. */
+export function runningAgents(message: PanelMessage | undefined): RunningAgent[] {
+  if (!message) return []
+  const agents: RunningAgent[] = []
+  const subagents = message.parts.filter((part): part is ToolPart => part.kind === 'tool' && part.name === SUBAGENT && !part.finished &&
+    (record(part.input)["action"] === undefined || record(part.input)["action"] === 'spawn'))
+  if (subagents.length) {
+    const input = record(subagents[0]?.input)
+    agents.push({ agent: SUBAGENT, label: agentLabel(SUBAGENT), count: subagents.length,
+      detail: typeof input["task"] === 'string' ? input["task"] : typeof input["prompt"] === 'string' ? input["prompt"] : '' })
+  }
+  const nodes = new Map<string, number>()
+  for (const part of message.parts) {
+    if (part.kind === 'tool' || part.kind === 'native' || !part.node) continue
+    nodes.set(part.node.id, (nodes.get(part.node.id) ?? 0) + (part.node.phase === 'start' ? 1 : -1))
+  }
+  for (const [id, count] of nodes) if (count > 0 && id !== SUBAGENT) agents.push({ agent: id, label: id, detail: '', count })
+  return agents
 }
 
 export function isNativePart(part: PanelPart): part is NativePart {
@@ -134,6 +202,8 @@ export interface PanelState {
   runId?: string | undefined
   status: RunStatus
   interrupts: PanelInterrupt[]
+  /** Every steering message of the session and whether its agent has read it. */
+  steering?: SteeringRecord[] | undefined
   repairProposal?: RepairProposal | undefined
   repair?: RepairInvestigation | undefined
   checkpoint?: unknown
@@ -363,91 +433,6 @@ function isSyntheticBackgroundGet(name: unknown, id: unknown, input: unknown): b
   return name === BACKGROUND_MANAGE_TOOL && fields["mode"] === 'get' && typeof id === 'string' && fields["task_id"] === id
 }
 
-interface SubagentControlResult {
-  kind: 'spawn' | 'recover' | 'cancel'
-  subagentId: string
-  recoveredFrom?: string
-}
-
-/** Parse native `_SubagentTool(background=True)` spawn, recover, or cancel JSON envelopes. */
-function parseSubagentControlResult(content: unknown): SubagentControlResult | null {
-  if (!Array.isArray(content) || content.length === 0) return null
-  const body = record(record(content[0])["json"])
-  if (typeof body["subagent_id"] === 'string' && body["status"] === 'running') {
-    if (typeof body["recovered_from"] === 'string' && body["recovered_from"]) {
-      return { kind: 'recover', subagentId: body["subagent_id"], recoveredFrom: body["recovered_from"] }
-    }
-    return { kind: 'spawn', subagentId: body["subagent_id"] }
-  }
-  const cancelled = record(body["cancelled"])
-  if (typeof cancelled["subagent_id"] === 'string' && cancelled["subagent_id"]) {
-    return { kind: 'cancel', subagentId: cancelled["subagent_id"] }
-  }
-  return null
-}
-
-interface SubagentResumeEntry {
-  subagentId: string
-  status: string
-  output?: string | undefined
-  hangupReason?: string | undefined
-}
-
-/** Parse `[subagent-completed]` and `[subagent-hangup]` `AfterInvocationEvent.resume` blocks. */
-function parseSubagentResume(text: unknown): { kind: 'completed' | 'hangup'; entries: SubagentResumeEntry[] } | null {
-  if (typeof text !== 'string') return null
-  const isCompleted = text.startsWith('[subagent-completed]')
-  const isHangup = text.startsWith('[subagent-hangup]')
-  if (!isCompleted && !isHangup) return null
-  const bracketIdx = text.indexOf('\n[')
-  if (bracketIdx < 0) return null
-  try {
-    const parsed = JSON.parse(text.slice(bracketIdx + 1))
-    if (!Array.isArray(parsed)) return null
-    const entries: SubagentResumeEntry[] = []
-    for (const rawItem of parsed) {
-      const item = record(rawItem)
-      if (typeof item["subagent_id"] !== 'string') continue
-      const out = typeof item["result"] === 'string'
-        ? item["result"]
-        : typeof item["error"] === 'string'
-          ? item["error"]
-          : undefined
-      entries.push({
-        subagentId: item["subagent_id"],
-        status: typeof item["status"] === 'string' ? item["status"] : 'completed',
-        output: out,
-        hangupReason: typeof item["hangup_reason"] === 'string' ? item["hangup_reason"] : undefined,
-      })
-    }
-    return entries.length ? { kind: isCompleted ? 'completed' : 'hangup', entries } : null
-  } catch {
-    return null
-  }
-}
-
-function applySubagentResumeToParts(parts: PanelPart[], resume: { kind: 'completed' | 'hangup'; entries: SubagentResumeEntry[] }): void {
-  for (const entry of resume.entries) {
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i]
-      if (!part || part.kind !== 'tool' || (part.taskId !== entry.subagentId && part.id !== entry.subagentId)) continue
-      if (resume.kind === 'completed') {
-        parts[i] = {
-          ...part,
-          finished: true,
-          status: entry.status === 'completed' ? 'success' : 'error',
-          output: entry.output !== undefined ? [{ text: entry.output }] : part.output,
-        }
-      } else if (entry.hangupReason && !part.finished) {
-        const note = `Hangup detected: ${entry.hangupReason}`
-        if (!part.progress.includes(note)) {
-          parts[i] = { ...part, progress: [...part.progress, note] }
-        }
-      }
-    }
-  }
-}
-
 function foldBackgroundChildEvent(
   parts: PanelPart[],
   runId: string,
@@ -468,7 +453,7 @@ function foldBackgroundChildEvent(
   const childPathKey = JSON.stringify(childPath)
   const childKey = `${runId}-${sequence}-${childPathKey}`
   if (eventType.startsWith('multiagent_')) {
-    parts.push({ kind: 'activity', key: childKey, path: childPath, text: `Node · ${displayValue(rawData)}` })
+    parts.push({ kind: 'activity', key: childKey, path: childPath, text: `Node · ${displayValue(rawData)}`, node: nodeChange(rawData) })
     return
   }
   if (rawData["tool_stream_event"] && typeof rawData["tool_stream_event"] === 'object') {
@@ -779,8 +764,12 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
     next.needsReplay = false
   }
 
+  if (event.type === 'steering_accepted' || event.type === 'steering_applied' || event.type === 'steering_expired') {
+    const [steered] = steeringFrom([{ ...event, status: event.type === 'steering_accepted' ? 'queued' : event.type.slice('steering_'.length) }])
+    if (steered) next.steering = [...(next.steering ?? []).filter((item) => item.id !== steered.id), steered]
+  }
   const renderTypes = ['text_delta', 'reasoning_delta', 'tool_input', 'tool_progress', 'tool_result', 'native_tool',
-    'retry', 'node_event', 'background_event', 'steering_accepted', 'steering_applied', 'tool_repair_proposed', 'tool_repair_investigating', 'tool_repair_approval', 'tool_repair_ready']
+    'retry', 'node_event', 'background_event', 'steering_accepted', 'steering_applied', 'steering_expired', 'tool_repair_proposed', 'tool_repair_investigating', 'tool_repair_approval', 'tool_repair_ready']
   if (!root && event.type === 'interrupt') renderTypes.push('interrupt')
   if (!renderTypes.includes(event.type) && !(event.type === 'error' && !root)) return next
   const messages = [...next.messages]
@@ -831,27 +820,9 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
     // Identical results are harmless; transformed/corrected results remain authoritative.
     if (event.type === 'tool_result') {
       const dispatchedTaskId = parseBackgroundDispatchTaskId(event["content"])
-      const subControl = parseSubagentControlResult(event["content"])
       if (dispatchedTaskId && !existing?.finished) {
         tool.taskId = dispatchedTaskId
-      } else if (subControl?.kind === 'spawn' && !existing?.finished) {
-        tool.taskId = subControl.subagentId
       } else {
-        if (subControl?.kind === 'recover' && subControl.recoveredFrom) {
-          const origPos = parts.findIndex((p) => p.kind === 'tool' && JSON.stringify(p.path) === pathKey &&
-            (p.taskId === subControl.recoveredFrom || p.id === subControl.recoveredFrom))
-          if (origPos >= 0) {
-            const orig = parts[origPos] as ToolPart
-            parts[origPos] = { ...orig, taskId: subControl.subagentId, finished: false, status: undefined }
-          }
-        } else if (subControl?.kind === 'cancel') {
-          const origPos = parts.findIndex((p) => p.kind === 'tool' && JSON.stringify(p.path) === pathKey &&
-            (p.taskId === subControl.subagentId || p.id === subControl.subagentId))
-          if (origPos >= 0) {
-            const orig = parts[origPos] as ToolPart
-            parts[origPos] = { ...orig, finished: true, status: 'error', output: orig.output ?? [{ text: 'Subagent cancelled.' }] }
-          }
-        }
         tool.output = event["content"]
         tool.status = typeof event["status"] === 'string' ? event["status"] : 'success'
         tool.finished = true
@@ -862,10 +833,7 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
   } else if (event.type === 'background_event') {
     const payload = record(event["event"])
     const taskId = typeof event["task_id"] === 'string' ? event["task_id"] : typeof payload["task_id"] === 'string' ? payload["task_id"] : ''
-    const subResume = parseSubagentResume(payload["subagent_resume"])
-    if (subResume) {
-      applySubagentResumeToParts(parts, subResume)
-    } else if (payload["tool_result"]) {
+    if (payload["tool_result"]) {
       const toolResult = record(payload["tool_result"])
       const toolUse = record(payload["tool_use"])
       const toolUseId = typeof toolUse["toolUseId"] === 'string' ? toolUse["toolUseId"] : typeof toolResult["toolUseId"] === 'string' ? toolResult["toolUseId"] : ''
@@ -980,16 +948,24 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
       if (event["delay"] !== undefined) text += ` · delay ${displayValue(event["delay"])}s`
     } else if (event.type === 'interrupt') text = `Input requested · ${displayValue(event["interrupts"])}`
     else if (event.type === 'node_event') text = `Node · ${text}`
-    else if (event.type === 'steering_accepted') text = `Steering accepted · ${text}`
-    else if (event.type === 'steering_applied') text = `Steering applied · ${text}`
+    else if (event.type.startsWith('steering_')) text = steeringText(event.type, typeof event["agent"] === 'string' ? event["agent"] : MAIN_AGENT, text)
     else if (event.type === 'tool_repair_proposed') text = `Repair proposed · ${displayValue(event["tool"])} keeps failing (${displayValue(event["count"])}× ${displayValue(event["exception_class"]) || 'error'})`
     else if (event.type === 'tool_repair_investigating') text = `Investigating · ${displayValue(event["tool"])} failed (${displayValue(event["count"])}× ${displayValue(event["exception_class"]) || 'error'}); Ren's fixer is reproducing it in isolation`
     else if (event.type === 'tool_repair_approval') text = `Repair ready for your approval · ${displayValue(event["tool"])} revision ${displayValue(event["rev"])}`
     else if (event.type === 'tool_repair_ready') text = `Repair ${displayValue(event["status"])} · ${displayValue(event["tool"])} revision ${displayValue(event["rev"])}`
-    parts.push({ kind: event.type === 'retry' ? 'retry' : 'activity', key, path: event.node_path, text })
+    parts.push({ kind: event.type === 'retry' ? 'retry' : 'activity', key, path: event.node_path, text,
+      ...(event.type === 'node_event' ? { node: nodeChange(event["event"]) } : {}) })
   }
   messages[index] = { ...targetMessage, parts }
   return { ...next, messages }
+}
+
+/** How a steering event reads in the conversation. */
+export function steeringText(type: string, agent: string, message: string): string {
+  const who = agentLabel(agent)
+  if (type === 'steering_applied') return `${who} read your message · ${message}`
+  if (type === 'steering_expired') return `${who} finished before reading your message · ${message}`
+  return `You → ${who} · ${message}`
 }
 
 /** Convert SDK content blocks without flattening tool/text ordering. */
@@ -1013,6 +989,7 @@ export function hydratePanelSession(sessionId: string, value: unknown): PanelSta
     agent: (agent["kind"] === 'specialist' || agent["kind"] === 'project') && typeof agent["id"] === 'string' && agent["id"]
       ? { kind: agent["kind"], id: agent["id"] } : { kind: 'ron', id: '' } }
   state.interrupts = interruptsFrom(snapshot["interrupts"] ?? snapshot["pending_interrupts"])
+  state.steering = steeringFrom(snapshot["steering"])
   state.checkpoint = snapshot["checkpoint"]
   state.stopReason = typeof record(snapshot["result"])["stop_reason"] === 'string' ? String(record(snapshot["result"])["stop_reason"]) : undefined
   const failure = snapshot["error"] == null ? '' : failureText(snapshot["error"])
@@ -1029,17 +1006,7 @@ export function hydratePanelSession(sessionId: string, value: unknown): PanelSta
     const blocks = Array.isArray(message["content"]) ? message["content"] : []
     // Legacy sessions (before ephemeral request-context injection) persisted the
     // browser-context block as user text; never render it.
-    if (message["role"] === 'user') {
-      for (const rawBlock of blocks) {
-        const subResume = parseSubagentResume(record(rawBlock)["text"])
-        if (subResume) {
-          for (const msg of state.messages) {
-            if (msg.role === 'assistant') applySubagentResumeToParts(msg.parts, subResume)
-          }
-        }
-      }
-    }
-    const userBlocks = blocks.filter((block) => !record(block)["toolResult"] && !record(block)["interruptResponse"] && !isRequestContextBlock(block) && !parseSubagentResume(record(block)["text"]))
+    const userBlocks = blocks.filter((block) => !record(block)["toolResult"] && !record(block)["interruptResponse"] && !isRequestContextBlock(block))
     if (message["role"] === 'user' && userBlocks.length) {
       state.messages.push({ id: `history-user-${messageIndex}`, role: 'user', parts: userBlocks.map((block, i) => ({
         kind: 'text', key: `history-${messageIndex}-${i}`, path: [],
@@ -1066,36 +1033,10 @@ export function hydratePanelSession(sessionId: string, value: unknown): PanelSta
           if (String(result["toolUseId"]) === settled.taskId) return
         }
         const dispatchedTaskId = parseBackgroundDispatchTaskId(result["content"])
-        const subControl = parseSubagentControlResult(result["content"])
-        if (subControl?.kind === 'recover' && subControl.recoveredFrom) {
-          for (const msg of state.messages) {
-            if (msg.role !== 'assistant') continue
-            for (const part of msg.parts) {
-              if (part.kind === 'tool' && (part.taskId === subControl.recoveredFrom || part.id === subControl.recoveredFrom)) {
-                part.taskId = subControl.subagentId
-                part.finished = false
-                part.status = undefined
-              }
-            }
-          }
-        } else if (subControl?.kind === 'cancel') {
-          for (const msg of state.messages) {
-            if (msg.role !== 'assistant') continue
-            for (const part of msg.parts) {
-              if (part.kind === 'tool' && (part.taskId === subControl.subagentId || part.id === subControl.subagentId)) {
-                part.finished = true
-                part.status = 'error'
-                part.output = part.output ?? [{ text: 'Subagent cancelled.' }]
-              }
-            }
-          }
-        }
         for (const part of assistant?.parts ?? []) {
           if (part.kind === 'tool' && part.id === result["toolUseId"] && !part.finished) {
             if (dispatchedTaskId) {
               part.taskId = dispatchedTaskId
-            } else if (subControl?.kind === 'spawn') {
-              part.taskId = subControl.subagentId
             } else {
               part.finished = true; part.output = result["content"]; part.status = String(result["status"] || 'success')
             }
