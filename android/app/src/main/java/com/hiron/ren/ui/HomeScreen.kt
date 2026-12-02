@@ -218,6 +218,14 @@ public fun HomeScreen(
         // Work mode is the Strands agents' (Settings › Agents); the ElevenLabs agents' tools are set in ElevenLabs.
         var work by remember { mutableStateOf(runtime.settings.workFolder) }
         var choosing by rememberSaveable { mutableStateOf(false) }
+        var picking by rememberSaveable { mutableStateOf(false) }
+        var picked by remember { mutableIntStateOf(0) }
+        if (picking) {
+            ModelPickerSheet(runtime, onDismiss = {
+                picking = false
+                picked++
+            })
+        }
         if (choosing) {
             WorkDialog(work, onDone = { choice ->
                 choosing = false
@@ -239,6 +247,8 @@ public fun HomeScreen(
             onListen = onListen,
             work = if (runtime.settings.provider.strands != null) work.orEmpty() else null,
             onWork = { choosing = true },
+            model = modelLabel(runtime, picked),
+            onModel = { picking = true },
         )
     }
 }
@@ -380,6 +390,9 @@ public const val COMPOSER_TAG: String = "composer"
 public const val ATTACHMENTS_TAG: String = "attachments"
 
 public const val WORK_TAG: String = "work"
+
+/** The composer's model pill, which opens Provider, Model and Reasoning Effort. */
+public const val MODEL_TAG: String = "model"
 
 /**
  * Work mode, Claude Code's way of working on the phone: Ren works in a folder on the user's own computer through
@@ -553,8 +566,9 @@ private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
 }
 
 /**
- * The dock: the quick requests when [quick], the composer's attachment cards (a paste, what Ask Ren opened), then the
- * composer with its talk or send key. A paste becomes a card, as in ren desktop's composer.
+ * The dock: the model pill ([model], which [onModel] opens), Work, the quick requests when [quick], the composer's
+ * attachment cards (a paste, what Ask Ren opened), then the composer with its talk or send key. A paste becomes a card,
+ * as in ren desktop's composer.
  */
 @Composable
 private fun Dock(
@@ -569,6 +583,8 @@ private fun Dock(
     onListen: () -> Unit,
     work: String?,
     onWork: () -> Unit,
+    model: String,
+    onModel: () -> Unit,
 ) {
     val p = LocalPalette.current
     val gutter = gutter()
@@ -591,11 +607,10 @@ private fun Dock(
     Column(Modifier.fillMaxWidth().background(p.bg).padding(top = 4.dp)) {
         // [work] is the work folder, empty while work mode is off, and null where there is no work mode.
         val working = !work.isNullOrEmpty()
-        if (quick || working) {
-            ChipRail(Modifier.padding(top = 6.dp), start = gutter) {
-                if (work != null) item(key = WORK_TAG) { QuickPill(if (working) "Work · $work" else "Work", onWork, on = working) }
-                if (quick) items(Quick.entries, key = { it.name }) { q -> QuickPill(q.label, { onSend(q.prompt) }) }
-            }
+        ChipRail(Modifier.padding(top = 6.dp), start = gutter) {
+            item(key = MODEL_TAG) { QuickPill(model, onModel) }
+            if (work != null) item(key = WORK_TAG) { QuickPill(if (working) "Work · $work" else "Work", onWork, on = working) }
+            if (quick) items(Quick.entries, key = { it.name }) { q -> QuickPill(q.label, { onSend(q.prompt) }) }
         }
         if (attachments.isNotEmpty()) {
             ChipRail(Modifier.padding(top = 10.dp).testTag(ATTACHMENTS_TAG), start = gutter) {

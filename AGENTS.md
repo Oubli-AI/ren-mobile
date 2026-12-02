@@ -662,7 +662,10 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   `RenAgent` or `StrandsAgent`, and the screens use only its six members. Settings › Agents picks the provider, the text
   model from the provider's live catalogue (`GET /gemini/models?provider=`, searchable; none chosen is the VM's default)
   and the model's reasoning level (`GET /gemini/efforts`, with Auto first); the session's WebSocket carries `provider`,
-  `model` and `effort`.
+  `model` and `effort`. The same picker is in the composer (owner, 2026-12-01: committing to a model in Settings first
+  "makes no sense"): the agent panel's first pill reads the provider, model and reasoning in use, and opens them in a
+  sheet (`AgentChoice` and `ModelPickerSheet` in `ui/ModelPicker.kt`, which Settings › Agents shares). A new model or
+  reasoning level carries the conversation on; a new provider starts a new chat. Research Depth is not in it.
   - NIM and Mistral are ren's (`ImRonAI/TheBrowser` at `0c973a6`; `b112adf`'s reordering of tool results is not copied,
     because Strands 1.64.0's formatter already puts them first), copied into `providers.py`, `mistral_model.py`,
     `media_capabilities.py` and `context_windows.py`: NIM is Strands' `OpenAIModel` on `integrate.api.nvidia.com/v1`
