@@ -24,6 +24,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -132,10 +133,10 @@ import java.util.Date
 
 /** One-tap requests on the dock, the widget and the launcher shortcuts: the things people ask Ren for most. */
 public enum class Quick(public val label: String, public val tag: String, public val detail: String, public val prompt: String) {
-    CatchUp("Catch me up", "ALL", "Texts, calls, waiting", "Catch me up: unread texts, missed calls, messages callers left, and anything waiting on me."),
+    CatchUp("Catch me up", "ALL", "What's waiting", "Catch me up: unread texts, missed calls, messages callers left, and anything waiting on me."),
     MyDay("My day", "CAL", "Today's calendar", "What's on my calendar today?"),
-    Texts("Texts", "SMS", "Unread, with replies", "Read my unread texts and suggest replies."),
-    Calls("Calls", "TEL", "Missed and messages", "Did anyone call or leave a message? Tell me what they wanted."),
+    Texts("Texts", "SMS", "Unread, replies", "Read my unread texts and suggest replies."),
+    Calls("Calls", "TEL", "Missed calls", "Did anyone call or leave a message? Tell me what they wanted."),
     ;
 
     public companion object {
@@ -187,9 +188,13 @@ public fun HomeScreen(
         if (chatting) {
             ChatView(state, Modifier.weight(1f).fillMaxWidth())
         } else {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gutter())) {
-                Greeting(voice, Modifier.padding(top = 24.dp))
-                state.lastError?.let { ErrorNote(it, Modifier.padding(top = 24.dp)) }
+            // The greeting shows only where it fits whole: with the keyboard up the page gives its room to the composer.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gutter())) {
+                val room = maxHeight
+                Column {
+                    if (room >= GREETING_ROOM) Greeting(voice, Modifier.padding(top = 24.dp))
+                    state.lastError?.let { ErrorNote(it, Modifier.padding(top = 24.dp)) }
+                }
             }
         }
         val attachments by runtime.attachments.collectAsStateWithLifecycle()
@@ -230,6 +235,9 @@ public fun HomeScreen(
         )
     }
 }
+
+/** The height the greeting needs: its top margin, two display lines and the line under them. */
+private val GREETING_ROOM = 160.dp
 
 /** Why something failed, as a coral dot and a plain sentence on a flat card. */
 @Composable
@@ -351,14 +359,14 @@ private fun WorkDialog(folder: String?, onDone: (String?) -> Unit) {
 
 /** A pill on the dock: the model and Work, a flat fill with its touch area kept at 48dp; volt while [on]. */
 @Composable
-private fun QuickPill(text: String, onClick: () -> Unit, on: Boolean = false) {
+private fun QuickPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
     val p = LocalPalette.current
     val haptics = LocalHapticFeedback.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val pill = RoundedCornerShape(50)
     Box(
-        Modifier.minimumInteractiveComponentSize()
+        modifier.minimumInteractiveComponentSize()
             .clickable(interactionSource = source, indication = null, role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                 onClick()
@@ -366,9 +374,9 @@ private fun QuickPill(text: String, onClick: () -> Unit, on: Boolean = false) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.height(32.dp).clip(pill).background(if (on) p.accent else if (pressed) p.cardHi else p.card).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(36.dp).clip(pill).background(if (on) p.accent else if (pressed) p.cardHi else p.card).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(text, style = Type.caption, color = if (on) p.accentInk else p.ink2, maxLines = 1) }
+        ) { Text(text, style = Type.caption, color = if (on) p.accentInk else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -551,9 +559,10 @@ private fun Dock(
         }
         // [work] is the work folder, empty while work mode is off, and null where there is no work mode.
         val working = !work.isNullOrEmpty()
-        ChipRail(start = gutter) {
-            item(key = MODEL_TAG) { QuickPill(model, onModel) }
-            if (work != null) item(key = WORK_TAG) { QuickPill(if (working) "Work · $work" else "Work", onWork, on = working) }
+        // The model and Work share one row, two thirds and one; the model has it all where there is no work mode.
+        Row(Modifier.fillMaxWidth().padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickPill(model, onModel, Modifier.weight(2f).testTag(MODEL_TAG))
+            if (work != null) QuickPill(if (working) "Work · $work" else "Work", onWork, Modifier.weight(1f).testTag(WORK_TAG), on = working)
         }
         if (attachments.isNotEmpty()) {
             ChipRail(Modifier.padding(top = 8.dp).testTag(ATTACHMENTS_TAG), start = gutter) {

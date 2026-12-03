@@ -52,4 +52,69 @@ html.dark {
   html:not(.glass) :is(.rounded-2xl, .rounded-3xl) > :is(.border-t, .border-b) {
     border-color: transparent !important;
   }
+
+  /* One hero size and one side margin (24 px) on every page. */
+  .ren-display {
+    font-size: 36px !important;
+  }
+  .max-w-\[1360px\].px-4 {
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+  }
+
+  /* Rows that scroll sideways show no scrollbar. */
+  .overflow-x-auto {
+    scrollbar-width: none;
+  }
+  .overflow-x-auto::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* A quiet button is a tint of its text, on whatever surface it sits, not bare text. */
+  html:not(.glass) button.h-10.rounded-xl.px-4.text-ink-muted {
+    background-color: color-mix(in srgb, currentColor 12%, transparent) !important;
+  }
+  input::placeholder {
+    text-overflow: ellipsis;
+  }
+
+  /* A track of options grows with its options instead of letting the chosen one hang below it. */
+  [aria-label="Calendar view"] {
+    height: auto !important;
+  }
+
+  /* The agent panel's keyboard shortcuts (send, new line, commands, context) have no keyboard to use on a phone. */
+  p.mt-2.text-center.text-\[10\.5px\] {
+    display: none;
+  }
+
+  /* Pill choices sit in aligned rows of one width, never a ragged wrap: Squad's outcomes three to a row under "Make",
+     Discover's actions two to a row with an odd last one across both, Build's studio list two to a row, and a
+     row of topic chips on one line that scrolls sideways. */
+  [role="radiogroup"][aria-label="Squad outcome"],
+  .gap-x-10 > .flex.flex-wrap.items-center.gap-2,
+  ul[aria-label="What the Build studio includes"] {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  [role="radiogroup"][aria-label="Squad outcome"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  [role="radiogroup"][aria-label="Squad outcome"] > span:first-child,
+  .gap-x-10 > .flex.flex-wrap.items-center.gap-2 > button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  [role="radiogroup"][aria-label="Squad outcome"] > button,
+  .gap-x-10 > .flex.flex-wrap.items-center.gap-2 > button {
+    justify-content: center;
+  }
+  .mt-7.flex.flex-wrap.items-center.gap-1\.5 {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mt-7.flex.flex-wrap.items-center.gap-1\.5 > * {
+    flex-shrink: 0;
+  }
 }

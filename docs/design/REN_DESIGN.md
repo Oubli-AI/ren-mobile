@@ -53,4 +53,4 @@ same files through `/res/font/`.
   white logotype on the volt tile), the themed icon, the R notification icon and the wordmark drawables from it.
 - An eyebrow is a tag label after a volt `//`.
 - There is no robot (owner, 2026-12-03). The app is bold minimalism: six text styles, two radii and the pill, flat
-  surfaces without hairlines, one focal point and volt once per screen.
+  surfaces without hairlines, one focal point, and volt kept for the brand mark, the main action and Ren's own state.

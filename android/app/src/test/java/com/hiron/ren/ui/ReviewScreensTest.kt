@@ -99,7 +99,7 @@ class ReviewScreensTest {
     @Test
     fun permissionsInSettingsKeepAnAlwaysAllow() {
         val runtime = compose.activity.ren
-        page { SettingsScreen(runtime) }
+        page { SettingsScreen(runtime, onClose = {}) }
         compose.onNodeWithText("Permissions").performClick()
         PermAction.entries.forEach { compose.onNode(isToggleable() and hasText(it.label)).assertExists() }
         compose.onNode(isToggleable() and hasText("Purchases")).performScrollTo().assertIsOff().performClick().assertIsOn()
@@ -149,7 +149,7 @@ class ReviewScreensTest {
 
     private fun settings() {
         val runtime = compose.activity.ren
-        page { SettingsScreen(runtime) }
+        page { SettingsScreen(runtime, onClose = {}) }
     }
 
     @Test

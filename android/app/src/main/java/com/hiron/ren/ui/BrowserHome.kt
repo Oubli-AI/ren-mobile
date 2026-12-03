@@ -157,7 +157,7 @@ private fun Levels(level: SearchLevel, onPick: (SearchLevel) -> Unit) {
             ) {
                 Text(option.label, style = if (on) Type.caption.copy(fontWeight = FontWeight.SemiBold) else Type.caption, color = if (on) p.ink else p.muted)
                 Spacer(Modifier.height(4.dp))
-                Box(Modifier.width(24.dp).height(2.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else Color.Transparent))
+                Box(Modifier.width(24.dp).height(2.dp).clip(RoundedCornerShape(50)).background(if (on) p.ink else Color.Transparent))
             }
         }
     }

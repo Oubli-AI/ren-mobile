@@ -3,7 +3,6 @@ package com.hiron.ren.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,7 +61,6 @@ internal fun VaultSettings(vault: Vault) {
                     style = Type.caption, color = p.ink2,
                 )
             }
-            Rule(Modifier.padding(horizontal = 18.dp), color = p.line)
         }
         Row(Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
             Keycap("Add to the vault", { editing = VaultItem.new(VaultKind.Login) }, tone = KeyTone.Accent)
@@ -105,15 +103,11 @@ private fun VaultEditor(start: VaultItem, isNew: Boolean, vault: Vault, onDone: 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (isNew) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        VaultKind.entries.forEach { k ->
-                            FilterChip(k.label, k == kind, {
-                                kind = k
-                                fields.clear()
-                                fields.addAll(k.fields.map { it to "" })
-                            })
-                        }
-                    }
+                    PillGrid(VaultKind.entries.map { it to it.label }, kind, { k ->
+                        kind = k
+                        fields.clear()
+                        fields.addAll(k.fields.map { it to "" })
+                    })
                 }
                 RecessedField(name, { name = it }, label = "Name", placeholder = "Chase checking")
                 RecessedField(sites, { sites = it }, label = "Sites", placeholder = "chase.com, api.github.com")

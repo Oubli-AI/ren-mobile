@@ -1,5 +1,7 @@
 package com.hiron.ren.ui
 
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -183,7 +185,7 @@ public fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modi
     val pill = RoundedCornerShape(50)
     val fill by animateColorAsState(if (selected) p.ink else p.tile, tween(Motion.BASE, easing = Motion.Emphasized), label = "chip")
     Box(
-        modifier.height(34.dp).clip(pill).background(fill)
+        modifier.height(40.dp).clip(pill).background(fill)
             .selectable(selected, role = Role.RadioButton) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onClick()
@@ -192,6 +194,23 @@ public fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modi
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = Type.caption, color = if (selected) p.accentInk else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A choice among options as pills of one width in aligned rows: all of them across when there are three or fewer,
+ * else [columns] to a row, so the options never wrap raggedly.
+ */
+@Composable
+public fun <T> PillGrid(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, columns: Int = 2) {
+    val across = if (options.size <= 3) options.size else columns
+    Column(modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.chunked(across).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (value, label) -> FilterChip(label, value == selected, { onSelect(value) }, Modifier.weight(1f)) }
+                repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 

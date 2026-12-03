@@ -28,16 +28,21 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   glass tokens (`glassPalette`), and the bundled pages take ren's own classes (`lib/theme.ts`, `src/theme.ts`).
 - **Bold minimalism, 2026-12-03** (owner: "premium and modern, and bold minimalism has always been the category";
   "No more cato", every page in that aesthetic, the Context widget's orb with nothing wonky about it): one focal point
-  per screen, big confident type, flat surfaces with no hairlines, volt once per screen. Six text styles (`Type`:
+  per screen, big confident type, flat surfaces with no hairlines, volt kept for the brand mark, the main action and Ren's own state. Six text styles (`Type`:
   display, heading, body, label, caption, mono, plus the eyebrow), two radii (12 dp cards, 20 dp sheets) and the full
   pill. Home is the logotype, a pill search box, the search levels as words, the destinations as a grid of icons, and
-  round favorites; its top bar is only Ask Ren. The agent panel and Settings open under a quiet `TopBar` (close, Ren's
-  state, New chat); the panel greets in display type with the quick requests as four cards over the composer; Settings
-  is a title, the account card and a row per page, each page holding what that section held. Cato, its stage and
+  round favorites; its top bar is Settings and Ask Ren. The agent panel and Settings open under a quiet `TopBar` (close,
+  or back on a page of Settings; Ren's state; New chat); the panel greets in display type with the quick requests as
+  four cards over the composer, and gives the greeting's room to the composer while the keyboard is up; Settings is a
+  title, the account card and a row per page, each page holding what that section held. The Context widget's orb is
+  the bottom bar's last key (40 px in a 56 dp slot the bar keeps while it shows, `ORB_SLOT`), so it never covers a page
+  or a composer, and its notices rise over it. Cato, its stage and
   lip-sync are gone from the app (`RobotView`, `RobotDirector`, `StageFrame`, `src/robot`, `src/cato`). The system
   bars' icons follow the app's theme, the typed address survives a light/dark switch, and the Context page stays
   transparent around its orb (`context.css`). ren's bundled pages take the same scale at phone width from
-  `src/phone.css`, which sits over ren's own CSS without editing `src/ren`.
+  `src/phone.css`, which sits over ren's own CSS without editing `src/ren`: one hero size and a 24 px margin, no
+  sideways scrollbars, quiet buttons as a tint, and no keyboard shortcuts under the agent panel's composer. The
+  destinations' switcher is words with an ink underline, the one on show scrolled into view.
 - **Browser** (`browser/Browser.kt`, `browser/Addresses.kt`, `browser/BrowserDns.kt`, `browser/ContentBlocker.kt`,
   `browser/SitePermissionsManager.kt`, `browser/BrowserHistory.kt`, `browser/Omnibox.kt`,
   `browser/RenCustomTabsService.kt`, `ui/BrowserScreen.kt`, `ui/BrowserSheets.kt`, `ui/BrowserHome.kt`): the app

@@ -63,7 +63,6 @@ internal fun ConnectionsSettings(connections: Connections, browser: Browser, ref
                     }
                 }
             }
-            Rule(Modifier.padding(horizontal = 18.dp), color = p.line)
         }
     }
     error?.let { InfoStrip(it, icon = Icons.Outlined.WarningAmber, tone = Tone.Red) }

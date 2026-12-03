@@ -32,6 +32,7 @@ import com.hiron.ren.browser.ContextLayout
 import androidx.compose.ui.platform.testTag
 import com.hiron.ren.ui.BrowserScreen
 import com.hiron.ren.ui.Motion
+import com.hiron.ren.ui.ORB_SLOT
 import com.hiron.ren.ui.Page
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -373,8 +374,8 @@ private fun ContextOverlay(runtime: RenRuntime) {
     val size = when {
         layout == ContextLayout.None -> Modifier.size(0.dp)
         layout != ContextLayout.Panel && covered -> Modifier.size(0.dp)
-        layout == ContextLayout.Orb -> Modifier.navigationBarsPadding().padding(bottom = BOTTOM_BAR).size(ORB)
-        layout == ContextLayout.Notice -> Modifier.navigationBarsPadding().padding(bottom = BOTTOM_BAR).width(NOTICE_WIDTH).height(NOTICE_HEIGHT)
+        layout == ContextLayout.Orb -> Modifier.navigationBarsPadding().size(ORB_SLOT)
+        layout == ContextLayout.Notice -> Modifier.navigationBarsPadding().width(NOTICE_WIDTH).height(NOTICE_HEIGHT)
         else -> Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
@@ -387,10 +388,7 @@ private fun ContextOverlay(runtime: RenRuntime) {
 /** The browser's bottom bar: its 56 dp row. */
 private val BOTTOM_BAR = 56.dp
 
-/** ren desktop's orb: 52 px, 20 px in from the corner. */
-private val ORB = 76.dp
-
-/** ren desktop's run notice: 300 px wide, 84 px above the corner, over the orb. */
+/** A run's or a dream's notice: 300 px wide, over the orb in the bottom bar. */
 private val NOTICE_WIDTH = 330.dp
 private val NOTICE_HEIGHT = 280.dp
 
@@ -399,12 +397,12 @@ private val NOTICE_HEIGHT = 280.dp
 private fun SubPage(page: Page, runtime: RenRuntime, state: RenState, onClose: () -> Unit, onOpen: (String) -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().background(p.bg).imePadding()) {
-        TopBar(onClose)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (page) {
-                Page.Activity -> ActivityScreen(runtime, state)
-                Page.Settings -> SettingsScreen(runtime, onOpen)
+        when (page) {
+            Page.Activity -> {
+                TopBar(onClose)
+                Box(Modifier.weight(1f).fillMaxWidth()) { ActivityScreen(runtime, state) }
             }
+            Page.Settings -> SettingsScreen(runtime, onClose, Modifier.weight(1f).fillMaxWidth(), onOpen)
         }
         Spacer(Modifier.navigationBarsPadding())
     }

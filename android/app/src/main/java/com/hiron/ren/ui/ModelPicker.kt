@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -162,18 +161,10 @@ internal fun TextModelSetting(runtime: RenRuntime, provider: Provider, refresh: 
     if (efforts.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Reasoning", style = Type.caption, color = p.ink2)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                (listOf(Settings.AUTO) + efforts).forEach { level ->
-                    FilterChip(
-                        level.replaceFirstChar(Char::uppercase), level == effort,
-                        {
-                            effort = level
-                            runtime.chooseEffort(provider, level)
-                        },
-                        Modifier.heightIn(min = 40.dp),
-                    )
-                }
-            }
+            PillGrid((listOf(Settings.AUTO) + efforts).map { it to it.replaceFirstChar(Char::uppercase) }, effort, { level ->
+                effort = level
+                runtime.chooseEffort(provider, level)
+            }, columns = 3)
         }
     }
 

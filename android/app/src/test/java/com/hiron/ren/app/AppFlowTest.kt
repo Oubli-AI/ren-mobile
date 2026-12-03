@@ -101,6 +101,7 @@ class AppFlowTest {
         compose.onNodeWithText("What Ren can use").performClick()
         compose.onNode(hasText("Open Ren's app info")).performScrollTo().assertIsDisplayed()
         shot("06-settings-bottom")
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Back to Settings")).performClick()
         close()
         compose.onNodeWithTag(HOME_SEARCH_TAG).assertIsDisplayed()
     }

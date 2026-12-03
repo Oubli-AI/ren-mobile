@@ -71,6 +71,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Timeline
@@ -133,6 +134,7 @@ import com.hiron.ren.R
 import com.hiron.ren.browser.Addresses
 import com.hiron.ren.browser.Browser
 import com.hiron.ren.browser.BrowserTab
+import com.hiron.ren.browser.ContextLayout
 import com.hiron.ren.browser.DownloadRequest
 import com.hiron.ren.browser.Favorites
 import com.hiron.ren.core.RenRuntime
@@ -202,6 +204,9 @@ public fun BrowserScreen(runtime: RenRuntime, waiting: Int, searchRequests: Int 
     // keyboard comes and grows as it goes, as in a browser without a bottom bar: a page that tells the keyboard from a
     // resize by how much it shrank (Univer, in an open spreadsheet) isn't left a bar's height taller than the screen.
     var bottomBarHeight by remember { mutableIntStateOf(0) }
+    // The Context widget's orb is the bottom bar's last key while it shows (the app lays it there, over the bar).
+    val contextLayout by runtime.contextWidget.layout.collectAsStateWithLifecycle()
+    val orb = (contextLayout == ContextLayout.Orb || contextLayout == ContextLayout.Notice) && state.active !in modal
     Box(Modifier.fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = bottomBarHeight)))) {
             Toolbar(
@@ -215,6 +220,7 @@ public fun BrowserScreen(runtime: RenRuntime, waiting: Int, searchRequests: Int 
                 onCancel = { editing = false },
                 onHome = { browser.load(tab.id, Addresses.HOME) },
                 onAskRen = onAskRen,
+                onSettings = { onOpen(Page.Settings) },
             )
             if (findState.active && !editing) {
                 FindInPageBar(
@@ -280,6 +286,7 @@ public fun BrowserScreen(runtime: RenRuntime, waiting: Int, searchRequests: Int 
         BottomBar(
             tab = tab,
             count = state.tabs.size,
+            orb = orb,
             onBack = browser::back,
             onForward = browser::forward,
             onSearch = startEditing,
@@ -580,6 +587,7 @@ private fun Toolbar(
     onCancel: () -> Unit,
     onHome: () -> Unit,
     onAskRen: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val p = LocalPalette.current
     Row(
@@ -593,6 +601,7 @@ private fun Toolbar(
                 TextKey("Cancel", onCancel)
             }
             tab.home && !tab.incognito -> {
+                IconKey(Icons.Outlined.Settings, "Settings", onSettings, tone = KeyTone.Bare)
                 Spacer(Modifier.weight(1f))
                 AskRen(waiting, onAskRen)
             }
@@ -761,11 +770,15 @@ private fun AskRen(waiting: Int, onClick: () -> Unit) {
     }
 }
 
-/** The bottom bar: back, forward, search, the tabs and the menu; horizontal swipe switches to the adjacent tab. */
+/** The slot at the bottom bar's end where the app lays the Context widget's orb. */
+internal val ORB_SLOT = 56.dp
+
+/** The bottom bar: back, forward, search, the tabs, the menu and the Context orb's slot; horizontal swipe switches to the adjacent tab. */
 @Composable
 private fun BottomBar(
     tab: BrowserTab,
     count: Int,
+    orb: Boolean,
     onBack: () -> Unit,
     onForward: () -> Unit,
     onSearch: () -> Unit,
@@ -818,6 +831,7 @@ private fun BottomBar(
                 }
             }
             BarKey(Icons.Outlined.MoreHoriz, "Menu", true, onMore, Modifier.weight(1f).testTag(MORE_TAG))
+            if (orb) Spacer(Modifier.width(ORB_SLOT - 8.dp))
         }
     }
 }

@@ -25,7 +25,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -141,7 +140,7 @@ private enum class SettingsPage(val title: String) {
  * its own page; Back returns to the list.
  */
 @Composable
-public fun SettingsScreen(runtime: RenRuntime, onOpen: (String) -> Unit = {}) {
+public fun SettingsScreen(runtime: RenRuntime, onClose: () -> Unit, modifier: Modifier = Modifier, onOpen: (String) -> Unit = {}) {
     val p = LocalPalette.current
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
@@ -153,35 +152,35 @@ public fun SettingsScreen(runtime: RenRuntime, onOpen: (String) -> Unit = {}) {
     BackHandler(page != null) { page = null }
     val scroll = rememberScrollState()
     LaunchedEffect(page) { scroll.scrollTo(0) }
-    Column(
-        Modifier.fillMaxSize().background(p.bg).verticalScroll(scroll).padding(horizontal = gutter()).padding(bottom = 48.dp),
-    ) {
-        when (val shown = page) {
-            null -> {
-                PageTitle("Settings")
-                AccountCard(runtime, onOpen, onClick = { page = SettingsPage.Account })
-                Spacer(Modifier.height(16.dp))
-                SettingsPage.entries.drop(1).forEach { entry ->
-                    PageRow(entry.title, summary(entry, runtime)) { page = entry }
+    Column(modifier.fillMaxSize().background(p.bg)) {
+        if (page == null) TopBar(onClose) else TopBar({ page = null }, icon = Icons.AutoMirrored.Outlined.ArrowBack, label = "Back to Settings")
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = gutter()).padding(bottom = 48.dp),
+        ) {
+            when (val shown = page) {
+                null -> {
+                    PageTitle("Settings")
+                    AccountCard(runtime, onOpen, onClick = { page = SettingsPage.Account })
+                    Spacer(Modifier.height(16.dp))
+                    SettingsPage.entries.drop(1).forEach { entry ->
+                        PageRow(entry.title, summary(entry, runtime)) { page = entry }
+                    }
                 }
-            }
-            else -> {
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconKey(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Settings", { page = null }, Modifier.offset(x = (-12).dp), tone = KeyTone.Bare)
-                }
-                PageTitle(shown.title)
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when (shown) {
-                        SettingsPage.Account -> Account(runtime, onOpen)
-                        SettingsPage.Browser -> BrowserAndPrivacy(runtime, refresh)
-                        SettingsPage.Agents -> Agents(runtime, refresh)
-                        SettingsPage.Permissions -> AgentPermissions(runtime, refresh)
-                        SettingsPage.Vault -> VaultSettings(runtime.vault)
-                        SettingsPage.Connections -> ConnectionsSettings(runtime.connections, runtime.browser, refresh)
-                        SettingsPage.Calls -> CallAnswering(runtime, refresh)
-                        SettingsPage.Access -> Permissions(context, refresh) { refresh++ }
-                        SettingsPage.Remote -> RemoteTools(runtime, refresh)
-                        SettingsPage.About -> About()
+                else -> {
+                    PageTitle(shown.title)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        when (shown) {
+                            SettingsPage.Account -> Account(runtime, onOpen)
+                            SettingsPage.Browser -> BrowserAndPrivacy(runtime, refresh)
+                            SettingsPage.Agents -> Agents(runtime, refresh)
+                            SettingsPage.Permissions -> AgentPermissions(runtime, refresh)
+                            SettingsPage.Vault -> VaultSettings(runtime.vault)
+                            SettingsPage.Connections -> ConnectionsSettings(runtime.connections, runtime.browser, refresh)
+                            SettingsPage.Calls -> CallAnswering(runtime, refresh)
+                            SettingsPage.Access -> Permissions(context, refresh) { refresh++ }
+                            SettingsPage.Remote -> RemoteTools(runtime, refresh)
+                            SettingsPage.About -> About()
+                        }
                     }
                 }
             }
@@ -302,7 +301,6 @@ private fun BrowserAndPrivacy(runtime: RenRuntime, refresh: Int) {
             }
             Readout("Resolver", resolverEndpoint, mono = true)
         }
-        RowRule()
         Column(Modifier.padding(horizontal = RowInset, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Search engine", style = Type.caption, color = p.ink2)
             Choices(SearchEngine.entries.map { it to it.label }, searchEngine) { engine ->
@@ -310,7 +308,6 @@ private fun BrowserAndPrivacy(runtime: RenRuntime, refresh: Int) {
                 s.searchEngine = engine
             }
         }
-        RowRule()
         Column(Modifier.padding(horizontal = RowInset, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Theme", style = Type.caption, color = p.ink2)
             Choices(ThemeChoice.entries.map { it to it.label }, s.theme) { theme ->
@@ -319,34 +316,28 @@ private fun BrowserAndPrivacy(runtime: RenRuntime, refresh: Int) {
                 context.findActivity()?.recreate()
             }
         }
-        RowRule()
         Toggle("Block ads and trackers", shieldsEnabled, detail = "Blocks third-party ad, analytics and fingerprinting hosts.") {
             shieldsEnabled = it
             s.shieldsEnabled = it
             runtime.applyBrowserPreferences()
         }
-        RowRule()
         Toggle("Strip tracking parameters", stripTracking, detail = "Removes utm_*, fbclid, gclid and click IDs from links.") {
             stripTracking = it
             s.stripTrackingParams = it
         }
-        RowRule()
         Toggle("HTTPS-First mode", httpsFirst, detail = "Upgrades web addresses to HTTPS when supported.") {
             httpsFirst = it
             s.httpsFirst = it
         }
-        RowRule()
         Toggle("Dark web pages", darkWebPages, detail = "Applies dark mode to web pages that support algorithmic darkening.") {
             darkWebPages = it
             s.darkWebPages = it
             runtime.applyBrowserPreferences()
         }
-        RowRule()
         Toggle("Background audio", backgroundMedia, detail = "Keeps media playing in open tabs while Ren is in the background.") {
             backgroundMedia = it
             s.backgroundMedia = it
         }
-        RowRule()
         Column(Modifier.padding(horizontal = RowInset, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Saved site permissions", style = Type.caption, color = p.ink2)
             if (savedPermissions.isEmpty()) {
@@ -377,7 +368,6 @@ private fun BrowserAndPrivacy(runtime: RenRuntime, refresh: Int) {
                 }
             }
         }
-        RowRule()
         Row(Modifier.padding(horizontal = RowInset, vertical = 18.dp)) {
             Keycap("Clear browsing data…", { clearingData = true })
         }
@@ -412,10 +402,6 @@ private fun permissionStatusLabel(name: String, status: SitePermissions.Status):
 @Composable
 private fun gutter(): Dp = if (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 360.dp) 16.dp else 20.dp
 
-/** The hairline between two rows of a settings card. */
-@Composable
-private fun RowRule() = Rule(Modifier.padding(horizontal = RowInset), color = LocalPalette.current.line)
-
 /** Who runs the agents, the text model and its reasoning, and the talk key. */
 @Composable
 private fun Agents(runtime: RenRuntime, refresh: Int) {
@@ -424,7 +410,6 @@ private fun Agents(runtime: RenRuntime, refresh: Int) {
     var voiceModel by remember(refresh) { mutableStateOf(s.voiceModel) }
     RenCard(padding = PaddingValues(0.dp)) {
         AgentChoice(runtime, refresh, Modifier.padding(horizontal = RowInset, vertical = 20.dp)) { provider = it }
-        RowRule()
         Toggle("Talk key", voiceModel, detail = "Shows the mic key, so you can talk to Ren out loud.") {
             voiceModel = it
             s.voiceModel = it
@@ -473,11 +458,15 @@ internal fun CliProviderAuth(runtime: RenRuntime, provider: Provider, auth: CliA
         when {
             completing || starting -> Unit
             pending != null -> {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Keycap("Continue sign-in", runtime.cliAuth::resumeInBrowser, tone = KeyTone.Accent)
-                    Keycap("Use Chrome", { runtime.browser.signInPage(pending.url, incognito = false) })
-                    Keycap("Paste code", { pasting = true })
-                    Keycap("Cancel", runtime.cliAuth::cancel)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Keycap("Continue sign-in", runtime.cliAuth::resumeInBrowser, Modifier.weight(1f), tone = KeyTone.Accent)
+                        Keycap("Use Chrome", { runtime.browser.signInPage(pending.url, incognito = false) }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Keycap("Paste code", { pasting = true }, Modifier.weight(1f))
+                        Keycap("Cancel", runtime.cliAuth::cancel, Modifier.weight(1f))
+                    }
                 }
             }
             status?.signedIn == true -> {
@@ -548,8 +537,7 @@ private fun CliAuthCodeDialog(provider: Provider, onDismiss: () -> Unit, onSubmi
 private fun AgentPermissions(runtime: RenRuntime, refresh: Int) {
     val s = runtime.settings
     RenCard(padding = PaddingValues(0.dp)) {
-        PermAction.entries.forEachIndexed { i, action ->
-            if (i > 0) RowRule()
+        PermAction.entries.forEach { action ->
             var on by remember(refresh) { mutableStateOf(s.granted(action)) }
             Toggle(action.label, on, detail = if (on) "Always allowed" else "Asks you first") {
                 on = it
@@ -580,10 +568,8 @@ private fun RemoteTools(runtime: RenRuntime, refresh: Int) {
             val service = Intent(context, HubService::class.java)
             if (value) ContextCompat.startForegroundService(context, service) else context.stopService(service)
         }
-        RowRule()
         Readout("Hub", s.hubUrl.substringAfter("://"), Modifier.padding(horizontal = RowInset, vertical = 14.dp), mono = true)
         desktop?.let {
-            RowRule()
             Readout("ren desktop", it, Modifier.padding(horizontal = RowInset, vertical = 14.dp))
         }
     }
@@ -600,12 +586,10 @@ private fun Account(runtime: RenRuntime, onOpen: (String) -> Unit) {
     RenCard(padding = PaddingValues(0.dp)) {
         if (account.signedIn) {
             Readout("Signed in", account.email, Modifier.padding(horizontal = RowInset, vertical = 14.dp))
-            RowRule()
             Readout("Context widget", if (account.surveyComplete) "On" else "After the interview", Modifier.padding(horizontal = RowInset, vertical = 14.dp))
         } else {
             Readout("Signed in", "No", Modifier.padding(horizontal = RowInset, vertical = 14.dp))
         }
-        RowRule()
         Row(Modifier.padding(horizontal = RowInset, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
                 !account.signedIn -> Keycap("Sign in to ren", { onOpen(SIGN_IN) }, tone = KeyTone.Accent)
@@ -630,9 +614,7 @@ private fun About() {
             Spacer(Modifier.height(12.dp))
             Text("Version ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}", style = Type.mono, color = p.ink2)
         }
-        RowRule()
         Readout("Made by", "Oubli AI · oubliai.com", Modifier.padding(horizontal = RowInset, vertical = 14.dp))
-        RowRule()
         Readout("Support", "tim@oubliai.com", Modifier.padding(horizontal = RowInset, vertical = 14.dp))
     }
 }
@@ -688,7 +670,6 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
                 style = Type.caption, color = p.ink2,
             )
         }
-        RowRule()
         Column(Modifier.padding(horizontal = RowInset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             RecessedField(
                 number, { number = it }, label = "Ren's answering number", placeholder = "+17605550100",
@@ -702,7 +683,6 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
                 )
             }
         }
-        RowRule()
         Column(Modifier.padding(start = RowInset, end = RowInset, top = 18.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Keycap(
@@ -822,15 +802,11 @@ private fun Permissions(context: Context, refresh: Int, onChanged: () -> Unit) {
         PermissionRow(Access(Icons.Outlined.RecordVoiceOver, "Default assistant", "Long-press Home or Power to talk to Ren"), assistant) {
             context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
         }
-        FlowRow(
-            Modifier.padding(horizontal = RowInset, vertical = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (missing.isNotEmpty()) Keycap("Allow all", { request.launch(missing.toTypedArray()) }, tone = KeyTone.Accent)
+        Row(Modifier.padding(horizontal = RowInset, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (missing.isNotEmpty()) Keycap("Allow all", { request.launch(missing.toTypedArray()) }, Modifier.weight(1f), tone = KeyTone.Accent)
             Keycap("Open Ren's app info", {
                 context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-            })
+            }, Modifier.weight(1f))
         }
     }
 }
@@ -899,16 +875,11 @@ private fun PermissionRow(access: Access, granted: Boolean, onGrant: () -> Unit)
         }
         if (granted) StatusTag("On", Tone.Green) else Keycap("Allow", onGrant)
     }
-    RowRule()
 }
 
-/** A choice of a few options as filter chips that wrap onto a second line rather than cut a label short. */
+/** A choice of a few options as pills of one width in aligned rows. */
 @Composable
-internal fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (value, label) -> FilterChip(label, value == selected, { onSelect(value) }, Modifier.heightIn(min = 40.dp)) }
-    }
-}
+internal fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) = PillGrid(options, selected, onSelect)
 
 /** A setting row: an Inter label, an optional grey [detail] under it and a slim switch; the whole row toggles. */
 @Composable

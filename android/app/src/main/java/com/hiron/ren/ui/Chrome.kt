@@ -61,18 +61,21 @@ private const val BRAND = "Ren"
 
 /**
  * The bar across the top of the agent panel and the pages over the browser: one quiet row with the close key at the
- * start, [center] in the middle (Ren's state on the panel) and [end] at the end, on the page's own background.
+ * start ([icon] and [label] when it goes back instead), [center] in the middle (Ren's state on the panel) and [end] at
+ * the end, on the page's own background.
  */
 @Composable
 public fun TopBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Outlined.Close,
+    label: String = "Close",
     center: @Composable () -> Unit = {},
     end: @Composable () -> Unit = {},
 ) {
     val p = LocalPalette.current
     Box(modifier.fillMaxWidth().background(p.bg).statusBarsPadding().height(56.dp).padding(horizontal = 4.dp)) {
-        Box(Modifier.align(Alignment.CenterStart)) { IconKey(Icons.Outlined.Close, "Close", onClose, tone = KeyTone.Bare) }
+        Box(Modifier.align(Alignment.CenterStart)) { IconKey(icon, label, onClose, tone = KeyTone.Bare) }
         Box(Modifier.align(Alignment.Center)) { center() }
         Box(Modifier.align(Alignment.CenterEnd)) { end() }
     }

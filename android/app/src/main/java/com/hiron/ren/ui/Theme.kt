@@ -94,8 +94,8 @@ public data class Palette(
 )
 
 public val LightPalette: Palette = Palette(
-    bg = Color(0xFFFFFFFF), chrome = Color(0xFFF1F2F6), raised = Color(0xFFFFFFFF), key = Color(0xFFF3F3F7),
-    keyHi = Color(0xFFE6E7ED), tile = Color(0xFFF3F3F7), high = Color(0xFFFFFFFF), ink = Color(0xFF0B0C17), ink2 = Color(0xFF4A4C58),
+    bg = Color(0xFFFFFFFF), chrome = Color(0xFFFFFFFF), raised = Color(0xFFFFFFFF), key = Color(0xFFE9EAEF),
+    keyHi = Color(0xFFDCDDE4), tile = Color(0xFFE9EAEF), high = Color(0xFFFFFFFF), ink = Color(0xFF0B0C17), ink2 = Color(0xFF4A4C58),
     muted = Color(0xFF72747E), rule = Color(0xFFE6E7ED),
     accent = Color(0xFF5543FF), accentInk = Color(0xFFFFFFFF), accentHi = Color(0xFF4533D8), accentSoft = Color(0x1A5543FF),
     info = Color(0xFF676AFE), ok = Color(0xFF01B568), amb = Color(0xFFE6C103), danger = Color(0xFFEF2D4A),
