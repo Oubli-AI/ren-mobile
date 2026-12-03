@@ -36,6 +36,8 @@ import com.hiron.ren.ui.Page
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import android.graphics.Color as AndroidColor
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -67,7 +69,12 @@ import com.hiron.ren.mcp.HubService
 import com.hiron.ren.ui.ActivityScreen
 import com.hiron.ren.ui.ApprovalSheet
 import com.hiron.ren.ui.HomeScreen
-import com.hiron.ren.ui.HudHeader
+import com.hiron.ren.ui.TopBar
+import com.hiron.ren.ui.StateWord
+import com.hiron.ren.ui.IconKey
+import com.hiron.ren.ui.KeyTone
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EditNote
 import com.hiron.ren.ui.LocalImages
 import com.hiron.ren.ui.LocalPalette
 import com.hiron.ren.ui.Onboarding
@@ -118,7 +125,6 @@ public class MainActivity : FragmentActivity() {
             blurred = windowManager.isCrossWindowBlurEnabled
             windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
         }
-        // Edge to edge, with the system bars' icons following the theme.
         enableEdgeToEdge()
         // A recreated activity (rotation, theme change) must not replay the request that first opened it.
         if (savedInstanceState == null) handle(intent)
@@ -127,6 +133,11 @@ public class MainActivity : FragmentActivity() {
                 ThemeChoice.Light -> false
                 ThemeChoice.Dark -> true
                 ThemeChoice.Glass, ThemeChoice.System -> isSystemInDarkTheme()
+            }
+            // The system bars' icons follow the app's theme, not the phone's, so they never draw dark on dark.
+            LaunchedEffect(dark) {
+                val bars = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             RenTheme(dark = dark, glass = blurred) {
                 CompositionLocalProvider(LocalImages provides ren.images) { RenAppUi(ren, listenRequests, focusRequests, homeRequests, linkRequests, searchRequests) }
@@ -330,12 +341,15 @@ public const val PANEL_TAG: String = "agent-panel"
 private const val BROWSER_TOOLS = "browser_"
 private const val BROWSING_HEIGHT = 0.5f
 
-/** The agent panel: Ren over the browser, full height, with its stage, the conversation and the composer. */
+/** The agent panel: Ren over the browser, full height, with the conversation and the composer. */
 @Composable
 private fun AgentPanel(runtime: RenRuntime, state: RenState, listen: () -> Unit, onReviewApprovals: () -> Unit, focusRequests: Int, onClose: () -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().background(p.bg).imePadding().testTag(PANEL_TAG)) {
-        HudHeader(state, "Assistant", rule = false, onClose = onClose)
+        val chatting = state.messages.isNotEmpty() && !state.voice
+        TopBar(onClose, center = { StateWord(state) }, end = {
+            if (chatting) IconKey(Icons.Outlined.EditNote, "New chat", runtime::newChat, tone = KeyTone.Bare)
+        })
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HomeScreen(runtime, state, onListen = listen, onReviewApprovals = onReviewApprovals, focusRequests = focusRequests)
         }
@@ -370,8 +384,8 @@ private fun ContextOverlay(runtime: RenRuntime) {
     }
 }
 
-/** The browser's bottom bar: its 56 dp row and the hairline over it. */
-private val BOTTOM_BAR = 57.dp
+/** The browser's bottom bar: its 56 dp row. */
+private val BOTTOM_BAR = 56.dp
 
 /** ren desktop's orb: 52 px, 20 px in from the corner. */
 private val ORB = 76.dp
@@ -385,7 +399,7 @@ private val NOTICE_HEIGHT = 280.dp
 private fun SubPage(page: Page, runtime: RenRuntime, state: RenState, onClose: () -> Unit, onOpen: (String) -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().background(p.bg).imePadding()) {
-        HudHeader(state, if (page == Page.Activity) "Activity" else "Settings", onClose = onClose)
+        TopBar(onClose)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
                 Page.Activity -> ActivityScreen(runtime, state)

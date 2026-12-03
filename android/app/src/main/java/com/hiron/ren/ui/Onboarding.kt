@@ -147,13 +147,12 @@ public val ACCESS_GROUPS: List<AccessGroup> = listOf(
 private const val STEPS = 5
 
 /** The steps' display headline: the greeting size, shrinking (never below [HEADLINE_MIN]) to stay on one line. */
-private val Headline = Type.greeting
+private val Headline = Type.display
 private val HEADLINE_MIN = 28.sp
 
 /**
- * Ren's first run, in five steps around one robot stage: meet Ren, its voice and text models, the default
- * assistant, the default browser, and what it may use. Each step's display headline sits over the stage and its list and keys under it; the
- * stage is hoisted so the robot page is never rebuilt between steps.
+ * Ren's first run, in five steps: meet Ren, its voice and text models, the default assistant, the default browser, and
+ * what it may use. Each step is its display headline, then its list, over its keys.
  */
 @Composable
 public fun Onboarding(runtime: RenRuntime, onFinish: () -> Unit) {
@@ -161,26 +160,15 @@ public fun Onboarding(runtime: RenRuntime, onFinish: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(1) }
     BackHandler(enabled = step > 1) { step-- }
     val density = LocalDensity.current
-    val height = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
-    // The robot takes the room the headline, the list and the keys leave it: less on short phones and at large text sizes.
-    val stage = when {
-        height >= 1000.dp -> 280.dp
-        height >= 860.dp && density.fontScale <= 1.15f -> 224.dp
-        height >= 720.dp -> 188.dp
-        else -> 164.dp
-    }
     val slide = with(density) { 24.dp.roundToPx() }
     val reduce = rememberReduceMotion()
 
     Column(Modifier.fillMaxSize().background(p.bg).statusBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
             StepIndicator(step, STEPS)
         }
         AnimatedContent(step, Modifier.fillMaxWidth(), transitionSpec = { stepMotion(slide, reduce) }, label = "heading") { shown ->
             StepHeading(shown)
-        }
-        StageFrame(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(stage), hint = if (hintFits()) STAGE_HINT else null) {
-            RobotView(runtime, Modifier.fillMaxSize(), focus = RobotFocus.Card)
         }
         AnimatedContent(step, Modifier.weight(1f).fillMaxWidth(), transitionSpec = { stepMotion(slide, reduce) }, label = "step") { shown ->
             when (shown) {
@@ -210,7 +198,7 @@ private fun stepCopy(step: Int): Pair<AnnotatedString, String> = when (step) {
         append("Meet ")
         append("Ren")
         appendVoltStop()
-    } to "An AI assistant you can see, with an honest heart."
+    } to "A browser with an assistant in it, with an honest heart."
     2 -> headline("Talk or type") to "Ren's ElevenLabs agents answer you, out loud or in text."
     3 -> headline("Default assistant") to "Set Ren as your phone's assistant so it's always one press away."
     4 -> headline("Default browser") to "Open links from every app in Ren, with Ren one tap away on any page."
@@ -222,48 +210,26 @@ private fun headline(text: String) = buildAnnotatedString {
     appendVoltStop()
 }
 
-/**
- * The display headline over the stage and its sub-line. The sub-line always holds two lines, so the stage stays put
- * from step to step.
- */
+/** The display headline, left aligned, and its sub-line, which always holds two lines so the list stays put. */
 @Composable
 private fun StepHeading(step: Int) {
     val p = LocalPalette.current
     val (title, sub) = stepCopy(step)
-    Column(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp)) {
         BasicText(
             title,
             Modifier.fillMaxWidth().semantics { heading() },
-            style = Headline.copy(color = p.ink, textAlign = TextAlign.Center),
+            style = Headline.copy(color = p.ink),
             maxLines = 1,
             inlineContent = voltStopContent(),
             autoSize = TextAutoSize.StepBased(minFontSize = HEADLINE_MIN, maxFontSize = Headline.fontSize, stepSize = 1.sp),
         )
         Spacer(Modifier.height(8.dp))
-        Text(
-            sub, style = Type.bodyLg.copy(lineBreak = LineBreak.Heading), color = p.ink2, textAlign = TextAlign.Center, minLines = 2,
-            modifier = Modifier.widthIn(max = 330.dp),
-        )
+        Text(sub, style = Type.body.copy(lineBreak = LineBreak.Heading), color = p.ink2, minLines = 2, modifier = Modifier.widthIn(max = 330.dp))
     }
 }
 
-/** True when the stage hint fits on one line inside the framed stage at this width and font size. */
-@Composable
-private fun hintFits(): Boolean {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val width = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
-    return remember(measurer, density, width) {
-        val text = measurer.measure(STAGE_HINT, Type.labelSm).size.width
-        // Gutters, the pill's inset and padding, and the hint's touch icon.
-        text <= with(density) { (width - 40.dp - 24.dp - 24.dp - 19.dp).toPx() }
-    }
-}
-
-/** The scrolling list of a step under the stage, over its footer of keys. */
+/** The scrolling list of a step under its headline, over its footer of keys. */
 @Composable
 private fun StepScaffold(keys: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val density = LocalDensity.current
@@ -333,7 +299,7 @@ private fun SetupRow(
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = Type.title, color = p.ink, modifier = Modifier.weight(1f, fill = false))
+                Text(title, style = Type.label, color = p.ink, modifier = Modifier.weight(1f, fill = false))
                 if (note != null) {
                     Spacer(Modifier.width(10.dp))
                     StatusTag(note.first, note.second, outline = true)
@@ -498,7 +464,7 @@ private fun StepKey(text: String, onClick: () -> Unit) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val label = remember(text, measurer, density) { measurer.measure(text, Type.button).size.width }
+        val label = remember(text, measurer, density) { measurer.measure(text, Type.label).size.width }
         // The pill's padding either side, then the arrow and its gap.
         val arrow = label + with(density) { (48.dp + 28.dp).toPx() } <= constraints.maxWidth
         PrimaryKey(text, onClick, trailingArrow = arrow)
@@ -522,7 +488,7 @@ private fun FooterLink(text: String, onClick: () -> Unit) {
             .alpha(if (pressed) 0.55f else 1f).padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CapsText(text, Type.monoKey.copy(fontSize = 14.sp, lineHeight = 18.sp), ink, textAlign = TextAlign.Center)
+        CapsText(text, Type.caption.copy(fontSize = 14.sp, lineHeight = 18.sp), ink, textAlign = TextAlign.Center)
     }
 }
 

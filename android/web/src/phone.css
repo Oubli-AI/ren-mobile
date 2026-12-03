@@ -1,0 +1,55 @@
+/*
+ * The app's bold minimalism on ren's own pages, at phone width only, over ren's CSS (src/ren stays as ren desktop
+ * wrote it). The same rules as the app's screens: no ornament behind the headings, flat surfaces with no drop shadows,
+ * cards and controls drawn by a fill instead of a hairline, and one card radius. Glass keeps ren's own glass look.
+ */
+:root {
+  --phone-card: #f4f4f7;
+}
+html.dark {
+  --phone-card: #141414;
+}
+
+@media (max-width: 640px) {
+  /* No ornament: the halftone sprays, dot grids, spotlights and glows behind ren's heroes. */
+  .halftone,
+  [class*="bg-[radial-gradient"],
+  [class*="[clip-path:polygon"],
+  .blur-2xl,
+  .blur-3xl {
+    display: none !important;
+  }
+
+  /* Flat: no drop shadows. Focus rings, which ride on the same box-shadow, stay. */
+  html:not(.glass) [class*="shadow"] {
+    --tw-shadow: 0 0 #0000 !important;
+    --tw-shadow-colored: 0 0 #0000 !important;
+  }
+
+  /* Cards, fields and outlined controls: a fill, not a hairline. A focused field keeps its volt edge. */
+  html:not(.glass) :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-full, [class*="rounded-["]).border:not(.border-dashed):not(:focus-within) {
+    border-color: transparent !important;
+  }
+  html:not(.glass) :is(.rounded-xl, .rounded-2xl, .rounded-3xl, [class*="rounded-["]).border:not(.border-dashed),
+  html:not(.glass) button.border:not(.border-dashed):not([class*="bg-blurple"]):not([class*="bg-ink"]) {
+    background-color: var(--phone-card) !important;
+  }
+
+  /* One card radius (12) for cards and sheets; pills stay pills. */
+  .rounded-xl,
+  .rounded-2xl,
+  .rounded-3xl,
+  [class*="rounded-[18px]"],
+  [class*="rounded-[22px]"] {
+    border-radius: 12px !important;
+  }
+  .ron-field {
+    border-radius: 20px !important;
+  }
+
+  /* No hairlines between a page and its header or footer, or between the parts of a card. */
+  html:not(.glass) :is(header.border-b, footer.border-t),
+  html:not(.glass) :is(.rounded-2xl, .rounded-3xl) > :is(.border-t, .border-b) {
+    border-color: transparent !important;
+  }
+}

@@ -6,7 +6,9 @@
 html,
 body,
 #root {
-  background: transparent;
+  /* !important: ren's index.css paints the body in dark mode with a stronger selector, which drew a black square
+     around the orb over light pages. */
+  background: transparent !important;
 }
 [data-testid="context-panel"] {
   inset: 0 !important;

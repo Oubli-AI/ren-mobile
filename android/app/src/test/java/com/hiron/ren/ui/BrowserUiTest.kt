@@ -188,10 +188,7 @@ class BrowserUiTest {
         val runtime = compose.activity.ren
         mount { SettingsScreen(runtime) }
 
-        compose.onAllNodesWithText("Turn on").assertCountEquals(1)
-        compose.onAllNodesWithText("Open Ren's app info").assertCountEquals(1)
-
-        compose.onNodeWithText("Browser & privacy").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Browser & privacy").performClick()
         compose.onNodeWithText("Secure DNS (DoH)").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Custom DoH").performScrollTo().performClick()
         compose.waitForIdle()
@@ -218,7 +215,11 @@ class BrowserUiTest {
         compose.onNodeWithText("Clear data").performClick()
         compose.waitForIdle()
 
+        compose.onNodeWithContentDescription("Back to Settings").performScrollTo().performClick()
+        compose.onNodeWithText("Call answering").performScrollTo().performClick()
         compose.onAllNodesWithText("Turn on").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Back to Settings").performScrollTo().performClick()
+        compose.onNodeWithText("What Ren can use").performScrollTo().performClick()
         compose.onAllNodesWithText("Open Ren's app info").assertCountEquals(1)
     }
 }

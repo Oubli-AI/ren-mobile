@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,40 +60,39 @@ import com.hiron.ren.core.RenState
 private const val BRAND = "Ren"
 
 /**
- * The masthead across the top of every screen: the ren. logotype with the screen's name under it, and on the right
- * one quiet status line (a dot and plain words) with, under it, how many actions wait on the user.
- * On the robot's own screen it drops its rule so the header and the stage read as one surface. [onClose] adds the
- * key that closes the screen back to the browser.
+ * The bar across the top of the agent panel and the pages over the browser: one quiet row with the close key at the
+ * start, [center] in the middle (Ren's state on the panel) and [end] at the end, on the page's own background.
  */
 @Composable
-public fun HudHeader(state: RenState, unit: String, rule: Boolean = true, onClose: (() -> Unit)? = null) {
+public fun TopBar(
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    center: @Composable () -> Unit = {},
+    end: @Composable () -> Unit = {},
+) {
+    val p = LocalPalette.current
+    Box(modifier.fillMaxWidth().background(p.bg).statusBarsPadding().height(56.dp).padding(horizontal = 4.dp)) {
+        Box(Modifier.align(Alignment.CenterStart)) { IconKey(Icons.Outlined.Close, "Close", onClose, tone = KeyTone.Bare) }
+        Box(Modifier.align(Alignment.Center)) { center() }
+        Box(Modifier.align(Alignment.CenterEnd)) { end() }
+    }
+}
+
+/** What Ren is doing, as one mono word: secondary ink while it rests, its state's colour while it works. */
+@Composable
+public fun StateWord(state: RenState) {
     val p = LocalPalette.current
     val status = status(state, p)
-    // At large text sizes the screen's name gives the status line its room rather than being cut short.
-    val named = LocalDensity.current.fontScale <= 1.15f
-    Column(Modifier.fillMaxWidth().background(p.chrome).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                RenWordmark()
-                if (named) Text(unit, style = Type.labelMd, color = p.ink2, maxLines = 1, modifier = Modifier.padding(start = 1.dp))
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SignalDot(status.color, live = status.live)
-                    Spacer(Modifier.width(8.dp))
-                    Odometer(status.text, Type.labelLg, p.ink, Modifier.weight(1f, fill = false), overflow = TextOverflow.Ellipsis)
-                }
-                val waiting = state.approvals.size
-                if (waiting > 0) Odometer("$waiting waiting", Type.labelMd, p.ink2, overflow = TextOverflow.Ellipsis)
-            }
-            if (onClose != null) {
-                Spacer(Modifier.width(12.dp))
-                IconKey(Icons.Outlined.Close, "Close", onClose, size = 40.dp)
-            }
-        }
-        if (rule) Rule(color = p.line)
-    }
+    Odometer(status.text.uppercase(), Type.eyebrow, if (status.live) status.color else p.ink2, overflow = TextOverflow.Ellipsis)
+}
+
+/** A page's title: the one big line at the top of Settings and Activity. */
+@Composable
+public fun PageTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, style = Type.display, color = LocalPalette.current.ink,
+        modifier = modifier.padding(top = 8.dp, bottom = 24.dp).semantics { heading() },
+    )
 }
 
 /**
@@ -124,7 +124,7 @@ public fun Capsule(text: String, color: Color, modifier: Modifier = Modifier) {
     ) {
         SignalDot(color)
         Spacer(Modifier.width(8.dp))
-        Odometer(text, Type.labelLg, p.ink)
+        Odometer(text, Type.caption, p.ink)
     }
 }
 

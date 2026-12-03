@@ -13,7 +13,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.sqrt
 
 /**
  * The phone's side of a Gemini Live conversation: the microphone as 16-bit PCM at 16 kHz, mono, and Ren's 16-bit
@@ -28,11 +27,10 @@ public class GeminiAudio(private val scope: CoroutineScope) {
     private var queued = Channel<ByteArray>(Channel.UNLIMITED)
 
     /**
-     * Starts the microphone, each [send] about 100 ms of audio, and the speaker, which reports each chunk's [loudness]
-     * from 0 to 1 as it plays, for the stage.
+     * Starts the microphone, each [send] about 100 ms of audio, and the speaker.
      */
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
-    public fun start(send: (ByteArray) -> Unit, loudness: (Float) -> Unit) {
+    public fun start(send: (ByteArray) -> Unit) {
         val size = maxOf(AudioRecord.getMinBufferSize(IN_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), CHUNK)
         val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, IN_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size * 2)
         val speaker = AudioTrack.Builder()
@@ -55,7 +53,6 @@ public class GeminiAudio(private val scope: CoroutineScope) {
         }
         writing = scope.launch(Dispatchers.IO) {
             for (pcm in chunks) {
-                loudness(level(pcm))
                 speaker.write(pcm, 0, pcm.size)
             }
         }
@@ -91,17 +88,5 @@ public class GeminiAudio(private val scope: CoroutineScope) {
         public const val IN_RATE: Int = 16_000
         public const val OUT_RATE: Int = 24_000
         private const val CHUNK = IN_RATE / 10 * 2
-
-        /** The root mean square of 16-bit little-endian samples, from 0 to 1. */
-        public fun level(pcm: ByteArray): Float {
-            val samples = pcm.size / 2
-            if (samples == 0) return 0f
-            var sum = 0.0
-            for (i in 0 until samples) {
-                val sample = (pcm[2 * i].toInt() and 0xFF) or (pcm[2 * i + 1].toInt() shl 8)
-                sum += sample.toDouble() * sample
-            }
-            return (sqrt(sum / samples) / Short.MAX_VALUE).toFloat().coerceIn(0f, 1f)
-        }
     }
 }

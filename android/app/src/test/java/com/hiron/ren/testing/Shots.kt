@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import com.hiron.ren.ui.STAGE_TAG
 import java.io.File
 import java.io.FileOutputStream
 
@@ -30,10 +29,6 @@ fun shot(rule: ComposeTestRule, activity: Activity, name: String) {
         }
     }
     FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    // The robot WebView draws nothing under Robolectric; record where its stage is so a review can place it.
-    rule.onAllNodesWithTag(STAGE_TAG).fetchSemanticsNodes().firstOrNull()?.boundsInWindow?.let { b ->
-        File(dir, "$name.stage.json").writeText("""{"left":${b.left},"top":${b.top},"right":${b.right},"bottom":${b.bottom}}""")
-    }
 }
 
 /** The root view of every window on screen, in z-order. */

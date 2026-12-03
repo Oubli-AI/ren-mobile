@@ -73,9 +73,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** How a key reads: a secondary key, or the one primary action in volt. */
-public enum class KeyTone { Plain, Accent }
+public enum class KeyTone { Plain, Accent, Bare }
 
-private val KeyShape = RoundedCornerShape(Radius.control)
+private val KeyShape = RoundedCornerShape(Radius.card)
 
 /**
  * A button: a flat neutral fill that darkens while pressed. [KeyTone.Accent] is the volt primary. [tag] is a small
@@ -94,8 +94,8 @@ public fun Keycap(
     val c = keyColors(LocalPalette.current, tone)
     KeyBody(onClick, modifier, c, enabled, role = Role.Button) {
         if (icon != null) Icon(icon, contentDescription = null, tint = c.icon, modifier = Modifier.size(18.dp))
-        Text(text, style = Type.key, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (tag != null) Text(tag, style = Type.labelMd, color = c.ink.copy(alpha = 0.6f), maxLines = 1)
+        Text(text, style = Type.label, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (tag != null) Text(tag, style = Type.caption, color = c.ink.copy(alpha = 0.6f), maxLines = 1)
     }
 }
 
@@ -142,7 +142,7 @@ public fun SysKey(
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CapsText(text, Type.monoKey, if (on) p.accentInk else p.ink, maxLines = 1)
+        CapsText(text, Type.caption, if (on) p.accentInk else p.ink, maxLines = 1)
     }
 }
 
@@ -151,6 +151,7 @@ private data class KeyColors(val fill: Color, val pressed: Color, val ink: Color
 private fun keyColors(p: Palette, tone: KeyTone) = when (tone) {
     KeyTone.Plain -> KeyColors(p.key, p.keyHi, p.ink, p.ink2)
     KeyTone.Accent -> KeyColors(p.accent, p.accentHi, p.accentInk, p.accentInk)
+    KeyTone.Bare -> KeyColors(Color.Transparent, p.key, p.ink2, p.ink2)
 }
 
 @Composable
@@ -229,16 +230,16 @@ public fun RecessedField(
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(Radius.control)
+    val shape = RoundedCornerShape(Radius.card)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (label != null) Text(label, style = Type.labelLg, color = if (focused) p.accent else p.ink2)
+        if (label != null) Text(label, style = Type.caption, color = if (focused) p.accent else p.ink2)
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = fieldModifier.fillMaxWidth(),
             singleLine = singleLine,
             maxLines = maxLines,
-            textStyle = Type.bodyLg.copy(color = p.ink),
+            textStyle = Type.body.copy(color = p.ink),
             cursorBrush = SolidColor(p.accent),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
@@ -252,7 +253,7 @@ public fun RecessedField(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    if (value.isEmpty() && placeholder != null) Text(placeholder, style = Type.bodyLg, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (value.isEmpty() && placeholder != null) Text(placeholder, style = Type.body, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     inner()
                 }
             },
@@ -267,6 +268,6 @@ public fun Readout(label: String, value: String, modifier: Modifier = Modifier, 
     Row(modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = Type.body, color = p.ink2, modifier = Modifier.padding(end = 16.dp))
         Spacer(Modifier.weight(1f))
-        Text(value, style = if (mono) Type.mono else Type.body.copy(fontWeight = Type.title.fontWeight), color = valueColor ?: p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = if (mono) Type.mono else Type.body.copy(fontWeight = Type.label.fontWeight), color = valueColor ?: p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

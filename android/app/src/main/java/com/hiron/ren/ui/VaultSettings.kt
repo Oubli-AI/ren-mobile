@@ -56,10 +56,10 @@ internal fun VaultSettings(vault: Vault) {
                 }.padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(item.name, style = Type.bodyLg, color = p.ink)
+                Text(item.name, style = Type.body, color = p.ink)
                 Text(
                     listOf(item.kind.label, item.sites.joinToString().ifEmpty { "No sites yet" }, if (item.ask) "Asks you first" else "Always allowed").joinToString(" · "),
-                    style = Type.cardBody, color = p.ink2,
+                    style = Type.caption, color = p.ink2,
                 )
             }
             Rule(Modifier.padding(horizontal = 18.dp), color = p.line)
@@ -101,7 +101,7 @@ private fun VaultEditor(start: VaultItem, isNew: Boolean, vault: Vault, onDone: 
     AlertDialog(
         onDismissRequest = onDone,
         containerColor = p.card,
-        title = { Text(if (isNew) "Add to the vault" else start.name, style = Type.headline, color = p.ink) },
+        title = { Text(if (isNew) "Add to the vault" else start.name, style = Type.heading, color = p.ink) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (isNew) {
@@ -134,21 +134,21 @@ private fun VaultEditor(start: VaultItem, isNew: Boolean, vault: Vault, onDone: 
                     Modifier.fillMaxWidth().toggleable(ask, role = Role.Switch) { ask = it }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Ask me before each use", style = Type.bodyLg, color = p.ink, modifier = Modifier.weight(1f))
+                    Text("Ask me before each use", style = Type.body, color = p.ink, modifier = Modifier.weight(1f))
                     RenToggle(ask, null)
                 }
-                error?.let { Text(it, style = Type.labelMd, color = p.danger) }
+                error?.let { Text(it, style = Type.caption, color = p.danger) }
             }
         },
-        confirmButton = { TextButton(onClick = save) { Text("Save", style = Type.button, color = p.accent) } },
+        confirmButton = { TextButton(onClick = save) { Text("Save", style = Type.label, color = p.accent) } },
         dismissButton = {
             Row {
                 if (!isNew) {
                     TextButton(onClick = { runCatching { vault.delete(start.id) }.onSuccess { onDone() }.onFailure { error = it.message } }) {
-                        Text("Delete", style = Type.button, color = p.danger)
+                        Text("Delete", style = Type.label, color = p.danger)
                     }
                 }
-                TextButton(onClick = onDone) { Text("Cancel", style = Type.button, color = p.ink2) }
+                TextButton(onClick = onDone) { Text("Cancel", style = Type.label, color = p.ink2) }
             }
         },
     )

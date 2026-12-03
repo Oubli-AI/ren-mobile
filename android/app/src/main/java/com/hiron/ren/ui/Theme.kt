@@ -99,7 +99,7 @@ public val LightPalette: Palette = Palette(
     muted = Color(0xFF72747E), rule = Color(0xFFE6E7ED),
     accent = Color(0xFF5543FF), accentInk = Color(0xFFFFFFFF), accentHi = Color(0xFF4533D8), accentSoft = Color(0x1A5543FF),
     info = Color(0xFF676AFE), ok = Color(0xFF01B568), amb = Color(0xFFE6C103), danger = Color(0xFFEF2D4A),
-    card = Color(0xFFFFFFFF), cardHi = Color(0xFFF9FAFC), field = Color(0xFFF9FAFC), line = Color(0xFFE6E7ED),
+    card = Color(0xFFF4F4F7), cardHi = Color(0xFFEBECF1), field = Color(0xFFF4F4F7), line = Color(0xFFE6E7ED),
     lineHi = Color(0xFFD3D4DC), edge = Color(0x170B0C17), edgeSoft = Color(0x0A0B0C17), dot = Color(0x2E0B0C17),
     track = Color(0xFFE6E7ED), glass = Color(0xE0F1F2F6),
     dark = false,
@@ -154,45 +154,28 @@ private fun sans(weight: FontWeight, size: Float, line: Float, tracking: Float =
 )
 
 /**
- * The type scale. One display heading per view, in sentence case; interface text is Inter at 13 to 14sp with 12sp for
- * secondary lines; mono is for code, figures and tag labels, the one uppercase style.
+ * The type scale: six styles and the eyebrow. One display line per view, in sentence case; headings in Bricolage;
+ * everything else Inter, 15sp for reading and labels, 13sp for what sits under them; mono for code and figures.
  */
 public object Type {
-    /** A hero line in the poster cut. */
-    public val greeting: TextStyle = TextStyle(fontFamily = Poster, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, lineHeight = 38.sp, letterSpacing = (-0.045).em)
-    public val stat: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 38.sp, letterSpacing = (-0.03).em, fontFeatureSettings = "tnum")
-    public val headline: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.02).em)
-    public val title: TextStyle = sans(FontWeight.SemiBold, 15f, 20f, -0.01f)
-    public val bodyLg: TextStyle = sans(FontWeight.Normal, 16f, 24f)
-    public val body: TextStyle = sans(FontWeight.Normal, 14f, 21f)
-    public val key: TextStyle = sans(FontWeight.SemiBold, 14f, 20f)
-    public val labelLg: TextStyle = sans(FontWeight.Medium, 13f, 16f)
-    public val labelMd: TextStyle = sans(FontWeight.Medium, 12f, 16f)
-    public val labelSm: TextStyle = sans(FontWeight.Medium, 11f, 14f)
-    public val tele: TextStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 14.sp, fontFeatureSettings = "tnum")
-    public val mono: TextStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 17.sp)
-
-    /** Onboarding step headlines (`display-sm`). */
-    public val step: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 33.sp, letterSpacing = (-0.025).em)
-    /** Buttons (`.btn`). */
-    public val button: TextStyle = sans(FontWeight.SemiBold, 14f, 20f)
-    /** Secondary keys and text links. */
-    public val monoKey: TextStyle = sans(FontWeight.Medium, 13f, 16f)
-    /** Tag labels (`.tag-label`): mono capitals, small and widely tracked. */
+    /** The one hero line of a view, in the poster cut. */
+    public val display: TextStyle = TextStyle(fontFamily = Poster, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, lineHeight = 40.sp, letterSpacing = (-0.04).em)
+    /** Section and sheet titles. */
+    public val heading: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.02).em)
+    /** Text to read. */
+    public val body: TextStyle = sans(FontWeight.Normal, 15f, 22f)
+    /** Row titles, keys and buttons. */
+    public val label: TextStyle = sans(FontWeight.SemiBold, 15f, 20f, -0.01f)
+    /** What sits under a label: details, chips, hints. */
+    public val caption: TextStyle = sans(FontWeight.Medium, 13f, 18f)
+    /** Code, figures and data. */
+    public val mono: TextStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
+    /** Tag labels: mono capitals, small and widely tracked. */
     public val eyebrow: TextStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.14.em)
-    /** Status tags. */
-    public val tag: TextStyle = sans(FontWeight.Medium, 11f, 14f)
-    public val cardTitle: TextStyle = sans(FontWeight.SemiBold, 14f, 19f)
-    public val cardBody: TextStyle = sans(FontWeight.Normal, 13f, 19f)
-    /** Pills (`.pill`). */
-    public val chip: TextStyle = sans(FontWeight.Medium, 13f, 18f)
-    /** Quoted text inside a card: the line to read, the message Ren will send. */
-    public val quote: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.02).em)
 }
 
-/** The corner radii: controls, cards, then panels and sheets; chips and segmented controls are full pills. */
+/** The corner radii: controls and cards, then panels and sheets; chips, fields and keys are full pills. */
 public object Radius {
-    public val control: Dp = 10.dp
     public val card: Dp = 12.dp
     public val panel: Dp = 20.dp
 }
@@ -274,16 +257,16 @@ public fun RenTheme(dark: Boolean = isSystemInDarkTheme(), glass: Boolean = fals
         surfaceContainerHigh = p.tile, surfaceContainerHighest = p.high, scrim = Color(0x800B0C17),
     )
     val type = Typography(
-        headlineSmall = Type.headline,
-        titleLarge = Type.headline,
-        titleMedium = Type.title,
-        titleSmall = Type.labelLg,
-        bodyLarge = Type.bodyLg,
+        headlineSmall = Type.heading,
+        titleLarge = Type.heading,
+        titleMedium = Type.label,
+        titleSmall = Type.caption,
+        bodyLarge = Type.body,
         bodyMedium = Type.body,
-        bodySmall = Type.labelMd.copy(fontWeight = FontWeight.Normal),
-        labelLarge = Type.key,
-        labelMedium = Type.labelMd,
-        labelSmall = Type.labelSm,
+        bodySmall = Type.caption.copy(fontWeight = FontWeight.Normal),
+        labelLarge = Type.label,
+        labelMedium = Type.caption,
+        labelSmall = Type.caption,
     )
     CompositionLocalProvider(LocalPalette provides p) {
         MaterialTheme(colorScheme = scheme, typography = type, content = content)

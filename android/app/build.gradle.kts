@@ -23,8 +23,8 @@ android {
         targetSdk = 36
         // Phones only: the ElevenLabs SDK's WebRTC library is ~12 MB per ABI, and the x86/armv7 copies were 34 MB.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 27
-        versionName = "0.5.14"
+        versionCode = 28
+        versionName = "0.5.15"
         // Ready-to-use defaults from ren.local.properties (never committed), or else from the build machine's
         // environment (REN_ANSWERING_NUMBER and the rest, a cloud environment's secrets); they stay editable in Settings.
         val local = Properties().apply {
@@ -112,7 +112,7 @@ kotlin {
     }
 }
 
-// Ren's bundled pages (android/web: the robot, and ren desktop's search page) are built by Vite into the app's assets,
+// Ren's bundled pages (android/web: ren desktop's search page, destinations and agent panel) are built by Vite into the app's assets,
 // so an APK always carries the pages its sources describe. Needs Node and npm on the build machine.
 val web = rootProject.layout.projectDirectory.dir("web")
 val webInstall = tasks.register<Exec>("webInstall") {
@@ -132,7 +132,7 @@ val webBuild = tasks.register<Exec>("webBuild") {
     inputs.dir(web.dir("scripts"))
     inputs.files(
         web.file("package-lock.json"), web.file("vite.config.ts"), web.file("tailwind.config.ts"), web.file(".env"),
-        web.file("tsconfig.json"), web.file("tsconfig.app.json"), web.file("tsconfig.cato.json"), web.file("tsconfig.ren.json"),
+        web.file("tsconfig.json"), web.file("tsconfig.app.json"), web.file("tsconfig.ren.json"),
     )
     outputs.dir(layout.projectDirectory.dir("src/main/assets/ren/web"))
 }

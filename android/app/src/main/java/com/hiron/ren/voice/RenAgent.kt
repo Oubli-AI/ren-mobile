@@ -11,12 +11,9 @@ import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.RenStore
 import com.hiron.ren.core.PermAction
-import com.hiron.ren.core.RobotCommand
-import com.hiron.ren.core.RobotDirector
 import com.hiron.ren.core.SearchQuery
 import com.hiron.ren.core.SearchResults
 import com.hiron.ren.core.Settings
-import com.hiron.ren.core.VoiceTurn
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.device.ToolResult
 import io.elevenlabs.ClientTool
@@ -53,7 +50,6 @@ public class RenAgent(
     private val run: suspend (String, JSONObject) -> ToolResult,
     private val approve: suspend (ApprovalRequest) -> ApprovalAnswer,
     private val update: ((RenState) -> RenState) -> Unit,
-    private val robot: (RobotCommand) -> Unit,
     private val scope: CoroutineScope,
     private val search: (suspend (SearchQuery) -> Result<SearchResults>)?,
     private val connect: suspend (ConversationConfig, Context) -> ConversationSession = { config, context -> ConversationClient.startSession(config, context) },
@@ -63,8 +59,6 @@ public class RenAgent(
     private var session: ConversationSession? = null
     private var starting: Job? = null
     private var queued = mutableListOf<String>()
-    private var lips = Job()
-    private var lastChunk: Job? = null
 
     @Volatile
     override var mode: AgentMode? = null
@@ -130,10 +124,8 @@ public class RenAgent(
         generation++
         starting?.cancel()
         starting = null
-        hush()
         val ending = session
         session = null
-        if (mode == AgentMode.Voice) robot(RobotDirector.voice(VoiceTurn.None))
         mode = null
         ending?.let(::end)
         update { it.copy(activity = if (it.activity == Activity.Listening) Activity.Idle else it.activity, voice = false) }
@@ -171,25 +163,13 @@ public class RenAgent(
                 onMain(gen) {
                     if (mode != heard) {
                         heard = mode
-                        if (mode == ConversationMode.LISTENING) robot(RobotCommand("quiet", emptyList()))
-                        if (voice) {
-                            val turn = when (mode) {
-                                ConversationMode.LISTENING -> VoiceTurn.Listening
-                                ConversationMode.SPEAKING -> VoiceTurn.Speaking
-                            }
-                            robot(RobotDirector.voice(turn))
-                        }
                         activity(if (mode == ConversationMode.LISTENING) Activity.Listening else Activity.Idle)
                     }
                 }
             },
-            // The agent's audio level as the SDK reports it (every 50 ms in a voice session), for the robot.
-            onAudioLevelChanged = { level -> if (voice) onMain(gen) { robot(RobotDirector.level(level)) } },
             onStatusChange = { status ->
                 if (status == ConversationStatus.DISCONNECTED || status == ConversationStatus.ERROR) onMain(gen) { activity(Activity.Idle) }
             },
-            onInterruption = { onMain(gen) { hush() } },
-            onAudioAlignment = { alignment -> onMain(gen) { lipSync(alignment) } },
             // Every server message as it arrives, before the SDK parses it: the chat is built from these, in order.
             onMessage = { source, message -> if (source == "ai") chat(gen, message, voice) },
             onError = { code, message -> note("ElevenLabs error $code${message?.let { ": $it" }.orEmpty()}") },
@@ -213,33 +193,6 @@ public class RenAgent(
         val result = withContext(Dispatchers.Default) { run(name, input) }
         note("$name: ${if (result.ok) "done" else result.data.toString().take(120)}", kind = "device")
         return result
-    }
-
-    /** Mouths each alignment chunk after the one before it has been spoken. */
-    private fun lipSync(alignment: Map<String, Any>) {
-        val before = lastChunk
-        lastChunk = scope.launch(lips + Dispatchers.Main) {
-            before?.join()
-            mouth(AgentTools.words(alignment))
-        }
-    }
-
-    /** Stops the mouth, including chunks still waiting their turn. */
-    private fun hush() {
-        lips.cancel()
-        lips = Job()
-        lastChunk = null
-        robot(RobotCommand("quiet", emptyList()))
-    }
-
-    private suspend fun mouth(words: List<AgentTools.Spoken>) {
-        var at = 0.0
-        for (word in words) {
-            delay((word.startMs - at).toLong().coerceAtLeast(0))
-            at = word.startMs
-            robot(RobotCommand("mouth", listOf(word.text, word.seconds)))
-        }
-        words.lastOrNull()?.let { delay((it.seconds * 1000).toLong()) }
     }
 
     override fun hasMicrophone(): Boolean =
@@ -349,34 +302,4 @@ public object AgentTools {
     public fun withoutAudioTags(text: String): String = AUDIO_TAG.replace(text, "").trim()
 
     private val AUDIO_TAG = Regex("""\[[\w\s]+\](?!\()\s*""")
-
-    public data class Spoken(val text: String, val startMs: Double, val seconds: Double)
-
-    /** Words and their timing from an `audio_alignment` event (`chars`, `char_start_times_ms`, `char_durations_ms`). */
-    public fun words(alignment: Map<String, Any>): List<Spoken> {
-        val inner = alignment["alignment"] as? Map<*, *> ?: alignment
-        val chars = (inner["chars"] as? List<*>)?.map { it.toString() } ?: return emptyList()
-        val starts = (inner["char_start_times_ms"] as? List<*>)?.map { (it as? Number)?.toDouble() ?: 0.0 } ?: return emptyList()
-        val durations = (inner["char_durations_ms"] as? List<*>)?.map { (it as? Number)?.toDouble() ?: 0.0 } ?: return emptyList()
-        val words = mutableListOf<Spoken>()
-        var text = StringBuilder()
-        var start = 0.0
-        var length = 0.0
-        for (i in chars.indices) {
-            val c = chars[i]
-            if (c.isBlank()) {
-                if (text.isNotEmpty()) words += Spoken(text.toString(), start, length / 1000.0)
-                text = StringBuilder()
-                continue
-            }
-            if (text.isEmpty()) {
-                start = starts.getOrElse(i) { 0.0 }
-                length = 0.0
-            }
-            text.append(c)
-            length += durations.getOrElse(i) { 0.0 }
-        }
-        if (text.isNotEmpty()) words += Spoken(text.toString(), start, length / 1000.0)
-        return words
-    }
 }

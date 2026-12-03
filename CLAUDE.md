@@ -54,3 +54,8 @@ and `android/web/src/cato` (hash-checked); adapt around it, never edit it. See "
 From now on only ren mobile is built. ren desktop (`Oubli-AI/ren`) is the source of its features, not a target: every
 feature built there comes to the phone, by copying its components into `android/web/src/ren` with
 `scripts/sync-ren.mjs` and mounting them. Backend changes that serve the phone are fine; ren desktop's UI is not changed.
+
+## Addendum, 2026-12-03: bold minimalism, no Cato
+The owner had Cato taken out of the phone app and every page redesigned in bold minimalism within Ink & Volt (see
+"Bold minimalism" in `AGENTS.md`). `src/cato` and `src/robot` are gone; ren's pages are restyled at phone width from
+`android/web/src/phone.css`, never by editing `src/ren`.

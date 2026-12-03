@@ -54,7 +54,7 @@ class KitGalleryTest {
     fun cardsKeysAndChips() {
         page {
             Column(Modifier.fillMaxWidth()) {
-                HudHeader(RenState(activity = RenActivity.Waiting, approvals = listOf(approval, approval.copy(id = "a2"))), "Assistant")
+                TopBar({}, center = { StateWord(RenState(activity = RenActivity.Waiting, approvals = listOf(approval, approval.copy(id = "a2")))) })
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     StepIndicator(2, 4)
                     Eyebrow("Voice configuration")
@@ -111,11 +111,10 @@ class KitGalleryTest {
     }
 
     @Test
-    fun stageMetersAndInputs() {
+    fun metersAndInputs() {
         page {
             Column(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    StageFrame(Modifier.fillMaxWidth().height(248.dp), hint = STAGE_HINT) {}
                     Eyebrow("Listening", tone = Tone.Red)
                     RenCard {
                         LevelMeter(listOf(0.2f, 0.5f, 0.8f, 0.4f, 0.95f, 0.6f, 0.3f, 0.7f, 0.5f, 0.35f, 0.2f, 0.1f), Modifier.fillMaxWidth())

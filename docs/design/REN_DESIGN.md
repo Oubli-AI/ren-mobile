@@ -52,5 +52,5 @@ same files through `/res/font/`.
   ren desktop's `src/components/brand/logotype.ts`. `android/tools/build_icon.py` generates the launcher icon (the
   white logotype on the volt tile), the themed icon, the R notification icon and the wordmark drawables from it.
 - An eyebrow is a tag label after a volt `//`.
-- The robot is Cato, recoloured from Cato's blue to volt and otherwise unchanged (`android/web/src/cato`,
-  `android/web/scripts/gen-ren-robot.mjs`).
+- There is no robot (owner, 2026-12-03). The app is bold minimalism: six text styles, two radii and the pill, flat
+  surfaces without hairlines, one focal point and volt once per screen.

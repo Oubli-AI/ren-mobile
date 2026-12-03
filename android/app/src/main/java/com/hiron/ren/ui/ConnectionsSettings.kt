@@ -43,8 +43,8 @@ internal fun ConnectionsSettings(connections: Connections, browser: Browser, ref
     RenCard(padding = PaddingValues(0.dp)) {
         list.forEach { account ->
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(account.label, style = Type.bodyLg, color = p.ink)
-                Text(if (account.connected) "Connected" else "Not connected", style = Type.cardBody, color = p.ink2)
+                Text(account.label, style = Type.body, color = p.ink)
+                Text(if (account.connected) "Connected" else "Not connected", style = Type.caption, color = p.ink2)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (account.connected) {
                         Keycap("Disconnect", { scope.launch { error = connections.disconnect(account.name) } })
@@ -83,19 +83,19 @@ private fun TokenDialog(account: Connection, onDone: () -> Unit, save: suspend (
     AlertDialog(
         onDismissRequest = onDone,
         containerColor = p.card,
-        title = { Text("${account.label} token", style = Type.headline, color = p.ink) },
+        title = { Text("${account.label} token", style = Type.heading, color = p.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(account.tokenHint, style = Type.cardBody, color = p.ink2)
+                Text(account.tokenHint, style = Type.caption, color = p.ink2)
                 RecessedField(value, { value = it }, label = "Token", visualTransformation = PasswordVisualTransformation())
-                error?.let { Text(it, style = Type.labelMd, color = p.danger) }
+                error?.let { Text(it, style = Type.caption, color = p.danger) }
             }
         },
         confirmButton = {
             TextButton(onClick = { scope.launch { error = save(value.trim()); if (error == null) onDone() } }) {
-                Text("Save", style = Type.button, color = p.accent)
+                Text("Save", style = Type.label, color = p.accent)
             }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel", style = Type.button, color = p.ink2) } },
+        dismissButton = { TextButton(onClick = onDone) { Text("Cancel", style = Type.label, color = p.ink2) } },
     )
 }

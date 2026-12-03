@@ -111,10 +111,10 @@ public const val ASSIST_FIELD_TAG: String = "assist-field"
 private const val METER_BARS = 24
 
 /** The words as they are heard: a display line, the user's own voice on the page. */
-private val Words = Type.step.copy(fontSize = 26.sp, lineHeight = 31.sp)
+private val Words = Type.display.copy(fontSize = 26.sp, lineHeight = 31.sp)
 
 /** A blocked overlay's headline. */
-private val BlockedTitle = Type.step.copy(fontSize = 24.sp, lineHeight = 29.sp)
+private val BlockedTitle = Type.display.copy(fontSize = 24.sp, lineHeight = 29.sp)
 
 private const val CARET = "caret"
 
@@ -234,7 +234,7 @@ private fun Header(status: String, led: Led) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             RenWordmark(size = 26f)
-            Text("Assistant", style = Type.labelMd, color = p.ink2, maxLines = 1, modifier = Modifier.padding(start = 1.dp))
+            Text("Assistant", style = Type.caption, color = p.ink2, maxLines = 1, modifier = Modifier.padding(start = 1.dp))
         }
         Spacer(Modifier.width(12.dp))
         Capsule(sentenceCase(status), led.color)
@@ -288,7 +288,7 @@ private fun MicMeter(level: Float) {
         while (history.size > METER_BARS) history.removeAt(0)
     }
     Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Mic", style = Type.labelMd, color = p.ink2)
+        Text("Mic", style = Type.caption, color = p.ink2)
         Spacer(Modifier.width(14.dp))
         BoxWithConstraints(Modifier.weight(1f)) {
             // Each bar is 4dp wide with a 9dp gap after it.
@@ -356,12 +356,12 @@ private fun Reply(ui: AssistUi, onReview: () -> Unit) {
                     append(body)
                     if (ui.phase == AssistPhase.Replying && ui.reply.isNotBlank()) withStyle(SpanStyle(color = p.info)) { append(" ▍") }
                 },
-                style = Type.bodyLg, color = p.ink, modifier = Modifier.heightIn(max = 220.dp).verticalScroll(scroll),
+                style = Type.body, color = p.ink, modifier = Modifier.heightIn(max = 220.dp).verticalScroll(scroll),
             )
         }
         if (ui.phase == AssistPhase.Failed && ui.note != null) {
             Spacer(Modifier.size(12.dp))
-            Text(ui.note, style = Type.bodyLg, color = p.ink)
+            Text(ui.note, style = Type.body, color = p.ink)
             Spacer(Modifier.size(6.dp))
             Text("Tap the mic to try again, or type.", style = Type.body, color = p.ink2)
         }
@@ -425,7 +425,7 @@ private fun Keys(ui: AssistUi, onMic: () -> Unit, onTyping: (Boolean) -> Unit, o
                 val measurer = rememberTextMeasurer()
                 val density = LocalDensity.current
                 val words = with(density) {
-                    measurer.measure("Type", Type.monoKey).size.width.toDp() + measurer.measure("Open Ren", Type.key).size.width.toDp()
+                    measurer.measure("Type", Type.caption).size.width.toDp() + measurer.measure("Open Ren", Type.label).size.width.toDp()
                 }
                 // The disc and its gap, each key's 18dp insets, the gap between them, and the icon with its gap.
                 val icon = (if (disc) 76.dp else 0.dp) + 36.dp * 2 + 12.dp + 26.dp + words <= maxWidth

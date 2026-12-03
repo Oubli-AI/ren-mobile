@@ -111,6 +111,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -158,7 +160,7 @@ public fun BrowserScreen(runtime: RenRuntime, waiting: Int, searchRequests: Int 
     val state by browser.state.collectAsStateWithLifecycle()
     val tab = state.current ?: return
     var editing by rememberSaveable { mutableStateOf(false) }
-    var addressValue by remember(tab.id) { mutableStateOf(initialAddressValue(tab)) }
+    var addressValue by rememberSaveable(tab.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(initialAddressValue(tab)) }
     var tabs by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var historySheet by rememberSaveable { mutableStateOf(false) }
@@ -476,7 +478,7 @@ private fun PullToRefreshTabContainer(
                 )
                 Text(
                     if (ready) "Release to reload" else "Pull to reload",
-                    style = Type.labelMd,
+                    style = Type.caption,
                     color = p.ink,
                     maxLines = 1,
                 )
@@ -562,7 +564,10 @@ private fun TabView(browser: Browser, id: String) {
     )
 }
 
-/** The toolbar: Ren's mark (home), the address bar, and Ask Ren. While the address is edited it takes the whole bar. */
+/**
+ * The toolbar: Ren's mark (home), the address bar, and Ask Ren. On home it is only Ask Ren, since the page's own search
+ * box is the address bar there. While the address is edited it takes the whole bar.
+ */
 @Composable
 private fun Toolbar(
     tab: BrowserTab,
@@ -577,30 +582,51 @@ private fun Toolbar(
     onAskRen: () -> Unit,
 ) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth().background(p.chrome).statusBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (editing) {
+    Row(
+        Modifier.fillMaxWidth().background(p.chrome).statusBarsPadding().height(56.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        when {
+            editing -> {
                 AddressField(addressValue, onAddressChange, onGo, Modifier.weight(1f))
                 TextKey("Cancel", onCancel)
-            } else {
-                Image(
-                    painterResource(R.drawable.ren_mark),
-                    contentDescription = "Home",
-                    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(Radius.control)).clickable(role = Role.Button, onClick = onHome),
-                )
+            }
+            tab.home && !tab.incognito -> {
+                Spacer(Modifier.weight(1f))
+                AskRen(waiting, onAskRen)
+            }
+            else -> {
+                HomeMark(onHome)
                 AddressPill(tab, onEdit, Modifier.weight(1f))
                 AskRen(waiting, onAskRen)
             }
         }
-        Rule(color = p.line)
     }
 }
 
-/** The address at rest: a padlock or globe and the page's identity, or the invitation to search on home, plus a Private badge on incognito tabs. */
+/** The bare "r." mark, ink with the volt full stop; it goes home. */
+@Composable
+private fun HomeMark(onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Home" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            buildAnnotatedString {
+                append("r")
+                appendVoltStop()
+            },
+            style = TextStyle(fontFamily = Logo, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, lineHeight = 24.sp),
+            color = p.ink,
+            inlineContent = voltStopContent(),
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+    }
+}
+
+/** The address at rest: a flat pill with a padlock or globe and the page's identity, centred, and a Private badge on incognito tabs. */
 @Composable
 private fun AddressPill(tab: BrowserTab, onEdit: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
@@ -608,27 +634,27 @@ private fun AddressPill(tab: BrowserTab, onEdit: () -> Unit, modifier: Modifier 
     val resting = Addresses.resting(tab.url)
     Row(
         modifier
-            .height(36.dp)
+            .height(40.dp)
             .clip(pill)
-            .background(p.bg)
-            .border(1.dp, if (tab.incognito) p.ink2 else p.line, pill)
+            .background(p.card)
             .clickable(role = Role.Button, onClick = onEdit)
             .testTag(ADDRESS_TAG)
-            .padding(start = if (tab.incognito) 6.dp else 12.dp, end = 12.dp),
+            .padding(start = if (tab.incognito) 6.dp else 16.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         if (tab.incognito) {
             Row(
                 Modifier
-                    .height(22.dp)
+                    .height(28.dp)
                     .clip(pill)
                     .background(p.ink)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(Icons.Outlined.VisibilityOff, contentDescription = null, tint = p.accentInk, modifier = Modifier.size(12.dp))
-                Text("Private", style = Type.labelSm, color = p.accentInk, maxLines = 1)
+                Icon(Icons.Outlined.VisibilityOff, contentDescription = null, tint = p.bg, modifier = Modifier.size(12.dp))
+                Text("Private", style = Type.caption, color = p.bg, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
         }
@@ -637,15 +663,15 @@ private fun AddressPill(tab: BrowserTab, onEdit: () -> Unit, modifier: Modifier 
             Addresses.secure(tab.url) -> Icons.Outlined.Lock
             else -> Icons.Outlined.Public
         }
-        Icon(icon, contentDescription = null, tint = p.muted, modifier = Modifier.size(14.dp))
+        Icon(icon, contentDescription = null, tint = p.muted, modifier = Modifier.size(12.dp))
         Spacer(Modifier.width(8.dp))
         Text(
             resting.ifEmpty { ADDRESS_HINT },
-            style = Type.labelLg,
+            style = Type.caption,
             color = if (resting.isEmpty()) p.muted else p.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = false),
         )
     }
 }
@@ -685,12 +711,11 @@ private fun AddressField(
         decorationBox = { inner ->
             Row(
                 Modifier
-                    .height(36.dp)
-                    .ring(p.accent.copy(alpha = 0.2f), pill, true, width = 2.dp)
+                    .height(40.dp)
                     .clip(pill)
-                    .background(p.bg)
+                    .background(p.card)
                     .border(1.dp, p.accent, pill)
-                    .padding(horizontal = 12.dp),
+                    .padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
@@ -718,20 +743,19 @@ private fun AddressField(
 private fun AskRen(waiting: Int, onClick: () -> Unit) {
     Row(
         Modifier
-            .height(32.dp)
+            .height(40.dp)
             .clip(CircleShape)
             .background(LogoVolt)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag(ASK_REN_TAG)
-            .padding(start = 10.dp, end = 12.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(painterResource(R.drawable.ic_ren), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
         Text("Ask Ren", style = TextStyle(fontFamily = Logo, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, lineHeight = 16.sp), color = Color.White, maxLines = 1)
         if (waiting > 0) {
-            Box(Modifier.heightIn(min = 16.dp).clip(CircleShape).background(LocalPalette.current.amb).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                Text("$waiting", style = Type.labelSm.copy(fontFeatureSettings = "tnum"), color = LightPalette.ink, maxLines = 1)
+            Box(Modifier.heightIn(min = 16.dp).clip(CircleShape).background(LocalPalette.current.amb).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                Text("$waiting", style = Type.caption.copy(fontFeatureSettings = "tnum"), color = LightPalette.ink, maxLines = 1)
             }
         }
     }
@@ -775,7 +799,6 @@ private fun BottomBar(
             }
             .navigationBarsPadding(),
     ) {
-        Rule(color = p.line)
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             BarKey(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tab.canGoBack, onBack, Modifier.weight(1f))
             BarKey(Icons.AutoMirrored.Outlined.ArrowForward, "Forward", tab.canGoForward, onForward, Modifier.weight(1f))
@@ -784,14 +807,14 @@ private fun BottomBar(
                 Modifier
                     .weight(1f)
                     .height(48.dp)
-                    .clip(RoundedCornerShape(Radius.control))
+                    .clip(RoundedCornerShape(Radius.card))
                     .clickable(role = Role.Button, onClick = onTabs)
                     .testTag(TABS_TAG)
                     .semantics { contentDescription = "$count open tabs" },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(22.dp).border(1.5.dp, p.ink, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                    Text("$count", style = Type.labelSm.copy(fontWeight = Type.key.fontWeight, fontFeatureSettings = "tnum"), color = p.ink, maxLines = 1)
+                Box(Modifier.size(20.dp).border(1.5.dp, p.ink2, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                    Text("$count", style = Type.caption.copy(fontSize = 11.sp, fontWeight = Type.label.fontWeight, fontFeatureSettings = "tnum"), color = p.ink2, maxLines = 1)
                 }
             }
             BarKey(Icons.Outlined.MoreHoriz, "Menu", true, onMore, Modifier.weight(1f).testTag(MORE_TAG))
@@ -805,12 +828,12 @@ private fun BarKey(icon: ImageVector, description: String, enabled: Boolean, onC
     Box(
         modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(Radius.control))
+            .clip(RoundedCornerShape(Radius.card))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = if (enabled) p.ink else p.dot, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = if (enabled) p.ink2 else p.line, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -870,7 +893,7 @@ private fun TabsSheet(browser: Browser, tabs: List<BrowserTab>, active: String?,
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("No private tabs open.", style = Type.cardBody, color = p.muted)
+                    Text("No private tabs open.", style = Type.caption, color = p.muted)
                     SecondaryKey(
                         text = "New private tab",
                         onClick = {
@@ -905,7 +928,7 @@ private fun TabsSheet(browser: Browser, tabs: List<BrowserTab>, active: String?,
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
                                         item.label,
-                                        style = Type.cardTitle,
+                                        style = Type.label,
                                         color = p.ink,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -916,7 +939,7 @@ private fun TabsSheet(browser: Browser, tabs: List<BrowserTab>, active: String?,
                                     }
                                 }
                                 if (!item.home) {
-                                    Text(Addresses.resting(item.url), style = Type.labelMd, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(Addresses.resting(item.url), style = Type.caption, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             Icon(
@@ -1170,14 +1193,14 @@ private fun MenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(Radius.control))
+            .clip(RoundedCornerShape(Radius.card))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = p.ink2, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(16.dp))
-        Text(label, style = Type.body.copy(fontWeight = Type.labelLg.fontWeight), color = p.ink)
+        Text(label, style = Type.body.copy(fontWeight = Type.caption.fontWeight), color = p.ink)
     }
 }
 
@@ -1194,7 +1217,7 @@ private fun MenuToggleRow(
         Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(Radius.control))
+            .clip(RoundedCornerShape(Radius.card))
             .toggleable(checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1203,7 +1226,7 @@ private fun MenuToggleRow(
         Spacer(Modifier.width(16.dp))
         Text(
             label,
-            style = Type.body.copy(fontWeight = Type.labelLg.fontWeight),
+            style = Type.body.copy(fontWeight = Type.caption.fontWeight),
             color = p.ink,
             modifier = Modifier.weight(1f),
         )
@@ -1231,7 +1254,7 @@ private fun DownloadSheet(request: DownloadRequest, onSave: () -> Unit, onDismis
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Eyebrow("Download")
-            Text(request.name, style = Type.title, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(request.name, style = Type.label, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull("From ${request.host}", size(request.bytes)).joinToString(" · "), style = Type.body, color = p.ink2)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SecondaryKey("Cancel", onDismiss, Modifier.weight(1f))

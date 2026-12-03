@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
-private val CtaShape = RoundedCornerShape(Radius.control)
+private val CtaShape = RoundedCornerShape(Radius.card)
 
 /** A pressable that ticks under the finger and reports whether it is held down. */
 @Composable
@@ -118,7 +118,7 @@ public fun PrimaryKey(
             Spacer(Modifier.width(10.dp))
         }
         Text(
-            text, style = Type.button, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            text, style = Type.label, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
         if (trailingArrow) {
@@ -137,7 +137,7 @@ public fun SecondaryKey(
     leading: ImageVector? = null,
     enabled: Boolean = true,
     height: Dp = 48.dp,
-    radius: Dp = Radius.control,
+    radius: Dp = Radius.card,
 ) {
     val p = LocalPalette.current
     val (press, pressed) = pressable(enabled, Role.Button, onClick)
@@ -153,7 +153,7 @@ public fun SecondaryKey(
             Icon(leading, contentDescription = null, tint = p.ink2, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        CapsText(text, Type.key, p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CapsText(text, Type.label, p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -171,7 +171,7 @@ public fun TextKey(text: String, onClick: () -> Unit, modifier: Modifier = Modif
             Icon(leading, contentDescription = null, tint = p.ink2, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
         }
-        CapsText(text, Type.monoKey, p.ink, maxLines = 1)
+        CapsText(text, Type.caption, p.ink, maxLines = 1)
     }
 }
 
@@ -191,7 +191,7 @@ public fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modi
             .padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.labelLg, color = if (selected) p.accentInk else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = Type.caption, color = if (selected) p.accentInk else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

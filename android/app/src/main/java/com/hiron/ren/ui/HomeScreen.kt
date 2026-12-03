@@ -131,19 +131,17 @@ import java.util.Calendar
 import java.util.Date
 
 /** One-tap requests on the dock, the widget and the launcher shortcuts: the things people ask Ren for most. */
-public enum class Quick(public val label: String, public val tag: String, public val prompt: String) {
-    CatchUp("Catch me up", "ALL", "Catch me up: unread texts, missed calls, messages callers left, and anything waiting on me."),
-    MyDay("My day", "CAL", "What's on my calendar today?"),
-    Texts("Texts", "SMS", "Read my unread texts and suggest replies."),
-    Calls("Calls", "TEL", "Did anyone call or leave a message? Tell me what they wanted."),
+public enum class Quick(public val label: String, public val tag: String, public val detail: String, public val prompt: String) {
+    CatchUp("Catch me up", "ALL", "Texts, calls, waiting", "Catch me up: unread texts, missed calls, messages callers left, and anything waiting on me."),
+    MyDay("My day", "CAL", "Today's calendar", "What's on my calendar today?"),
+    Texts("Texts", "SMS", "Unread, with replies", "Read my unread texts and suggest replies."),
+    Calls("Calls", "TEL", "Missed and messages", "Did anyone call or leave a message? Tell me what they wanted."),
     ;
 
     public companion object {
         public fun of(key: String?): Quick? = entries.firstOrNull { it.name.equals(key, ignoreCase = true) }
     }
 }
-
-public const val STAGE_HINT: String = "Drag to look · tap to say hi"
 
 /** The page's side margins: 20dp, and 16dp on phones under 360dp wide. */
 @Composable
@@ -153,9 +151,8 @@ private fun gutter(): Dp {
 }
 
 /**
- * Home: Ren on its stage with a greeting and the quick keys until there is a conversation. A conversation, typed or
- * spoken, takes the whole panel, with Ren's stage folded into a bar over it that opens like an accordion. The
- * composer stays at the bottom of both.
+ * The agent panel's page: the greeting, big and alone, until there is a conversation, which then takes the page. The
+ * composer stays at the bottom of both, with the quick requests as four cards over it while the page is empty.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -170,7 +167,6 @@ public fun HomeScreen(
     val keyboard = WindowInsets.isImeVisible
     val chatting = state.messages.isNotEmpty()
     val voice = runtime.settings.voiceModel
-    var stage by rememberSaveable { mutableStateOf(false) }
     // Whether Ren's App operator is connected, read again whenever Ren comes back from Android's settings.
     var resumed by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -181,27 +177,6 @@ public fun HomeScreen(
     var setup by rememberSaveable { mutableStateOf(false) }
     if (setup) ScreenAccessSheet(onDismiss = { setup = false })
     Column(Modifier.fillMaxSize().background(p.bg)) {
-        if (chatting) {
-            ChatBar(stage, onStage = { stage = !stage }, onNewChat = if (state.voice) null else runtime::newChat)
-            AnimatedVisibility(stage) {
-                StageFrame(Modifier.fillMaxWidth().height(STAGE_FOLD), framed = false) {
-                    RobotView(runtime, Modifier.fillMaxSize(), focus = RobotFocus.Stage)
-                }
-            }
-        } else {
-            val idle = !keyboard
-            val fade by animateDpAsState(if (idle) 260.dp else 96.dp, tween(Motion.SLOW, easing = Motion.Emphasized), label = "fade")
-            StageFrame(Modifier.weight(1f).fillMaxWidth(), framed = false, hint = if (idle) STAGE_HINT else null) {
-                // While the greeting shows, Ren stands in the upper part of the stage with the words under its feet.
-                RobotView(runtime, Modifier.fillMaxSize(), focus = if (idle) RobotFocus.Greet else RobotFocus.Stage)
-                // The stage melts into what sits below it, and the greeting stays legible over the floor.
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade)
-                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to p.bg.copy(alpha = 0.78f), 1f to p.bg)),
-                )
-                StageGreeting(idle, state, voice)
-            }
-        }
         AnimatedVisibility(state.approvals.isNotEmpty()) {
             val count = state.approvals.size
             Banner(if (count == 1) "Ren is waiting on 1 action" else "Ren is waiting on $count actions", "Review", onReviewApprovals)
@@ -212,7 +187,10 @@ public fun HomeScreen(
         if (chatting) {
             ChatView(state, Modifier.weight(1f).fillMaxWidth())
         } else {
-            state.lastError?.let { ErrorNote(it, Modifier.padding(horizontal = gutter(), vertical = 8.dp)) }
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gutter())) {
+                Greeting(voice, Modifier.padding(top = 24.dp))
+                state.lastError?.let { ErrorNote(it, Modifier.padding(top = 24.dp)) }
+            }
         }
         val attachments by runtime.attachments.collectAsStateWithLifecycle()
         // Work mode is the Strands agents' (Settings › Agents); the ElevenLabs agents' tools are set in ElevenLabs.
@@ -253,38 +231,11 @@ public fun HomeScreen(
     }
 }
 
-/** How tall Ren's stage opens over a conversation. */
-private val STAGE_FOLD = 240.dp
-
-public const val SHOW_REN: String = "Show Ren"
-
-/** The bar over a conversation: it opens and folds Ren's stage, and starts a new chat when [onNewChat] is set. */
-@Composable
-private fun ChatBar(stage: Boolean, onStage: () -> Unit, onNewChat: (() -> Unit)?) {
-    val p = LocalPalette.current
-    val turn by animateFloatAsState(if (stage) 180f else 0f, tween(Motion.QUICK), label = "turn")
-    Row(Modifier.fillMaxWidth().height(48.dp).padding(end = gutter() - 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = onStage).padding(start = gutter()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Eyebrow("Conversation", dot = false)
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.Outlined.KeyboardArrowDown, if (stage) "Hide Ren" else SHOW_REN, Modifier.size(18.dp).rotate(turn), tint = p.ink2)
-        }
-        if (onNewChat != null) Keycap("New chat", onNewChat)
-    }
-}
-
-/** Why something failed, as a coral dot and a plain sentence on glass. */
+/** Why something failed, as a coral dot and a plain sentence on a flat card. */
 @Composable
 private fun ErrorNote(error: String, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        modifier.fillMaxWidth().clip(shape).background(p.raised).border(1.dp, p.line, shape).padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(p.card).padding(16.dp)) {
         DotLine(error, p.danger)
     }
 }
@@ -301,27 +252,10 @@ private fun DotLine(text: String, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-public const val STAGE_TAG: String = "stage"
-
+/** The greeting: the page's one big line, left aligned with the volt full stop, and one quiet line under it. */
 @Composable
-private fun BoxScope.StageGreeting(visible: Boolean, state: RenState, voice: Boolean) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(Motion.SLOW)) + slideInVertically(tween(Motion.SLOW, easing = Motion.Emphasized)) { it / 4 },
-        exit = fadeOut(tween(Motion.QUICK)),
-        // Clears the stage hint under it.
-        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = gutter(), end = gutter(), bottom = 60.dp),
-    ) { Greeting(state, voice) }
-}
-
-/** The greeting in the poster cut: the hero line of the page. */
-private val GREETING = Type.greeting
-
-/** The date and time as an eyebrow, the greeting set large in the poster cut, and one quiet line on what comes next. */
-@Composable
-private fun Greeting(state: RenState, voice: Boolean) {
+private fun Greeting(voice: Boolean, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    val context = LocalContext.current
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(30_000)
@@ -329,40 +263,22 @@ private fun Greeting(state: RenState, voice: Boolean) {
         }
     }
     val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
-    // The line's two words, by the hour.
     val (lead, lift) = when (hour) {
         in 5..11 -> "Good" to "morning"
         in 12..16 -> "Good" to "afternoon"
         in 17..21 -> "Good" to "evening"
         else -> "Up" to "late"
     }
-    val date = DateFormat.format("EEE d MMM", Date(now)).toString()
-    val time = DateFormat.getTimeFormat(context).format(Date(now))
-    val (note, tone) = when {
-        state.approvals.isNotEmpty() -> "${state.approvals.size} waiting on you" to p.amb
-        voice -> "Tap the mic or pick a key below." to null
-        else -> "Type below or pick a key." to null
-    }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Eyebrow("$date · $time", dot = false)
-        Spacer(Modifier.height(10.dp))
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             buildAnnotatedString {
-                append("$lead ")
+                append("$lead\n")
                 append(lift)
                 appendVoltStop()
             },
-            style = GREETING, color = p.ink, textAlign = TextAlign.Center, inlineContent = voltStopContent(),
+            style = Type.display.copy(fontSize = 44.sp, lineHeight = 44.sp), color = p.ink, inlineContent = voltStopContent(),
         )
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Something that needs the user is a status: a dot in its colour and the words in ink.
-            if (tone != null) {
-                SignalDot(tone, live = tone == p.amb)
-                Spacer(Modifier.width(10.dp))
-            }
-            Text(note, style = Type.bodyLg, color = if (tone != null) p.ink else p.ink2, textAlign = TextAlign.Center)
-        }
+        Text(if (voice) "Type, talk, or pick one below." else "Type, or pick one below.", style = Type.body, color = p.ink2)
     }
 }
 
@@ -370,18 +286,17 @@ private fun Greeting(state: RenState, voice: Boolean) {
 @Composable
 private fun Banner(text: String, key: String, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(20.dp)
     Row(
         Modifier.padding(horizontal = gutter(), vertical = 8.dp).fillMaxWidth()
-            .clip(shape).background(p.raised).border(1.dp, p.amb.copy(alpha = 0.28f), shape)
+            .clip(RoundedCornerShape(Radius.card)).background(p.card)
             .clickable(onClick = onClick)
-            .padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SignalDot(p.amb, live = true)
-        Spacer(Modifier.width(14.dp))
-        Text(text, style = Type.title, color = p.ink, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(text, style = Type.label, color = p.ink, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(16.dp))
         Keycap(key, onClick, tone = KeyTone.Accent)
     }
 }
@@ -406,7 +321,7 @@ private fun WorkDialog(folder: String?, onDone: (String?) -> Unit) {
     AlertDialog(
         onDismissRequest = { onDone(null) },
         containerColor = p.card,
-        title = { Text("Work on your computer", style = Type.headline, color = p.ink) },
+        title = { Text("Work on your computer", style = Type.heading, color = p.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -423,18 +338,18 @@ private fun WorkDialog(folder: String?, onDone: (String?) -> Unit) {
                 )
             }
         },
-        confirmButton = { TextButton(onClick = start) { Text(if (folder == null) "Start" else "Change", style = Type.button, color = p.accent) } },
+        confirmButton = { TextButton(onClick = start) { Text(if (folder == null) "Start" else "Change", style = Type.label, color = p.accent) } },
         dismissButton = {
             if (folder != null) {
-                TextButton(onClick = { onDone("") }) { Text("Stop work mode", style = Type.button, color = p.ink2) }
+                TextButton(onClick = { onDone("") }) { Text("Stop work mode", style = Type.label, color = p.ink2) }
             } else {
-                TextButton(onClick = { onDone(null) }) { Text("Cancel", style = Type.button, color = p.ink2) }
+                TextButton(onClick = { onDone(null) }) { Text("Cancel", style = Type.label, color = p.ink2) }
             }
         },
     )
 }
 
-/** A quick request: a soft outline pill in Inter, its touch area kept at 48dp; volt while [on]. */
+/** A pill on the dock: the model and Work, a flat fill with its touch area kept at 48dp; volt while [on]. */
 @Composable
 private fun QuickPill(text: String, onClick: () -> Unit, on: Boolean = false) {
     val p = LocalPalette.current
@@ -451,15 +366,35 @@ private fun QuickPill(text: String, onClick: () -> Unit, on: Boolean = false) {
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.height(38.dp).clip(pill).background(if (pressed) p.cardHi else Color.Transparent)
-                .border(1.dp, if (on) p.accent else if (pressed) p.ink.copy(alpha = 0.28f) else p.lineHi, pill).padding(horizontal = 16.dp),
+            Modifier.height(32.dp).clip(pill).background(if (on) p.accent else if (pressed) p.cardHi else p.card).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(text, style = Type.labelLg, color = p.ink, maxLines = 1) }
+        ) { Text(text, style = Type.caption, color = if (on) p.accentInk else p.ink2, maxLines = 1) }
+    }
+}
+
+/** A quick request as a calm card: its name and what it covers. */
+@Composable
+private fun QuickCard(quick: Quick, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val haptics = LocalHapticFeedback.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    Column(
+        modifier.clip(RoundedCornerShape(Radius.card)).background(if (pressed) p.cardHi else p.card)
+            .clickable(interactionSource = source, indication = null, role = Role.Button) {
+                haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                onClick()
+            }
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(quick.label, style = Type.label, color = p.ink, maxLines = 1)
+        Text(quick.detail, style = Type.caption, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /**
- * The composer: a rounded field card on a hairline that takes a volt ring, border and caret while focused.
+ * The composer: a flat pill field that takes a volt edge and caret while focused.
  * [fieldModifier] goes on the text field itself.
  */
 @Composable
@@ -481,20 +416,20 @@ private fun ComposerField(
         modifier = modifier.then(fieldModifier),
         singleLine = false,
         maxLines = 5,
-        textStyle = Type.bodyLg.copy(color = p.ink),
+        textStyle = Type.body.copy(color = p.ink),
         cursorBrush = SolidColor(p.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { onSend() }),
         interactionSource = source,
         decorationBox = { inner ->
             Box(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).ring(p.accent.copy(alpha = 0.16f), shape, focused, gap = 2.dp)
-                    .clip(shape).background(p.field)
-                    .border(1.dp, if (focused) p.accent.copy(alpha = 0.55f) else p.lineHi, shape)
+                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .clip(shape).background(p.card)
+                    .border(1.dp, if (focused) p.accent.copy(alpha = 0.55f) else Color.Transparent, shape)
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (value.isEmpty()) Text(placeholder, style = Type.bodyLg, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (value.isEmpty()) Text(placeholder, style = Type.body, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 inner()
             }
         },
@@ -534,14 +469,14 @@ private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     val tile = RoundedCornerShape(10.dp)
     Row(
-        Modifier.widthIn(max = 272.dp).clip(shape).background(p.card).border(1.dp, p.lineHi, shape).padding(start = 6.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.widthIn(max = 272.dp).clip(shape).background(p.card).padding(start = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val pasted = item.kind == PromptAttachments.PASTED
         Box(
             Modifier.size(32.dp).clip(tile).then(
                 if (pasted) Modifier.background(Brush.linearGradient(listOf(Color(0xFF8D98FE), Color(0xFF5543FF), Color(0xFF3429A7))))
-                else Modifier.background(p.cardHi).border(1.dp, p.line, tile),
+                else Modifier.background(p.cardHi),
             ),
             contentAlignment = Alignment.Center,
         ) {
@@ -555,8 +490,8 @@ private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
             Icon(icon, null, Modifier.size(16.dp), tint = if (pasted) Color.White else p.ink2)
         }
         Column(Modifier.weight(1f, fill = false).padding(start = 10.dp)) {
-            Text(item.title, style = Type.labelLg.copy(fontWeight = FontWeight.SemiBold), color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.meta, style = Type.labelSm, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = Type.caption.copy(fontWeight = FontWeight.SemiBold), color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.meta, style = Type.caption, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(
             Modifier.minimumInteractiveComponentSize().clickable(role = Role.Button, onClickLabel = "Remove ${item.title}", onClick = onRemove),
@@ -566,7 +501,7 @@ private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
 }
 
 /**
- * The dock: the model pill ([model], which [onModel] opens), Work, the quick requests when [quick], the composer's
+ * The dock: the quick requests as cards when [quick], the model pill ([model], which [onModel] opens), Work, the composer's
  * attachment cards (a paste, what Ask Ren opened), then the composer with its talk or send key. A paste becomes a card,
  * as in ren desktop's composer.
  */
@@ -604,20 +539,28 @@ private fun Dock(
             text = ""
         }
     }
-    Column(Modifier.fillMaxWidth().background(p.bg).padding(top = 4.dp)) {
+    Column(Modifier.fillMaxWidth().background(p.bg)) {
+        if (quick) {
+            Column(Modifier.padding(horizontal = gutter).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Quick.entries.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { q -> QuickCard(q, { onSend(q.prompt) }, Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
         // [work] is the work folder, empty while work mode is off, and null where there is no work mode.
         val working = !work.isNullOrEmpty()
-        ChipRail(Modifier.padding(top = 6.dp), start = gutter) {
+        ChipRail(start = gutter) {
             item(key = MODEL_TAG) { QuickPill(model, onModel) }
             if (work != null) item(key = WORK_TAG) { QuickPill(if (working) "Work · $work" else "Work", onWork, on = working) }
-            if (quick) items(Quick.entries, key = { it.name }) { q -> QuickPill(q.label, { onSend(q.prompt) }) }
         }
         if (attachments.isNotEmpty()) {
-            ChipRail(Modifier.padding(top = 10.dp).testTag(ATTACHMENTS_TAG), start = gutter) {
+            ChipRail(Modifier.padding(top = 8.dp).testTag(ATTACHMENTS_TAG), start = gutter) {
                 items(attachments, key = { it.id }) { item -> AttachmentCard(item, onRemove = { onRemove(item.id) }) }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = gutter, end = gutter - 4.dp, top = 10.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().padding(start = gutter, end = gutter - 4.dp, top = 8.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
             PasteAsAttachment(onPaste) { ComposerField(
                 text, { text = it },
                 placeholder = "Ask Ren anything",
@@ -625,7 +568,7 @@ private fun Dock(
                 modifier = Modifier.weight(1f),
                 fieldModifier = Modifier.focusRequester(focus).testTag(COMPOSER_TAG),
             ) }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             // A field-high slot: the talk key's ring spills past it without changing the row's height.
             Box(Modifier.size(width = 56.dp, height = 52.dp), contentAlignment = Alignment.Center) {
                 val unbounded = Modifier.wrapContentSize(unbounded = true)
