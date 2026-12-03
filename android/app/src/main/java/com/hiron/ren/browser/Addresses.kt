@@ -48,19 +48,18 @@ internal enum class SearchEngine(val wire: String, val label: String) {
  * then [Agent], ren desktop's agent panel (`AgentPanel.tsx`: its threads, Memory, agent picker, voice, Teach Ren and
  * Live Music) on a page of its own; each is Ren's page at [address].
  */
-public enum class Destination {
-    Discover,
-    Research,
-    Execute,
-    Documents,
-    Calendar,
-    Vibe,
-    Build,
-    Agent,
+public enum class Destination(public val tab: String) {
+    Discover("discover"),
+    Squad("research"),
+    Execute("execute"),
+    Documents("documents"),
+    Calendar("calendar"),
+    Vibe("vibe"),
+    Build("build"),
+    Agent("agent"),
     ;
 
-    public val id: String = name.lowercase()
-    public val address: String = "ren://$id"
+    public val address: String = "ren://${name.lowercase()}"
 
     public companion object {
         public fun of(url: String): Destination? = entries.firstOrNull { it.address == url }

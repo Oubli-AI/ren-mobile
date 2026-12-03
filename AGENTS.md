@@ -60,7 +60,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   the search box in one row that scrolls sideways (2026-11-15; long-press removes, Add opens a dialog); Discover shows the same list through ren's own store, which
   the page reads from and writes back to the app over `RenHost` (`{"type":"favorites"}`). An addition on either side
   shows on the other.
-- **ren desktop's destinations** (2026-11-14, `ren://discover`, `ren://research` (2026-11-15), `ren://execute`, `ren://documents`,
+- **ren desktop's destinations** (2026-11-14, `ren://discover`, `ren://squad` (2026-11-15; ren's `research` tab, the address renamed 2026-12-03), `ren://execute`, `ren://documents`,
   `ren://calendar`, `ren://vibe`, `ren://build`): ren desktop's `HomePage.tsx` on the tab the address names, with
   `OnboardingPage` for Personalize, `SignInPage` behind `#signin`, and the Projects and Documents pages App.tsx's
   `MainContent` draws for the addresses its tab store opens (`ron://projects`, `ron://project/<key>`,
@@ -194,7 +194,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   `lyria-realtime-exp` is experimental and not on Google's pricing page (2026-11-20). Not run live past the Gemini
   voice list and one Gemini speech.
 - **Squad** (2026-11-20, owner: Deep Research is one of many jobs; the user picks the outcome; the report starts as a
-  ren Document and the PDF is printed from it; ren PR #48): `ren://research` is Squad. Its hero asks what to make
+  ren Document and the PDF is printed from it; ren PR #48): `ren://squad` is Squad. Its hero asks what to make
   (the backend's `Outcome`) before a run, and each outcome's team is Deep Research's formation
   with only its agents (`outcome_topology`). No team builds a PDF: the report's Document prints it, in Ink & Volt (ren PR #50).
   Report and Slide Deck are always offered; **Web App, Website and Mobile App** (2026-11-21, owner: a Strands agent
