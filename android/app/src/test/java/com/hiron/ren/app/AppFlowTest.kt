@@ -195,7 +195,7 @@ class AppFlowTest {
     fun aPhraseInTheAddressBarOpensRensSearchPage() {
         skipOnboarding()
         val runtime = compose.activity.ren
-        runtime.settings.searchLevel = SearchLevel.Deep
+        runtime.settings.searchLevel = SearchLevel.High
         // On home the bar is only Ask Ren; the bottom bar's Search opens the address bar.
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Search")).performClick()
         compose.onNodeWithTag(ADDRESS_TAG).performTextInput("best ramen in reno")
