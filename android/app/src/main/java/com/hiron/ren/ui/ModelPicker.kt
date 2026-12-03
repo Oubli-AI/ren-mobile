@@ -137,7 +137,7 @@ internal fun TextModelSetting(runtime: RenRuntime, provider: Provider, refresh: 
     }
     val default = (listing as? Listing.Ready)?.catalogue?.default
     val shown = model ?: default
-    LaunchedEffect(provider, shown) {
+    LaunchedEffect(provider, shown, refresh) {
         efforts = shown?.let { id -> runCatching { runtime.strands.efforts(provider, id) }.getOrDefault(emptyList()) }.orEmpty()
     }
 
