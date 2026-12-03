@@ -180,7 +180,7 @@ private fun Environments(onGo: (String) -> Unit) {
 private val Destination.icon: ImageVector
     get() = when (this) {
         Destination.Discover -> Icons.Outlined.Explore
-        Destination.Research -> Icons.Outlined.Biotech
+        Destination.Squad -> Icons.Outlined.Biotech
         Destination.Execute -> Icons.Outlined.ViewWeek
         Destination.Documents -> Icons.Outlined.Description
         Destination.Calendar -> Icons.Outlined.CalendarToday

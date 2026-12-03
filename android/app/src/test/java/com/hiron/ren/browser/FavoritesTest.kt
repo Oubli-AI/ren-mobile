@@ -83,8 +83,8 @@ class FavoritesTest {
     fun renDesktopsDestinationsAreRensPages() {
         val page = "https://appassets.androidplatform.net/assets/ren/web/destinations/index.html"
         for (destination in Destination.entries) {
-            assertEquals("$page?tab=${destination.id}", Browser.internal(destination.address))
-            assertEquals(destination.address, Browser.display("$page?tab=${destination.id}#signin"))
+            assertEquals("$page?tab=${destination.tab}", Browser.internal(destination.address))
+            assertEquals(destination.address, Browser.display("$page?tab=${destination.tab}#signin"))
             assertEquals(destination.name, Addresses.resting(destination.address))
         }
         assertEquals("ren://execute", Destination.Execute.address)

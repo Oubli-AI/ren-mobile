@@ -348,26 +348,11 @@ private fun RowRule() = Rule(Modifier.padding(horizontal = RowInset), color = Lo
 /** Who runs the agents, the text model and its reasoning, and the talk key. */
 @Composable
 private fun Agents(runtime: RenRuntime, refresh: Int) {
-    val p = LocalPalette.current
     val s = runtime.settings
     var provider by remember(refresh) { mutableStateOf(s.provider) }
     var voiceModel by remember(refresh) { mutableStateOf(s.voiceModel) }
-    val authState by runtime.cliAuth.state.collectAsStateWithLifecycle()
-    LaunchedEffect(provider, refresh) {
-        if (provider.cliAuth) runtime.cliAuth.refresh(provider)
-    }
     RenCard(padding = PaddingValues(0.dp)) {
-        Column(Modifier.padding(horizontal = RowInset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Provider", style = Type.labelLg, color = p.ink2)
-                Choices(Provider.entries.map { it to it.label }, provider) {
-                    provider = it
-                    runtime.choose(it)
-                }
-            }
-            if (provider.cliAuth) CliProviderAuth(runtime, provider, authState)
-            if (provider.strands != null) TextModelSetting(runtime, provider, refresh + authState.revision)
-        }
+        AgentChoice(runtime, refresh, Modifier.padding(horizontal = RowInset, vertical = 20.dp)) { provider = it }
         RowRule()
         Toggle("Talk key", voiceModel, detail = "Shows the mic key, so you can talk to Ren out loud.") {
             voiceModel = it
@@ -384,7 +369,7 @@ private fun Agents(runtime: RenRuntime, refresh: Int) {
  * model provider. Opening the OAuth page in Ren's tab captures the redirect automatically with no copy-paste.
  */
 @Composable
-private fun CliProviderAuth(runtime: RenRuntime, provider: Provider, auth: CliAuthState) {
+internal fun CliProviderAuth(runtime: RenRuntime, provider: Provider, auth: CliAuthState) {
     val p = LocalPalette.current
     val status = auth.statuses[provider]
     val checking = provider in auth.checking
@@ -848,7 +833,7 @@ private fun PermissionRow(access: Access, granted: Boolean, onGrant: () -> Unit)
 
 /** A choice of a few options as filter chips that wrap onto a second line rather than cut a label short. */
 @Composable
-private fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (value, label) -> FilterChip(label, value == selected, { onSelect(value) }, Modifier.heightIn(min = 40.dp)) }
     }

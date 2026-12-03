@@ -1,5 +1,5 @@
 /*
- * ren desktop's destinations on the phone: ren://discover, ren://research, ren://execute, ren://documents,
+ * ren desktop's destinations on the phone: ren://discover, ren://squad (ren's research tab), ren://execute, ren://documents,
  * ren://calendar, ren://vibe and ren://build, and ren://agent, ren's agent panel on a page of its own (the app loads
  * this page with `?tab=` naming one). Each is drawn the way ren desktop's App.tsx draws it, by HomePage on that tab or,
  * for Research, Documents, a story's reader and the pages Execute opens, by the page its tab's address names
@@ -107,7 +107,7 @@ function Destinations() {
               {label}
             </span>
           ) : (
-            <a key={id} href={`ren://${id}`} className={other}>
+            <a key={id} href={`ren://${id === "research" ? "squad" : id}`} className={other}>
               <Icon className="h-4 w-4" />
               {label}
             </a>

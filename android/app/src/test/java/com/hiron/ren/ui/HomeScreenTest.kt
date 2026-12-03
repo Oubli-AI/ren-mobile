@@ -101,6 +101,9 @@ class HomeScreenTest {
         compose.onNodeWithText("New chat").assertExists()
         compose.onNodeWithText(Quick.CatchUp.label).assertDoesNotExist()
         compose.onNodeWithTag(COMPOSER_TAG).assertExists()
+        // The model pill stays over the composer mid-chat, and opens Provider, Model and Reasoning Effort.
+        compose.onNodeWithText("${compose.activity.ren.settings.provider.label} · ", substring = true).performClick()
+        compose.onNodeWithText("Provider").assertExists()
         // Ren's stage opens over the conversation like an accordion.
         compose.onNodeWithContentDescription(SHOW_REN).performClick()
         compose.onNodeWithTag(STAGE_TAG).assertExists()

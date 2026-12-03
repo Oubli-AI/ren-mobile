@@ -1815,7 +1815,7 @@ public class Browser internal constructor(
         internal fun internal(url: String): String? = when {
             Addresses.searchQuery(url) != null -> "$PAGES/search/index.html?${Uri.parse(url).encodedQuery.orEmpty()}"
             else -> Destination.of(url.substringBefore('#'))?.let { destination ->
-                "$PAGES/destinations/index.html?tab=${destination.id}" + url.substringAfter('#', "").let { if (it.isEmpty()) "" else "#$it" }
+                "$PAGES/destinations/index.html?tab=${destination.tab}" + url.substringAfter('#', "").let { if (it.isEmpty()) "" else "#$it" }
             }
         }
 
@@ -1823,7 +1823,7 @@ public class Browser internal constructor(
         internal fun display(url: String): String = when {
             url.startsWith("$PAGES/search/index.html") -> "ren://search?${Uri.parse(url).encodedQuery.orEmpty()}"
             url.startsWith("$PAGES/destinations/index.html") ->
-                Destination.entries.firstOrNull { it.id == Uri.parse(url).getQueryParameter("tab") }?.address ?: url
+                Destination.entries.firstOrNull { it.tab == Uri.parse(url).getQueryParameter("tab") }?.address ?: url
             else -> url
         }
 

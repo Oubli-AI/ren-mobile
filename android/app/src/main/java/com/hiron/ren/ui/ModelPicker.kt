@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -31,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.core.Settings
 import com.hiron.ren.voice.Catalogue
@@ -49,6 +53,68 @@ private sealed interface Listing {
     data object Loading : Listing
     data class Ready(val catalogue: Catalogue) : Listing
     data class Failed(val reason: String) : Listing
+}
+
+/**
+ * Model Provider, then the CLI's sign-in where it has one, then Model and Reasoning Effort: Settings › Agents and the
+ * composer's sheet are this one piece. [onProvider] hears a switch of provider, which starts a new chat.
+ */
+@Composable
+internal fun AgentChoice(runtime: RenRuntime, refresh: Int, modifier: Modifier = Modifier, onProvider: (Provider) -> Unit = {}) {
+    val p = LocalPalette.current
+    var provider by remember(refresh) { mutableStateOf(runtime.settings.provider) }
+    val auth by runtime.cliAuth.state.collectAsStateWithLifecycle()
+    LaunchedEffect(provider, refresh) {
+        if (provider.cliAuth) runtime.cliAuth.refresh(provider)
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Provider", style = Type.labelLg, color = p.ink2)
+            Choices(Provider.entries.map { it to it.label }, provider) {
+                provider = it
+                runtime.choose(it)
+                onProvider(it)
+            }
+        }
+        if (provider.cliAuth) CliProviderAuth(runtime, provider, auth)
+        if (provider.strands != null) TextModelSetting(runtime, provider, refresh + auth.revision)
+    }
+}
+
+/**
+ * What the composer's model pill reads: the provider, its model (the provider's default until one is chosen) and its
+ * reasoning. [revision] changes when the sheet closes, so the label reads the choice made there.
+ */
+@Composable
+internal fun modelLabel(runtime: RenRuntime, revision: Int): String {
+    val s = runtime.settings
+    val provider = s.provider
+    val chosen = s.textModel(provider)
+    val default by produceState<String?>(null, provider, chosen, revision) {
+        value = if (provider.strands != null && chosen == null) runCatching { runtime.strands.models(provider).default }.getOrNull() else null
+    }
+    if (provider.strands == null) return provider.label
+    val effort = s.effort(provider).replaceFirstChar(Char::uppercase)
+    return "${provider.label} · ${chosen ?: default ?: "Default"} · $effort"
+}
+
+/** The composer's model picker: the same Provider, Model and Reasoning Effort as Settings › Agents, in a sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ModelPickerSheet(runtime: RenRuntime, onDismiss: () -> Unit) {
+    val p = LocalPalette.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = p.raised,
+        contentColor = p.ink,
+    ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+            Text("Model", style = Type.title, color = p.ink)
+            Spacer(Modifier.height(14.dp))
+            AgentChoice(runtime, 0)
+        }
+    }
 }
 
 /**
@@ -71,7 +137,7 @@ internal fun TextModelSetting(runtime: RenRuntime, provider: Provider, refresh: 
     }
     val default = (listing as? Listing.Ready)?.catalogue?.default
     val shown = model ?: default
-    LaunchedEffect(provider, shown) {
+    LaunchedEffect(provider, shown, refresh) {
         efforts = shown?.let { id -> runCatching { runtime.strands.efforts(provider, id) }.getOrDefault(emptyList()) }.orEmpty()
     }
 
