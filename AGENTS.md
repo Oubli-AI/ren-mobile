@@ -568,6 +568,11 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   on the phone: `sms_send`, `sms_list`, `contacts_search`, `contact_save`, `calls_recent`, `phone_call`,
   `calendar_list`, `calendar_create`, `notifications_list`, `notification_reply`, `reminder_create`, `reminders_list`,
   `reminder_cancel`, `email_draft`, `apps_list`, `app_open`, `device_status`, `screen_read`, `screen_act`.
+- **Ren's browser as client tools** (owner, 2026-12-04: the agents browsed on the server's computer instead of the
+  phone's browser): the 12 `browser_*` tools of `mcp/BrowserTools.kt` (the same ones the phone serves on the hub, every
+  answer through `Vault.scrub`) are client tools too (`AgentTools.browser`), defined in ElevenLabs with the same names,
+  descriptions and parameters and attached to the text and voice agents. `browser_screenshot` is left out, since a
+  client tool answers with text only.
 - **`request_approval`** (client tool, `action_type` + `details`): shows the native approval sheet (`ui/ApprovalSheet.kt`)
   with what Emrys wants to do, an "Always allow" switch, Deny, and Approve behind biometrics or the screen lock. It
   answers `{"approved": …, "remember_decision": …}`; "Always allow" stores that `perm_<action>` as `granted` for later
