@@ -386,6 +386,17 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   allow" on the sheet lets that kind go ahead from then on (`RenRuntime.approve`). Checked offline (ren's
   `test_connections.py`: a sign-in with dynamic client registration against a local OAuth MCP server, the proxy, an
   approved and a refused change, a token, disconnecting). Not run against the real providers.
+- **Screen recording and screen sharing** (2026-12-04, owner: the Context panel's screen record didn't work): Android's
+  WebView has no `getDisplayMedia`, so ren's screen recording (the Context widget's record key), Teach Ren and the voice
+  agent's screen share never started. `src/host.ts` gives ren's pages one: it asks the app over `RenHost`
+  (`screen-start` with the frame rate), the app asks Android's screen-capture consent (`ScreenCaptureActivity`), holds
+  the `MediaProjection` in a foreground service of type mediaProjection (`ScreenCaptureService`, as Android 14 and later
+  require) and sends each frame of a virtual display, at most 1280 px on the long side, as a JPEG (a binary web
+  message where WebView has `WEB_MESSAGE_ARRAY_BUFFER`, base64 otherwise; `device/ScreenCapture.kt`). The page draws
+  them on a canvas and returns its `captureStream`, so ren's `MediaRecorder` records WebM as it does on the desktop.
+  Stopping the track, or the page going, sends `screen-stop`; stopping from Android's status bar ends the track as a
+  share ends. On the emulator (2026-12-04) the record key asked for consent, recorded 26 s with Ren in the background
+  for part of it, and uploaded the WebM (334 KB) to the account's context.
 - **Ren drives the browser in view**: while a turn uses a `browser_*` tool, the agent panel takes the lower half of
   the screen, so the page Ren works on stays visible above it, as ren desktop's panel sits beside its browser.
 - **Reasoning**: the VM's `/gemini/text` sends Strands' `reasoningText` stream events as `{"reasoning": …}`, and
