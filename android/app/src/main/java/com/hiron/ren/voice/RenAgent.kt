@@ -44,8 +44,8 @@ import java.util.UUID
  * Ren's ElevenLabs agents, connected straight through the ElevenLabs Android SDK: [start] a voice or text
  * session, [sendText], [switchMode], [stop]. Every session starts with the user's id and their `perm_*` grants
  * as dynamic variables; the agents call the phone tools, `request_approval`, Ren's browser ([browse]) and, with a
- * [search], the search tools ([SearchTools]) as client tools. The chat is built from the session's server messages
- * ([ChatEvents]).
+ * [search], the search tools ([SearchTools]) as client tools; the voice agent also has its Matrix ([matrix]). The chat is
+ * built from the session's server messages ([ChatEvents]).
  */
 public class RenAgent(
     private val context: Context,
@@ -58,11 +58,15 @@ public class RenAgent(
     private val browse: Map<String, ClientTool>,
     private val connect: suspend (ConversationConfig, Context) -> ConversationSession = { config, context -> ConversationClient.startSession(config, context) },
 ) : Assistant {
-    // Main thread only. Every start and stop moves [generation] on, so a stale start or callback can tell.
+    // Set on the main thread. Every start and stop moves [generation] on, so a stale start or callback can tell.
+    @Volatile
     private var generation = 0
     private var session: ConversationSession? = null
     private var starting: Job? = null
     private var queued = mutableListOf<String>()
+
+    /** ElevenLabs UI's Matrix for the voice agent, while a voice session is on. */
+    public val matrix: AgentMatrix = AgentMatrix()
 
     @Volatile
     override var mode: AgentMode? = null
@@ -74,6 +78,7 @@ public class RenAgent(
         val messages = mutableListOf<String>().also { queued = it }
         firstMessage?.let(messages::add)
         this.mode = mode
+        if (mode == AgentMode.Voice) matrix.start()
         update { it.copy(voice = mode == AgentMode.Voice) }
         starting = scope.launch(Dispatchers.Main) {
             var started: ConversationSession? = null
@@ -132,6 +137,7 @@ public class RenAgent(
         session = null
         mode = null
         ending?.let(::end)
+        matrix.stop()
         update { it.copy(activity = if (it.activity == Activity.Listening) Activity.Idle else it.activity, voice = false) }
     }
 
@@ -148,8 +154,12 @@ public class RenAgent(
             dynamicVariables = settings.permissionVariables() + ("user_id" to settings.userId),
             textOnly = !voice,
             clientTools = AgentTools.build(::runOnPhone) + (AgentTools.REQUEST_APPROVAL to AgentTools.approval(approve)) + browse +
-                search?.let { SearchTools.build(it, update) }.orEmpty(),
-            onConnect = { connected.complete(Unit) },
+                search?.let { SearchTools.build(it, update) }.orEmpty() +
+                (if (voice) mapOf(AgentMatrix.TOOL to matrix.tool) else emptyMap()),
+            onConnect = {
+                connected.complete(Unit)
+                if (voice) onMain(gen) { matrix.connected() }
+            },
             onDisconnect = { details ->
                 connected.completeExceptionally(IllegalStateException("the agent ended the session"))
                 onMain(gen) {
@@ -168,9 +178,14 @@ public class RenAgent(
                     if (mode != heard) {
                         heard = mode
                         activity(if (mode == ConversationMode.LISTENING) Activity.Listening else Activity.Idle)
+                        if (voice) matrix.speaking(mode == ConversationMode.SPEAKING)
                     }
                 }
             },
+            // The voice agent's Matrix hears its tools run and its own audio; a text session has none.
+            onAgentToolRequest = if (voice) { request -> onMain(gen) { matrix.toolStarted(request.toolCallId) } } else null,
+            onAgentToolResponse = if (voice) { _, id, _, _ -> onMain(gen) { matrix.toolEnded(id) } } else null,
+            onAudioFrame = if (voice) { frame -> if (gen == generation) matrix.audio(frame) } else null,
             onStatusChange = { status ->
                 if (status == ConversationStatus.DISCONNECTED || status == ConversationStatus.ERROR) onMain(gen) { activity(Activity.Idle) }
             },
@@ -218,6 +233,7 @@ public class RenAgent(
     private fun fail(gen: Int, error: String) {
         if (gen != generation) return
         mode = null
+        matrix.stop()
         failed(error)
     }
 

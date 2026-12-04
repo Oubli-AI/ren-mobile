@@ -1,0 +1,19 @@
+/* The Matrix in the middle of the panel's strip, on the panel's own background (the WebView's). */
+html,
+body,
+#root {
+  background: transparent;
+}
+
+/* ElevenLabs UI's Matrix paints its unlit cells var(--muted-foreground) as a whole colour, as shadcn's current tokens
+   are; ren's token is an HSL triplet (index.css), so around the Matrix it is ren's same colour, written whole. */
+.ren-matrix {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  --muted-foreground: hsl(231 6% 44.1%);
+}
+.dark .ren-matrix {
+  --muted-foreground: hsl(0 0% 58%);
+}

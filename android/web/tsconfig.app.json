@@ -18,6 +18,7 @@
       "@/components/ui/audio-player": ["./src/elevenlabs/components/ui/audio-player"],
       "@/components/ui/waveform": ["./src/elevenlabs/components/ui/waveform"],
       "@/components/ui/voice-picker": ["./src/elevenlabs/components/ui/voice-picker"],
+      "@/components/ui/matrix": ["./src/elevenlabs/components/ui/matrix"],
       "@/*": ["./src/ren/*"]
     },
 

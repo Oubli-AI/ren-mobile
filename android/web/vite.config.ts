@@ -27,7 +27,7 @@ const katexWoff2: Plugin = {
 // Ren's pages for the app's WebViews. Each is its own page under assets/ren/, loaded through WebViewAssetLoader, with
 // its chunks beside it. The search page, ren desktop's destinations and the agent panel's chat
 // are ren desktop's own pages and components (src/ren, which its files import as "@"), styled by its Tailwind config.
-// Vibe's studio (src/vibe) draws with ElevenLabs UI's components. A spreadsheet's engine (src/ren/components/grid/engine.ts,
+// Vibe's studio (src/vibe) and the voice agent's Matrix (src/matrix) draw with ElevenLabs UI's components. A spreadsheet's engine (src/ren/components/grid/engine.ts,
 // Univer) is a chunk of its own, loaded when a spreadsheet first calculates or opens.
 // https://vite.dev/config/
 export default defineConfig({
@@ -39,7 +39,7 @@ export default defineConfig({
   // ElevenLabs UI's components (src/elevenlabs) import each other at the paths shadcn installs them to.
   resolve: {
     alias: [
-      { find: /^@\/components\/ui\/(orb|audio-player|waveform|voice-picker)$/, replacement: path.resolve(__dirname, "src/elevenlabs/components/ui/$1") },
+      { find: /^@\/components\/ui\/(orb|audio-player|waveform|voice-picker|matrix)$/, replacement: path.resolve(__dirname, "src/elevenlabs/components/ui/$1") },
       { find: "@catalyst", replacement: path.resolve(__dirname, "src/ren/components/catalyst") },
       { find: "@", replacement: path.resolve(__dirname, "src/ren") },
     ],
@@ -56,6 +56,7 @@ export default defineConfig({
         destinations: path.resolve(__dirname, "src/destinations/index.html"),
         panel: path.resolve(__dirname, "src/panel/index.html"),
         context: path.resolve(__dirname, "src/context/index.html"),
+        matrix: path.resolve(__dirname, "src/matrix/index.html"),
       },
     },
   },

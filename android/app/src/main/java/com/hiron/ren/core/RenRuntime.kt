@@ -32,6 +32,7 @@ import com.hiron.ren.ui.ImageLoader
 import com.hiron.ren.ui.Plain
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.Assistant
+import com.hiron.ren.voice.MatrixShow
 import com.hiron.ren.voice.RenAgent
 import com.hiron.ren.voice.Provider
 import com.hiron.ren.voice.StrandsAgent
@@ -276,6 +277,9 @@ public class RenRuntime(private val app: Context) {
         app, settings, ::runTool, ::approve, ::update, scope, braveSearch,
         browse = AgentTools.browser(BrowserTools(browser, { settings.searchLevel }, vault, ::useVault), vault::scrub),
     )
+    /** What ElevenLabs UI's Matrix shows for the ElevenLabs voice agent, or null with no voice session with it. */
+    public val matrix: StateFlow<MatrixShow?> get() = elevenLabs.matrix.shown
+
     /** Claude Code, Antigravity, Gemini, NVIDIA NIM, Mistral, Telnyx and xAI in Strands on the workspace VM. */
     public val strands: StrandsAgent = StrandsAgent(app, settings, http, ::update, scope) {
         contextWidget.account.value.let { if (it.signedIn) it.userId else "" }

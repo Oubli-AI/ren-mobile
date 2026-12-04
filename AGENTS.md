@@ -573,6 +573,21 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   answer through `Vault.scrub`) are client tools too (`AgentTools.browser`), defined in ElevenLabs with the same names,
   descriptions and parameters and attached to the text and voice agents. `browser_screenshot` is left out, since a
   client tool answers with text only.
+- **The voice agent as ElevenLabs UI's Matrix** (owner, 2026-12-04: "the voice agent represented by the matrix
+  component in ElevenLabs UI", through "the component's native means of controlling the visuals", voice agent only):
+  while the user talks to the ElevenLabs voice agent, the agent panel shows Ren as ElevenLabs UI's Matrix
+  (`matrix.tsx` at `3a28ebab`, unmodified in `src/elevenlabs`, hash-checked) on a page of its own (`src/matrix`,
+  `ui/AgentMatrixView.kt`) in volt, 7 by 7. Text chats and the Strands providers don't show it. It takes only the
+  Matrix's own props (`voice/AgentMatrix.kt`): `loader` while the session connects, `snake` while one of the agent's
+  tools runs (the SDK's `onAgentToolRequest` and `onAgentToolResponse`), `pulse` while it listens, and `mode="vu"`
+  while it speaks, with `levels` from the agent's own audio (the SDK's `onAudioFrame`) worked out as the Matrix's docs
+  do, by ElevenLabs UI's `useMultibandVolume`: Web Audio's AnalyserNode (2048-point FFT under a Blackman window,
+  smoothing 0.8, decibels), bins 100 to 600 in 7 bands of `normalizeDb`, every 32 ms. The agent also chooses what it
+  shows with the client tool `matrix_show` (`tool_6101m902awm2f93szpaekeah27j8`, on the voice agent only; its prompt
+  is unchanged): a `preset` (loader, pulse, wave, snake, chevron_left, chevron_right, digit with `digit`, or pattern
+  with `pattern`, rows of 0 to 1), with `brightness`, `fps` and `loop`; its choice stays until it calls `matrix_show`
+  with `preset: "voice"`. ElevenLabs UI's Matrix paints unlit cells `var(--muted-foreground)` as a whole colour, so
+  its page gives that token ren's colour, written whole, around it (`src/matrix/matrix.css`). Not run live.
 - **`request_approval`** (client tool, `action_type` + `details`): shows the native approval sheet (`ui/ApprovalSheet.kt`)
   with what Emrys wants to do, an "Always allow" switch, Deny, and Approve behind biometrics or the screen lock. It
   answers `{"approved": …, "remember_decision": …}`; "Always allow" stores that `perm_<action>` as `granted` for later
