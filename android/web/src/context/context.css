@@ -1,12 +1,15 @@
 /*
  * The phone's frame for ren desktop's Context widget. The app sizes this page's view to what is showing (the orb, the
  * orb with a run's or a dream's notice, or the open panel), so the page stays transparent around them, and the panel, a 520
- * by 560 card at the desktop window's corner, fills the view instead.
+ * by 560 card at the desktop window's corner, fills the view instead. The orb sits in the browser's bottom bar, as its
+ * last key, so it never covers a page: 40 px, 8 px in from the corner of a 56 dp slot, with the notices over it.
  */
 html,
 body,
 #root {
-  background: transparent;
+  /* !important: ren's index.css paints the body in dark mode with a stronger selector, which drew a black square
+     around the orb over light pages. */
+  background: transparent !important;
 }
 [data-testid="context-panel"] {
   inset: 0 !important;
@@ -24,4 +27,29 @@ body,
    gives way to it. */
 [data-testid="dream-notice"][data-reviewing="true"] {
   display: none !important;
+}
+.fixed.bottom-5.right-5 {
+  bottom: 8px !important;
+  right: 8px !important;
+}
+[data-testid="context-orb"],
+[data-testid="context-orb"] > svg {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+}
+/* The working ring keeps a see-through gap instead of one in ren's surface colour, which read as a dark frame over a
+   light bar; a tap's hover ring, which sticks on a touch screen, doesn't show. */
+[data-testid="context-orb"] {
+  --tw-ring-offset-color: transparent !important;
+}
+@media (hover: none) {
+  [data-testid="context-orb"]:not(.ring-2):hover {
+    --tw-ring-shadow: 0 0 #0000 !important;
+  }
+}
+.fixed.bottom-\[84px\].right-5,
+[data-testid="dream-notice"] {
+  bottom: 60px !important;
+  right: 8px !important;
 }

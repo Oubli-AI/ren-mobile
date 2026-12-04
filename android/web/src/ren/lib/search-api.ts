@@ -20,9 +20,9 @@ export interface LevelInfo { id: SearchLevel; label: string; description: string
 /** Preset descriptions per https://docs.perplexity.ai/docs/agent-api/presets */
 export const LEVEL_INFO: readonly LevelInfo[] = [
   { id: 'fast', label: 'Fast', description: 'Single-fact lookups and quick summaries — latency first.' },
-  { id: 'low', label: 'Balanced', description: 'Everyday research with current info and inline citations.' },
-  { id: 'medium', label: 'Deep', description: 'Multi-hop browsing and wide aggregation across many sources.' },
-  { id: 'high', label: 'Research', description: 'Expert-level reasoning and exhaustive source coverage.' },
+  { id: 'low', label: 'Medium', description: 'Everyday research with current info and inline citations.' },
+  { id: 'medium', label: 'High', description: 'Multi-hop browsing and wide aggregation across many sources.' },
+  { id: 'high', label: 'XHigh', description: 'Expert-level reasoning and exhaustive source coverage.' },
   { id: 'xhigh', label: 'Max', description: 'Open-ended agentic work with long tool-use loops.' },
 ]
 export function levelLabel(level: string): string {

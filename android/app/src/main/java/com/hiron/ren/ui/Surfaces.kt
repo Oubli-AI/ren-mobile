@@ -1,5 +1,8 @@
 package com.hiron.ren.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Shader
@@ -185,7 +188,7 @@ internal fun TagPlate(text: String, color: Color, modifier: Modifier = Modifier,
     ) {
         SignalDot(color, size = 6.dp)
         Spacer(Modifier.width(6.dp))
-        Text(text, style = Type.tag.copy(fontSize = 11.sp, lineHeight = 14.sp), color = if (outline) p.ink2 else p.ink, maxLines = 1)
+        Text(text, style = Type.caption.copy(fontSize = 11.sp, lineHeight = 14.sp), color = if (outline) p.ink2 else p.ink, maxLines = 1)
     }
 }
 
@@ -215,8 +218,8 @@ public fun Eyebrow(text: String, modifier: Modifier = Modifier, tone: Tone = Ton
 }
 
 /**
- * The card every surface is built from: a flat fill behind a 1dp hairline at the card radius. [selected] draws a volt
- * border; [onClick] makes it pressable (its fill and border darken while pressed).
+ * The card every surface is built from: a flat fill at the card radius, with no outline. [selected] draws a volt
+ * border; [onClick] makes it pressable (its fill lightens while pressed).
  */
 @Composable
 public fun RenCard(
@@ -237,7 +240,7 @@ public fun RenCard(
         modifier.fillMaxWidth()
             .clip(shape)
             .background(if (down) p.cardHi else p.card)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) p.accent else if (down) p.lineHi else p.line, shape)
+            .then(if (selected) Modifier.border(1.5.dp, p.accent, shape) else Modifier)
             .then(if (onClick != null) Modifier.clickable(interactionSource = source, indication = null, role = role, onClick = onClick) else Modifier)
             .padding(padding),
         content = content,
@@ -264,7 +267,7 @@ public fun IconWell(
         tone == Tone.Neutral -> p.ink2
         else -> p.ink
     }
-    val shape = RoundedCornerShape(Radius.control)
+    val shape = RoundedCornerShape(Radius.card)
     Box(
         modifier.size(size).clip(shape).background(if (selected) p.accentSoft else p.tile),
         contentAlignment = Alignment.Center,
@@ -277,14 +280,14 @@ public fun IconWell(
 @Composable
 public fun InfoStrip(text: String, modifier: Modifier = Modifier, icon: ImageVector = Icons.Outlined.Info, tone: Tone = Tone.Neutral) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(Radius.control)
+    val shape = RoundedCornerShape(Radius.card)
     Row(
         modifier.fillMaxWidth().clip(shape).background(p.tile).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = tone.color(), modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(12.dp))
-        Text(text, style = Type.cardBody, color = p.ink2)
+        Text(text, style = Type.caption, color = p.ink2)
     }
 }
 
@@ -299,7 +302,7 @@ public fun TrustFooter(lines: String, modifier: Modifier = Modifier, icon: Image
     ) {
         Icon(icon, contentDescription = null, tint = tone.color().copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(10.dp))
-        Text(lines, style = Type.cardBody, color = p.ink2, modifier = Modifier.widthIn(max = 290.dp))
+        Text(lines, style = Type.caption, color = p.ink2, modifier = Modifier.widthIn(max = 290.dp))
     }
 }
 
@@ -314,4 +317,36 @@ public fun Modifier.enter(index: Int): Modifier = composed {
         alpha = t.value
         translationY = (1f - t.value) * 8.dp.toPx()
     }
+}
+
+/** The step dots, the current one a short capsule, with "Step 2 of 4" on the right. */
+@Composable
+public fun StepIndicator(step: Int, total: Int, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (i in 1..total) {
+                val on = i == step
+                val w by animateDpAsState(if (on) 16.dp else 4.dp, tween(Motion.BASE, easing = Motion.Emphasized), label = "step")
+                val c by animateColorAsState(if (on) p.ink else p.dot, tween(Motion.BASE), label = "step-colour")
+                Box(Modifier.width(w).height(4.dp).clip(RoundedCornerShape(50)).background(c))
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Text("Step $step of $total", style = Type.mono, color = p.ink2)
+    }
+}
+
+/** The bottom fade that holds a screen's keys over its scrolling content. */
+@Composable
+public fun FadeFooter(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalPalette.current
+    Column(
+        modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to p.bg.copy(alpha = 0.95f), 1f to p.bg))
+            .padding(top = 32.dp, start = 20.dp, end = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content,
+    )
 }

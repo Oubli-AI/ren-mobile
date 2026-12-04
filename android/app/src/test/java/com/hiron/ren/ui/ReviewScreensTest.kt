@@ -15,6 +15,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.hiron.ren.core.ApprovalAnswer
@@ -98,7 +99,8 @@ class ReviewScreensTest {
     @Test
     fun permissionsInSettingsKeepAnAlwaysAllow() {
         val runtime = compose.activity.ren
-        page { SettingsScreen(runtime) }
+        page { SettingsScreen(runtime, onClose = {}) }
+        compose.onNodeWithText("Permissions").performClick()
         PermAction.entries.forEach { compose.onNode(isToggleable() and hasText(it.label)).assertExists() }
         compose.onNode(isToggleable() and hasText("Purchases")).performScrollTo().assertIsOff().performClick().assertIsOn()
         assertTrue(runtime.settings.granted(PermAction.Purchases))
@@ -147,23 +149,31 @@ class ReviewScreensTest {
 
     private fun settings() {
         val runtime = compose.activity.ren
-        page { SettingsScreen(runtime) }
+        page { SettingsScreen(runtime, onClose = {}) }
     }
 
     @Test
     @Config(qualifiers = "w411dp-h3800dp-xxhdpi")
     fun settingsWholePage() {
         settings()
-        compose.onAllNodesWithText("Turn on").assertCountEquals(1)
-        compose.onAllNodesWithText("Open Ren's app info").assertCountEquals(1)
+        listOf("ren account", "Browser & privacy", "Agents", "Permissions", "Vault", "Connections", "Call answering", "What Ren can use", "Remote tools", "About")
+            .forEach { compose.onNodeWithText(it).assertExists() }
         compose.mainClock.advanceTimeBy(800)
         shot(compose, compose.activity, "review-settings")
+        compose.onNodeWithText("Call answering").performClick()
+        compose.onAllNodesWithText("Turn on").assertCountEquals(1)
+        shot(compose, compose.activity, "review-settings-calls")
+        compose.onNodeWithContentDescription("Back to Settings").performClick()
+        compose.onNodeWithText("What Ren can use").performClick()
+        compose.onAllNodesWithText("Open Ren's app info").assertCountEquals(1)
+        shot(compose, compose.activity, "review-settings-access")
     }
 
     @Test
     @Config(qualifiers = "w360dp-h5600dp-xxhdpi", fontScale = 1.3f)
     fun settingsOnANarrowPhone() {
         settings()
+        compose.onNodeWithText("Agents").performClick()
         compose.onNodeWithText("Talk key").performScrollTo()
         compose.mainClock.advanceTimeBy(800)
         shot(compose, compose.activity, "review-settings-narrow")

@@ -4,11 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "gen:robot": "node scripts/gen-ren-robot.mjs",
-    "check:robot": "node scripts/gen-ren-robot.mjs --check",
     "check:ren": "node scripts/check-ren.mjs",
-    "build": "npm run check:robot && npm run check:ren && tsc -b && vite build",
-    "test": "playwright test --trace off"
+    "build": "npm run check:ren && tsc -b && vite build"
   },
   "dependencies": {
     "@ai-sdk/react": "3.0.210",

@@ -182,14 +182,13 @@ internal fun OmniboxDropdown(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Radius.card))
                         .background(p.card)
-                        .border(1.dp, p.line, RoundedCornerShape(Radius.card))
                         .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Outlined.Public, contentDescription = null, tint = p.ink2, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(tab.label, style = Type.cardTitle, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tab.label, style = Type.label, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(tab.url, style = Type.mono, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(6.dp))
@@ -242,7 +241,7 @@ private fun OmniboxRow(suggestion: OmniboxSuggestion, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(Radius.control))
+            .clip(RoundedCornerShape(Radius.card))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -250,7 +249,7 @@ private fun OmniboxRow(suggestion: OmniboxSuggestion, onClick: () -> Unit) {
         Icon(icon, contentDescription = null, tint = p.ink2, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(suggestion.title, style = Type.cardTitle, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(suggestion.title, style = Type.label, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(suggestion.url, style = Type.mono, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (suggestion.kind == SuggestionKind.OpenTab) {
@@ -282,7 +281,7 @@ internal fun FindInPageBar(
             query = findState.query
         }
     }
-    val shape = RoundedCornerShape(Radius.control)
+    val shape = RoundedCornerShape(Radius.card)
     val hasMatches = findState.totalMatches > 0
 
     Column(Modifier.fillMaxWidth().background(p.chrome)) {
@@ -315,8 +314,7 @@ internal fun FindInPageBar(
                         Modifier
                             .height(34.dp)
                             .clip(shape)
-                            .background(p.bg)
-                            .border(1.dp, p.line, shape)
+                            .background(p.card)
                             .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -365,7 +363,7 @@ private fun FindStepKey(icon: ImageVector, description: String, enabled: Boolean
     Box(
         Modifier
             .size(36.dp)
-            .clip(RoundedCornerShape(Radius.control))
+            .clip(RoundedCornerShape(Radius.card))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -400,7 +398,7 @@ internal fun PageErrorCard(
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         Eyebrow("Connection error", tone = Tone.Red)
-        Text(headline, style = Type.headline, color = p.ink)
+        Text(headline, style = Type.heading, color = p.ink)
         RenCard(padding = PaddingValues(16.dp)) {
             Text(error.failingUrl, style = Type.mono, color = p.ink)
             Spacer(Modifier.height(8.dp))
@@ -440,7 +438,7 @@ internal fun SslWarningCard(
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         Eyebrow("Security warning", tone = Tone.Red)
-        Text("Connection isn't private", style = Type.headline, color = p.ink)
+        Text("Connection isn't private", style = Type.heading, color = p.ink)
         Text(
             "Android couldn't verify this site's TLS certificate. Attackers on the network might be trying to read or alter information sent to this host.",
             style = Type.body,
@@ -513,7 +511,7 @@ internal fun ContextMenuSheet(
             Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val linkTitle = target.linkText?.trim()?.takeIf(String::isNotEmpty)
                 if (linkTitle != null) {
-                    Text(linkTitle, style = Type.title, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(linkTitle, style = Type.label, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Text(headerUrl, style = Type.mono, color = p.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -587,14 +585,14 @@ private fun SheetActionRow(icon: ImageVector, label: String, onClick: () -> Unit
         Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(Radius.control))
+            .clip(RoundedCornerShape(Radius.card))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = p.ink2, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(16.dp))
-        Text(label, style = Type.body.copy(fontWeight = Type.labelLg.fontWeight), color = p.ink)
+        Text(label, style = Type.body.copy(fontWeight = Type.caption.fontWeight), color = p.ink)
     }
 }
 
@@ -654,7 +652,7 @@ internal fun HistorySheet(
             if (filtered.isEmpty()) {
                 Text(
                     if (allEntries.isEmpty()) "No browsing history yet." else "No matching pages.",
-                    style = Type.cardBody,
+                    style = Type.caption,
                     color = p.muted,
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
@@ -674,7 +672,6 @@ internal fun HistorySheet(
                                 .heightIn(min = 54.dp)
                                 .clip(shape)
                                 .background(p.card)
-                                .border(1.dp, p.line, shape)
                                 .clickable(role = Role.Button) {
                                     onOpenUrl(entry.url)
                                     onDismiss()
@@ -683,7 +680,7 @@ internal fun HistorySheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(title, style = Type.cardTitle, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(title, style = Type.label, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     Addresses.resting(entry.url).ifEmpty { entry.url },
                                     style = Type.mono,
@@ -776,7 +773,7 @@ internal fun BookmarksSheet(
                     )
                     customError?.let { msg ->
                         Spacer(Modifier.height(6.dp))
-                        Text(msg, style = Type.labelMd, color = p.danger)
+                        Text(msg, style = Type.caption, color = p.danger)
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -809,7 +806,7 @@ internal fun BookmarksSheet(
             if (list.isEmpty()) {
                 Text(
                     "No bookmarks saved.",
-                    style = Type.cardBody,
+                    style = Type.caption,
                     color = p.muted,
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
@@ -828,7 +825,6 @@ internal fun BookmarksSheet(
                                 .heightIn(min = 54.dp)
                                 .clip(shape)
                                 .background(p.card)
-                                .border(1.dp, p.line, shape)
                                 .clickable(role = Role.Button) {
                                     onOpenUrl(item.url)
                                     onDismiss()
@@ -837,7 +833,7 @@ internal fun BookmarksSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(item.title, style = Type.cardTitle, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.title, style = Type.label, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(item.url, style = Type.mono, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Icon(
@@ -888,7 +884,7 @@ internal fun SitePermissionSheet(
             Eyebrow("Site permission", tone = Tone.Amber)
             Text(
                 "Allow ${prompt.origin} to use ${formatPermissionKinds(prompt.kinds)}?",
-                style = Type.headline,
+                style = Type.heading,
                 color = p.ink,
             )
             if (!prompt.incognito) {
@@ -901,7 +897,7 @@ internal fun SitePermissionSheet(
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Remember for this site", style = Type.bodyLg, color = p.ink, modifier = Modifier.weight(1f))
+                    Text("Remember for this site", style = Type.body, color = p.ink, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(12.dp))
                     RenToggle(rememberDecision, null)
                 }
@@ -959,7 +955,7 @@ internal fun HttpAuthDialog(
     AlertDialog(
         onDismissRequest = { onAnswer(prompt.id, null, null) },
         containerColor = p.raised,
-        title = { Text("Sign in", style = Type.headline, color = p.ink) },
+        title = { Text("Sign in", style = Type.heading, color = p.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -1023,7 +1019,7 @@ internal fun JsDialogModal(
             onAnswer(prompt.id, confirmed, null)
         },
         containerColor = p.raised,
-        title = { Text(title, style = Type.title, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, style = Type.label, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (prompt.message.isNotBlank()) {
@@ -1089,7 +1085,7 @@ internal fun ClearBrowsingDataSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Eyebrow("Privacy", tone = Tone.Red)
-            Text("Clear browsing data", style = Type.headline, color = p.ink)
+            Text("Clear browsing data", style = Type.heading, color = p.ink)
             RenCard(padding = PaddingValues(0.dp)) {
                 ClearDataOptionRow("History", history) { history = it }
                 Rule(Modifier.padding(horizontal = 16.dp), color = p.line)
@@ -1144,7 +1140,7 @@ private fun ClearDataOptionRow(label: String, checked: Boolean, onChange: (Boole
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = Type.bodyLg, color = p.ink, modifier = Modifier.weight(1f))
+        Text(label, style = Type.body, color = p.ink, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
         RenToggle(checked, null)
     }

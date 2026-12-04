@@ -1,5 +1,7 @@
 package com.hiron.ren.ui
 
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -57,7 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
-private val CtaShape = RoundedCornerShape(Radius.control)
+private val CtaShape = RoundedCornerShape(Radius.card)
 
 /** A pressable that ticks under the finger and reports whether it is held down. */
 @Composable
@@ -118,7 +120,7 @@ public fun PrimaryKey(
             Spacer(Modifier.width(10.dp))
         }
         Text(
-            text, style = Type.button, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            text, style = Type.label, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
         if (trailingArrow) {
@@ -137,7 +139,7 @@ public fun SecondaryKey(
     leading: ImageVector? = null,
     enabled: Boolean = true,
     height: Dp = 48.dp,
-    radius: Dp = Radius.control,
+    radius: Dp = Radius.card,
 ) {
     val p = LocalPalette.current
     val (press, pressed) = pressable(enabled, Role.Button, onClick)
@@ -153,7 +155,7 @@ public fun SecondaryKey(
             Icon(leading, contentDescription = null, tint = p.ink2, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        CapsText(text, Type.key, p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CapsText(text, Type.label, p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -171,7 +173,7 @@ public fun TextKey(text: String, onClick: () -> Unit, modifier: Modifier = Modif
             Icon(leading, contentDescription = null, tint = p.ink2, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
         }
-        CapsText(text, Type.monoKey, p.ink, maxLines = 1)
+        CapsText(text, Type.caption, p.ink, maxLines = 1)
     }
 }
 
@@ -183,7 +185,7 @@ public fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modi
     val pill = RoundedCornerShape(50)
     val fill by animateColorAsState(if (selected) p.ink else p.tile, tween(Motion.BASE, easing = Motion.Emphasized), label = "chip")
     Box(
-        modifier.height(34.dp).clip(pill).background(fill)
+        modifier.height(40.dp).clip(pill).background(fill)
             .selectable(selected, role = Role.RadioButton) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onClick()
@@ -191,7 +193,24 @@ public fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modi
             .padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.labelLg, color = if (selected) p.accentInk else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = Type.caption, color = if (selected) p.accentInk else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A choice among options as pills of one width in aligned rows: all of them across when there are three or fewer,
+ * else [columns] to a row, so the options never wrap raggedly.
+ */
+@Composable
+public fun <T> PillGrid(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, columns: Int = 2) {
+    val across = if (options.size <= 3) options.size else columns
+    Column(modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.chunked(across).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (value, label) -> FilterChip(label, value == selected, { onSelect(value) }, Modifier.weight(1f)) }
+                repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 

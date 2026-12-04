@@ -11,12 +11,9 @@ import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.RenStore
 import com.hiron.ren.core.PermAction
-import com.hiron.ren.core.RobotCommand
-import com.hiron.ren.core.RobotDirector
 import com.hiron.ren.core.SearchQuery
 import com.hiron.ren.core.SearchResults
 import com.hiron.ren.core.Settings
-import com.hiron.ren.core.VoiceTurn
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.device.ToolResult
 import com.hiron.ren.mcp.BrowserTools
@@ -47,8 +44,8 @@ import java.util.UUID
  * Ren's ElevenLabs agents, connected straight through the ElevenLabs Android SDK: [start] a voice or text
  * session, [sendText], [switchMode], [stop]. Every session starts with the user's id and their `perm_*` grants
  * as dynamic variables; the agents call the phone tools, `request_approval`, Ren's browser ([browse]) and, with a
- * [search], the search tools ([SearchTools]) as client tools. The chat is built from the session's server messages
- * ([ChatEvents]).
+ * [search], the search tools ([SearchTools]) as client tools; the voice agent also has its Matrix ([matrix]). The chat is
+ * built from the session's server messages ([ChatEvents]).
  */
 public class RenAgent(
     private val context: Context,
@@ -56,19 +53,20 @@ public class RenAgent(
     private val run: suspend (String, JSONObject) -> ToolResult,
     private val approve: suspend (ApprovalRequest) -> ApprovalAnswer,
     private val update: ((RenState) -> RenState) -> Unit,
-    private val robot: (RobotCommand) -> Unit,
     private val scope: CoroutineScope,
     private val search: (suspend (SearchQuery) -> Result<SearchResults>)?,
     private val browse: Map<String, ClientTool>,
     private val connect: suspend (ConversationConfig, Context) -> ConversationSession = { config, context -> ConversationClient.startSession(config, context) },
 ) : Assistant {
-    // Main thread only. Every start and stop moves [generation] on, so a stale start or callback can tell.
+    // Set on the main thread. Every start and stop moves [generation] on, so a stale start or callback can tell.
+    @Volatile
     private var generation = 0
     private var session: ConversationSession? = null
     private var starting: Job? = null
     private var queued = mutableListOf<String>()
-    private var lips = Job()
-    private var lastChunk: Job? = null
+
+    /** ElevenLabs UI's Matrix for the voice agent, while a voice session is on. */
+    public val matrix: AgentMatrix = AgentMatrix()
 
     @Volatile
     override var mode: AgentMode? = null
@@ -80,6 +78,7 @@ public class RenAgent(
         val messages = mutableListOf<String>().also { queued = it }
         firstMessage?.let(messages::add)
         this.mode = mode
+        if (mode == AgentMode.Voice) matrix.start()
         update { it.copy(voice = mode == AgentMode.Voice) }
         starting = scope.launch(Dispatchers.Main) {
             var started: ConversationSession? = null
@@ -134,12 +133,11 @@ public class RenAgent(
         generation++
         starting?.cancel()
         starting = null
-        hush()
         val ending = session
         session = null
-        if (mode == AgentMode.Voice) robot(RobotDirector.voice(VoiceTurn.None))
         mode = null
         ending?.let(::end)
+        matrix.stop()
         update { it.copy(activity = if (it.activity == Activity.Listening) Activity.Idle else it.activity, voice = false) }
     }
 
@@ -156,8 +154,12 @@ public class RenAgent(
             dynamicVariables = settings.permissionVariables() + ("user_id" to settings.userId),
             textOnly = !voice,
             clientTools = AgentTools.build(::runOnPhone) + (AgentTools.REQUEST_APPROVAL to AgentTools.approval(approve)) + browse +
-                search?.let { SearchTools.build(it, update) }.orEmpty(),
-            onConnect = { connected.complete(Unit) },
+                search?.let { SearchTools.build(it, update) }.orEmpty() +
+                (if (voice) mapOf(AgentMatrix.TOOL to matrix.tool) else emptyMap()),
+            onConnect = {
+                connected.complete(Unit)
+                if (voice) onMain(gen) { matrix.connected() }
+            },
             onDisconnect = { details ->
                 connected.completeExceptionally(IllegalStateException("the agent ended the session"))
                 onMain(gen) {
@@ -175,25 +177,18 @@ public class RenAgent(
                 onMain(gen) {
                     if (mode != heard) {
                         heard = mode
-                        if (mode == ConversationMode.LISTENING) robot(RobotCommand("quiet", emptyList()))
-                        if (voice) {
-                            val turn = when (mode) {
-                                ConversationMode.LISTENING -> VoiceTurn.Listening
-                                ConversationMode.SPEAKING -> VoiceTurn.Speaking
-                            }
-                            robot(RobotDirector.voice(turn))
-                        }
                         activity(if (mode == ConversationMode.LISTENING) Activity.Listening else Activity.Idle)
+                        if (voice) matrix.speaking(mode == ConversationMode.SPEAKING)
                     }
                 }
             },
-            // The agent's audio level as the SDK reports it (every 50 ms in a voice session), for the robot.
-            onAudioLevelChanged = { level -> if (voice) onMain(gen) { robot(RobotDirector.level(level)) } },
+            // The voice agent's Matrix hears its tools run and its own audio; a text session has none.
+            onAgentToolRequest = if (voice) { request -> onMain(gen) { matrix.toolStarted(request.toolCallId) } } else null,
+            onAgentToolResponse = if (voice) { _, id, _, _ -> onMain(gen) { matrix.toolEnded(id) } } else null,
+            onAudioFrame = if (voice) { frame -> if (gen == generation) matrix.audio(frame) } else null,
             onStatusChange = { status ->
                 if (status == ConversationStatus.DISCONNECTED || status == ConversationStatus.ERROR) onMain(gen) { activity(Activity.Idle) }
             },
-            onInterruption = { onMain(gen) { hush() } },
-            onAudioAlignment = { alignment -> onMain(gen) { lipSync(alignment) } },
             // Every server message as it arrives, before the SDK parses it: the chat is built from these, in order.
             onMessage = { source, message -> if (source == "ai") chat(gen, message, voice) },
             onError = { code, message -> note("ElevenLabs error $code${message?.let { ": $it" }.orEmpty()}") },
@@ -219,33 +214,6 @@ public class RenAgent(
         return result
     }
 
-    /** Mouths each alignment chunk after the one before it has been spoken. */
-    private fun lipSync(alignment: Map<String, Any>) {
-        val before = lastChunk
-        lastChunk = scope.launch(lips + Dispatchers.Main) {
-            before?.join()
-            mouth(AgentTools.words(alignment))
-        }
-    }
-
-    /** Stops the mouth, including chunks still waiting their turn. */
-    private fun hush() {
-        lips.cancel()
-        lips = Job()
-        lastChunk = null
-        robot(RobotCommand("quiet", emptyList()))
-    }
-
-    private suspend fun mouth(words: List<AgentTools.Spoken>) {
-        var at = 0.0
-        for (word in words) {
-            delay((word.startMs - at).toLong().coerceAtLeast(0))
-            at = word.startMs
-            robot(RobotCommand("mouth", listOf(word.text, word.seconds)))
-        }
-        words.lastOrNull()?.let { delay((it.seconds * 1000).toLong()) }
-    }
-
     override fun hasMicrophone(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
@@ -265,6 +233,7 @@ public class RenAgent(
     private fun fail(gen: Int, error: String) {
         if (gen != generation) return
         mode = null
+        matrix.stop()
         failed(error)
     }
 
@@ -370,34 +339,4 @@ public object AgentTools {
     public fun withoutAudioTags(text: String): String = AUDIO_TAG.replace(text, "").trim()
 
     private val AUDIO_TAG = Regex("""\[[\w\s]+\](?!\()\s*""")
-
-    public data class Spoken(val text: String, val startMs: Double, val seconds: Double)
-
-    /** Words and their timing from an `audio_alignment` event (`chars`, `char_start_times_ms`, `char_durations_ms`). */
-    public fun words(alignment: Map<String, Any>): List<Spoken> {
-        val inner = alignment["alignment"] as? Map<*, *> ?: alignment
-        val chars = (inner["chars"] as? List<*>)?.map { it.toString() } ?: return emptyList()
-        val starts = (inner["char_start_times_ms"] as? List<*>)?.map { (it as? Number)?.toDouble() ?: 0.0 } ?: return emptyList()
-        val durations = (inner["char_durations_ms"] as? List<*>)?.map { (it as? Number)?.toDouble() ?: 0.0 } ?: return emptyList()
-        val words = mutableListOf<Spoken>()
-        var text = StringBuilder()
-        var start = 0.0
-        var length = 0.0
-        for (i in chars.indices) {
-            val c = chars[i]
-            if (c.isBlank()) {
-                if (text.isNotEmpty()) words += Spoken(text.toString(), start, length / 1000.0)
-                text = StringBuilder()
-                continue
-            }
-            if (text.isEmpty()) {
-                start = starts.getOrElse(i) { 0.0 }
-                length = 0.0
-            }
-            text.append(c)
-            length += durations.getOrElse(i) { 0.0 }
-        }
-        if (text.isNotEmpty()) words += Spoken(text.toString(), start, length / 1000.0)
-        return words
-    }
 }

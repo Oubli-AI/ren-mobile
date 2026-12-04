@@ -53,28 +53,28 @@ class AddressesTest {
 
     @Test
     fun aPhraseIsASearchAndAnAddressLoads() {
-        assertEquals("ren://search?q=best%20ramen%20in%20reno&level=low", Addresses.resolve("best ramen in reno", SearchLevel.Balanced))
+        assertEquals("ren://search?q=best%20ramen%20in%20reno&level=low", Addresses.resolve("best ramen in reno", SearchLevel.Medium))
         assertEquals("ren://search?q=weather&level=xhigh", Addresses.resolve("weather", SearchLevel.Max))
-        assertEquals("https://example.com/a", Addresses.resolve("example.com/a", SearchLevel.Balanced))
-        assertEquals("http://localhost:3000", Addresses.resolve("localhost:3000", SearchLevel.Balanced))
-        assertEquals("ren://search?q=cats&level=high", Addresses.resolve("ren://search?q=cats&level=high", SearchLevel.Balanced))
-        assertEquals("", Addresses.resolve("  ", SearchLevel.Balanced))
+        assertEquals("https://example.com/a", Addresses.resolve("example.com/a", SearchLevel.Medium))
+        assertEquals("http://localhost:3000", Addresses.resolve("localhost:3000", SearchLevel.Medium))
+        assertEquals("ren://search?q=cats&level=high", Addresses.resolve("ren://search?q=cats&level=high", SearchLevel.Medium))
+        assertEquals("", Addresses.resolve("  ", SearchLevel.Medium))
         assertTrue(Addresses.looksLikeUrl("example.com"))
         assertFalse(Addresses.looksLikeUrl("what is example.com"))
     }
 
     @Test
     fun aSearchAddressGivesItsQueryAndLevelBack() {
-        val url = Addresses.searchUrl("a b & c", SearchLevel.Deep)
+        val url = Addresses.searchUrl("a b & c", SearchLevel.High)
         assertEquals("a b & c", Addresses.searchQuery(url))
-        assertEquals(SearchLevel.Deep, Addresses.searchLevel(url))
+        assertEquals(SearchLevel.High, Addresses.searchLevel(url))
         assertNull(Addresses.searchQuery("https://example.com/?q=x"))
         assertNull(Addresses.searchLevel("ren://search?q=x&level=nope"))
     }
 
     @Test
     fun atRestTheBarShowsThePagesIdentity() {
-        assertEquals("best ramen", Addresses.resting(Addresses.searchUrl("best ramen", SearchLevel.Balanced)))
+        assertEquals("best ramen", Addresses.resting(Addresses.searchUrl("best ramen", SearchLevel.Medium)))
         assertEquals("example.com/a?b=1", Addresses.resting("https://www.example.com/a?b=1"))
         assertEquals("example.com", Addresses.resting("https://example.com/"))
         assertEquals("http://localhost:3000/", Addresses.resting("http://localhost:3000/"))
@@ -106,10 +106,10 @@ class AddressesTest {
         assertTrue(Addresses.looksLikeUrl("[2001:db8::1]/status"))
         assertTrue(Addresses.looksLikeUrl("localhost.example.com"))
         assertTrue(Addresses.looksLikeUrl("1.2.3.4.example.com"))
-        assertEquals("ren://search?q=3.14&level=low", Addresses.resolve("3.14", SearchLevel.Balanced))
-        assertEquals("ren://search?q=v2.5&level=low", Addresses.resolve("v2.5", SearchLevel.Balanced))
-        assertEquals("ren://search?q=192.168.1&level=low", Addresses.resolve("192.168.1", SearchLevel.Balanced))
-        assertEquals("ren://search?q=..&level=low", Addresses.resolve("..", SearchLevel.Balanced))
+        assertEquals("ren://search?q=3.14&level=low", Addresses.resolve("3.14", SearchLevel.Medium))
+        assertEquals("ren://search?q=v2.5&level=low", Addresses.resolve("v2.5", SearchLevel.Medium))
+        assertEquals("ren://search?q=192.168.1&level=low", Addresses.resolve("192.168.1", SearchLevel.Medium))
+        assertEquals("ren://search?q=..&level=low", Addresses.resolve("..", SearchLevel.Medium))
     }
 
     @Test
@@ -125,23 +125,23 @@ class AddressesTest {
         assertEquals("https://www.google.com/search?q=a%20b", SearchEngine.Google.url("a b", SearchLevel.Fast))
         assertEquals("https://www.startpage.com/sp/search?query=a%20b", SearchEngine.Startpage.url("a b", SearchLevel.Fast))
 
-        assertEquals("ren://discover#signin", Addresses.resolve("ren://discover#signin", SearchLevel.Balanced, SearchEngine.Brave))
-        assertEquals("https://duckduckgo.com/?q=kotlin%20flows", Addresses.resolve("kotlin flows", SearchLevel.Balanced, SearchEngine.DuckDuckGo))
+        assertEquals("ren://discover#signin", Addresses.resolve("ren://discover#signin", SearchLevel.Medium, SearchEngine.Brave))
+        assertEquals("https://duckduckgo.com/?q=kotlin%20flows", Addresses.resolve("kotlin flows", SearchLevel.Medium, SearchEngine.DuckDuckGo))
     }
 
     @Test
     fun publicSuffixListNavigatesRealDomainsAndSearchesUnknownSuffixes() {
         val psl = PublicSuffixList(RuntimeEnvironment.getApplication())
         runBlocking {
-            assertEquals("https://example.com", Addresses.resolve("example.com", SearchLevel.Balanced, SearchEngine.Ren, psl))
-            assertEquals("https://bbc.co.uk", Addresses.resolve("bbc.co.uk", SearchLevel.Balanced, SearchEngine.Ren, psl))
-            assertEquals("https://bbc.co.uk/news", Addresses.resolve("bbc.co.uk/news", SearchLevel.Balanced, SearchEngine.Ren, psl))
-            assertEquals("http://localhost:3000", Addresses.resolve("localhost:3000", SearchLevel.Balanced, SearchEngine.Ren, psl))
-            assertEquals("http://192.168.1.1:8080", Addresses.resolve("192.168.1.1:8080", SearchLevel.Balanced, SearchEngine.Ren, psl))
-            assertEquals("https://devbox:5173/app", Addresses.resolve("devbox:5173/app", SearchLevel.Balanced, SearchEngine.Ren, psl))
-            assertEquals("ren://search?q=node.js&level=low", Addresses.resolve("node.js", SearchLevel.Balanced, SearchEngine.Ren, psl))
-            assertEquals("ren://search?q=Dr.Smith&level=low", Addresses.resolve("Dr.Smith", SearchLevel.Balanced, SearchEngine.Ren, psl))
-            assertEquals("https://search.brave.com/search?q=foo.notatld", Addresses.resolve("foo.notatld", SearchLevel.Balanced, SearchEngine.Brave, psl))
+            assertEquals("https://example.com", Addresses.resolve("example.com", SearchLevel.Medium, SearchEngine.Ren, psl))
+            assertEquals("https://bbc.co.uk", Addresses.resolve("bbc.co.uk", SearchLevel.Medium, SearchEngine.Ren, psl))
+            assertEquals("https://bbc.co.uk/news", Addresses.resolve("bbc.co.uk/news", SearchLevel.Medium, SearchEngine.Ren, psl))
+            assertEquals("http://localhost:3000", Addresses.resolve("localhost:3000", SearchLevel.Medium, SearchEngine.Ren, psl))
+            assertEquals("http://192.168.1.1:8080", Addresses.resolve("192.168.1.1:8080", SearchLevel.Medium, SearchEngine.Ren, psl))
+            assertEquals("https://devbox:5173/app", Addresses.resolve("devbox:5173/app", SearchLevel.Medium, SearchEngine.Ren, psl))
+            assertEquals("ren://search?q=node.js&level=low", Addresses.resolve("node.js", SearchLevel.Medium, SearchEngine.Ren, psl))
+            assertEquals("ren://search?q=Dr.Smith&level=low", Addresses.resolve("Dr.Smith", SearchLevel.Medium, SearchEngine.Ren, psl))
+            assertEquals("https://search.brave.com/search?q=foo.notatld", Addresses.resolve("foo.notatld", SearchLevel.Medium, SearchEngine.Brave, psl))
         }
     }
 }
