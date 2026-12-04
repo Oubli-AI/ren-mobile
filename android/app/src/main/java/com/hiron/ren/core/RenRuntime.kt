@@ -24,6 +24,7 @@ import com.hiron.ren.device.ReminderStore
 import com.hiron.ren.device.ReminderStoreFile
 import com.hiron.ren.device.Reminders
 import com.hiron.ren.device.ToolResult
+import com.hiron.ren.mcp.BrowserTools
 import com.hiron.ren.mcp.HubLink
 import com.hiron.ren.mcp.PhoneMcpServer
 import com.hiron.ren.service.Notifications
@@ -273,7 +274,10 @@ public class RenRuntime(private val app: Context) {
     /** Result thumbnails and images, cached in memory only. */
     public val images: ImageLoader = ImageLoader(http)
 
-    private val elevenLabs = RenAgent(app, settings, ::runTool, ::approve, ::update, { _robot.tryEmit(it) }, scope, braveSearch)
+    private val elevenLabs = RenAgent(
+        app, settings, ::runTool, ::approve, ::update, { _robot.tryEmit(it) }, scope, braveSearch,
+        browse = AgentTools.browser(BrowserTools(browser, { settings.searchLevel }, vault, ::useVault), vault::scrub),
+    )
     /** Claude Code, Antigravity, Gemini, NVIDIA NIM, Mistral, Telnyx and xAI in Strands on the workspace VM. */
     public val strands: StrandsAgent = StrandsAgent(app, settings, http, ::update, { _robot.tryEmit(it) }, scope) {
         contextWidget.account.value.let { if (it.signedIn) it.userId else "" }

@@ -19,6 +19,7 @@ import com.hiron.ren.core.Settings
 import com.hiron.ren.core.VoiceTurn
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.device.ToolResult
+import com.hiron.ren.mcp.BrowserTools
 import io.elevenlabs.ClientTool
 import io.elevenlabs.ClientToolResult
 import io.elevenlabs.ConversationClient
@@ -27,6 +28,7 @@ import io.elevenlabs.ConversationSession
 import io.elevenlabs.models.ConversationMode
 import io.elevenlabs.models.ConversationStatus
 import io.elevenlabs.models.DisconnectionDetails
+import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -44,8 +46,9 @@ import java.util.UUID
 /**
  * Ren's ElevenLabs agents, connected straight through the ElevenLabs Android SDK: [start] a voice or text
  * session, [sendText], [switchMode], [stop]. Every session starts with the user's id and their `perm_*` grants
- * as dynamic variables; the agents call the phone tools, `request_approval` and, with a [search], the search tools
- * ([SearchTools]) as client tools. The chat is built from the session's server messages ([ChatEvents]).
+ * as dynamic variables; the agents call the phone tools, `request_approval`, Ren's browser ([browse]) and, with a
+ * [search], the search tools ([SearchTools]) as client tools. The chat is built from the session's server messages
+ * ([ChatEvents]).
  */
 public class RenAgent(
     private val context: Context,
@@ -56,6 +59,7 @@ public class RenAgent(
     private val robot: (RobotCommand) -> Unit,
     private val scope: CoroutineScope,
     private val search: (suspend (SearchQuery) -> Result<SearchResults>)?,
+    private val browse: Map<String, ClientTool>,
     private val connect: suspend (ConversationConfig, Context) -> ConversationSession = { config, context -> ConversationClient.startSession(config, context) },
 ) : Assistant {
     // Main thread only. Every start and stop moves [generation] on, so a stale start or callback can tell.
@@ -151,7 +155,7 @@ public class RenAgent(
             userId = settings.userId,
             dynamicVariables = settings.permissionVariables() + ("user_id" to settings.userId),
             textOnly = !voice,
-            clientTools = AgentTools.build(::runOnPhone) + (AgentTools.REQUEST_APPROVAL to AgentTools.approval(approve)) +
+            clientTools = AgentTools.build(::runOnPhone) + (AgentTools.REQUEST_APPROVAL to AgentTools.approval(approve)) + browse +
                 search?.let { SearchTools.build(it, update) }.orEmpty(),
             onConnect = { connected.complete(Unit) },
             onDisconnect = { details ->
@@ -280,7 +284,7 @@ public class RenAgent(
     }
 }
 
-/** The phone tools and `request_approval` as ElevenLabs client tools. */
+/** The phone tools, `request_approval` and Ren's browser as ElevenLabs client tools. */
 public object AgentTools {
     /** Every phone tool the agents call, by its client tool name. */
     public val NAMES: List<String> = listOf(
@@ -321,6 +325,23 @@ public object AgentTools {
         val answer = approve(ApprovalRequest(UUID.randomUUID().toString(), action, details.orEmpty()))
         return Result.success(JSONObject().put("approved", answer.approved).put("remember_decision", answer.remember).toString())
     }
+
+    /**
+     * Ren's browser tools ([BrowserTools], the same ones the phone serves on the hub) as client tools, each answer's
+     * text passed through [scrub]. `browser_screenshot` is left out: a client tool answers with text only.
+     */
+    internal fun browser(pages: BrowserTools, scrub: (String) -> String): Map<String, ClientTool> =
+        pages.tools.map { it.name }.filter { it != SCREENSHOT }.associateWith { name ->
+            object : ClientTool {
+                override suspend fun execute(parameters: Map<String, Any>): ClientToolResult {
+                    val answer = pages.call(name, json(parameters))
+                    val text = scrub(answer.content.filterIsInstance<TextContent>().joinToString("\n") { it.text })
+                    return if (answer.isError == true) ClientToolResult.failure(text.ifBlank { "The browser couldn't do that." }) else ClientToolResult.success(text)
+                }
+            }
+        }
+
+    private const val SCREENSHOT = "browser_screenshot"
 
     public fun result(result: ToolResult): ClientToolResult {
         val text = when (val data = result.data) {
