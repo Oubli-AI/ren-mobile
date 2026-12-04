@@ -162,10 +162,10 @@ public fun ImageViewer(item: ImageItem, n: Int, onDismiss: () -> Unit) {
                             withStyle(SpanStyle(color = p.ink2)) { append("$n.") }
                             append(" ${item.title}")
                         },
-                        style = Type.quote.copy(fontSize = 26.sp, lineHeight = 31.sp), color = p.ink, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        style = Type.heading.copy(fontSize = 26.sp, lineHeight = 31.sp), color = p.ink, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     )
                     val meta = listOfNotNull(item.source, if (item.width != null && item.height != null) "${item.width} × ${item.height}" else null)
-                    if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = Type.cardBody, color = p.ink2)
+                    if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = Type.caption, color = p.ink2)
                     Spacer(Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Keycap("Share", { scope.launch { Share.image(context, images, item) } }, tone = KeyTone.Accent, icon = Icons.Outlined.Share)

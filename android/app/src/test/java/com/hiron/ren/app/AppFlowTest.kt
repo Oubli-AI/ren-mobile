@@ -1,16 +1,11 @@
 package com.hiron.ren.app
 
-import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,20 +29,13 @@ import com.hiron.ren.widget.RenWidgets
 import android.app.SearchManager
 import android.content.Intent
 import androidx.compose.ui.test.assertIsFocused
-import com.hiron.ren.ui.ADDRESS_HINT
+import com.hiron.ren.ui.HOME_SEARCH_HINT
 import com.hiron.ren.ui.ADDRESS_TAG
 import com.hiron.ren.ui.ASK_REN_TAG
 import com.hiron.ren.ui.HOME_SEARCH_TAG
-import com.hiron.ren.ui.MAX_ROBOT_CRASHES
 import com.hiron.ren.ui.MORE_TAG
 import com.hiron.ren.ui.TABS_TAG
-import com.hiron.ren.ui.ROBOT_PAGE
-import com.hiron.ren.ui.STAGE_TAG
-import androidx.webkit.WebViewFeature
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,8 +46,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 
-private const val CRASHING = "Ren's robot keeps crashing on this phone."
-private const val NOT_LOADED = "Ren's robot didn't load (error 404)."
 private const val SEARCH_PAGE = "https://appassets.androidplatform.net/assets/ren/web/search/index.html"
 
 /** Drives the real app (MainActivity, runtime, screens) and saves a screenshot of every screen to build/screens for review. */
@@ -108,12 +94,16 @@ class AppFlowTest {
 
         menu("Settings")
         shot("04-settings-top")
+        compose.onNodeWithText("Call answering").performClick()
         compose.onNode(hasText("Turn on")).performScrollTo()
         shot("05-settings-call-answering")
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Back to Settings")).performClick()
+        compose.onNodeWithText("What Ren can use").performClick()
         compose.onNode(hasText("Open Ren's app info")).performScrollTo().assertIsDisplayed()
         shot("06-settings-bottom")
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Back to Settings")).performClick()
         close()
-        compose.onNodeWithTag(ADDRESS_TAG).assertIsDisplayed()
+        compose.onNodeWithTag(HOME_SEARCH_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -164,144 +154,24 @@ class AppFlowTest {
         else -> emptyList()
     }
 
-    private fun robots(): List<WebView> = webViews().filter { shadowOf(it).lastLoadedUrl == ROBOT_PAGE }
-
-    private fun Rect.holds(inner: Rect): Boolean =
-        inner.left >= left - 1f && inner.top >= top - 1f && inner.right <= right + 1f && inner.bottom <= bottom + 1f
-
-    /** Where the page is drawn: the view Compose holds it in, since the stand-in WebView is never measured. */
-    private fun WebView.drawnBounds(): Rect {
-        val holder = parent as? View ?: error("the page is not in a slot")
-        val at = IntArray(2).also(holder::getLocationInWindow)
-        return Rect(at[0].toFloat(), at[1].toFloat(), (at[0] + holder.width).toFloat(), (at[1] + holder.height).toFloat())
-    }
-
-    /** The one live robot page on screen, drawn inside its stage. */
-    private fun robot(step: String): WebView {
-        compose.waitForIdle()
-        val page = robots().singleOrNull() ?: error("${robots().size} robot pages after $step")
-        val stage = compose.onAllNodesWithTag(STAGE_TAG).fetchSemanticsNodes().single().boundsInWindow
-        assertTrue("the robot is drawn in its stage after $step", page.drawnBounds().let { it.width > 0f && it.height > 0f && stage.holds(it) })
-        assertFalse("the robot's page is alive after $step", shadowOf(page).wasDestroyCalled())
-        return page
-    }
-
-    /** Robolectric's WebView has no message listener, so the host takes a page as ready once it finishes loading. */
-    private fun ready(page: WebView) {
-        compose.runOnUiThread { shadowOf(page).webViewClient.onPageFinished(page, ROBOT_PAGE) }
-        compose.waitForIdle()
-    }
-
-    private fun crash(page: WebView) {
-        compose.runOnUiThread { shadowOf(page).webViewClient.onRenderProcessGone(page, null) }
-        compose.waitForIdle()
-    }
-
     @Test
-    fun theRobotIsOnOnboardingAndInTheAgentPanel() {
-        val onboarding = robot("launch")
+    fun askRenOpensThePanelOverTheBrowser() {
         skipOnboarding()
-        assertTrue("onboarding's page is destroyed", shadowOf(onboarding).wasDestroyCalled())
-        assertEquals("the browser's home page shows no robot", emptyList<WebView>(), robots())
-
         askRen()
-        val panel = robot("Ask Ren")
+        compose.onNodeWithText("Catch me up").assertIsDisplayed()
         shot("07-agent-panel")
         close()
-        assertTrue("the panel's page is destroyed when it closes", shadowOf(panel).wasDestroyCalled())
-        assertEquals(emptyList<WebView>(), robots())
-        compose.onNodeWithTag(ADDRESS_TAG).assertIsDisplayed()
-    }
-
-    @Test
-    fun aRendererCrashBringsAFreshPageToTheStage() {
-        skipOnboarding()
-        askRen()
-        val page = robot("Ask Ren")
-
-        crash(page)
-        assertTrue("the dead page is destroyed", shadowOf(page).wasDestroyCalled())
-        val fresh = robot("the renderer crash")
-        assertNotSame(page, fresh)
-
-        // Commands wait for the fresh page; once it loads, Ren's state is replayed there.
-        assertNull(shadowOf(fresh).lastEvaluatedJavascript)
-        ready(fresh)
-        assertEquals("""window.ren && window.ren.state("idle");""", shadowOf(fresh).lastEvaluatedJavascript)
-    }
-
-    @Test
-    fun aRendererThatKeepsCrashingSaysSoAndRetries() {
-        skipOnboarding()
-        askRen()
-        repeat(MAX_ROBOT_CRASHES) { crash(robots().single()) }
-        assertEquals("no page after $MAX_ROBOT_CRASHES crashes", emptyList<WebView>(), robots())
-        compose.onNodeWithText(CRASHING).assertIsDisplayed()
-        shot("app-robot-crashing")
-
-        compose.onNodeWithText("Retry").performClick()
-        compose.onNodeWithText(CRASHING).assertDoesNotExist()
-        val _ = robot("Retry")
-    }
-
-    @Test
-    fun aPageThatFailsToLoadSaysWhyAndRetries() {
-        skipOnboarding()
-        askRen()
-        val page = robot("Ask Ren")
-        val request = object : WebResourceRequest {
-            override fun getUrl(): Uri = Uri.parse(ROBOT_PAGE)
-
-            override fun isForMainFrame(): Boolean = true
-
-            override fun isRedirect(): Boolean = false
-
-            override fun hasGesture(): Boolean = false
-
-            override fun getMethod(): String = "GET"
-
-            override fun getRequestHeaders(): Map<String, String> = emptyMap()
-        }
-        val missing = WebResourceResponse("text/plain", "utf-8", 404, "blocked", null, null)
-        compose.runOnUiThread { shadowOf(page).webViewClient.onReceivedHttpError(page, request, missing) }
-        compose.onNodeWithText(NOT_LOADED).assertIsDisplayed()
-        shot("app-robot-not-loaded")
-
-        compose.onNodeWithText("Retry").performClick()
-        compose.onNodeWithText(NOT_LOADED).assertDoesNotExist()
-        val fresh = robot("Retry")
-        assertNotSame(page, fresh)
-        assertTrue("the failed page is destroyed", shadowOf(page).wasDestroyCalled())
-    }
-
-    @Test
-    fun commandsReachTheRobot() {
-        assertFalse(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
-        skipOnboarding()
-        askRen()
-        val page = robot("Ask Ren")
-        assertNull("commands wait for the page", shadowOf(page).lastEvaluatedJavascript)
-        ready(page)
-        // The page hears its theme and framing, then Ren's state.
-        assertEquals("""window.ren && window.ren.state("idle");""", shadowOf(page).lastEvaluatedJavascript)
-
-        compose.activity.ren.listening(true)
-        compose.waitForIdle()
-        assertEquals("""window.ren && window.ren.state("listening");""", shadowOf(page).lastEvaluatedJavascript)
-
-        compose.activity.ren.listening(false)
-        compose.waitForIdle()
-        assertEquals("""window.ren && window.ren.state("idle");""", shadowOf(page).lastEvaluatedJavascript)
+        compose.onNodeWithTag(HOME_SEARCH_TAG).assertIsDisplayed()
     }
 
     /** The active tab's page, once the tab has left home. */
-    private fun tabPage(): WebView = webViews().single { shadowOf(it).lastLoadedUrl != ROBOT_PAGE }
+    private fun tabPage(): WebView = webViews().single()
 
     @Test
     fun anAddressTypedOnHomeLoadsInTheTab() {
         skipOnboarding()
         val browser = compose.activity.ren.browser
-        compose.onNodeWithText(ADDRESS_HINT).assertIsDisplayed()
+        compose.onNodeWithText(HOME_SEARCH_HINT).assertIsDisplayed()
         assertEquals(emptyList<WebView>(), webViews())
 
         compose.onNodeWithTag(HOME_SEARCH_TAG).performTextInput("example.com/docs")
@@ -325,8 +195,9 @@ class AppFlowTest {
     fun aPhraseInTheAddressBarOpensRensSearchPage() {
         skipOnboarding()
         val runtime = compose.activity.ren
-        runtime.settings.searchLevel = SearchLevel.Deep
-        compose.onNodeWithTag(ADDRESS_TAG).performClick()
+        runtime.settings.searchLevel = SearchLevel.High
+        // On home the bar is only Ask Ren; the bottom bar's Search opens the address bar.
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Search")).performClick()
         compose.onNodeWithTag(ADDRESS_TAG).performTextInput("best ramen in reno")
         compose.onNodeWithTag(ADDRESS_TAG).performImeAction()
         compose.waitForIdle()

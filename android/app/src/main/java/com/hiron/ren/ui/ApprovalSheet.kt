@@ -66,7 +66,7 @@ import com.hiron.ren.core.PermAction
 private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /** The approval's headline: the sheet's display line. */
-private val Headline = Type.step.copy(fontSize = 30.sp, lineHeight = 35.sp)
+private val Headline = Type.display.copy(fontSize = 30.sp, lineHeight = 35.sp)
 
 /**
  * The native approval for an agent's `request_approval`: what Ren wants to do, an "Always allow" switch, and
@@ -102,7 +102,7 @@ public fun ApprovalSheet(request: ApprovalRequest, onAnswer: (String, ApprovalAn
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(request.action?.let(::iconFor) ?: Icons.Outlined.Key, contentDescription = null, tint = p.ink2, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Ren wants to: ${request.label}", style = Type.title, color = p.ink2)
+                Text("Ren wants to: ${request.label}", style = Type.label, color = p.ink2)
             }
             Spacer(Modifier.height(10.dp))
             Text(request.details.ifBlank { request.label }, style = Headline, color = p.ink)
@@ -112,13 +112,13 @@ public fun ApprovalSheet(request: ApprovalRequest, onAnswer: (String, ApprovalAn
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(always, role = Role.Switch) { always = it }.padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Always allow: ${request.label}", style = Type.title, color = p.ink, modifier = Modifier.weight(1f))
+                Text("Always allow: ${request.label}", style = Type.label, color = p.ink, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(16.dp))
                 RenToggle(always, null)
             }
             Text(
                 "Ren won't ask again before this. You can change it in Settings › ${if (request.vaultItem != null) "Vault" else "Permissions"}.",
-                style = Type.cardBody, color = p.ink2, modifier = Modifier.padding(bottom = 4.dp),
+                style = Type.caption, color = p.ink2, modifier = Modifier.padding(bottom = 4.dp),
             )
             error?.let { InfoStrip(it, Modifier.padding(top = 14.dp), icon = Icons.Outlined.WarningAmber, tone = Tone.Red) }
             Spacer(Modifier.height(24.dp))

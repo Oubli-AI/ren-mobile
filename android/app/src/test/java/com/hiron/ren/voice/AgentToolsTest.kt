@@ -76,21 +76,4 @@ class AgentToolsTest {
         assertEquals("Hello [docs](https://example.com)", AgentTools.withoutAudioTags("[happy] Hello [docs](https://example.com)"))
         assertEquals("", AgentTools.withoutAudioTags("[laughs]"))
     }
-
-    @Test
-    fun alignmentBecomesTimedWords() {
-        val alignment = mapOf(
-            "event_id" to 19.0,
-            "alignment" to mapOf(
-                "chars" to listOf("H", "i", " ", "A", "d", "a"),
-                "char_start_times_ms" to listOf(0.0, 100.0, 180.0, 200.0, 260.0, 330.0),
-                "char_durations_ms" to listOf(100.0, 80.0, 20.0, 60.0, 70.0, 90.0),
-            ),
-        )
-        assertEquals(
-            listOf(AgentTools.Spoken("Hi", 0.0, 0.18), AgentTools.Spoken("Ada", 200.0, 0.22)),
-            AgentTools.words(alignment).map { it.copy(seconds = Math.round(it.seconds * 100) / 100.0) },
-        )
-        assertTrue(AgentTools.words(mapOf("chars" to "nope")).isEmpty())
-    }
 }

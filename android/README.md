@@ -17,16 +17,14 @@ the Strands agents). Without it they start empty and stay editable in Settings.
 
 ### The bundled pages (`web/`)
 
-The robot and the search page are a Vite + React project in `web/`. Gradle's `webInstall` (`npm ci`) and `webBuild`
+ren's pages (search, the destinations, the agent panel's chat, the Context widget) are a Vite + React project in `web/`. Gradle's `webInstall` (`npm ci`) and `webBuild`
 (`npm run build`) build them into `app/src/main/assets/ren/web/` before every build; that folder is not in git.
 
-- `src/cato/` is Cato, the robot of catolabs.com, byte for byte. `npm run gen:robot` generates ren's robot from it
-  into `src/robot/` (volt instead of Cato's blue), and `npm run check:robot` fails if either is stale or edited.
 - `src/ren/` is ren desktop's search results page and its agent panel's components, with everything they import, byte
   for byte, with its Tailwind config. `npm run check:ren` verifies it against `SHA256SUMS`; `SOURCE.txt` says how the
   file list is made. `src/search/` is the phone's page around the search page, and `src/panel/` the agent panel's
   chat on those components.
-- `npm test` runs Playwright on the real robot page.
+- `src/phone.css` gives ren's pages the app's bold-minimal scale at phone width, over ren's own CSS.
 
 The launcher icon, notification icon and wordmark are generated from the "ren." logotype
 (`../docs/design/ren-logotype.json`) by `python3 tools/build_icon.py`; `--check` fails if they are stale.
@@ -55,7 +53,6 @@ These are checked on a real phone:
       and persist per origin, history/bookmarks/omnibox/find-in-page work, a download saves, and a search opens ren's
       results page.
 - [ ] Settings › Remote tools attaches to Ren's hub and shows whether ren desktop is attached.
-- [ ] The robot renders in the agent panel (Ask Ren); the mouth moves while the agent speaks.
 - [ ] A typed question reaches the text agent and the answer appears; the voice disc asks for the microphone and
       starts a voice session with the voice agent.
 - [ ] Each phone tool from a live agent: `sms_list`, `sms_send`, `contacts_search`, `calls_recent`, `phone_call`,

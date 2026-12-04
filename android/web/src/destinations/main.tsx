@@ -22,7 +22,8 @@ import { applyTheme } from "../theme"
 import { Vibe } from "../vibe/Vibe"
 import "../page.css"
 import "@/index.css"
-import { StrictMode, useEffect, useState } from "react"
+import "../phone.css"
+import { StrictMode, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { AgentWorkspace } from "@/components/agent-panel/AgentPanel"
 import { DESTINATIONS, type Destination } from "@/components/navigation/destinations"
@@ -92,22 +93,23 @@ void favorites().then((list) => {
   })
 })
 
-/** ren desktop's destinations side by side (Home is the app's page), the one on show lit. */
+/** ren desktop's destinations side by side as words (Home is the app's page), the one on show underlined and in view. */
 function Destinations() {
   const shown = useNavigationStore((state) => state.activeTab)
-  const item = "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[13px] font-semibold transition-colors duration-150 ease-out"
-  const other = cn(item, "text-ink-secondary dark:text-ink-inverse-secondary")
+  const current = useRef<HTMLSpanElement>(null)
+  useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "center" }), [shown])
+  const item = "inline-flex h-11 shrink-0 items-center gap-2 border-b-2 text-[14px] font-semibold"
   return (
-    <nav aria-label="Destinations" className="overflow-x-auto px-4 pt-4">
-      <div className="mx-auto flex w-max gap-1 rounded-xl bg-surface-100 p-1 dark:bg-surface-850">
+    <nav aria-label="Destinations" className="overflow-x-auto px-6 pt-2">
+      <div className="flex w-max gap-6">
         {DESTINATIONS.map(({ id, label, icon: Icon }) =>
           id === shown ? (
-            <span key={id} aria-current="page" className={cn(item, "bg-surface-0 text-ink shadow-sm dark:bg-surface-900 dark:text-ink-inverse")}>
+            <span key={id} ref={current} aria-current="page" className={cn(item, "border-ink text-ink dark:border-ink-inverse dark:text-ink-inverse")}>
               <Icon className="h-4 w-4" />
               {label}
             </span>
           ) : (
-            <a key={id} href={`ren://${id === "research" ? "squad" : id}`} className={other}>
+            <a key={id} href={`ren://${id === "research" ? "squad" : id}`} className={cn(item, "border-transparent text-ink-secondary dark:text-ink-inverse-secondary")}>
               <Icon className="h-4 w-4" />
               {label}
             </a>

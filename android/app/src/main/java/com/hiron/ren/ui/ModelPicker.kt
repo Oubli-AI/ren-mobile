@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -69,7 +68,7 @@ internal fun AgentChoice(runtime: RenRuntime, refresh: Int, modifier: Modifier =
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Provider", style = Type.labelLg, color = p.ink2)
+            Text("Provider", style = Type.caption, color = p.ink2)
             Choices(Provider.entries.map { it to it.label }, provider) {
                 provider = it
                 runtime.choose(it)
@@ -110,7 +109,7 @@ internal fun ModelPickerSheet(runtime: RenRuntime, onDismiss: () -> Unit) {
         contentColor = p.ink,
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
-            Text("Model", style = Type.title, color = p.ink)
+            Text("Model", style = Type.label, color = p.ink)
             Spacer(Modifier.height(14.dp))
             AgentChoice(runtime, 0)
         }
@@ -142,7 +141,7 @@ internal fun TextModelSetting(runtime: RenRuntime, provider: Provider, refresh: 
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Model", style = Type.labelLg, color = p.ink2)
+        Text("Model", style = Type.caption, color = p.ink2)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(p.field)
                 .clickable(role = Role.Button) { picking = true }.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -161,19 +160,11 @@ internal fun TextModelSetting(runtime: RenRuntime, provider: Provider, refresh: 
     }
     if (efforts.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Reasoning", style = Type.labelLg, color = p.ink2)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                (listOf(Settings.AUTO) + efforts).forEach { level ->
-                    FilterChip(
-                        level.replaceFirstChar(Char::uppercase), level == effort,
-                        {
-                            effort = level
-                            runtime.chooseEffort(provider, level)
-                        },
-                        Modifier.heightIn(min = 40.dp),
-                    )
-                }
-            }
+            Text("Reasoning", style = Type.caption, color = p.ink2)
+            PillGrid((listOf(Settings.AUTO) + efforts).map { it to it.replaceFirstChar(Char::uppercase) }, effort, { level ->
+                effort = level
+                runtime.chooseEffort(provider, level)
+            }, columns = 3)
         }
     }
 
@@ -200,7 +191,7 @@ private fun ModelSheet(provider: Provider, listing: Listing, selected: String?, 
         contentColor = p.ink,
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding().padding(horizontal = 20.dp)) {
-            Text("${provider.label} models", style = Type.title, color = p.ink)
+            Text("${provider.label} models", style = Type.label, color = p.ink)
             Spacer(Modifier.height(14.dp))
             RecessedField(query, { query = it }, placeholder = "Search models")
             Spacer(Modifier.height(10.dp))

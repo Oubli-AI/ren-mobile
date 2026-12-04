@@ -6,8 +6,8 @@ ren mobile (app name **Ren**, `com.hiron.ren`; Emrys until 2026-11-12, Rivet bef
 browser built by Oubli AI (founder Tim Hunter, https://oubliai.com, tim@oubliai.com). It is a lightweight Android
 browser with ren's search and an AI agent panel, and it still does everything Emrys did: texts, email drafts, calls,
 apps, reminders and tasks on the phone through the owner's ElevenLabs agents. ren desktop is the Electron browser in
-`ImRonAI/TheBrowser` (the owner's checkout is `RonBrowserRebuild`). Its face is Cato, the robot of catolabs.com,
-recoloured to ren's volt (`android/web/src/robot/`).
+`ImRonAI/TheBrowser` (the owner's checkout is `RonBrowserRebuild`). It has no robot: Cato was taken out of the app at
+the owner's word on 2026-12-03 (see "Bold minimalism" below).
 
 The ElevenLabs agents still call themselves Emrys: their prompts, the webhook tool `call_as_emrys` and the VM's wire
 names (`emrys-computer`, `EMRYS_*`, `/opt/emrys`) are unchanged, and the sections on them below say Emrys.
@@ -26,11 +26,23 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Theme picks Light, Dark, Glass or System (2026-11-20). Glass is ren desktop's: the window is translucent over the
   wallpaper (`Theme.Ren.Glass`), blurred on Android 12+ where the phone allows cross-window blur, the app draws ren's
   glass tokens (`glassPalette`), and the bundled pages take ren's own classes (`lib/theme.ts`, `src/theme.ts`).
-- **Robot: Cato**, unmodified in `android/web/src/cato/` (github.com/ImRonAI/cato-labs at `2a7a9b6`, hashes in
-  `SHA256SUMS`). `scripts/gen-ren-robot.mjs` generates ren's robot from it into `src/robot/`: the same geometry, rig,
-  moves and renderer, with Cato's blue changed to volt and an sRGB step added to the body shader (Cato's phone tier
-  skips it, so its white shell draws grey without the bloom pass). The app drives it through `window.ren.*`
-  (`src/robot/bridge.ts`, `ui/RobotView.kt`).
+- **Bold minimalism, 2026-12-03** (owner: "premium and modern, and bold minimalism has always been the category";
+  "No more cato", every page in that aesthetic, the Context widget's orb with nothing wonky about it): one focal point
+  per screen, big confident type, flat surfaces with no hairlines, volt kept for the brand mark, the main action and Ren's own state. Six text styles (`Type`:
+  display, heading, body, label, caption, mono, plus the eyebrow), two radii (12 dp cards, 20 dp sheets) and the full
+  pill. Home is the logotype, a pill search box, the search levels as words, the destinations as a grid of icons, and
+  round favorites; its top bar is Settings and Ask Ren. The agent panel and Settings open under a quiet `TopBar` (close,
+  or back on a page of Settings; Ren's state; New chat); the panel greets in display type with the quick requests as
+  four cards over the composer, and gives the greeting's room to the composer while the keyboard is up; Settings is a
+  title, the account card and a row per page, each page holding what that section held. The Context widget's orb is
+  the bottom bar's last key (40 px in a 56 dp slot the bar keeps while it shows, `ORB_SLOT`), so it never covers a page
+  or a composer, and its notices rise over it. Cato, its stage and
+  lip-sync are gone from the app (`RobotView`, `RobotDirector`, `StageFrame`, `src/robot`, `src/cato`). The system
+  bars' icons follow the app's theme, the typed address survives a light/dark switch, and the Context page stays
+  transparent around its orb (`context.css`). ren's bundled pages take the same scale at phone width from
+  `src/phone.css`, which sits over ren's own CSS without editing `src/ren`: one hero size and a 24 px margin, no
+  sideways scrollbars, quiet buttons as a tint, and no keyboard shortcuts under the agent panel's composer. The
+  destinations' switcher is words with an ink underline, the one on show scrolled into view.
 - **Browser** (`browser/Browser.kt`, `browser/Addresses.kt`, `browser/BrowserDns.kt`, `browser/ContentBlocker.kt`,
   `browser/SitePermissionsManager.kt`, `browser/BrowserHistory.kt`, `browser/Omnibox.kt`,
   `browser/RenCustomTabsService.kt`, `ui/BrowserScreen.kt`, `ui/BrowserSheets.kt`, `ui/BrowserHome.kt`): the app
@@ -64,7 +76,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   `ren://calendar`, `ren://vibe`, `ren://build`): ren desktop's `HomePage.tsx` on the tab the address names, with
   `OnboardingPage` for Personalize, `SignInPage` behind `#signin`, and the Projects and Documents pages App.tsx's
   `MainContent` draws for the addresses its tab store opens (`ron://projects`, `ron://project/<key>`,
-  `ron://documents`), all unmodified in `src/ren`, and `DeepResearchPage` for Research. Every model picker reads Model Provider, Model, Reasoning Effort; Squad's alone ends with Research Depth (Fast, Low, Medium, High, Extra High, Max), drawn by ren's own `DeepResearchHero` through `ModelSelector`'s `footer`, and no other input on the phone offers it (owner, 2026-12-01; ren PR #64). Home's chips set the browser's search level (`Settings.searchLevel`), which is not research depth. `src/destinations/` mounts
+  `ron://documents`), all unmodified in `src/ren`, and `DeepResearchPage` for Research. Every model picker reads Model Provider, Model, Reasoning Effort; Squad's alone ends with Research Depth (Fast, Low, Medium, High, Extra High, Max), drawn by ren's own `DeepResearchHero` through `ModelSelector`'s `footer`, and no other input on the phone offers it (owner, 2026-12-01; ren PR #64). Home's chips set the browser's search level (Fast, Medium, High, XHigh, Max, owner 2026-12-03; `Settings.searchLevel`), which is not research depth. `src/destinations/` mounts
   them under a switcher (ren desktop's `navigation/destinations.ts`: Home and the seven destinations); Home's switcher
   scrolls to the same seven. The page scrolls in the area under the switcher, as ren desktop's `BrowserLayout` scrolls a
   tab's content, since ren's `index.css` keeps the body from scrolling (2026-11-23: until then a finger couldn't scroll
@@ -572,6 +584,21 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   answer through `Vault.scrub`) are client tools too (`AgentTools.browser`), defined in ElevenLabs with the same names,
   descriptions and parameters and attached to the text and voice agents. `browser_screenshot` is left out, since a
   client tool answers with text only.
+- **The voice agent as ElevenLabs UI's Matrix** (owner, 2026-12-04: "the voice agent represented by the matrix
+  component in ElevenLabs UI", through "the component's native means of controlling the visuals", voice agent only):
+  while the user talks to the ElevenLabs voice agent, the agent panel shows Ren as ElevenLabs UI's Matrix
+  (`matrix.tsx` at `3a28ebab`, unmodified in `src/elevenlabs`, hash-checked) on a page of its own (`src/matrix`,
+  `ui/AgentMatrixView.kt`) in volt, 7 by 7. Text chats and the Strands providers don't show it. It takes only the
+  Matrix's own props (`voice/AgentMatrix.kt`): `loader` while the session connects, `snake` while one of the agent's
+  tools runs (the SDK's `onAgentToolRequest` and `onAgentToolResponse`), `pulse` while it listens, and `mode="vu"`
+  while it speaks, with `levels` from the agent's own audio (the SDK's `onAudioFrame`) worked out as the Matrix's docs
+  do, by ElevenLabs UI's `useMultibandVolume`: Web Audio's AnalyserNode (2048-point FFT under a Blackman window,
+  smoothing 0.8, decibels), bins 100 to 600 in 7 bands of `normalizeDb`, every 32 ms. The agent also chooses what it
+  shows with the client tool `matrix_show` (`tool_6101m902awm2f93szpaekeah27j8`, on the voice agent only; its prompt
+  is unchanged): a `preset` (loader, pulse, wave, snake, chevron_left, chevron_right, digit with `digit`, or pattern
+  with `pattern`, rows of 0 to 1), with `brightness`, `fps` and `loop`; its choice stays until it calls `matrix_show`
+  with `preset: "voice"`. ElevenLabs UI's Matrix paints unlit cells `var(--muted-foreground)` as a whole colour, so
+  its page gives that token ren's colour, written whole, around it (`src/matrix/matrix.css`). Not run live.
 - **`request_approval`** (client tool, `action_type` + `details`): shows the native approval sheet (`ui/ApprovalSheet.kt`)
   with what Emrys wants to do, an "Always allow" switch, Deny, and Approve behind biometrics or the screen lock. It
   answers `{"approved": …, "remember_decision": …}`; "Always allow" stores that `perm_<action>` as `granted` for later
@@ -790,7 +817,7 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
 ```
 android/   Kotlin/Compose app (minSdk 29, targetSdk 36): the browser, the agent panel, widgets, assistant overlay
   web/       the app's bundled pages, built by Vite into assets/ren/web by Gradle (webInstall, webBuild; needs Node):
-             src/cato (Cato, unmodified), src/robot (ren's robot), src/ren (ren desktop's search page and agent panel
+             src/ren (ren desktop's search page and agent panel
              components, unmodified), src/search (the phone's mount of the page), src/panel (the agent panel's chat)
 deploy/vm/ the workspace VM: compose.yaml, Caddyfile, computer/ (Desktop Commander over HTTP), gemini/ (the Strands
            agents), hub/ (Ren's hub), ren/ (ren desktop's backend), laptop/ (OpenCode config, workspace AGENTS.md),
@@ -803,7 +830,7 @@ Commands:
 ```bash
 cd android && python3 tools/build_icon.py --check
 JAVA_HOME=<JDK 21> ./gradlew testDebugUnitTest lintDebug assembleRelease   # builds android/web first (npm ci, npm run build)
-cd android/web && npm run build && npm test   # the pages alone: hash checks, tsc, Vite, then Playwright on the robot
+cd android/web && npm run build   # the pages alone: hash checks, tsc, Vite
 uvx --python 3.12 --with fastmcp==4.1.0 --with elevenlabs==2.75.0 mypy --config-file deploy/vm/computer/mypy.ini   # the VM's Python
 uvx --python 3.12 --with "strands-agents[bidi,bidi-google,gemini,mistral,openai,web-fetch]==1.64.0" --with strands-harness==0.4.0 --with mistralai==2.10.1 --with openai==2.50.0 --with fastapi==0.162.0 --with uvicorn==0.54.0 --with elevenlabs==2.75.0 --with claude-agent-sdk==0.2.187 mypy --config-file deploy/vm/gemini/mypy.ini
 uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 mypy --config-file deploy/vm/hub/mypy.ini
@@ -813,17 +840,17 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
 ## Everything Emrys can do today
 
 ### Android app (`android/app/src/main/java/com/hiron/ren/`)
-- **Runtime** (`core/RenRuntime.kt`): the state the screens render, the robot's command stream, the phone tools, the
+- **Runtime** (`core/RenRuntime.kt`): the state the screens render, the phone tools, the
   agent, and the approvals the agents ask for. No foreground service; the session lives while the app runs.
 - **Interface (`ui/`)**: Ink & Volt (see "ren mobile" above). The kit is in `Theme.kt`, `Kit.kt`, `Keys.kt`,
   `Surfaces.kt`, `Chrome.kt` and `Meters.kt`; the brand mark is the "ren." logotype. The app opens on the browser
   (`BrowserScreen.kt`); the screens below are the agent panel and the pages its menu opens.
   - **Power-on screen** (`Onboarding.kt`): meet Emrys ("Set up" or "Not now"), the talk key, the default assistant,
     and phone access.
-  - **Agent panel** (`HomeScreen.kt`, opened by Ask Ren over the whole screen): the status, the robot stage, a
+  - **Agent panel** (`HomeScreen.kt`, opened by Ask Ren over the whole screen): the status, a
     greeting, and the dock: quick keys (Catch me up, My day, Texts, Calls), the composer (text agent) and the voice
     disc (voice agent, asking for the microphone first). A conversation, typed or spoken, takes the whole panel: the
-    chat fills it under a Conversation bar that opens Ren's stage over it like an accordion (owner, 2026-11-13).
+    chat fills it (owner, 2026-11-13).
   - **The chat** (`ChatView.kt`, `android/web/src/panel/`): the conversation the way ren desktop's agent panel
     (`AgentPanel.tsx`) draws it, on ren desktop's own components in `android/web/src/ren` (Conversation, Message,
     MessageResponse, Chain of Thought, Tool): the user's messages in a contained bubble, Ren's flat, its reasoning as a
@@ -836,10 +863,6 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
     switch per `perm_*` action: "Always allowed" or "Asks you first", applied from the next conversation), 3 Call
     answering (number, mode, carrier codes), 4 What Emrys can use (phone permissions), 5 Remote tools (the phone's MCP
     server), 6 About.
-- **Robot** (`ui/RobotView.kt`, `android/web/src/robot/`): the bundled page runs offline; Cato's moves follow what
-  Ren is doing (`core/RobotDirector.kt`); the agent's speech moves the mouth (the SDK's audio alignment,
-  `AgentTools.words`). The stage is in the agent panel; a page that fails says why with Retry. Run the emulator with
-  `-gpu host`: the robot is WebGL.
 - **Launcher** (`res/`, `widget/RenWidgets.kt`): adaptive and themed logotype icon, splash and notification icon;
   shortcuts Talk to Ren, Ask Ren, Catch me up, My day; a search-bar widget (4×1) that opens Ren's search and a
   panel widget (4×2) with the last reply and how many approvals wait.

@@ -6,14 +6,14 @@ import mozilla.components.lib.publicsuffixlist.PublicSuffixList
 /** How hard a search works, as ren's search offers it (its `SEARCH_LEVELS`); [wire] is the level's name. */
 public enum class SearchLevel(public val wire: String, public val label: String) {
     Fast("fast", "Fast"),
-    Balanced("low", "Balanced"),
-    Deep("medium", "Deep"),
-    Research("high", "Research"),
+    Medium("low", "Medium"),
+    High("medium", "High"),
+    XHigh("high", "XHigh"),
     Max("xhigh", "Max"),
     ;
 
     public companion object {
-        public val Default: SearchLevel = Balanced
+        public val Default: SearchLevel = Medium
 
         public fun of(wire: String?): SearchLevel? = entries.firstOrNull { it.wire == wire }
     }
