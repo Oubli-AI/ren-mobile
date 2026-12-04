@@ -112,7 +112,7 @@ private fun PinBoard(pins: List<MapPin>, selected: Int?, modifier: Modifier) {
                     .border(1.dp, if (on) p.accent else p.lineHi, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("${pin.n}", style = Type.labelMd.copy(fontFeatureSettings = "tnum", letterSpacing = 0.sp), color = if (on) p.accentInk else p.ink)
+                Text("${pin.n}", style = Type.caption.copy(fontFeatureSettings = "tnum", letterSpacing = 0.sp), color = if (on) p.accentInk else p.ink)
             }
         }
     }

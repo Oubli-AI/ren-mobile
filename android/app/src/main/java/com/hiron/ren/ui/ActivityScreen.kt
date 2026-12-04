@@ -49,7 +49,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** The trace's display heading. */
-private val TraceTitle = Type.step.copy(fontSize = 28.sp, lineHeight = 32.sp)
+private val TraceTitle = Type.heading
 
 /** Times in the trace: small JetBrains Mono figures. */
 private val TraceTime = Type.mono.copy(fontSize = 11.sp, lineHeight = 14.sp)
@@ -76,17 +76,18 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
     val time = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
     val days = remember(state.log) { state.log.asReversed().groupBy { dayOf(it.at) } }
     val newest = state.log.lastOrNull()
-    LazyColumn(Modifier.fillMaxSize().background(p.bg), contentPadding = PaddingValues(bottom = 40.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(p.bg), contentPadding = PaddingValues(bottom = 48.dp)) {
+        item(key = "title") { PageTitle("Activity", Modifier.padding(horizontal = gutter)) }
         if (reminders.length() > 0) {
             item(key = "reminders") {
-                Reminders(reminders, Modifier.padding(start = gutter, end = gutter, top = 24.dp).enter(0)) { id ->
+                Reminders(reminders, Modifier.padding(start = gutter, end = gutter).enter(0)) { id ->
                     val _ = runtime.reminders.cancel(id)
                     reminders = (runtime.reminders.list().data as? JSONObject)?.optJSONArray("reminders") ?: JSONArray()
                 }
             }
         }
         item(key = "log") {
-            Row(Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 36.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 32.dp)) {
                 Text(
                     "Everything Ren did", style = TraceTitle, color = p.ink,
                     modifier = Modifier.weight(1f).alignByBaseline().semantics { heading() },
@@ -94,7 +95,7 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     if (state.log.size == 1) "1 event" else "${state.log.size} events",
-                    style = Type.labelMd.copy(fontFeatureSettings = "tnum"), color = p.ink2, maxLines = 1, modifier = Modifier.alignByBaseline(),
+                    style = Type.caption.copy(fontFeatureSettings = "tnum"), color = p.ink2, maxLines = 1, modifier = Modifier.alignByBaseline(),
                 )
             }
         }
@@ -102,7 +103,7 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
             item(key = "empty") {
                 Text(
                     "Nothing yet. Ask Ren for something and every step it takes shows up here.",
-                    color = p.ink2, style = Type.bodyLg, modifier = Modifier.padding(horizontal = gutter, vertical = 16.dp),
+                    color = p.ink2, style = Type.body, modifier = Modifier.padding(horizontal = gutter, vertical = 16.dp),
                 )
             }
         }
@@ -134,7 +135,7 @@ private fun Reminders(reminders: JSONArray, modifier: Modifier, onCancel: (Strin
     RenCard(modifier, padding = PaddingValues(0.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Eyebrow("Reminders", Modifier.weight(1f), tone = Tone.Amber)
-            Text("${list.size} set", style = Type.labelMd.copy(fontFeatureSettings = "tnum"), color = p.ink2, maxLines = 1)
+            Text("${list.size} set", style = Type.caption.copy(fontFeatureSettings = "tnum"), color = p.ink2, maxLines = 1)
         }
         list.forEach { r ->
             Rule(Modifier.padding(horizontal = 18.dp), color = p.line)
@@ -145,7 +146,7 @@ private fun Reminders(reminders: JSONArray, modifier: Modifier, onCancel: (Strin
                         due?.let { android.text.format.DateFormat.format("EEE d MMM", Date(it)).toString() + " · " + time.format(Date(it)) } ?: r.optString("at"),
                         style = TraceTime, color = p.ink2,
                     )
-                    Text(r.optString("text"), style = Type.bodyLg, color = p.ink)
+                    Text(r.optString("text"), style = Type.body, color = p.ink)
                 }
                 Keycap("Cancel", { onCancel(r.optString("id")) })
             }
@@ -212,7 +213,7 @@ private fun TraceRow(e: LogEntry, at: String, first: Boolean, last: Boolean, liv
             Box(Modifier.align(Alignment.TopCenter).padding(top = nodeY - 3.5.dp)) { SignalDot(color, live = live, size = 7.dp) }
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, top = TraceTop, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(kindLabel(word, locale), style = Type.labelMd.copy(lineHeight = TraceTime.lineHeight), color = if (live) color else p.ink2, maxLines = 1)
+            Text(kindLabel(word, locale), style = Type.caption.copy(lineHeight = TraceTime.lineHeight), color = if (live) color else p.ink2, maxLines = 1)
             Text(Plain.log(e.kind, e.text), style = TraceText, color = p.ink)
         }
     }

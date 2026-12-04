@@ -32,6 +32,7 @@ import com.hiron.ren.ui.ImageLoader
 import com.hiron.ren.ui.Plain
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.Assistant
+import com.hiron.ren.voice.MatrixShow
 import com.hiron.ren.voice.RenAgent
 import com.hiron.ren.voice.Provider
 import com.hiron.ren.voice.StrandsAgent
@@ -70,7 +71,7 @@ public class RenApp : Application() {
 public val Context.ren: RenRuntime get() = (applicationContext as RenApp).runtime
 
 /**
- * The rendered [state], the robot's command stream, the phone tools, the agents ([agent], ElevenLabs or Strands) and the
+ * The rendered [state], the phone tools, the agents ([agent], ElevenLabs or Strands) and the
  * approvals they ask for with `request_approval`.
  */
 public class RenRuntime(private val app: Context) {
@@ -81,8 +82,6 @@ public class RenRuntime(private val app: Context) {
     private val _state = MutableStateFlow(RenState())
     public val state: StateFlow<RenState> = _state.asStateFlow()
 
-    private val _robot = MutableSharedFlow<RobotCommand>(extraBufferCapacity = 256)
-    public val robot: SharedFlow<RobotCommand> = _robot.asSharedFlow()
 
     @Volatile
     private var shown = false
@@ -275,11 +274,14 @@ public class RenRuntime(private val app: Context) {
     public val images: ImageLoader = ImageLoader(http)
 
     private val elevenLabs = RenAgent(
-        app, settings, ::runTool, ::approve, ::update, { _robot.tryEmit(it) }, scope, braveSearch,
+        app, settings, ::runTool, ::approve, ::update, scope, braveSearch,
         browse = AgentTools.browser(BrowserTools(browser, { settings.searchLevel }, vault, ::useVault), vault::scrub),
     )
+    /** What ElevenLabs UI's Matrix shows for the ElevenLabs voice agent, or null with no voice session with it. */
+    public val matrix: StateFlow<MatrixShow?> get() = elevenLabs.matrix.shown
+
     /** Claude Code, Antigravity, Gemini, NVIDIA NIM, Mistral, Telnyx and xAI in Strands on the workspace VM. */
-    public val strands: StrandsAgent = StrandsAgent(app, settings, http, ::update, { _robot.tryEmit(it) }, scope) {
+    public val strands: StrandsAgent = StrandsAgent(app, settings, http, ::update, scope) {
         contextWidget.account.value.let { if (it.signedIn) it.userId else "" }
     }
 
@@ -397,19 +399,10 @@ public class RenRuntime(private val app: Context) {
 
     public fun listening(on: Boolean): Unit = update { it.copy(activity = if (on) Activity.Listening else Activity.Idle) }
 
-    /** Replays the robot's full state (after the page loads). */
-    public fun robotSnapshot(): List<RobotCommand> = RobotDirector.diff(null, state.value)
-
     private fun note(kind: String, text: String) = update { RenStore.note(it, now(), kind, text) }
 
     private fun update(change: (RenState) -> RenState) {
-        val (before, after) = synchronized(lock) {
-            val before = _state.value
-            val after = change(before)
-            _state.value = after
-            before to after
-        }
-        RobotDirector.diff(before, after).forEach { _robot.tryEmit(it) }
+        synchronized(lock) { _state.value = change(_state.value) }
     }
 
     private fun now() = System.currentTimeMillis()

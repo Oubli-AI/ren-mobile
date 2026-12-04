@@ -12,10 +12,7 @@ import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.RenVoice
 import com.hiron.ren.core.RenStore
-import com.hiron.ren.core.RobotCommand
-import com.hiron.ren.core.RobotDirector
 import com.hiron.ren.core.Settings
-import com.hiron.ren.core.VoiceTurn
 import com.hiron.ren.device.ScreenOperator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +52,6 @@ public class StrandsAgent(
     private val settings: Settings,
     private val http: OkHttpClient,
     private val update: ((RenState) -> RenState) -> Unit,
-    private val robot: (RobotCommand) -> Unit,
     private val scope: CoroutineScope,
     private val account: () -> String,
 ) : Assistant {
@@ -105,8 +101,6 @@ public class StrandsAgent(
         audio.stop()
         speaker?.release()
         speaker = null
-        robot(RobotCommand("quiet", emptyList()))
-        if (mode == AgentMode.Voice) robot(RobotDirector.voice(VoiceTurn.None))
         mode = null
         ending?.close(NORMAL_CLOSURE, null)
         update { it.copy(activity = if (it.activity == Activity.Listening) Activity.Idle else it.activity, voice = false) }
@@ -217,8 +211,7 @@ public class StrandsAgent(
             stop()
             return
         }
-        audio.start(send = { webSocket.send(it.toByteString()) }, loudness = { level -> onMain(gen) { robot(RobotDirector.level(level)) } })
-        robot(RobotDirector.voice(VoiceTurn.Listening))
+        audio.start(send = { webSocket.send(it.toByteString()) })
         update { it.copy(activity = Activity.Listening) }
     }
 
@@ -226,17 +219,10 @@ public class StrandsAgent(
     private fun sound(gen: Int, event: JSONObject) {
         when (event.optString("type")) {
             "bidi_audio_delta" -> audio.play(Base64.decode(event.optString("audio"), Base64.DEFAULT))
-            "bidi_audio_start" -> onMain(gen) {
-                robot(RobotDirector.voice(VoiceTurn.Speaking))
-                update { it.copy(activity = Activity.Idle) }
-            }
+            "bidi_audio_start" -> onMain(gen) { update { it.copy(activity = Activity.Idle) } }
             "bidi_barge_in", "bidi_response_stop" -> {
                 if (event.optString("type") == "bidi_barge_in") audio.clear()
-                onMain(gen) {
-                    robot(RobotCommand("quiet", emptyList()))
-                    robot(RobotDirector.voice(VoiceTurn.Listening))
-                    update { it.copy(activity = Activity.Listening) }
-                }
+                onMain(gen) { update { it.copy(activity = Activity.Listening) } }
             }
             // `end_conversation` cancelled the agent.
             "bidi_connection_stop" -> onMain(gen) { stop() }

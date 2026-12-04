@@ -49,7 +49,7 @@ class HomeScreenTest {
                 CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
                     val p = LocalPalette.current
                     Column(Modifier.fillMaxSize().background(p.bg)) {
-                        HudHeader(state.value, "Assistant", rule = false, onClose = {})
+                        TopBar({}, center = { StateWord(state.value) })
                         Column(Modifier.weight(1f)) { HomeScreen(compose.activity.ren, state.value, onListen = {}, onReviewApprovals = {}) }
                     }
                 }
@@ -62,8 +62,8 @@ class HomeScreenTest {
     @Test
     fun anIdleHomeGreetsAndOffersTheTalkKey() {
         home(mutableStateOf(RenState()))
-        compose.onNodeWithText(STAGE_HINT).assertExists()
-        compose.onNodeWithText("Tap the mic or pick a key below.").assertExists()
+        compose.onNodeWithText("Type, talk, or pick one below.").assertExists()
+        compose.onNodeWithText(Quick.CatchUp.detail).assertExists()
         compose.onAllNodes(hasContentDescription("Speak to Ren")).assertCountEquals(1)
         compose.onAllNodes(hasContentDescription("Send")).assertCountEquals(0)
         shot("g2-home-idle")
@@ -83,7 +83,6 @@ class HomeScreenTest {
     fun waitingApprovalsShowABannerAndALargeFontStillFits() {
         home(mutableStateOf(RenState(activity = RenActivity.Waiting, approvals = listOf(approval, approval.copy(id = "a2")))), fontScale = 1.3f)
         compose.onNodeWithText("Ren is waiting on 2 actions").assertExists()
-        compose.onNodeWithText("2 waiting on you").assertExists()
         compose.onAllNodesWithText("Review").assertCountEquals(1)
         shot("g2-home-approvals-large-font")
     }
@@ -96,18 +95,12 @@ class HomeScreenTest {
             ),
         )
         // The chat page itself runs in the app's WebView; ChatEventsTest and the on-device run cover what it shows.
-        compose.onNodeWithTag(STAGE_TAG).assertDoesNotExist()
         compose.onNodeWithTag(CHAT_TAG).assertExists()
-        compose.onNodeWithText("New chat").assertExists()
         compose.onNodeWithText(Quick.CatchUp.label).assertDoesNotExist()
         compose.onNodeWithTag(COMPOSER_TAG).assertExists()
         // The model pill stays over the composer mid-chat, and opens Provider, Model and Reasoning Effort.
         compose.onNodeWithText("${compose.activity.ren.settings.provider.label} · ", substring = true).performClick()
         compose.onNodeWithText("Provider").assertExists()
-        // Ren's stage opens over the conversation like an accordion.
-        compose.onNodeWithContentDescription(SHOW_REN).performClick()
-        compose.onNodeWithTag(STAGE_TAG).assertExists()
-        compose.onNodeWithTag(CHAT_TAG).assertExists()
     }
 
     @Test
@@ -117,9 +110,7 @@ class HomeScreenTest {
                 RenState(voice = true, activity = RenActivity.Listening, messages = listOf(ChatMessage("m1", true, "What's on my calendar tomorrow?"))),
             ),
         )
-        compose.onNodeWithTag(STAGE_TAG).assertDoesNotExist()
         compose.onNodeWithTag(CHAT_TAG).assertExists()
-        compose.onNodeWithText("New chat").assertDoesNotExist()
         compose.onNodeWithText(Quick.CatchUp.label).assertDoesNotExist()
         shot("g2-home-voice")
     }
