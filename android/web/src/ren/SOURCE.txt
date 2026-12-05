@@ -1,7 +1,7 @@
 ren desktop's pages and components, unmodified: github.com/Oubli-AI/ren (was ImRonAI/TheBrowser) at b55c50d (pull 64:
 research depth only in Squad's model picker, Fast to Max; on main b16278f, which has pull 63, a message to any running
 agent or subagent from its popover), except lib/search-api.ts, from pull 65 (7bfb2e3: the search levels named Fast, Medium, High, XHigh,
-Max), and components/grid/GridView.tsx, kept at 6eba369 (the fix that keeps the open
+Max), lib/voice-settings.ts and lib/voice-events.ts, from pull 68 (2be437c: Gemini 4 Live), and components/grid/GridView.tsx, kept at 6eba369 (the fix that keeps the open
 spreadsheet's sheet inside its area, which pull 62 carries; pull
 61, a spreadsheet's rows as a chart, a calendar, a map, a gallery and a dashboard, and its slices, color rules and
 ren desktop's pages and components, unmodified: github.com/Oubli-AI/ren (was ImRonAI/TheBrowser) at 5555c63 (pull
