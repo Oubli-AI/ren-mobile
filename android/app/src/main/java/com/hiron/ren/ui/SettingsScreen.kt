@@ -416,7 +416,7 @@ private fun Agents(runtime: RenRuntime, refresh: Int) {
         }
     }
     if (provider.strands != null) {
-        InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini 3.8 Live, and reaches the phone's tools through Remote tools, below.")
+        InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini 3.8 Live, and reaches the phone's tools through Settings › Remote tools.")
     }
 }
 
