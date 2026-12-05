@@ -334,7 +334,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   synced or backed up (the backup rules exclude every file), so a lost phone loses the vault. Not run live.
 - **Claude Code and Antigravity CLI, the main text agents** (2026-11-21, owner: their CLIs on the server, signed in
   with his accounts, all native tools kept, each a Strands model passed to `create_harness`, reasoning, tools and output
-  streamed whole to the panel): Settings › Agents › Claude Code (the default) and Antigravity. `deploy/vm/gemini/cli_models.py`
+  streamed whole to the panel): Settings › Agents › Claude Code and Antigravity. `deploy/vm/gemini/cli_models.py`
   is a custom model provider per CLI, driving Claude Code through Anthropic's Claude Agent SDK (`claude-agent-sdk`
   0.2.187, which bundles Claude Code 2.1.330) and Antigravity as an Agent Client Protocol server (`agy acp`), one
   process per conversation and per subagent. The CLI keeps its own conversation, so the model is stateful
@@ -420,6 +420,14 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   a Context Agent turn from the emulator answered 200 and reached the computer. ren desktop records the screen only
   once macOS allows its Electron app in Privacy & Security › Screen & System Audio Recording; it was denied on the
   owner's Mac (2026-12-04), and ren PR #66 opens that pane when macOS refuses.
+- **ElevenLabs, the default everywhere** (2026-12-05, owner: ElevenLabs "is supposed to be default through the whole
+  project"): Settings › Agents starts on the ElevenLabs agents (`Settings.provider`), and ren's pages (ren PR at
+  `claude/elevenlabs-everywhere`, synced into `src/ren`) put ElevenLabs first and picked in every agent conversation:
+  the agent panel on every page (Build and the search page's agent too), a project's chat and the Vibe agent. Squad, the
+  Context Agent, scheduled specialists and spreadsheet bots run on ren's server and keep their providers. ren's
+  ElevenLabs agents drive a browser through `window.electron.agentBrowser`, which the phone has no Electron for, so
+  `src/host.ts` gives the pages one: each call goes to the app over `RenHost` (`browser-tool`), which runs it with the
+  same `BrowserTools` the native client tools use (`RenRuntime.browserTools`) and answers through `Vault.scrub`.
 - **Ren drives the browser in view**: while a turn uses a `browser_*` tool, the agent panel takes the lower half of
   the screen, so the page Ren works on stays visible above it, as ren desktop's panel sits beside its browser.
 - **Reasoning**: the VM's `/gemini/text` sends Strands' `reasoningText` stream events as `{"reasoning": …}`, and
@@ -709,7 +717,7 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
 - **Transcript:** agent replies are shown without their expressive audio tags (`[warmly]`, `[surprised]`), which the
   voice still performs. `AgentTools.withoutAudioTags` uses the pattern from ElevenLabs' own widget (convai-widget-core
   `stripAudioTags`), so markdown links stay.
-- **Strands providers: Claude Code, Antigravity, Gemini, NVIDIA NIM, Mistral, Telnyx and xAI** (Settings › Agents; Claude Code is the default, see "Claude Code and Antigravity CLI"): Emrys's agents
+- **Strands providers: Claude Code, Antigravity, Gemini, NVIDIA NIM, Mistral, Telnyx and xAI** (Settings › Agents, beside the ElevenLabs agents, the default since 2026-12-05; see "Claude Code and Antigravity CLI"): Emrys's agents
   in Strands on the workspace VM (`deploy/vm/gemini/app.py`, the `gemini` container at `wss://rivet.ron-ai.dev/gemini/`,
   behind Caddy's bearer `EMRYS_GEMINI_TOKEN`). The app's `voice/Assistant.kt` is the seam: `RenRuntime.agent` is
   `RenAgent` or `StrandsAgent`, and the screens use only its six members. Settings › Agents picks the provider, the text

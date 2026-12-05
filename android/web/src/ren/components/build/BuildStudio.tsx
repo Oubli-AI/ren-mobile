@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Code2, GitBranch, ListChecks, Loader2, MonitorPlay, Package, RotateCw, SquareTerminal, type LucideIcon } from 'lucide-react'
-import type { PanelChat } from '@/components/agent-panel/usePanelChat'
+import type { WorkspaceChat } from '@/components/agent-panel/usePanelChat'
 import { API_BASE_URL } from '@/lib/api-base'
 import { buildGit, buildPreviewUrl, buildWorkspace, createBuildRequest, previewVersion, workspaceRelative, type BuildGit, type BuildWorkspace } from '@/lib/build-api'
 import { buildInsights } from '@/lib/build-insights'
@@ -38,7 +38,7 @@ const POLL_MS = 4000
  * Why a Studio button can't message Ren right now, or '' when it can. `sendMessage` turns text into steering while a
  * run is active and refuses it while Ren waits for an answer or a checkpoint resume, or after a recovery stop.
  */
-function askBlockedReason(chat: PanelChat): string {
+function askBlockedReason(chat: WorkspaceChat): string {
   if (chat.recoveryRequired) return 'This conversation stopped before it finished. Start a new chat to keep building.'
   if (chat.status === 'running') return 'Ren is working. You can ask again when this run ends.'
   if (chat.status === 'interrupted') return 'Ren is waiting for your answer in the chat.'
@@ -47,7 +47,7 @@ function askBlockedReason(chat: PanelChat): string {
 }
 
 export function BuildStudio({ chat, userId, onAsked }: {
-  chat: PanelChat
+  chat: WorkspaceChat
   userId: string
   /** A Studio button's message reached Ren: show the chat, where Ren replies (the narrow layout hides it). */
   onAsked?: () => void
