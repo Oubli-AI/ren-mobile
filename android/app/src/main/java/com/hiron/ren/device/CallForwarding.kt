@@ -1,6 +1,8 @@
 package com.hiron.ren.device
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.telecom.TelecomManager
@@ -41,8 +43,9 @@ public object CallForwarding {
         val digits = Phones.digits(target)
         if (digits.length < 8) return null
         return when (style) {
-            // **004: no answer, busy and unreachable together; **21: every call.
-            CarrierStyle.Gsm -> if (mode == ForwardMode.Unanswered) "**004*+$digits#" else "**21*+$digits#"
+            // **004: no answer, busy and unreachable together; **21: every call. The number goes with its country code
+            // and no "+", the form US carriers document (T-Mobile: **21*1 and the ten digits).
+            CarrierStyle.Gsm -> if (mode == ForwardMode.Unanswered) "**004*$digits#" else "**21*$digits#"
             CarrierStyle.Verizon -> {
                 val local = if (digits.length == 11 && digits.startsWith("1")) digits.drop(1) else digits
                 if (mode == ForwardMode.Unanswered) "*71$local" else "*72$local"
@@ -52,6 +55,14 @@ public object CallForwarding {
 
     /** The code that turns all forwarding off (##002# clears every GSM forwarding rule). */
     public fun disableCode(style: CarrierStyle): String = if (style == CarrierStyle.Gsm) "##002#" else "*73"
+
+    /** Opens the phone's own call settings, where its Call forwarding page shows what the carrier has set. */
+    public fun openPhoneSettings(context: Context): String? = try {
+        context.startActivity(Intent(TelecomManager.ACTION_SHOW_CALL_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        null
+    } catch (e: ActivityNotFoundException) {
+        "This phone has no call settings page to open."
+    }
 
     /** Dials [code] through the system dialer; null on success, otherwise why it could not. Needs CALL_PHONE. */
     public fun dial(context: Context, code: String): String? {
