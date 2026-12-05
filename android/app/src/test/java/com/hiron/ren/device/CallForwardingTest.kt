@@ -7,9 +7,9 @@ import org.junit.Test
 class CallForwardingTest {
 
     @Test
-    fun standardCarriersGetGsmCodesInInternationalForm() {
-        assertEquals("**004*+17608769757#", CallForwarding.enableCode("+1 (760) 876-9757", ForwardMode.Unanswered, CarrierStyle.Gsm))
-        assertEquals("**21*+17608769757#", CallForwarding.enableCode("+17608769757", ForwardMode.Always, CarrierStyle.Gsm))
+    fun standardCarriersGetGsmCodesWithTheCountryCode() {
+        assertEquals("**004*17608769757#", CallForwarding.enableCode("+1 (760) 876-9757", ForwardMode.Unanswered, CarrierStyle.Gsm))
+        assertEquals("**21*17608769757#", CallForwarding.enableCode("+17608769757", ForwardMode.Always, CarrierStyle.Gsm))
         assertEquals("##002#", CallForwarding.disableCode(CarrierStyle.Gsm))
     }
 

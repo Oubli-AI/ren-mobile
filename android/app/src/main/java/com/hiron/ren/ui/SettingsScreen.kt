@@ -652,13 +652,13 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
     RenCard(padding = PaddingValues(0.dp)) {
         Column(Modifier.padding(start = RowInset, end = RowInset, top = 18.dp, bottom = 18.dp)) {
             Row {
-                SignalDot(if (on) p.ok else p.ink2, Modifier.padding(top = dotTop))
+                SignalDot(if (on) p.ink else p.ink2, Modifier.padding(top = dotTop))
                 Spacer(Modifier.width(12.dp))
                 Text(
                     when {
                         !on -> "Off."
-                        forwardedTo != number.trim() -> "On, but forwarding to $forwardedTo. Turn on again to use the new number."
-                        else -> "On: forwarding to $forwardedTo."
+                        forwardedTo != number.trim() -> "Asked your carrier to forward to $forwardedTo. Turn on again to use the new number."
+                        else -> "Asked your carrier to forward to $forwardedTo."
                     },
                     style = Type.label, color = if (on) p.ink else p.ink2,
                 )
@@ -666,8 +666,14 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
             Spacer(Modifier.height(10.dp))
             Text(
                 "Callers still dial your number. When this is on, your carrier forwards calls to Ren's answering line. " +
-                    "(Android doesn't let apps speak on ordinary calls.)",
+                    "(Android doesn't let apps speak on ordinary calls.) Only your carrier knows whether it took: its " +
+                    "message after Turn on says so, and your phone's Call forwarding settings show it.",
                 style = Type.caption, color = p.ink2,
+            )
+            TextKey(
+                "Check in phone settings",
+                { error = CallForwarding.openPhoneSettings(context) },
+                Modifier.offset { IntOffset(-10.dp.roundToPx(), 0) },
             )
         }
         Column(Modifier.padding(horizontal = RowInset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
