@@ -63,7 +63,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
-from strands import tool
+from strands import Agent, tool
 from strands.bidi import BidiAgent
 from strands.bidi.models.google import GoogleGeminiLiveModel
 from strands.bidi.types.io import InputStream, OutputStream
@@ -76,6 +76,7 @@ from strands.models.gemini import GeminiModel
 from strands.multiagent.spec import Fixed
 from strands.tools.mcp import MCPClient, MCPServerConfig, ToolFilters
 from strands.types.agent import AgentInput
+from strands.types.content import Messages
 from strands.types.interrupt import InterruptResponse, InterruptResponseContent
 from strands.types.tools import AgentTool, ToolContext
 from strands.vended_tools import (
@@ -130,6 +131,8 @@ PERMISSIONS = (
     "perm_create_music",
 )
 HOME = "/config/emrys-gemini"
+# Fresh agents a turn may start in a row after a model failure, as ren's panel runtime does (PANEL_RUN_MAX_RECOVERIES).
+MAX_RECOVERIES = 2
 # The phone's Strands agents' folder in the user's second brain and journal.
 MEMORY_FOLDER = "phone"
 # Every agent here searches and reads the web with ren desktop's Brave tools (`brave_tools()`, on with `RON_BRAVE_TOOLS=1`,
@@ -310,44 +313,64 @@ async def voice(
 ) -> None:
     await websocket.accept()
     helper = text_model(provider, model or provider_default_model(provider), effort)
-    agent = BidiAgent(
-        model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING),
-        system_prompt=await instructions(VOICE_AGENT, variables(websocket, text_only=False)) + work_prompt(work) + dreaming.MEMORY_PROTOCOL
-        + "\n\n" + await dreaming.index_block(user_id),
-        tools=[
-            *(MCPClient(
-                url=config["url"],
-                headers={key: os.path.expandvars(value) for key, value in config.get("headers", {}).items()},
-                prefix=config["prefix"],
-                tool_filters=VOICE_TOOL_FILTERS,
-                continue_on_error=True,
-            ) for config in servers(user_id).values()),
-            # swarm and graph are left out: their schemas carry `additionalProperties` (see gemini_live_undeclarable).
-            *(value for value in (
-                programmatic_tool_caller,
-                shell,
-                read,
-                write,
-                edit,
-                make_web_fetch(model=helper),
-                python_repl,
-                http_request,
-                notebook,
-                sleep,
-                make_subagent(model=Fixed(helper)),
-                make_mcp_router(servers=servers(user_id)),
-                *brave_tools(),
-                *web_tools(),
-                *dreaming.agent_memory_tools(user_id, MEMORY_FOLDER),
-                *studio.VibeTools(user_id).tools,
-                end_conversation,
-            ) if not gemini_live_undeclarable(value)),
-        ],
-    )
-    try:
-        await agent.run(inputs=[PhoneAudio(websocket)], outputs=[Phone(websocket)])
-    except WebSocketDisconnect:
-        pass
+    system_prompt = (await instructions(VOICE_AGENT, variables(websocket, text_only=False)) + work_prompt(work) + dreaming.MEMORY_PROTOCOL
+                     + "\n\n" + await dreaming.index_block(user_id))
+
+    def build(messages: Messages | None) -> BidiAgent:
+        return BidiAgent(
+            model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING),
+            system_prompt=system_prompt,
+            messages=messages,
+            tools=[
+                *(MCPClient(
+                    url=config["url"],
+                    headers={key: os.path.expandvars(value) for key, value in config.get("headers", {}).items()},
+                    prefix=config["prefix"],
+                    tool_filters=VOICE_TOOL_FILTERS,
+                    continue_on_error=True,
+                ) for config in servers(user_id).values()),
+                # swarm and graph are left out: their schemas carry `additionalProperties` (see gemini_live_undeclarable).
+                *(value for value in (
+                    programmatic_tool_caller,
+                    shell,
+                    read,
+                    write,
+                    edit,
+                    make_web_fetch(model=helper),
+                    python_repl,
+                    http_request,
+                    notebook,
+                    sleep,
+                    make_subagent(model=Fixed(helper)),
+                    make_mcp_router(servers=servers(user_id)),
+                    *brave_tools(),
+                    *web_tools(),
+                    *dreaming.agent_memory_tools(user_id, MEMORY_FOLDER),
+                    *studio.VibeTools(user_id).tools,
+                    end_conversation,
+                ) if not gemini_live_undeclarable(value)),
+            ],
+        )
+
+    agent = build(None)
+    recoveries, kept = 0, 0
+    while True:
+        try:
+            await agent.run(inputs=[PhoneAudio(websocket)], outputs=[Phone(websocket)])
+            break
+        except WebSocketDisconnect:
+            break
+        except Exception:
+            # BidiAgent already replaces its connection on a timeout or the provider's limit, keeping the history
+            # (bidi docs, Connection restarts); any other failure gets a fresh agent with the conversation so far.
+            if len(agent.messages) > kept:
+                recoveries = 0
+            if recoveries == MAX_RECOVERIES:
+                raise
+            recoveries += 1
+            agent.tool_registry.cleanup()
+            agent = build(agent.messages)
+            kept = len(agent.messages)
 
 
 @app.websocket("/gemini/text")
@@ -364,39 +387,52 @@ async def text(
 ) -> None:
     await websocket.accept()
     chosen = model or provider_default_model(provider)
-    built = None if provider == "gemini" else text_model(provider, chosen, effort)
-    agent = create_harness(
-        model=f"google/{chosen}" if built is None else built,
-        effort=harness_effort(effort) if provider == "gemini" else "auto",
-        # A CLI keeps its own conversation (a stateful model), which the Agent refuses a context manager for.
-        context_manager=None if isinstance(built, CliModel) else "auto",
-        instructions=await instructions(TEXT_AGENT, variables(websocket, text_only=True)) + work_prompt(work) + dreaming.MEMORY_PROTOCOL,
-        tools=[python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph, make_mcp_router(servers=servers(user_id)), *brave_tools(), *web_tools(), *studio.VibeTools(user_id).tools],
-        builtin_tools=GEMINI_BUILTINS if provider == "gemini" else None,
-        mcp_servers=servers(user_id),
-        session={"id": conversation, "dir": f"{HOME}/sessions"},
-        memory=dreaming.brain_memory(user_id, MEMORY_FOLDER),
-    )
-    if isinstance(agent.model, GeminiModel):
-        # Gemini thinks either way but sends its thoughts only when asked to, which the harness doesn't ask.
-        config = agent.model.get_config()
-        params = config.get("params", {})
-        thinking = params.get("thinking_config", {})
-        agent.model.update_config(model_id=config["model_id"], params={**params, "thinking_config": {**thinking, "include_thoughts": True}})
-    if provider == "xai":
-        # As ren adds it: strands_xai appends the whole encrypted protobuf history to every assistant turn and
-        # only ever reads the newest copy; keep one so history/snapshots/token estimates stay linear.
-        agent.hooks.add_hook(XAIStatePruner())
+    prompt_text = await instructions(TEXT_AGENT, variables(websocket, text_only=True)) + work_prompt(work) + dreaming.MEMORY_PROTOCOL
+
+    def build() -> tuple[Agent, Model | None]:
+        built = None if provider == "gemini" else text_model(provider, chosen, effort)
+        agent = create_harness(
+            model=f"google/{chosen}" if built is None else built,
+            effort=harness_effort(effort) if provider == "gemini" else "auto",
+            # A CLI keeps its own conversation (a stateful model), which the Agent refuses a context manager for.
+            context_manager=None if isinstance(built, CliModel) else "auto",
+            instructions=prompt_text,
+            tools=[python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph, make_mcp_router(servers=servers(user_id)), *brave_tools(), *web_tools(), *studio.VibeTools(user_id).tools],
+            builtin_tools=GEMINI_BUILTINS if provider == "gemini" else None,
+            mcp_servers=servers(user_id),
+            session={"id": conversation, "dir": f"{HOME}/sessions"},
+            memory=dreaming.brain_memory(user_id, MEMORY_FOLDER),
+        )
+        if isinstance(agent.model, GeminiModel):
+            # Gemini thinks either way but sends its thoughts only when asked to, which the harness doesn't ask.
+            config = agent.model.get_config()
+            params = config.get("params", {})
+            thinking = params.get("thinking_config", {})
+            agent.model.update_config(model_id=config["model_id"], params={**params, "thinking_config": {**thinking, "include_thoughts": True}})
+        if provider == "xai":
+            # As ren adds it: strands_xai appends the whole encrypted protobuf history to every assistant turn and
+            # only ever reads the newest copy; keep one so history/snapshots/token estimates stay linear.
+            agent.hooks.add_hook(XAIStatePruner())
+        return agent, built
+
+    async def retire(agent: Agent, built: Model | None) -> None:
+        await agent.shutdown_async()
+        agent.cleanup()
+        if isinstance(built, CliModel):
+            await built.close()
+
+    agent, built = build()
     pending: list[Interrupt] = []
     try:
-        async with agent:
+        while True:
+            said = await websocket.receive_text()
+            prompt: AgentInput = (
+                [InterruptResponseContent(interruptResponse=InterruptResponse(interruptId=interrupt.id, response=said)) for interrupt in pending]
+                if pending
+                else said
+            )
+            recoveries = 0
             while True:
-                said = await websocket.receive_text()
-                prompt: AgentInput = (
-                    [InterruptResponseContent(interruptResponse=InterruptResponse(interruptId=interrupt.id, response=said)) for interrupt in pending]
-                    if pending
-                    else said
-                )
                 try:
                     async for event in agent.stream_async(prompt):
                         if "reasoningText" in event:
@@ -418,17 +454,25 @@ async def text(
                                 # Ren's voice is one the user chose in Vibe that Gemini Live can't speak: the reply is read in it.
                                 spoken, mime = await studio.speech(voice_provider, reply, voice)
                                 await websocket.send_json({"speech": base64.b64encode(spoken).decode("ascii"), "mime": mime})
+                    break
                 except WebSocketDisconnect:
                     raise
                 except Exception as error:
-                    # A turn the provider failed (no quota, a model it has retired) is told to the phone as it is,
-                    # and the conversation stays open for the next message.
-                    await websocket.send_json({"error": f"{type(error).__name__}: {error}"})
+                    if recoveries == MAX_RECOVERIES:
+                        # Still failing on fresh agents (no quota, a model it has retired): told to the phone as it
+                        # is, and the conversation stays open for the next message.
+                        await websocket.send_json({"error": f"{type(error).__name__}: {error}"})
+                        break
+                    # Strands' retry strategy retries throttling only. A fresh agent on the same session id rehydrates
+                    # the conversation the failed turn saved (the harness's sessions), and [] continues it.
+                    recoveries += 1
+                    await retire(agent, built)
+                    agent, built = build()
+                    prompt = []
     except WebSocketDisconnect:
         pass
     finally:
-        if isinstance(built, CliModel):
-            await built.close()
+        await retire(agent, built)
 
 
 class Make(BaseModel):
