@@ -14,7 +14,12 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/utils/cn'
 import { Marker, RenIcon } from '@/components/brand'
 import { PageBackground } from '@/components/shared/PageBackground'
-import { DEFAULT_AGENT_MODEL, ModelSelector, useAgentModels } from '@/components/agent-panel/ModelSelector'
+import { ConversationProvider } from '@elevenlabs/react'
+import { ELEVENLABS_SELECTION, ModelSelector, useAgentModels, withElevenLabs } from '@/components/agent-panel/ModelSelector'
+import { MessageBubble as PanelMessageBubble } from '@/components/agent-panel/AgentPanel'
+import { ElevenLabsApproval, useElevenLabsAgents } from '@/components/agent-panel/ElevenLabsAgent'
+import { ELEVENLABS_PROVIDER } from '@/lib/elevenlabs-agents'
+import { useAuthStore } from '@/stores/authStore'
 
 // AI Elements
 import { Suggestions, Suggestion } from '@/components/ai-elements/suggestion'
@@ -41,6 +46,8 @@ import { Message, MessageAvatar, MessageContent } from '@/components/ai-elements
 import type { Citation } from '@/components/ai-elements/response-with-citations'
 
 type MessagePart = UIMessage['parts'][number]
+/** ElevenLabs' replies carry no `render_ui` views. */
+const NO_VIEWS: ReadonlySet<string> = new Set()
 type OrchestrationMode = 'workflow' | 'swarm' | 'graph'
 
 interface UrlAttachment {
@@ -310,11 +317,22 @@ function useSuperAgentChat(
 // Main Component
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** ElevenLabs' SDK keeps its conversation in a provider, which Vibe's ElevenLabs agents need around them. */
 export function SuperAgentInterface() {
+  return <ConversationProvider><VibeAgent /></ConversationProvider>
+}
+
+function VibeAgent() {
   const sessionIdRef = useRef<string>(getOrCreateSuperAgentSessionId())
-  const { defaultModel, defaultProvider, refresh: refreshModels, ...modelCatalogue } = useAgentModels()
-  const [selection, setSelection] = useState({ model: DEFAULT_AGENT_MODEL, provider: '', effort: '' })
-  const { messages, sendMessage, status, setMessages, clearError } = useSuperAgentChat(
+  const { refresh: refreshModels, ...modelCatalogue } = useAgentModels()
+  // The owner's ElevenLabs agents are the default configuration here too.
+  const [selection, setSelection] = useState(ELEVENLABS_SELECTION)
+  const userId = useAuthStore((state) => state.user?.id || 'default')
+  const elevenLabs = useElevenLabsAgents(userId)
+  const eleven = selection.provider === ELEVENLABS_PROVIDER
+  const endElevenLabs = elevenLabs.end
+  useEffect(() => { if (!eleven) endElevenLabs() }, [eleven, endElevenLabs])
+  const { messages, sendMessage, status: chatStatus, setMessages, clearError } = useSuperAgentChat(
     sessionIdRef,
     selection.model,
     selection.provider,
@@ -338,10 +356,11 @@ export function SuperAgentInterface() {
   // Preview store (for browser/project automation previews)
   const isPreviewOpen = usePreviewStore(state => state.isOpen)
 
+  const status = eleven ? 'ready' : chatStatus
   const isTyping = status === 'streaming' || status === 'submitted'
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
-  const isEmpty = messages.length === 0
+  const isEmpty = (eleven ? elevenLabs.messages : messages).length === 0
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -351,10 +370,6 @@ export function SuperAgentInterface() {
     setTimeout(() => inputRef.current?.focus(), 300)
   }, [])
 
-  useEffect(() => {
-    setSelection((current) => current.model === DEFAULT_AGENT_MODEL && !current.provider
-      ? { model: defaultModel, provider: defaultProvider, effort: '' } : current)
-  }, [defaultModel, defaultProvider])
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Handlers
@@ -452,7 +467,13 @@ export function SuperAgentInterface() {
     }
 
     setInput('')
-    
+    if (eleven) {
+      // The ElevenLabs text agent gets the message as typed, with the links added to it.
+      elevenLabs.send(urlAttachments.length ? `${messageText}\n\nReferences:\n${urlAttachments.map(u => u.url).join('\n')}` : messageText)
+      setUrlAttachments([])
+      return
+    }
+
     let finalMessage = messageText
     let tempFiles: { type: 'file'; mediaType: string; filename: string; url: string }[] = []
 
@@ -581,6 +602,7 @@ export function SuperAgentInterface() {
     sessionIdRef.current = newSessionId
     persistSuperAgentSessionId(newSessionId)
     setMessages([])
+    elevenLabs.reset()
     setInput('')
     setSelectedContexts([])
     setTextAttachments([])
@@ -632,8 +654,8 @@ export function SuperAgentInterface() {
             value={selection.model}
             provider={selection.provider}
             effort={selection.effort}
-            {...modelCatalogue}
-            disabled={isTyping}
+            {...withElevenLabs(modelCatalogue)}
+            disabled={isTyping || (eleven && elevenLabs.messages.length > 0)}
             onChange={(model, provider, effort) => setSelection({ model, provider, effort })}
             onOpen={refreshModels}
             className="ron-field w-[240px]"
@@ -668,9 +690,12 @@ export function SuperAgentInterface() {
                 animate={{ opacity: 1 }}
                 className="flex-1 min-h-0 overflow-y-auto scrollbar-thin px-6 py-4 space-y-4"
               >
-                {messages.map((message) => (
+                {eleven ? elevenLabs.messages.map((message) => (
+                  <PanelMessageBubble key={message.id} message={message} status="completed" onUiAction={() => {}} superseded={NO_VIEWS} />
+                )) : messages.map((message) => (
                   <MessageBubble key={message.id} message={message} />
                 ))}
+                {eleven && elevenLabs.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{elevenLabs.error}</p>}
                 
                 {isTyping && messages[messages.length - 1]?.role === 'user' && (
                   <TypingIndicator />
@@ -681,6 +706,7 @@ export function SuperAgentInterface() {
             )}
           </AnimatePresence>
 
+          {eleven && <ElevenLabsApproval agents={elevenLabs} />}
           {/* Input Area */}
           <div className={cn(
             "flex-shrink-0 px-6 pb-6 pt-2",

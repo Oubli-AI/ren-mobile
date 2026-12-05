@@ -171,3 +171,37 @@ export function workspaceRelative(workspace: Pick<BuildWorkspace, 'root' | 'work
   const at = path.indexOf(marker)
   return at >= 0 ? path.slice(at + marker.length) : null
 }
+
+const text = (value: unknown) => typeof value === 'string' ? value : ''
+
+/**
+ * The Build project's files as the ElevenLabs agents' client tools (`build_files`, `build_read`, `build_write`,
+ * `build_delete`, defined on both agents), on the same routes the Studio reads, so what the agent writes shows in
+ * Preview, Code, Project and Git.
+ */
+export function buildClientTools(request: BuildRequest, userId: string, sessionId: string): Record<string, (parameters: Record<string, unknown>) => Promise<string>> {
+  return {
+    build_files: async () => JSON.stringify((await buildWorkspace(request, userId, sessionId)).entries.map(({ path, type, size }) => ({ path, type, size }))),
+    build_read: async (parameters) => {
+      const file = await buildFile(request, userId, sessionId, text(parameters['path']))
+      return file.content ?? (file.binary ? 'This file is binary.' : 'This file is too large to read.')
+    },
+    build_write: async (parameters) => {
+      const path = text(parameters['path'])
+      const content = text(parameters['content'])
+      try {
+        await buildSaveFile(request, userId, sessionId, path, content, null)
+      } catch (error) {
+        // The whole file is replaced: an existing one is written over the version on disk.
+        if (!(error instanceof BuildConflict)) throw error
+        await buildSaveFile(request, userId, sessionId, path, content, error.sha256)
+      }
+      return `Wrote ${path}.`
+    },
+    build_delete: async (parameters) => {
+      const path = text(parameters['path'])
+      await buildDeleteFile(request, userId, sessionId, path)
+      return `Deleted ${path}.`
+    },
+  }
+}

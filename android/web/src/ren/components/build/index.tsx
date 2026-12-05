@@ -7,7 +7,7 @@ import { useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { MessageSquare, PanelsTopLeft } from 'lucide-react'
 import { AgentWorkspace } from '@/components/agent-panel/AgentPanel'
-import type { PanelChat } from '@/components/agent-panel/usePanelChat'
+import type { WorkspaceChat } from '@/components/agent-panel/usePanelChat'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/utils/cn'
@@ -21,7 +21,7 @@ const SPLIT_MIN_WIDTH = 760
 
 export function BuildWorkbenchPage() {
   const userId = useAuthStore((state) => state.user?.id || 'default')
-  const [chat, setChat] = useState<PanelChat | null>(null)
+  const [chat, setChat] = useState<WorkspaceChat | null>(null)
   const started = Boolean(chat && (chat.messages.length > 0 || chat.status === 'running'))
   const pageRef = useRef<HTMLDivElement>(null)
   const pageWidth = useElementWidth(pageRef)

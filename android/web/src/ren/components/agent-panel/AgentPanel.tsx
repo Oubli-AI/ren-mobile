@@ -23,8 +23,8 @@ import { useComposerAttachments, type ComposerAttachmentsState } from './useComp
 import { messageTitle, parseAttachmentBlock, withAttachmentBlocks } from '@/lib/prompt-attachments'
 import { useContextSources } from './useContextSources'
 import { mentionAt, removeMention, searchContexts, type ContextCategory } from '@/lib/chat-context'
-import { DEFAULT_AGENT_MODEL, ModelSelector, useAgentModels, type AgentModelSelection } from './ModelSelector'
-import { usePanelChat, type PanelChat } from './usePanelChat'
+import { DEFAULT_AGENT_MODEL, ELEVENLABS_SELECTION, ModelSelector, useAgentModels, withElevenLabs, type AgentModelSelection } from './ModelSelector'
+import { usePanelChat, type PanelChat, type WorkspaceChat } from './usePanelChat'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import { DEFAULT_RUNTIME_OPTIONS, panelStatusText } from '@/lib/panel-chat'
 import { useAuthStore } from '@/stores/authStore'
@@ -32,6 +32,9 @@ import { AGENT_LABELS, parseArticle, type AgentDestination } from '@/lib/article
 import { articleDraftKey, EMPTY_ARTICLE_DRAFT, useArticleDraftStore } from '@/stores/articleDraftStore'
 import { ArticleAttachmentCard } from '@/components/interests/ArticleAttachmentCard'
 import { VoiceAgent } from './VoiceAgent'
+import { ConversationProvider } from '@elevenlabs/react'
+import { ElevenLabsApproval, ElevenLabsVoice, useElevenLabsAgents } from './ElevenLabsAgent'
+import { ELEVENLABS_PROVIDER } from '@/lib/elevenlabs-agents'
 import { Checkpoint, CheckpointIcon, CheckpointTrigger } from '@/components/ai-elements/checkpoint'
 import { PANEL_COMMANDS, parsePanelCommand } from '@/lib/panel-commands'
 import { RepairPanel } from './RepairPanel'
@@ -42,6 +45,7 @@ import { ArrowUp, ArrowUpRight, Square } from 'lucide-react'
 import { agentFromSelection, projectChoices, RON_AGENT, specialistChoices, type AgentChoice } from '@/lib/panel-agents'
 import { createContextClient } from '@/lib/context-api'
 import { API_BASE_URL } from '@/lib/api-base'
+import { buildClientTools, createBuildRequest } from '@/lib/build-api'
 import { useProjectsStore } from '@/stores/projectsStore'
 
 const compactInput = 'w-full rounded-lg border border-surface-200 bg-surface-0 px-2 py-1.5 text-xs dark:border-surface-700 dark:bg-surface-850 focus:outline-none focus:ring-2 focus:ring-blurple-500/30'
@@ -75,7 +79,7 @@ export function AgentPanel() {
 /** `onChat` receives the conversation's live chat state (session, messages, status, send) on every change,
  * so a host page (the Build workbench) can render the same session's files, preview and plan beside it. */
 export function AgentWorkspace({ destination, onChat, hero, heroFooter }: {
-  destination: AgentDestination; onChat?: ((chat: PanelChat) => void) | undefined
+  destination: AgentDestination; onChat?: ((chat: WorkspaceChat) => void) | undefined
   /** Replaces the empty state; while the conversation is empty the composer sits under it, centred. */
   hero?: ((pick: (prompt: string) => void) => ReactNode) | undefined
   /** Rendered under the hero's composer (starter prompts); `pick` puts a prompt in the composer. */
@@ -85,11 +89,18 @@ export function AgentWorkspace({ destination, onChat, hero, heroFooter }: {
   return <AgentConversation key={`${user}:${destination}`} destination={destination} embedded onChat={onChat} hero={hero} heroFooter={heroFooter} />
 }
 
-export function AgentConversation({ destination, embedded = false, onChat, hero, heroFooter }: {
-  destination: AgentDestination; embedded?: boolean | undefined; onChat?: ((chat: PanelChat) => void) | undefined
+type ConversationProps = {
+  destination: AgentDestination; embedded?: boolean | undefined; onChat?: ((chat: WorkspaceChat) => void) | undefined
   hero?: ((pick: (prompt: string) => void) => ReactNode) | undefined
   heroFooter?: ((pick: (prompt: string) => void) => ReactNode) | undefined
-}) {
+}
+
+/** ElevenLabs' SDK keeps its conversation in a provider, which the panel's ElevenLabs agents need around them. */
+export function AgentConversation(props: ConversationProps) {
+  return <ConversationProvider><PanelConversation {...props} /></ConversationProvider>
+}
+
+function PanelConversation({ destination, embedded = false, onChat, hero, heroFooter }: ConversationProps) {
   const { isPanelOpen, closePanel, askRonPendingPrompt, consumeAskRonPendingPrompt,
     closeAskRon, agentPanelQueuedPrompts, consumeAgentPanelPrompt, agentPanelQueuedAttachments, consumeAgentPanelAttachments,
     interactionMode, setInteractionMode } = useAgentUi()
@@ -106,7 +117,11 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
     store.setText(draftKey, typeof value === 'function' ? value(store.drafts[draftKey]?.text || '') : value)
   }, [draftKey])
   const { defaultModel, defaultProvider, refresh: refreshModels, ...modelCatalogue } = useAgentModels()
-  const [selection, setSelection] = useState<AgentModelSelection>({ model: DEFAULT_AGENT_MODEL, provider: '', effort: '' })
+  // Every agent conversation offers the owner's ElevenLabs agents, and opens on them: they are the default configuration.
+  const [selection, setSelection] = useState<AgentModelSelection>(ELEVENLABS_SELECTION)
+  // In Build they also work on the conversation's project files, which the Studio shows.
+  const buildTools = useCallback((sessionId: string) => buildClientTools(createBuildRequest(API_BASE_URL), user, sessionId), [user])
+  const elevenLabs = useElevenLabsAgents(user, destination === 'build' ? buildTools : undefined)
   // Who the panel talks to. Always Ren, unless a chat was started for a specialist or a project agent elsewhere
   // (Chat in the Context widget, Ask the project agent); the known agents below name such a chat when it reopens.
   const [agentChoice, setAgentChoice] = useState<AgentChoice>(RON_AGENT)
@@ -155,16 +170,32 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
   // gets stable ones that call the latest. Published only when what a host renders changes; a host that stores
   // `chat` in state would otherwise re-render this conversation forever ("Maximum update depth exceeded").
   const sendLatest = useCallback<PanelChat['sendMessage']>((...args) => latestChat.current.sendMessage(...args), [])
-  const newChatLatest = useCallback(() => latestChat.current.newChat(), [])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { onChatRef.current?.({ ...chat, sendMessage: sendLatest, newChat: newChatLatest }) }, [chat.sessionId, chat.messages, chat.status, chat.connection, chat.configuration, sendLatest, newChatLatest])
   const currentAgent = chat.configuration?.agent ? agentFromSelection({ agent: chat.configuration.agent }, agentChoices ?? []) : agentChoice
   const model = chat.configuration?.model ?? selection.model
   const provider = chat.configuration?.provider ?? selection.provider
   const effort = chat.configuration?.effort ?? selection.effort
   const runtimeOptions = { ...options, ...chat.configuration?.options }
+  const eleven = provider === ELEVENLABS_PROVIDER
+  useEffect(() => {
+    if (!eleven) onChatRef.current?.({ sessionId: chat.sessionId, messages: chat.messages, status: chat.status, recoveryRequired: chat.recoveryRequired, sendMessage: sendLatest })
+  }, [eleven, chat.sessionId, chat.messages, chat.status, chat.recoveryRequired, sendLatest])
+  const latestElevenLabs = useRef(elevenLabs)
+  latestElevenLabs.current = elevenLabs
+  const sendElevenLabs = useCallback<WorkspaceChat['sendMessage']>(async (text, _action, _responses, onAccepted) => {
+    latestElevenLabs.current.send(text)
+    onAccepted?.()
+    return true
+  }, [])
+  useEffect(() => {
+    if (eleven) onChatRef.current?.({ sessionId: elevenLabs.sessionId, messages: elevenLabs.messages, status: elevenLabs.working ? 'running' : 'idle', recoveryRequired: false, sendMessage: sendElevenLabs })
+  }, [eleven, elevenLabs.sessionId, elevenLabs.messages, elevenLabs.working, sendElevenLabs])
+  // Another configuration picked: an ElevenLabs session still open ends.
+  const endElevenLabs = elevenLabs.end
+  useEffect(() => { if (!eleven) endElevenLabs() }, [eleven, endElevenLabs])
+  const pickerCatalogue = withElevenLabs(modelCatalogue)
   const configurationLocked = Boolean(chat.configurationLocked) || chat.connection === 'loading'
-  const { messages, status, sendMessage } = chat
+  const { status, sendMessage } = chat
+  const messages = eleven ? elevenLabs.messages : chat.messages
   // render_ui: a later render with the same view_id replaces the earlier one; an interaction inside
   // a view becomes a user turn (or steering while a run is active) so the agent can react to it.
   const supersededViews = useMemo(() => supersededUiParts(messages), [messages])
@@ -173,7 +204,7 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
   }, [sendMessage])
   const active = status === 'running'
   const paused = status === 'checkpointed' || status === 'interrupted'
-  const unavailable = chat.connection !== 'connected' || chat.controlBusy || paused || chat.recoveryRequired
+  const unavailable = !eleven && (chat.connection !== 'connected' || chat.controlBusy || paused || chat.recoveryRequired)
   const input = draft.text
   const inputRef = useRef<HTMLTextAreaElement>(null)
   // `@` in the message mentions the same context the link button offers; it loads only while a mention is typed.
@@ -229,6 +260,7 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
     setGiveBackFeedback('')
     setGiveBackPromptOpen(false)
     followOutput.current = true
+    if (eleven) { elevenLabs.send(message); return }
     void sendMessage(message)
   }
 
@@ -253,11 +285,16 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
     // The composer's cards (what Ask Ren opened there) go with it and leave the composer once the send is accepted.
     const sentPastes = attachments.pasted.map((item) => item.id)
     const sentItems = [...attachments.contexts, ...attachments.given].map((item) => item.id)
+    if (eleven) {
+      elevenLabs.send(withAttachmentBlocks(text, attachments.given))
+      attachments.clearContexts(sentItems)
+      return
+    }
     void sendMessage(text, 'message', undefined, () => {
       for (const pasted of sentPastes) attachments.removePasted(pasted)
       attachments.clearContexts(sentItems)
     }).then((sent) => { if (!sent && sessionRef.current === id) setInput((current) => current || text) })
-  }, [sendMessage, attachments, setInput])
+  }, [sendMessage, attachments, setInput, eleven, elevenLabs.send])
   // What another surface opens in Ren (Ask Ren on a selection, saved context) lands in the composer as cards.
   useEffect(() => {
     if (destination !== 'panel' || !agentPanelQueuedAttachments.length) return
@@ -305,6 +342,8 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
       setModeNotice('A Chat run is in progress. Stop it or wait before switching to Live so nothing runs hidden.')
       return
     }
+    // The text and voice agents are two ElevenLabs agents: the one in use ends with its mode.
+    elevenLabs.end()
     setInteractionMode(next)
   }
 
@@ -342,6 +381,7 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
       if (!done) { setModeNotice('Live is still working. Wait for pending tools or press Stop in Live before opening another thread.'); return }
     }
     setModeNotice('')
+    elevenLabs.reset()
     sessionRef.current = ''
     chat.openThread(id)
     attachments.clearContexts()
@@ -361,6 +401,7 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
     setSelection(startWith ? { model: defaultModel, provider: defaultProvider, effort: defaultEffort(destination, defaultModel) } : { model, provider, effort })
     setAgentChoice(startWith ?? RON_AGENT)
     setOptions(runtimeOptions)
+    elevenLabs.reset()
     sessionRef.current = ''
     chat.newChat()
     attachments.clearContexts()
@@ -429,6 +470,16 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
     followOutput.current = true
     const sentIds = [...draft.articles.map((article) => article.id), ...attachments.pasted.map((item) => item.id)]
     const sentContexts = [...attachments.contexts, ...attachments.given].map((item) => item.id)
+    if (eleven) {
+      // The agent gets the message as Chat would send it: the text, then one attachment block per card.
+      const typed = input
+      void attachments.forSend().then((items) => {
+        elevenLabs.send(withAttachmentBlocks(message, items))
+        useArticleDraftStore.getState().clearSent(draftKey, typed, sentIds)
+        attachments.clearContexts(sentContexts)
+      }, (error: unknown) => composer.setCommandFeedback(error instanceof Error ? error.message : 'Attachments could not be read'))
+      return
+    }
     void sendMessage(message, 'message', undefined, () => {
       useArticleDraftStore.getState().clearSent(draftKey, input, sentIds)
       attachments.clearContexts(sentContexts)
@@ -461,7 +512,8 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
         <button type="button" onClick={() => setMemoryOpen((open) => !open)} aria-pressed={memoryOpen}
           className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-800 dark:hover:text-ink-inverse', memoryOpen && 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse')}
           title="Memory" aria-label="Memory"><LightBulbIcon className="w-4 h-4" /></button>
-        <ModelSelector value={model} provider={provider} effort={effort} {...modelCatalogue} disabled={configurationLocked}
+        <ModelSelector value={model} provider={provider} effort={effort} {...pickerCatalogue}
+          disabled={configurationLocked || (eleven && elevenLabs.messages.length > 0)}
           onChange={(model, provider, effort) => setSelection({ model, provider, effort })}
           onOpen={refreshModels} className={MODEL_SELECTOR_CLASS} />
       </>} />
@@ -487,8 +539,8 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
                         {destination === 'panel' ? currentAgent.kind !== 'ron' ? currentAgent.name : 'Ren' : HEADER_TITLES[destination] ?? AGENT_LABELS[destination]}
                       </h2>
                       <p role="status" className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-ink-muted dark:text-ink-inverse-muted">
-                        <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-full', statusDotClass(chat.connection, status))} />
-                        <span className="truncate">{panelStatusText({ connection: chat.connection, status, background: runtimeOptions.background })}</span>
+                        <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-full', eleven ? elevenLabsDotClass(elevenLabs.status) : statusDotClass(chat.connection, status))} />
+                        <span className="truncate">{eleven ? elevenLabsStatusText(elevenLabs.status) : panelStatusText({ connection: chat.connection, status, background: runtimeOptions.background })}</span>
                       </p>
                     </div>
                     {chat.browser === 'cloud' && <span role="status" title="This thread's work moved to the cloud browser when the app disconnected; it is not driving this window."
@@ -518,7 +570,7 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
                     {!embedded && <button onClick={closePanel} className={iconButton} title="Close" aria-label="Close agent panel"><XMarkIcon className="h-[18px] w-[18px]" /></button>}
                   </div>
                 </div>
-                {voice && <p className="-mt-1 pb-2.5 truncate text-[11px] text-ink-muted dark:text-ink-inverse-muted">Live model, voice and effort are chosen below · Chat model unchanged</p>}
+                {voice && !eleven && <p className="-mt-1 pb-2.5 truncate text-[11px] text-ink-muted dark:text-ink-inverse-muted">Live model, voice and effort are chosen below · Chat model unchanged</p>}
                 {modeNotice && <p role="status" className="-mt-1 pb-2.5 text-xs text-amber-700 dark:text-amber-300">{modeNotice}</p>}
               </header>
               {memoryOpen && <MemoryPanel userId={user} onClose={() => setMemoryOpen(false)} />}
@@ -584,7 +636,10 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
                 </form>
               )}
 
-              {voice ? <div className="flex min-h-0 flex-1">
+              {eleven && <ElevenLabsApproval agents={elevenLabs} />}
+              {voice && eleven ? <ElevenLabsVoice agents={elevenLabs} transcript={messages.map((message) =>
+                <MessageBubble key={message.id} message={message} status="completed" onUiAction={onUiAction} superseded={supersededViews} />)} />
+              : voice ? <div className="flex min-h-0 flex-1">
                 <VoiceAgent userId={user} agentScope={destination} sessionId={chat.sessionId} owner={`${destination}-panel`}
                   registerHandOff={registerHandOff}
                   externalPrompt={liveExternalPrompt} onExternalPromptConsumed={consumeLiveExternal} />
@@ -613,7 +668,8 @@ export function AgentConversation({ destination, embedded = false, onChat, hero,
                   </div>}
                 </div>}
                 <PanelSteering chat={chat}>
-                  {messages.map((message) => <MessageBubble key={message.id} message={message} status={message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} superseded={supersededViews} />)}
+                  {messages.map((message) => <MessageBubble key={message.id} message={message} status={!eleven && message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} superseded={supersededViews} />)}
+                  {eleven && elevenLabs.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{elevenLabs.error}</p>}
                 </PanelSteering>
                 {!hero && (ideState.files.length > 0 || ideState.output) && <details className="rounded-xl border border-surface-200 dark:border-surface-700 p-3">
                   <summary className="cursor-pointer text-xs font-medium">Workspace · files and terminal</summary>
@@ -815,6 +871,14 @@ export function PanelComposer({ composer, active, label, placeholder, disabled, 
 }
 
 /** The status dot beside the conversation's name: connected (success), working (volt), waiting (signal), failed. */
+/** The header's status while the panel talks to the ElevenLabs agents. */
+export function elevenLabsStatusText(status: string): string {
+  return status === 'connected' ? 'ElevenLabs · connected' : status === 'connecting' ? 'ElevenLabs · connecting…' : status === 'error' ? 'ElevenLabs · error' : 'ElevenLabs · ready'
+}
+function elevenLabsDotClass(status: string): string {
+  return status === 'connected' ? 'bg-volt' : status === 'connecting' ? 'bg-amber-400' : status === 'error' ? 'bg-red-500' : 'bg-emerald-500'
+}
+
 function statusDotClass(connection: PanelChat['connection'], status: RunStatus) {
   if (connection !== 'connected') return connection === 'detached' ? 'bg-red-500' : 'bg-amber-400'
   if (status === 'running') return 'bg-volt'

@@ -1,3 +1,6 @@
+Synced whole on 2026-12-05 from github.com/Oubli-AI/ren main eae3f0f (pull 73: ElevenLabs first and default in every
+agent conversation; with pull 71, a new agent instance after any model failure). The history below is older.
+
 ren desktop's pages and components, unmodified: github.com/Oubli-AI/ren (was ImRonAI/TheBrowser) at b55c50d (pull 64:
 research depth only in Squad's model picker, Fast to Max; on main b16278f, which has pull 63, a message to any running
 agent or subagent from its popover), except lib/search-api.ts, from pull 65 (7bfb2e3: the search levels named Fast, Medium, High, XHigh,

@@ -10,7 +10,7 @@ anything. In short:
   https://rivet.ron-ai.dev (Docker and Caddy; files in `deploy/vm/`) and runs Ren's hub, ren's search and the Strands
   agents. The Fly app `rivet-assistant` is stopped.
 - **The owner's rules for this project:**
-  - Claude Code is the default text agent and Antigravity CLI the other main one (owner, 2026-11-21): the CLIs on the
+  - The ElevenLabs agents are the default everywhere (owner, 2026-12-05); Claude Code and Antigravity CLI are the main Strands text agents (owner, 2026-11-21): the CLIs on the
     workspace server, signed in with the owner's accounts, each a Strands model in `create_harness` with every native tool
     kept (`deploy/vm/gemini/cli_models.py`). The ElevenLabs voice agent is the default for talking; the ElevenLabs agents
     use the phone through their client tools. Qwen (Groq) and Perplexity are only model options for Emrys's own brain, never a fallback
