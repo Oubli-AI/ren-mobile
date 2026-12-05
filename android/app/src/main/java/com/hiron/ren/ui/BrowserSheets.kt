@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.net.http.SslError
+import android.os.Build
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -118,7 +119,8 @@ internal fun readClipboardText(context: Context): String? {
 internal fun copyToClipboard(context: Context, label: String, value: String) {
     context.getSystemService(ClipboardManager::class.java)
         ?.setPrimaryClip(ClipData.newPlainText(label, value))
-    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+    // Android 13 and later confirm a copy themselves (developer.android.com, "Copy and paste").
+    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
 }
 
 internal fun shareLink(context: Context, url: String, subject: String? = null) {

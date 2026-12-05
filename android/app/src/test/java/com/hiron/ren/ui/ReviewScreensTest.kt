@@ -161,7 +161,7 @@ class ReviewScreensTest {
         compose.mainClock.advanceTimeBy(800)
         shot(compose, compose.activity, "review-settings")
         compose.onNodeWithText("Call answering").performClick()
-        compose.onAllNodesWithText("Turn on").assertCountEquals(1)
+        compose.onAllNodesWithText("Set up forwarding").assertCountEquals(1)
         shot(compose, compose.activity, "review-settings-calls")
         compose.onNodeWithContentDescription("Back to Settings").performClick()
         compose.onNodeWithText("What Ren can use").performClick()
