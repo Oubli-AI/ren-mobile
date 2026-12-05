@@ -9,15 +9,15 @@
  * can run the colocated test.
  */
 
-export type LiveModelId = 'gemini-3.8-live'
-export const REGULAR_LIVE_MODEL: LiveModelId = 'gemini-3.8-live'
-// The only Live model: the server runs the plain Strands GoogleGeminiLiveModel, which cannot declare
-// the NON_BLOCKING tools Extended Thinking needs (agent/api/endpoints/bidi.py MODELS).
+export type LiveModelId = 'gemini-4-live'
+export const REGULAR_LIVE_MODEL: LiveModelId = 'gemini-4-live'
+// The only Live model, run by the plain Strands GoogleGeminiLiveModel at thinking level High
+// (agent/api/endpoints/bidi.py MODELS, THINKING).
 export const DEFAULT_LIVE_MODEL: LiveModelId = REGULAR_LIVE_MODEL
 
 /** Mirrors `MODELS` in agent/api/endpoints/bidi.py. */
 export const LIVE_MODELS: readonly { id: LiveModelId; label: string; description: string; thinking: boolean }[] = [
-  { id: REGULAR_LIVE_MODEL, label: 'Gemini 3.8 Live', description: 'Lowest latency. No thinking configuration.', thinking: false },
+  { id: REGULAR_LIVE_MODEL, label: 'Gemini 4 Live', description: 'Thinks at High.', thinking: false },
 ]
 
 export function isLiveModel(value: unknown): value is LiveModelId {

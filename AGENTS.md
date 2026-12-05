@@ -506,16 +506,15 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Loom, Vimeo, Drive, YouTube, video, audio, PDFs and workflows in one block with a tab each, in issue descriptions and
   documents. Agents read and write it as one ```` ```embeds ```` fence with a `[Kind: title](url)` line per tab (a
   workflow tab is a nested `workflow` fence).
-- **Web tools in place of Brave** (2026-11-17, ren `Oubli-AI/ren` PR #11): Brave's agent tools are off, not deleted.
-  On the VM ren's `brave_tools()` is empty unless `RON_BRAVE_TOOLS=1`, and every Strands agent (text on every provider,
-  Gemini Live) and ren's Deep Research get ren's `web_tools()` instead: strands_tools' Tavily (`TAVILY_API_KEY`), Exa
-  (`EXA_API_KEY`) and Bright Data (`BRIGHTDATA_API_KEY`, zone `BRIGHTDATA_ZONE`, default `web_unlocker1`) tools and
-  Olostep's hosted MCP server (`OLOSTEP_API_KEY`, tools `olostep_*`), each only where its key is set, beside Strands'
-  vended `http_request`. The keys go in `gemini.env` (Strands agents) and `ren.env` (ren's agents and Deep Research);
-  none were on the VM or the owner's Mac on 2026-11-17. On the phone the seven Brave search tools (client tools and on
-  the hub) are served only when `braveSearchTools=true` in `android/ren.local.properties`
-  (`BuildConfig.BRAVE_SEARCH_TOOLS`). The ElevenLabs agents get no new tools (their configuration is the owner's), and
-  the search page in the browser still searches Brave.
+- **Brave and the web tools** (2026-11-17, ren `Oubli-AI/ren` PR #11; Brave back on and Tavily and Olostep out, owner
+  2026-12-05): ren's `brave_tools()` are on with `RON_BRAVE_TOOLS=1`, which `compose.yaml` sets on `gemini` and `ren`, so
+  every Strands agent (text on every provider, Gemini Live), ren's agents, Squad, the Search page and Discover's feed use
+  Brave (the keys in `search.env`). ren's `web_tools()` join where their keys are set: Exa (`EXA_API_KEY`) and Bright
+  Data (`BRIGHTDATA_API_KEY`, zone `BRIGHTDATA_ZONE`, default `web_unlocker1`) in `gemini.env` and `ren.env`, beside
+  Strands' vended `http_request`; the VM and the owner's Mac carry no `TAVILY_API_KEY` or `OLOSTEP_API_KEY`, so Tavily's
+  and Olostep's tools don't load. On the phone the seven Brave search tools (client tools and on the hub) are served
+  unless `braveSearchTools=false` in `android/ren.local.properties` (`BuildConfig.BRAVE_SEARCH_TOOLS`); the ElevenLabs
+  text and voice agents have the same seven attached as client tools.
 - **Docker's disk on the VM** (2026-11-17, `deploy/vm/host/`): the VM's 49 GB disk filled twice (11-16 and 11-17, the
   second time killing a Deep Research run) when an image build ran beside the old images. The daemon uses the
   containerd image store, so images are in `/var/lib/containerd`, not `/var/lib/docker`. The `daemon.json` set on
@@ -747,7 +746,9 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     every built-in on (shell, read, write, edit, web_fetch, Google Search, programmatic_tool_caller, subagent, todos,
     sessions) plus python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph and
     mcp_router. Gemini's default text model is gemini-3.5-flash-lite (owner, 2026-11-20; `GEMINI_MODEL` overrides it).
-  - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on gemini-3.8-live, voice Algieba, the same
+  - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on Gemini 4 Live (`gemini-4-live`, owner
+    2026-12-05) at thinking level High through the model's documented `params` (`VOICE_THINKING`; its tools default to
+    `NON_BLOCKING`, which thinking needs, https://aistudio.google.com/docs/live-api/tools), voice Algieba, the same
     vended tools except swarm and graph (subagent and web_fetch run on the text model) and the bidi docs'
     `end_conversation`. Live, 2026-11-06 on the Gemini API: `enable_affective_dialog` is refused (1007 "Request
     contains an invalid argument"), and Strands 1.64.0 sends swarm's and graph's schemas as `additional_properties`,
