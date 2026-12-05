@@ -212,6 +212,11 @@ function oauthCallbackOf(data: string): string | null {
 const host = window.RenHost
 if (host !== undefined) {
   host.onmessage = (event) => {
+    if (typeof event.data !== "string") {
+      screenFrame(event.data)
+      return
+    }
+    if (screenMessage(event.data)) return
     const callback = oauthCallbackOf(event.data)
     if (callback !== null) {
       oauthCallback?.(callback)
@@ -227,6 +232,110 @@ if (host !== undefined) {
     waiting.get(answer.type)?.(answer)
     waiting.delete(answer.type)
   }
+}
+
+/**
+ * `getDisplayMedia` for ren's code on the phone, where Android's WebView has none: ren's screen recording (the Context
+ * widget), Teach Ren and the voice agent's screen share. The app asks Android for the screen (`screen-start`), sends
+ * each frame as a JPEG, and the page draws them on a canvas whose stream it returns. Stopping the track, or the page
+ * going, tells the app to stop (`screen-stop`); the user stopping it from Android ends the track as a share ends.
+ */
+interface ScreenShare {
+  canvas: HTMLCanvasElement
+  fps: number
+  stream: MediaStream | null
+  resolve: (stream: MediaStream) => void
+  reject: (error: DOMException) => void
+  drawing: boolean
+}
+
+let share: ScreenShare | null = null
+
+function frameRate(options: DisplayMediaStreamOptions | undefined): number {
+  const video = options?.video
+  if (typeof video !== "object") return 15
+  const rate = video.frameRate
+  if (typeof rate === "number") return rate
+  return rate?.exact ?? rate?.ideal ?? rate?.max ?? 15
+}
+
+function endShare(ended: ScreenShare) {
+  if (share === ended) share = null
+  for (const track of ended.stream?.getTracks() ?? []) {
+    if (track.readyState === "ended") continue
+    track.dispatchEvent(new Event("ended"))
+    MediaStreamTrack.prototype.stop.call(track)
+  }
+}
+
+function screenFrame(data: ArrayBuffer | Blob | string) {
+  const current = share
+  if (current === null || current.stream === null || current.drawing) return
+  const jpeg = typeof data === "string" ? Uint8Array.from(atob(data), (char) => char.charCodeAt(0)) : data
+  current.drawing = true
+  void createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }))
+    .then((bitmap) => {
+      current.canvas.getContext("2d")?.drawImage(bitmap, 0, 0, current.canvas.width, current.canvas.height)
+      bitmap.close()
+    })
+    .catch(() => undefined)
+    .finally(() => { current.drawing = false })
+}
+
+/** Handles the app's `screen-*` messages; false for any other message. */
+function screenMessage(data: string): boolean {
+  const message = record(JSON.parse(data))
+  const type = message?.["type"]
+  if (message === null || typeof type !== "string" || !type.startsWith("screen-")) return false
+  const current = share
+  if (current === null) return true
+  if (type === "screen-frame") {
+    const jpeg = message["jpeg"]
+    if (typeof jpeg === "string") screenFrame(jpeg)
+  } else if (type === "screen-started" && current.stream === null) {
+    current.canvas.width = Number(message["width"]) || 720
+    current.canvas.height = Number(message["height"]) || 1280
+    const stream = current.canvas.captureStream(current.fps)
+    for (const track of stream.getTracks()) {
+      track.stop = () => {
+        if (share === current) {
+          share = null
+          tell("screen-stop", {})
+        }
+        MediaStreamTrack.prototype.stop.call(track)
+      }
+    }
+    current.stream = stream
+    current.resolve(stream)
+  } else if (type === "screen-ended") {
+    const reason = text(message, "reason")
+    if (current.stream === null) {
+      if (share === current) share = null
+      current.reject(new DOMException(reason === "denied" ? "Permission denied" : reason, "NotAllowedError"))
+    } else {
+      endShare(current)
+    }
+  }
+  return true
+}
+
+if (host !== undefined && navigator.mediaDevices !== undefined) {
+  navigator.mediaDevices.getDisplayMedia = (options) => new Promise<MediaStream>((resolve, reject) => {
+    const previous = share
+    if (previous !== null) {
+      share = null
+      if (previous.stream === null) previous.reject(new DOMException("Another screen share started.", "AbortError"))
+      else endShare(previous)
+    }
+    const fps = Math.min(30, Math.max(1, frameRate(options)))
+    share = { canvas: document.createElement("canvas"), fps, stream: null, resolve, reject, drawing: false }
+    host.postMessage(JSON.stringify({ type: "screen-start", fps }))
+  })
+  window.addEventListener("pagehide", () => {
+    if (share === null) return
+    share = null
+    tell("screen-stop", {})
+  })
 }
 
 /** Asks the app for one thing; null outside the app, which has nothing to give. */
