@@ -17,15 +17,11 @@ import { AgentUiProvider } from "@/context/AgentUiContext"
 import { useAuthStore } from "@/stores/authStore"
 import { useContextAgentStore } from "@/stores/contextAgentStore"
 import { useTabStore } from "@/stores/tabStore"
+import { phoneAddress } from "./host"
 
 /** ren desktop's addresses for its own pages, and the phone's for the ones the phone's browser opens. */
 const RON = "ron://"
 const SEARCH = "ron://search"
-
-/** The phone's address for one of ren's: `ron://search?…` is `ren://search?…`. */
-export function phoneAddress(url: string): string {
-  return url.startsWith(RON) ? `ren://${url.slice(RON.length)}` : url
-}
 
 /**
  * Follows ren's tab store as the phone's browser: a new tab for a web page or a search opens in the browser, and a

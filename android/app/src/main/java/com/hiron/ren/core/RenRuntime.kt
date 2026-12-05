@@ -277,9 +277,12 @@ public class RenRuntime(private val app: Context) {
     /** Result thumbnails and images, cached in memory only. */
     public val images: ImageLoader = ImageLoader(http)
 
+    /** Ren's browser as the agents' tools: the ElevenLabs agents' client tools, in the app and in ren's pages. */
+    internal val browserTools: BrowserTools = BrowserTools(browser, { settings.searchLevel }, vault, ::useVault)
+
     private val elevenLabs = RenAgent(
         app, settings, ::runTool, ::approve, ::update, scope, braveSearch,
-        browse = AgentTools.browser(BrowserTools(browser, { settings.searchLevel }, vault, ::useVault), vault::scrub),
+        browse = AgentTools.browser(browserTools, vault::scrub),
     )
     /** What ElevenLabs UI's Matrix shows for the ElevenLabs voice agent, or null with no voice session with it. */
     public val matrix: StateFlow<MatrixShow?> get() = elevenLabs.matrix.shown

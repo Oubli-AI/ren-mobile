@@ -11,6 +11,7 @@
     "@ai-sdk/react": "3.0.210",
     "@codemirror/language": "6.13.1",
     "@codemirror/language-data": "6.5.2",
+    "@elevenlabs/react": "1.25.1",
     "@headlessui/react": "2.2.10",
     "@lezer/highlight": "1.2.5",
     "@radix-ui/react-avatar": "1.2.0",

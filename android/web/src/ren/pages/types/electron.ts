@@ -123,6 +123,11 @@ export interface ElectronWindow {
     // Browser Navigation
     browser: BrowserAPI
 
+    // The ElevenLabs agents' browser_* client tools, run on this window's tabs
+    agentBrowser?: {
+      run: (name: string, parameters: unknown) => Promise<string>
+    }
+
     // Event listeners for browser state
     onUrlChanged: (callback: (url: string) => void) => () => void
     onNavigationComplete: (callback: (url: string) => void) => () => void

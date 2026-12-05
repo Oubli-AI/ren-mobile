@@ -493,3 +493,5 @@ export function usePanelChat(selection: Selection) {
 }
 
 export type PanelChat = ReturnType<typeof usePanelChat>
+/** What a host page (the Build workbench) reads of a conversation: the panel's own chat, or the ElevenLabs agents'. */
+export type WorkspaceChat = Pick<PanelChat, 'sessionId' | 'messages' | 'status' | 'recoveryRequired' | 'sendMessage'>

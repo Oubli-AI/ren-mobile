@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ConversationProvider } from '@elevenlabs/react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { LIVE_API_BASE_URL } from '@/lib/api-base'
 import { useAuthStore } from '@/stores/authStore'
 import { projectsRequestFor, useProjectsStore } from '@/stores/projectsStore'
 import { projectEndpoint } from '@/lib/project-endpoint'
-import { MessageBubble, ModeSelector, MODEL_SELECTOR_CLASS, PanelComposer, PanelRunNotices, PanelSteering, usePanelComposer } from '@/components/agent-panel/AgentPanel'
-import { DEFAULT_AGENT_MODEL, ModelSelector, useAgentModels, type AgentModelSelection } from '@/components/agent-panel/ModelSelector'
+import { elevenLabsStatusText, MessageBubble, ModeSelector, MODEL_SELECTOR_CLASS, PanelComposer, PanelRunNotices, PanelSteering, usePanelComposer } from '@/components/agent-panel/AgentPanel'
+import { ElevenLabsApproval, ElevenLabsVoice, useElevenLabsAgents } from '@/components/agent-panel/ElevenLabsAgent'
+import { ELEVENLABS_PROVIDER } from '@/lib/elevenlabs-agents'
+import { ELEVENLABS_SELECTION, ModelSelector, useAgentModels, withElevenLabs, type AgentModelSelection } from '@/components/agent-panel/ModelSelector'
 import { usePanelChat } from '@/components/agent-panel/usePanelChat'
 import { ContextPicker } from '@/components/agent-panel/ContextPicker'
 import { ComposerAttachmentTray } from '@/components/agent-panel/PromptAttachments'
@@ -41,7 +44,12 @@ const WARNING = 'text-[12px] font-medium text-amber-800 dark:text-amber-300'
  * interrupts, checkpoints, steering, Stop, slash commands and the model / reasoning-effort picker. Live talks to the
  * same issue's agent scope; Teach Ron teaches it skills.
  */
+/** ElevenLabs' SDK keeps its conversation in a provider, which the issue's ElevenLabs agents need around them. */
 export function IssueRonChat(props: IssueRonChatProps) {
+  return <ConversationProvider><IssueConversation {...props} /></ConversationProvider>
+}
+
+function IssueConversation(props: IssueRonChatProps) {
   const { userId: projectsUser } = useProjectsStore()
   const user = useAuthStore((state) => state.user?.id || 'default')
   // An account or issue change starts from that pair's own conversation, draft and pending requests.
@@ -72,13 +80,11 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
     return () => { ignore = true }
   }, [projectsUser, issueId])
 
-  const { defaultModel, defaultProvider, refresh: refreshModels, ...modelCatalogue } = useAgentModels()
-  const [selection, setSelection] = useState<AgentModelSelection>({ model: DEFAULT_AGENT_MODEL, provider: '', effort: '' })
+  const { refresh: refreshModels, ...modelCatalogue } = useAgentModels()
+  // The owner's ElevenLabs agents are the default configuration here too.
+  const [selection, setSelection] = useState<AgentModelSelection>(ELEVENLABS_SELECTION)
   const [options, setOptions] = useState<RuntimeOptions>(DEFAULT_RUNTIME_OPTIONS)
-  useEffect(() => {
-    setSelection((current) => current.model === DEFAULT_AGENT_MODEL && !current.provider
-      ? { model: defaultModel, provider: defaultProvider, effort: '' } : current)
-  }, [defaultModel, defaultProvider])
+  const elevenLabs = useElevenLabsAgents(user)
 
   // The draft survives closing the issue (session storage), one per user and issue.
   const draftKey = articleDraftKey(user, 'issue', issueId)
@@ -98,12 +104,16 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
   const effort = chat.configuration?.effort ?? selection.effort
   const runtimeOptions = { ...options, ...chat.configuration?.options }
   const configurationLocked = Boolean(chat.configurationLocked) || chat.connection === 'loading'
-  const { messages, status, sendMessage } = chat
-  const active = status === 'running'
+  const eleven = provider === ELEVENLABS_PROVIDER
+  const endElevenLabs = elevenLabs.end
+  useEffect(() => { if (!eleven) endElevenLabs() }, [eleven, endElevenLabs])
+  const { status, sendMessage } = chat
+  const messages = eleven ? elevenLabs.messages : chat.messages
+  const active = !eleven && status === 'running'
   const composer = usePanelComposer(input, setInput, inputRef, active ? undefined
     : { categories: mentionSources.categories, selected: attachments.contexts, onPick: attachments.addContext, onOpenChange: setMentionOpen })
   const paused = status === 'checkpointed' || status === 'interrupted'
-  const unavailable = chat.connection !== 'connected' || chat.controlBusy || paused || chat.recoveryRequired
+  const unavailable = !eleven && (chat.connection !== 'connected' || chat.controlBusy || paused || chat.recoveryRequired)
   // render_ui: a later render with the same view_id replaces the earlier one; an interaction inside a view is a
   // user turn (steering while a run is active), held back like any message while the issue has unsaved edits.
   const supersededViews = useMemo(() => supersededUiParts(messages), [messages])
@@ -145,6 +155,8 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
   const switchMode = async (next: 'text' | 'voice') => {
     if (next === mode) return
     setModeNotice('')
+    // The text and voice agents are two ElevenLabs agents: the one in use ends with its mode.
+    if (eleven) { elevenLabs.end(); setMode(next); return }
     if (next === 'text' && liveHandOff.current) {
       // Capture stops first; pending Live tools must finish (or be stopped explicitly) before Chat shows.
       const done = await liveHandOff.current()
@@ -162,6 +174,7 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
     setSelection({ model, provider, effort })
     setOptions(runtimeOptions)
     chat.newChat()
+    elevenLabs.reset()
     useArticleDraftStore.getState().resetComposer(draftKey)
     attachments.clearContexts()
     composer.reset()
@@ -188,6 +201,12 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
     followOutput.current = true
     const sentPasted = attachments.pasted.map((item) => item.id)
     const sentContexts = attachments.contexts.map((item) => item.id)
+    if (eleven) {
+      elevenLabs.send(message)
+      useArticleDraftStore.getState().clearSent(draftKey, input, sentPasted)
+      attachments.clearContexts(sentContexts)
+      return
+    }
     void sendMessage(message, 'message', undefined, () => {
       useArticleDraftStore.getState().clearSent(draftKey, input, sentPasted)
       attachments.clearContexts(sentContexts)
@@ -204,7 +223,7 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
               Ren <span className={`font-normal ${MUTED}`}>· <span className="font-mono text-[12px] tracking-[0.02em]">{issueKey}</span> · {issue.title}</span>
             </h2>
             <p role="status" className={`mt-0.5 truncate text-[11.5px] ${MUTED}`}>
-              {panelStatusText({ connection: chat.connection, status, background: runtimeOptions.background })}
+              {eleven ? elevenLabsStatusText(elevenLabs.status) : panelStatusText({ connection: chat.connection, status, background: runtimeOptions.background })}
             </p>
           </div>
         </div>
@@ -215,13 +234,17 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
           {mode === 'text' && <button type="button" onClick={handleNewChat} className={iconButton} title="New chat" aria-label="New chat"><Plus className="size-4" /></button>}
         </div>
       </div>
-      {mode === 'voice' && <p className={`mt-2 text-[11.5px] ${MUTED}`}>Live talks to this issue’s agent with the same tool limits · Live turns are not part of this chat</p>}
+      {mode === 'voice' && !eleven && <p className={`mt-2 text-[11.5px] ${MUTED}`}>Live talks to this issue’s agent with the same tool limits · Live turns are not part of this chat</p>}
       {modeNotice && <p role="status" className={`mt-2 ${WARNING}`}>{modeNotice}</p>}
       {reloadError && <p role="alert" className="mt-2 text-[12px] text-red-700 dark:text-red-400">{reloadError}</p>}
     </header>
     {owner.id && <TeachSkill userId={owner.id} agentId={`issue:${issueId}`} apiBaseUrl={projectEndpoint(projectsUser, LIVE_API_BASE_URL)} />}
 
-    {mode === 'voice' ? <div className="flex min-h-0 flex-1">
+    {eleven && <ElevenLabsApproval agents={elevenLabs} />}
+    {mode === 'voice' && eleven ? <div className="flex min-h-0 flex-1">
+      <ElevenLabsVoice agents={elevenLabs} transcript={messages.map((message) =>
+        <MessageBubble key={message.id} message={message} status="completed" onUiAction={onUiAction} superseded={supersededViews} />)} />
+    </div> : mode === 'voice' ? <div className="flex min-h-0 flex-1">
       {owner.id
         ? <VoiceAgent userId={projectsUser} agentScope={`issue:${issueId}`} sessionId={issueId} owner="issue-pane"
             issue={{ id: issueId, title: issue.title, description: issue.description }} registerHandOff={registerHandOff} />
@@ -241,8 +264,9 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
           </p>
         </div>}
         <PanelSteering chat={chat}>
-          {messages.map((message) => <MessageBubble key={message.id} message={message} status={message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} superseded={supersededViews} />)}
+          {messages.map((message) => <MessageBubble key={message.id} message={message} status={!eleven && message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} superseded={supersededViews} />)}
         </PanelSteering>
+        {eleven && elevenLabs.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{elevenLabs.error}</p>}
         {liveTurns.length > 0 && <section aria-label="Live turns (read-only)" className="rounded-xl border border-blurple-200 bg-blurple-50/60 p-3.5 text-[12.5px] text-ink dark:border-blurple-900 dark:bg-blurple-950/30 dark:text-ink-inverse">
           <p className="mb-2.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-secondary dark:text-ink-inverse-secondary">Live · {liveTurns.length} turn{liveTurns.length === 1 ? '' : 's'} · not part of this chat</p>
           <ul className="space-y-2">{liveTurns.map((turn) => <li key={turn.id} className="flex gap-2.5"><span className="w-8 shrink-0 font-semibold">{turn.role === 'user' ? 'You' : 'Ren'}</span><span className="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{turn.text}</span></li>)}</ul>
@@ -263,7 +287,7 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
           before={<ComposerAttachmentTray attachments={attachments} className="pb-2.5" />}
           tools={<>
             {!active && <ContextPicker selectedContexts={attachments.contexts} onContextsChange={attachments.setContexts} />}
-            <ModelSelector value={model} provider={provider} effort={effort} {...modelCatalogue} disabled={configurationLocked}
+            <ModelSelector value={model} provider={provider} effort={effort} {...withElevenLabs(modelCatalogue)} disabled={configurationLocked || (eleven && elevenLabs.messages.length > 0)}
               onChange={(model, provider, effort) => setSelection({ model, provider, effort })}
               onOpen={refreshModels} className={MODEL_SELECTOR_CLASS} />
           </>} />
