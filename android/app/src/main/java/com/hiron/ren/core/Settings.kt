@@ -56,6 +56,11 @@ public class Settings(context: Context) {
         get() = prefs.getLong("phone_reported_at", 0L)
         set(value) = prefs.edit().putLong("phone_reported_at", value).apply()
 
+    /** When Android last connected Ren's app operator (epoch ms); 0 until it has. */
+    public var operatorConnectedAt: Long
+        get() = prefs.getLong("operator_connected_at", 0L)
+        set(value) = prefs.edit().putLong("operator_connected_at", value).apply()
+
     /** How hard a search from the address bar works. */
     public var searchLevel: SearchLevel
         get() = SearchLevel.of(prefs.getString("search_level", null)) ?: SearchLevel.Default

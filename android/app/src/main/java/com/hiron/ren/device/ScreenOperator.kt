@@ -2,11 +2,15 @@ package com.hiron.ren.device
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -19,8 +23,12 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.TextView
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.hiron.ren.R
+import com.hiron.ren.core.ren
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -42,6 +50,8 @@ public class ScreenOperator : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        _state.value = true
+        ren.settings.operatorConnectedAt = System.currentTimeMillis()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -52,7 +62,10 @@ public class ScreenOperator : AccessibilityService() {
 
     override fun onDestroy() {
         removeOverlay()
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+            _state.value = false
+        }
         super.onDestroy()
     }
 
@@ -114,7 +127,40 @@ public class ScreenOperator : AccessibilityService() {
 
         private var lastNodes: List<AccessibilityNodeInfo> = emptyList()
 
+        private val _state = MutableStateFlow(false)
+
+        /**
+         * Whether Android has the service connected. Android connects it a moment after it starts Ren's process, so the
+         * screens follow this rather than reading [connected] once.
+         */
+        public val state: StateFlow<Boolean> = _state.asStateFlow()
+
         public val connected: Boolean get() = instance != null
+
+        /**
+         * Why the operator went off, when Android's record of how Ren's process last ended says so: Android takes a
+         * stopped app's accessibility service off its list (force stop), or leaves it unbound (Stop under Active apps, a
+         * crash). Only an exit after the operator last connected counts; null when the record doesn't say.
+         */
+        public fun offReason(context: Context): String? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+            val since = context.ren.settings.operatorConnectedAt
+            if (since == 0L) return null
+            val exit = context.getSystemService(ActivityManager::class.java)
+                ?.getHistoricalProcessExitReasons(context.packageName, 0, 0)
+                ?.firstOrNull { it.processName == context.packageName }
+                ?: return null
+            return if (exit.timestamp > since) offCause(exit.reason) else null
+        }
+
+        /** What an [ApplicationExitInfo] reason means for the operator, in the user's words. */
+        internal fun offCause(reason: Int): String? = when (reason) {
+            ApplicationExitInfo.REASON_USER_REQUESTED ->
+                "Ren can't see your screen: Android turned the app operator off when Ren was stopped (Force stop, Stop under Active apps, or the battery saver)."
+            ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR ->
+                "Ren can't see your screen: Android turned the app operator off when Ren crashed."
+            else -> null
+        }
 
         /** The user spoke or typed to Ren again, which is them asking: lifts a Stop. */
         public fun resume() {

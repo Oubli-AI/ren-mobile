@@ -1,5 +1,6 @@
 package com.hiron.ren.voice
 
+import android.app.ApplicationExitInfo
 import com.hiron.ren.core.ren
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.device.ToolResult
@@ -9,6 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +61,15 @@ class AgentToolsTest {
         assertFalse(ScreenOperator.sameLabel("Send", "S"))
         assertFalse(ScreenOperator.sameLabel("Pay $23.10", "$23.10"))
         assertFalse(ScreenOperator.sameLabel("Send", null))
+    }
+
+    @Test
+    fun theOperatorSaysWhyItWentOffOnlyWhenAndroidsExitRecordSays() {
+        assertTrue(ScreenOperator.offCause(ApplicationExitInfo.REASON_USER_REQUESTED).orEmpty().contains("Ren was stopped"))
+        assertTrue(ScreenOperator.offCause(ApplicationExitInfo.REASON_CRASH).orEmpty().contains("Ren crashed"))
+        assertTrue(ScreenOperator.offCause(ApplicationExitInfo.REASON_ANR).orEmpty().contains("Ren crashed"))
+        assertNull(ScreenOperator.offCause(ApplicationExitInfo.REASON_LOW_MEMORY))
+        assertNull(ScreenOperator.offCause(ApplicationExitInfo.REASON_OTHER))
     }
 
     @Test

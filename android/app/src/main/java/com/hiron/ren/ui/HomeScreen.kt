@@ -74,7 +74,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiron.ren.device.ScreenOperator
 import androidx.compose.runtime.setValue
@@ -170,13 +169,11 @@ public fun HomeScreen(
     val keyboard = WindowInsets.isImeVisible
     val chatting = state.messages.isNotEmpty()
     val voice = runtime.settings.voiceModel
-    // Whether Ren's App operator is connected, read again whenever Ren comes back from Android's settings.
-    var resumed by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) {
-        resumed++
-        onPauseOrDispose { }
-    }
-    val blind = remember(resumed) { !ScreenOperator.connected }
+    // Whether Android has Ren's App operator connected, and why it went off when Android's record says.
+    val context = LocalContext.current
+    val operator by ScreenOperator.state.collectAsStateWithLifecycle()
+    val blind = !operator
+    val offReason = remember(blind) { if (blind) ScreenOperator.offReason(context) else null }
     var setup by rememberSaveable { mutableStateOf(false) }
     if (setup) ScreenAccessSheet(onDismiss = { setup = false })
     // The ElevenLabs voice agent shows as its Matrix while the user talks to it; the strip recomposes only as it comes and goes.
@@ -187,7 +184,7 @@ public fun HomeScreen(
             Banner(if (count == 1) "Ren is waiting on 1 action" else "Ren is waiting on $count actions", "Review", onReviewApprovals)
         }
         AnimatedVisibility(blind && state.approvals.isEmpty()) {
-            Banner("Ren can't see your screen", "Set up") { setup = true }
+            Banner(offReason ?: "Ren can't see your screen", "Set up") { setup = true }
         }
         if (matrix) AgentMatrixView(runtime.matrix, Modifier.fillMaxWidth().height(MATRIX_HEIGHT))
         if (chatting) {
