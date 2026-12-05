@@ -95,7 +95,7 @@ class AppFlowTest {
         menu("Settings")
         shot("04-settings-top")
         compose.onNodeWithText("Call answering").performClick()
-        compose.onNode(hasText("Turn on")).performScrollTo()
+        compose.onNode(hasText("Set up forwarding")).performScrollTo()
         shot("05-settings-call-answering")
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Back to Settings")).performClick()
         compose.onNodeWithText("What Ren can use").performClick()
