@@ -30,6 +30,8 @@
     <uses-permission android:name="android.permission.CAMERA" tools:ignore="PermissionImpliesUnsupportedChromeOsHardware" />
     <!-- A page's getDisplayMedia: ren's screen recording, Teach Ren and the voice agent's screen share (ScreenCapture). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- The voice agent over another app (long-press Home): the microphone while no activity of Ren's is in front (TalkService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Settings › What Ren can use › Keep Ren running: Android's "let app always run in background?" dialog. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
@@ -230,6 +232,11 @@
             android:name=".voice.RenSessionService"
             android:exported="false"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+        <service
+            android:name=".voice.TalkService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <!-- Other apps bind recognizers without a permission of their own to hold, so this one cannot ask for one. -->
         <service
