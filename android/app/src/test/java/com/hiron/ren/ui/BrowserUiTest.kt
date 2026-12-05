@@ -217,7 +217,7 @@ class BrowserUiTest {
 
         compose.onNodeWithContentDescription("Back to Settings").performClick()
         compose.onNodeWithText("Call answering").performScrollTo().performClick()
-        compose.onAllNodesWithText("Turn on").assertCountEquals(1)
+        compose.onAllNodesWithText("Set up forwarding").assertCountEquals(1)
         compose.onNodeWithContentDescription("Back to Settings").performClick()
         compose.onNodeWithText("What Ren can use").performScrollTo().performClick()
         compose.onAllNodesWithText("Open Ren's app info").assertCountEquals(1)

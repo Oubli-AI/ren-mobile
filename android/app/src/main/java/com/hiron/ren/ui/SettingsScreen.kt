@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
-import android.Manifest
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
@@ -34,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -85,13 +83,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -107,8 +101,6 @@ import com.hiron.ren.core.PermissionGroups
 import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.device.AppUsage
 import com.hiron.ren.device.CallForwarding
-import com.hiron.ren.device.CarrierStyle
-import com.hiron.ren.device.ForwardMode
 import com.hiron.ren.device.RenNotificationListener
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.mcp.HubLink
@@ -200,7 +192,7 @@ private fun summary(page: SettingsPage, runtime: RenRuntime): String {
         SettingsPage.Permissions -> "What Ren asks you first"
         SettingsPage.Vault -> "Logins, cards, bank accounts, tokens"
         SettingsPage.Connections -> "Vercel, Netlify, GitHub, GitLab, Supabase, Bitbucket"
-        SettingsPage.Calls -> "Number, mode, carrier codes"
+        SettingsPage.Calls -> "Ren's number and call forwarding"
         SettingsPage.Access -> "What Ren can use on this phone"
         SettingsPage.Remote -> "The phone on Ren's hub"
         SettingsPage.About -> "Version ${BuildConfig.VERSION_NAME}"
@@ -418,7 +410,7 @@ private fun Agents(runtime: RenRuntime, refresh: Int) {
         }
     }
     if (provider.strands != null) {
-        InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini 4 Live, and reaches the phone's tools through Remote tools, below.")
+        InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini 4 Live, and reaches the phone's tools through Settings › Remote tools.")
     }
 }
 
@@ -627,135 +619,35 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
     val context = LocalContext.current
     val s = runtime.settings
     var number by remember(refresh) { mutableStateOf(s.answeringNumber) }
-    var mode by remember { mutableStateOf(s.answeringMode) }
-    var style by remember { mutableStateOf(s.carrierStyle) }
-    var forwardedTo by remember(refresh) { mutableStateOf(s.forwardedTo) }
     var error by remember { mutableStateOf<String?>(null) }
-    var codes by rememberSaveable { mutableStateOf(false) }
-    val detected = remember { CallForwarding.detect(context) }
-    val effective = style ?: detected
-    val code = CallForwarding.enableCode(number, mode, effective)
-    val phonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        error = if (granted) null else "Ren needs the Phone permission to dial your carrier's forwarding code."
-    }
-
-    fun dial(code: String, onDone: () -> Unit) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-            phonePermission.launch(Manifest.permission.CALL_PHONE)
-            return
-        }
-        error = CallForwarding.dial(context, code)
-        if (error == null) onDone()
-    }
-
-    val on = forwardedTo.isNotBlank()
-    // The status dot sits on the middle of the sentence's first line, at any text size.
-    val dotTop = with(LocalDensity.current) { (Type.label.lineHeight / 2).toDp() } - 3.dp
     RenCard(padding = PaddingValues(0.dp)) {
-        Column(Modifier.padding(start = RowInset, end = RowInset, top = 18.dp, bottom = 18.dp)) {
-            Row {
-                SignalDot(if (on) p.ok else p.ink2, Modifier.padding(top = dotTop))
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    when {
-                        !on -> "Off."
-                        forwardedTo != number.trim() -> "On, but forwarding to $forwardedTo. Turn on again to use the new number."
-                        else -> "On: forwarding to $forwardedTo."
-                    },
-                    style = Type.label, color = if (on) p.ink else p.ink2,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Callers still dial your number. When this is on, your carrier forwards calls to Ren's answering line. " +
-                    "(Android doesn't let apps speak on ordinary calls.)",
-                style = Type.caption, color = p.ink2,
-            )
-        }
         Column(Modifier.padding(horizontal = RowInset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             RecessedField(
-                number, { number = it }, label = "Ren's answering number", placeholder = "+17605550100",
+                number, { number = it; s.answeringNumber = it }, label = "Ren's answering number", placeholder = "+17605550100",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Answer", style = Type.caption, color = p.ink2)
-                Choices(
-                    listOf(ForwardMode.Unanswered to "Unanswered calls", ForwardMode.Always to "Every call"),
-                    mode, { mode = it },
-                )
-            }
-        }
-        Column(Modifier.padding(start = RowInset, end = RowInset, top = 18.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Keycap(
-                    "Turn on",
-                    {
-                        val target = number.trim()
-                        if (code == null) {
-                            error = "Enter Ren's answering number in +1… form first."
-                        } else {
-                            dial(code) {
-                                s.answeringNumber = target
-                                s.answeringMode = mode
-                                s.forwardedTo = target
-                                forwardedTo = target
-                            }
-                        }
-                    },
-                    Modifier.weight(1f),
-                    tone = KeyTone.Accent,
-                )
-                Keycap(
-                    "Turn off",
-                    {
-                        dial(CallForwarding.disableCode(effective)) {
-                            s.forwardedTo = ""
-                            forwardedTo = ""
-                        }
-                    },
-                    Modifier.weight(1f),
-                )
-            }
-            error?.let { InfoStrip(it, icon = Icons.Outlined.WarningAmber, tone = Tone.Red) }
             Text(
-                "Turn on dials your carrier's forwarding code, and your carrier confirms on screen. Forwarded calls may count " +
-                    "against your plan; calls Ren answers use minutes on Ren's answering line.",
+                "Anyone can call this number to reach Ren. To send your own calls to Ren, set up call forwarding on your " +
+                    "phone: choose when calls forward and enter this number. If your carrier keeps call forwarding in its " +
+                    "own app or website, enter it there.",
                 style = Type.caption, color = p.ink2,
             )
-            // The dial codes are for people who want to check what Ren dials; most never need them.
-            Column {
-                TextKey(if (codes) "Hide carrier codes" else "Show carrier codes", { codes = !codes }, Modifier.offset { IntOffset(-10.dp.roundToPx(), 0) })
-                if (codes) {
-                    Column(Modifier.padding(top = 6.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Carrier", style = Type.caption, color = p.ink2)
-                        Choices(
-                            listOf<Pair<CarrierStyle?, String>>(null to "Auto", CarrierStyle.Gsm to "Standard", CarrierStyle.Verizon to "Verizon"),
-                            style, { style = it; s.carrierStyle = it },
-                        )
-                        if (style == null) Text("Detected: ${carrierLabel(detected)} codes", style = Type.caption, color = p.ink2)
-                        Text(
-                            buildAnnotatedString {
-                                val mono = SpanStyle(fontFamily = Mono, color = p.ink)
-                                if (code != null) {
-                                    append("Turn on dials ")
-                                    withStyle(mono) { append(code) }
-                                } else {
-                                    append("Turn on dials your carrier's forwarding code")
-                                }
-                                append("; turn off dials ")
-                                withStyle(mono) { append(CallForwarding.disableCode(effective)) }
-                                append(".")
-                            },
-                            style = Type.caption, color = p.ink2,
-                        )
-                    }
-                }
+        }
+        Column(Modifier.padding(start = RowInset, end = RowInset, top = 4.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Keycap("Copy", { copyToClipboard(context, "Ren's answering number", number.trim()) }, Modifier.weight(1f))
+                Keycap("Share", { shareLink(context, number.trim()) }, Modifier.weight(1f))
             }
+            Keycap(
+                "Set up forwarding",
+                { error = CallForwarding.openPhoneSettings(context) },
+                Modifier.fillMaxWidth(),
+                tone = KeyTone.Accent,
+            )
+            error?.let { InfoStrip(it, icon = Icons.Outlined.WarningAmber, tone = Tone.Red) }
         }
     }
 }
-
-private fun carrierLabel(style: CarrierStyle) = if (style == CarrierStyle.Verizon) "Verizon" else "standard"
 
 private const val SEARCH_ENGINE_ROLE = "android.app.role.SEARCH_ENGINE"
 

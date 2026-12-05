@@ -63,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -265,32 +266,37 @@ private fun SearchBox(onGo: (String) -> Unit) {
 
 /**
  * The favorite links as ren desktop's home page draws them (`FavoriteLinks.tsx`, its `dial` variant): each link a
- * favicon tile with its title underneath, then Add, here in one row that scrolls sideways. Holding a tile offers to
- * remove it.
+ * favicon tile with its title underneath, then Add, here four across in the destinations' columns. Holding a tile offers
+ * to remove it.
  */
 @Composable
 private fun FavoriteLinks(list: List<Favorite>, favorites: Favorites, onGo: (String) -> Unit) {
     var adding by rememberSaveable { mutableStateOf(false) }
-    LazyRow(
-        Modifier.fillMaxWidth().semantics { contentDescription = "Favorite links" },
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        items(list, key = { it.id }) { favorite ->
-            FavoriteTile(favorite, onOpen = { onGo(favorite.url) }, onRemove = { favorites.remove(favorite.id) })
+    val tiles: List<Favorite?> = list + null
+    Column(Modifier.fillMaxWidth().semantics { contentDescription = "Favorite links" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { favorite ->
+                    if (favorite == null) AddTile(onClick = { adding = true }, Modifier.weight(1f))
+                    else key(favorite.id) {
+                        FavoriteTile(favorite, onOpen = { onGo(favorite.url) }, onRemove = { favorites.remove(favorite.id) }, Modifier.weight(1f))
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
-        item(key = "add") { AddTile(onClick = { adding = true }) }
     }
     if (adding) AddFavorite(favorites, onDone = { adding = false })
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FavoriteTile(favorite: Favorite, onOpen: () -> Unit, onRemove: () -> Unit) {
+private fun FavoriteTile(favorite: Favorite, onOpen: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         Column(
-            Modifier.width(72.dp).clip(RoundedCornerShape(Radius.card))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card))
                 .combinedClickable(role = Role.Button, onLongClickLabel = "Remove ${favorite.title}", onLongClick = { menu = true }, onClick = onOpen)
                 .padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -323,7 +329,7 @@ private fun AppLinks(list: List<RenApplication>, applications: Applications, onG
     LazyRow(Modifier.fillMaxWidth().semantics { contentDescription = "Applications" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(list, key = { it.id }) { app ->
             Column(
-                Modifier.width(72.dp).clip(RoundedCornerShape(Radius.card)).clickable(role = Role.Button) {
+                Modifier.width(88.dp).clip(RoundedCornerShape(Radius.card)).clickable(role = Role.Button) {
                     if (!app.android) onGo(app.location)
                     else scope.launch {
                         Toast.makeText(context, "Downloading ${app.name}…", Toast.LENGTH_SHORT).show()
@@ -358,10 +364,10 @@ private fun SiteIcon(url: String, size: Dp, icon: String = "") {
 }
 
 @Composable
-private fun AddTile(onClick: () -> Unit) {
+private fun AddTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     Column(
-        Modifier.width(72.dp).clip(RoundedCornerShape(Radius.card)).clickable(role = Role.Button, onClick = onClick)
+        modifier.clip(RoundedCornerShape(Radius.card)).clickable(role = Role.Button, onClick = onClick)
             .padding(4.dp).testTag(HOME_ADD_FAVORITE_TAG),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
