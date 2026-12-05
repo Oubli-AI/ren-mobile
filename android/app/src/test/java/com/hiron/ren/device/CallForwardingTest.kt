@@ -34,5 +34,13 @@ class CallForwardingTest {
         assertEquals(CarrierStyle.Gsm, CallForwarding.detect("310260", "T-Mobile"))
         assertEquals(CarrierStyle.Gsm, CallForwarding.detect("310410", "AT&T"))
         assertEquals(CarrierStyle.Gsm, CallForwarding.detect(null, null))
+        assertEquals(CarrierStyle.GoogleFi, CallForwarding.detect("310260", "Google Fi"))
+        assertEquals(CarrierStyle.GoogleFi, CallForwarding.detect("310260", "Fi Network"))
+    }
+
+    @Test
+    fun googleFiTakesNoCodes() {
+        assertNull(CallForwarding.enableCode("+17608769757", ForwardMode.Always, CarrierStyle.GoogleFi))
+        assertNull(CallForwarding.disableCode(CarrierStyle.GoogleFi))
     }
 }

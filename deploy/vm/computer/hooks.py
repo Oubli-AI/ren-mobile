@@ -5,6 +5,10 @@ arrives however a conversation ended; from the voice and text agents it starts t
 collection item found when the agent didn't start one during the conversation. Each task is a text conversation with the
 Task agent, recorded in /config/workspace/jobs/<conversation>/<n>. The Task agent's own post-call webhook carries its
 report, and once the conversation the task came from has ended, the voice agent calls the owner with it.
+
+`/api/call-start` is the voice agent's conversation initiation webhook, which ElevenLabs calls when a phone call comes in
+to its number: a call carries none of the dynamic variables the app sends, and the agent's tools and memory server need
+them, so it answers with the agent's own placeholders and the owner's `user_id` (REN_OWNER_USER_ID).
 """
 
 import asyncio
@@ -70,6 +74,31 @@ Value = str | int | float | bool | None
 Variables = TypeAdapter(dict[str, Value])
 Outcome = Literal["ready", "not_ready", "needs_owner"]
 Outcomes = TypeAdapter(Outcome)
+
+
+class DynamicVariablesConfig(BaseModel):
+    dynamic_variable_placeholders: dict[str, Value] = {}
+
+
+class AgentPart(BaseModel):
+    dynamic_variables: DynamicVariablesConfig = DynamicVariablesConfig()
+
+
+class AgentConversationConfig(BaseModel):
+    agent: AgentPart
+
+
+class AgentDocument(BaseModel):
+    conversation_config: AgentConversationConfig
+
+
+class CallStart(BaseModel):
+    agent_id: str
+
+
+class InitiationData(BaseModel):
+    type: Literal["conversation_initiation_client_data"] = "conversation_initiation_client_data"
+    dynamic_variables: dict[str, Value]
 
 
 class TaskRequest(BaseModel):
@@ -404,6 +433,26 @@ async def start_task(request: Request) -> Response:
     return Response(Started(job_id=job.id).model_dump_json(), media_type="application/json")
 
 
+async def call_start(request: Request) -> Response:
+    expected = f"Bearer {os.environ['EMRYS_HOOKS_TOKEN']}"
+    if not hmac.compare_digest(request.headers.get("authorization", ""), expected):
+        return Response(status_code=401)
+    try:
+        call = CallStart.model_validate_json(await request.body())
+    except ValidationError as error:
+        return Response(error.json(include_url=False), status_code=422, media_type="application/json")
+    async with httpx.AsyncClient(timeout=10) as client:
+        reply = await client.get(
+            f"https://api.elevenlabs.io/v1/convai/agents/{call.agent_id}",
+            headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"]},
+        )
+    reply.raise_for_status()
+    agent = AgentDocument.model_validate_json(reply.content)
+    variables = agent.conversation_config.agent.dynamic_variables.dynamic_variable_placeholders
+    variables["user_id"] = os.environ["REN_OWNER_USER_ID"]
+    return Response(InitiationData(dynamic_variables=variables).model_dump_json(), media_type="application/json")
+
+
 async def post_call(request: Request) -> Response:
     body = (await request.body()).decode()
     try:
@@ -430,6 +479,7 @@ app = Starlette(
     routes=[
         Route("/api/task", start_task, methods=["POST"]),
         Route("/api/post-call", post_call, methods=["POST"]),
+        Route("/api/call-start", call_start, methods=["POST"]),
     ]
 )
 

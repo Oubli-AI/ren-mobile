@@ -646,7 +646,8 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
         if (error == null) onDone()
     }
 
-    val on = forwardedTo.isNotBlank()
+    val fi = effective == CarrierStyle.GoogleFi
+    val on = forwardedTo.isNotBlank() && !fi
     // The status dot sits on the middle of the sentence's first line, at any text size.
     val dotTop = with(LocalDensity.current) { (Type.label.lineHeight / 2).toDp() } - 3.dp
     RenCard(padding = PaddingValues(0.dp)) {
@@ -656,6 +657,7 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     when {
+                        fi -> "Google Fi sets forwarding in its own app."
                         !on -> "Off."
                         forwardedTo != number.trim() -> "Asked your carrier to forward to $forwardedTo. Turn on again to use the new number."
                         else -> "Asked your carrier to forward to $forwardedTo."
@@ -666,31 +668,48 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
             Spacer(Modifier.height(10.dp))
             Text(
                 "Callers still dial your number. When this is on, your carrier forwards calls to Ren's answering line. " +
-                    "(Android doesn't let apps speak on ordinary calls.) Only your carrier knows whether it took: its " +
-                    "message after Turn on says so, and your phone's Call forwarding settings show it.",
+                    "(Android doesn't let apps speak on ordinary calls.)" +
+                    if (fi) "" else " Only your carrier knows whether it took: its message after Turn on says so, and " +
+                        "your phone's Call forwarding settings show it.",
                 style = Type.caption, color = p.ink2,
             )
-            TextKey(
-                "Check in phone settings",
-                { error = CallForwarding.openPhoneSettings(context) },
-                Modifier.offset { IntOffset(-10.dp.roundToPx(), 0) },
-            )
+            if (!fi) {
+                TextKey(
+                    "Check in phone settings",
+                    { error = CallForwarding.openPhoneSettings(context) },
+                    Modifier.offset { IntOffset(-10.dp.roundToPx(), 0) },
+                )
+            }
         }
         Column(Modifier.padding(horizontal = RowInset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             RecessedField(
                 number, { number = it }, label = "Ren's answering number", placeholder = "+17605550100",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Answer", style = Type.caption, color = p.ink2)
-                Choices(
-                    listOf(ForwardMode.Unanswered to "Unanswered calls", ForwardMode.Always to "Every call"),
-                    mode, { mode = it },
-                )
+            if (!fi) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Answer", style = Type.caption, color = p.ink2)
+                    Choices(
+                        listOf(ForwardMode.Unanswered to "Unanswered calls", ForwardMode.Always to "Every call"),
+                        mode, { mode = it },
+                    )
+                }
             }
         }
         Column(Modifier.padding(start = RowInset, end = RowInset, top = 18.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (fi) {
+                    Keycap(
+                        "Open Google Fi",
+                        {
+                            s.answeringNumber = number.trim()
+                            error = CallForwarding.openGoogleFi(context)
+                        },
+                        Modifier.weight(1f),
+                        tone = KeyTone.Accent,
+                    )
+                    return@Row
+                }
                 Keycap(
                     "Turn on",
                     {
@@ -712,7 +731,7 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
                 Keycap(
                     "Turn off",
                     {
-                        dial(CallForwarding.disableCode(effective)) {
+                        dial(CallForwarding.disableCode(effective) ?: return@Keycap) {
                             s.forwardedTo = ""
                             forwardedTo = ""
                         }
@@ -722,8 +741,14 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
             }
             error?.let { InfoStrip(it, icon = Icons.Outlined.WarningAmber, tone = Tone.Red) }
             Text(
-                "Turn on dials your carrier's forwarding code, and your carrier confirms on screen. Forwarded calls may count " +
-                    "against your plan; calls Ren answers use minutes on Ren's answering line.",
+                if (fi) {
+                    "In the Fi app: Home › Phone settings › Call forwarding › Always forward, then add ${number.trim()} and " +
+                        "choose verify by call; Ren answers it. Fi has no forwarding for unanswered calls only, and calls " +
+                        "Ren answers use minutes on Ren's answering line."
+                } else {
+                    "Turn on dials your carrier's forwarding code, and your carrier confirms on screen. Forwarded calls may " +
+                        "count against your plan; calls Ren answers use minutes on Ren's answering line."
+                },
                 style = Type.caption, color = p.ink2,
             )
             // The dial codes are for people who want to check what Ren dials; most never need them.
@@ -733,22 +758,29 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
                     Column(Modifier.padding(top = 6.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Carrier", style = Type.caption, color = p.ink2)
                         Choices(
-                            listOf<Pair<CarrierStyle?, String>>(null to "Auto", CarrierStyle.Gsm to "Standard", CarrierStyle.Verizon to "Verizon"),
+                            listOf<Pair<CarrierStyle?, String>>(
+                                null to "Auto", CarrierStyle.Gsm to "Standard", CarrierStyle.Verizon to "Verizon", CarrierStyle.GoogleFi to "Google Fi",
+                            ),
                             style, { style = it; s.carrierStyle = it },
                         )
-                        if (style == null) Text("Detected: ${carrierLabel(detected)} codes", style = Type.caption, color = p.ink2)
+                        if (style == null) Text("Detected: ${carrierLabel(detected)}", style = Type.caption, color = p.ink2)
                         Text(
                             buildAnnotatedString {
                                 val mono = SpanStyle(fontFamily = Mono, color = p.ink)
-                                if (code != null) {
-                                    append("Turn on dials ")
-                                    withStyle(mono) { append(code) }
+                                val off = CallForwarding.disableCode(effective)
+                                if (off == null) {
+                                    append("Google Fi takes no forwarding codes.")
                                 } else {
-                                    append("Turn on dials your carrier's forwarding code")
+                                    if (code != null) {
+                                        append("Turn on dials ")
+                                        withStyle(mono) { append(code) }
+                                    } else {
+                                        append("Turn on dials your carrier's forwarding code")
+                                    }
+                                    append("; turn off dials ")
+                                    withStyle(mono) { append(off) }
+                                    append(".")
                                 }
-                                append("; turn off dials ")
-                                withStyle(mono) { append(CallForwarding.disableCode(effective)) }
-                                append(".")
                             },
                             style = Type.caption, color = p.ink2,
                         )
@@ -759,7 +791,11 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
     }
 }
 
-private fun carrierLabel(style: CarrierStyle) = if (style == CarrierStyle.Verizon) "Verizon" else "standard"
+private fun carrierLabel(style: CarrierStyle) = when (style) {
+    CarrierStyle.Gsm -> "standard codes"
+    CarrierStyle.Verizon -> "Verizon codes"
+    CarrierStyle.GoogleFi -> "Google Fi"
+}
 
 private const val SEARCH_ENGINE_ROLE = "android.app.role.SEARCH_ENGINE"
 
