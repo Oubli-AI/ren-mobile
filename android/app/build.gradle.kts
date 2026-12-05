@@ -23,8 +23,8 @@ android {
         targetSdk = 36
         // Phones only: the ElevenLabs SDK's WebRTC library is ~12 MB per ABI, and the x86/armv7 copies were 34 MB.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 30
-        versionName = "0.5.17"
+        versionCode = 32
+        versionName = "0.5.19"
         // Ready-to-use defaults from ren.local.properties (never committed), or else from the build machine's
         // environment (REN_ANSWERING_NUMBER and the rest, a cloud environment's secrets); they stay editable in Settings.
         val local = Properties().apply {
@@ -39,8 +39,8 @@ android {
         buildConfigField("String", "DEFAULT_BRAVE_ANSWERS_KEY", baked("braveAnswersKey", "REN_BRAVE_ANSWERS_KEY"))
         buildConfigField("String", "DEFAULT_GEMINI_TOKEN", baked("geminiToken", "REN_GEMINI_TOKEN"))
         buildConfigField("String", "WORKSPACE_HOST", "\"$workspaceHost\"")
-        // The agents' seven Brave search tools (client tools and on the hub), off unless `braveSearchTools=true`.
-        buildConfigField("boolean", "BRAVE_SEARCH_TOOLS", (local.getProperty("braveSearchTools") == "true").toString())
+        // The agents' seven Brave search tools (client tools and on the hub), on unless `braveSearchTools=false`.
+        buildConfigField("boolean", "BRAVE_SEARCH_TOOLS", (local.getProperty("braveSearchTools") != "false").toString())
     }
 
     signingConfigs {
