@@ -39,6 +39,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import android.graphics.Color as AndroidColor
+import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.ui.graphics.toArgb
+import com.hiron.ren.ui.DarkPalette
+import com.hiron.ren.ui.LightPalette
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -126,24 +131,33 @@ public class MainActivity : FragmentActivity() {
             blurred = windowManager.isCrossWindowBlurEnabled
             windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
         }
-        enableEdgeToEdge()
+        // The window and the system bars follow the app's theme, not the phone's, from the first frame of a recreated
+        // activity: a Dark app on a light phone never shows the light window's white behind the bars or light icons on it.
+        val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        themeWindow(dark(theme, systemDark), glass = theme == ThemeChoice.Glass)
         // A recreated activity (rotation, theme change) must not replay the request that first opened it.
         if (savedInstanceState == null) handle(intent)
         setContent {
-            val dark = when (theme) {
-                ThemeChoice.Light -> false
-                ThemeChoice.Dark -> true
-                ThemeChoice.Glass, ThemeChoice.System -> isSystemInDarkTheme()
-            }
-            // The system bars' icons follow the app's theme, not the phone's, so they never draw dark on dark.
+            val dark = dark(theme, isSystemInDarkTheme())
             LaunchedEffect(dark) {
-                val bars = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                themeWindow(dark, glass = theme == ThemeChoice.Glass)
             }
             RenTheme(dark = dark, glass = blurred) {
                 CompositionLocalProvider(LocalImages provides ren.images) { RenAppUi(ren, listenRequests, focusRequests, homeRequests, linkRequests, searchRequests) }
             }
         }
+    }
+
+    private fun dark(theme: ThemeChoice, systemDark: Boolean): Boolean = when (theme) {
+        ThemeChoice.Light -> false
+        ThemeChoice.Dark -> true
+        ThemeChoice.Glass, ThemeChoice.System -> systemDark
+    }
+
+    private fun themeWindow(dark: Boolean, glass: Boolean) {
+        val bars = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        if (!glass) window.setBackgroundDrawable(ColorDrawable((if (dark) DarkPalette else LightPalette).bg.toArgb()))
     }
 
     override fun onNewIntent(intent: Intent) {

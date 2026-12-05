@@ -38,13 +38,13 @@ internal enum class DnsMode(
     System("system", "Automatic", null, emptyList()),
     Cloudflare(
         "cloudflare",
-        "Cloudflare (1.1.1.1)",
+        "Cloudflare",
         "https://cloudflare-dns.com/dns-query",
         listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001"),
     ),
     Quad9(
         "quad9",
-        "Quad9 (9.9.9.9)",
+        "Quad9",
         "https://dns.quad9.net/dns-query",
         listOf("9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"),
     ),

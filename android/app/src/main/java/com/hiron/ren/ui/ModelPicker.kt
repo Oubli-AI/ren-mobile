@@ -93,9 +93,12 @@ internal fun modelLabel(runtime: RenRuntime, revision: Int): String {
         value = if (provider.strands != null && chosen == null) runCatching { runtime.strands.models(provider).default }.getOrNull() else null
     }
     if (provider.strands == null) return provider.label
-    val effort = s.effort(provider).replaceFirstChar(Char::uppercase)
+    val effort = effortLabel(s.effort(provider))
     return "${provider.label} · ${chosen ?: default ?: "Default"} · $effort"
 }
+
+/** A reasoning level as the search levels name it: Low, Medium, High, XHigh, Max. */
+internal fun effortLabel(level: String): String = if (level == "xhigh") "XHigh" else level.replaceFirstChar(Char::uppercase)
 
 /** The composer's model picker: the same Provider, Model and Reasoning Effort as Settings › Agents, in a sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,14 +161,13 @@ internal fun TextModelSetting(runtime: RenRuntime, provider: Provider, refresh: 
         }
         (listing as? Listing.Failed)?.let { InfoStrip(it.reason, icon = Icons.Outlined.WarningAmber, tone = Tone.Amber) }
     }
-    if (efforts.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Reasoning", style = Type.caption, color = p.ink2)
-            PillGrid((listOf(Settings.AUTO) + efforts).map { it to it.replaceFirstChar(Char::uppercase) }, effort, { level ->
-                effort = level
-                runtime.chooseEffort(provider, level)
-            }, columns = 3)
-        }
+    // Every model shows its reasoning: Auto, the model's own level, then whatever levels the provider documents for it.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Reasoning", style = Type.caption, color = p.ink2)
+        PillGrid((listOf(Settings.AUTO) + efforts).map { it to effortLabel(it) }, effort, { level ->
+            effort = level
+            runtime.chooseEffort(provider, level)
+        }, columns = 3)
     }
 
     if (picking) {

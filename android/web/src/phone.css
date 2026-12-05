@@ -88,7 +88,7 @@ html.dark {
     display: none;
   }
 
-  /* Pill choices sit in aligned rows of one width, never a ragged wrap: Squad's outcomes three to a row under "Make",
+  /* Pill choices sit in aligned rows of one width, never a ragged wrap: Squad's outcomes two to a row under "Make",
      Discover's actions two to a row with an odd last one across both, Build's studio list two to a row, and a
      row of topic chips on one line that scrolls sideways. */
   [role="radiogroup"][aria-label="Squad outcome"],
@@ -98,9 +98,6 @@ html.dark {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
-  [role="radiogroup"][aria-label="Squad outcome"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   [role="radiogroup"][aria-label="Squad outcome"] > span:first-child,
   .gap-x-10 > .flex.flex-wrap.items-center.gap-2 > button:last-child:nth-child(odd) {
     grid-column: 1 / -1;
@@ -108,6 +105,13 @@ html.dark {
   [role="radiogroup"][aria-label="Squad outcome"] > button,
   .gap-x-10 > .flex.flex-wrap.items-center.gap-2 > button {
     justify-content: center;
+    white-space: nowrap;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  [role="radiogroup"][aria-label="Squad outcome"] > button > svg,
+  .gap-x-10 > .flex.flex-wrap.items-center.gap-2 > button > svg {
+    flex-shrink: 0;
   }
   .mt-7.flex.flex-wrap.items-center.gap-1\.5 {
     flex-wrap: nowrap !important;
