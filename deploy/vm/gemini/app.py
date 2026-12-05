@@ -129,9 +129,8 @@ PERMISSIONS = (
 HOME = "/config/emrys-gemini"
 # The phone's Strands agents' folder in the user's second brain and journal.
 MEMORY_FOLDER = "phone"
-# Every agent here searches and reads the web with ren desktop's web tools (`web_tools()`: strands_tools' Tavily, Exa and
-# Bright Data tools and Olostep's MCP server, each where its key is set), whatever its model. ren's Brave tools
-# (`brave_tools()`) join only with `RON_BRAVE_TOOLS=1`.
+# Every agent here searches and reads the web with ren desktop's Brave tools (`brave_tools()`, on with `RON_BRAVE_TOOLS=1`,
+# which compose.yaml sets) and its web tools (`web_tools()`, each where its key is set), whatever its model.
 # The harness's built-ins for Gemini. Its native web search is Google Search grounding, which a Gemini API key on the
 # free tier is refused (429 on every request that carries it); `GEMINI_WEB_SEARCH=0` leaves it out for such a key.
 GEMINI_BUILTINS: BuiltinToolsConfig = {"web_search": os.getenv("GEMINI_WEB_SEARCH", "1") != "0"}
