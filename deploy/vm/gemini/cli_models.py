@@ -496,6 +496,8 @@ class ClaudeCodeModel(CliModel):
             resume=conversation, session_id=None if conversation else session.id, cwd=WORKSPACE,
             model=None if self.config["model_id"] == DEFAULT_MODEL else self.config["model_id"],
             effort=next((level for level in CLAUDE_EFFORTS if level == self.config["effort"]), None),
+            # Claude Code's own output limit (its env var), raised to Claude's 128,000; the CLI holds it to the model's ceiling.
+            env={"CLAUDE_CODE_MAX_OUTPUT_TOKENS": "128000"},
         ))
         await session.client.connect()
         session.pump(session.client.receive_messages())
