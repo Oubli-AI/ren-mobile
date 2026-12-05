@@ -23,6 +23,7 @@ import com.hiron.ren.device.RenNotificationListener
 import com.hiron.ren.device.ReminderStore
 import com.hiron.ren.device.ReminderStoreFile
 import com.hiron.ren.device.Reminders
+import com.hiron.ren.device.ScreenCapture
 import com.hiron.ren.device.ToolResult
 import com.hiron.ren.mcp.BrowserTools
 import com.hiron.ren.mcp.HubLink
@@ -148,6 +149,9 @@ public class RenRuntime(private val app: Context) {
         browserDns.configure(settings.dnsMode, settings.customDohUrl, settings.shieldsEnabled)
         browser.applyWebPreferences()
     }
+
+    /** The phone's screen for a page's `getDisplayMedia` (ren's screen recording, Teach Ren, the voice screen share). */
+    public val screen: ScreenCapture = ScreenCapture(app)
 
     /** Which apps the user used, for the Context Agent. */
     public val appUsage: AppUsage = AppUsage(app)

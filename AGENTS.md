@@ -398,6 +398,28 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   allow" on the sheet lets that kind go ahead from then on (`RenRuntime.approve`). Checked offline (ren's
   `test_connections.py`: a sign-in with dynamic client registration against a local OAuth MCP server, the proxy, an
   approved and a refused change, a token, disconnecting). Not run against the real providers.
+- **Screen recording and screen sharing** (2026-12-04, owner: the Context panel's screen record didn't work): Android's
+  WebView has no `getDisplayMedia`, so ren's screen recording (the Context widget's record key), Teach Ren and the voice
+  agent's screen share never started. `src/host.ts` gives ren's pages one: it asks the app over `RenHost`
+  (`screen-start` with the frame rate), the app asks Android's screen-capture consent (`ScreenCaptureActivity`), holds
+  the `MediaProjection` in a foreground service of type mediaProjection (`ScreenCaptureService`, as Android 14 and later
+  require) and sends each frame of a virtual display, at most 1280 px on the long side, as a JPEG (a binary web
+  message where WebView has `WEB_MESSAGE_ARRAY_BUFFER`, base64 otherwise; `device/ScreenCapture.kt`). The page draws
+  them on a canvas and returns its `captureStream`, so ren's `MediaRecorder` records WebM as it does on the desktop.
+  Stopping the track, or the page going, sends `screen-stop`; stopping from Android's status bar ends the track as a
+  share ends. On the emulator (2026-12-04) the record key asked for consent, recorded 26 s with Ren in the background
+  for part of it, and uploaded the WebM (334 KB) to the account's context.
+- **The Context panel's errors** (2026-12-04, owner: "there are constantly errors"): every Context Agent turn got
+  422 "Pass the owning MCPClient in extra_tools", because ren handed the computer's tools to `create_panel_agent` as
+  tool references; ren PR #66 (`5a3ba4d`, the `ren` image since 2026-12-04) passes the computer as Strands'
+  `MCPClient` (`continue_on_error`, so a computer that doesn't answer leaves its tools out). `/context/runs` and the
+  scheduler's every pass failed on `agent_runs.bot` and `grid_bots` until ren's migration 025 was applied the same day,
+  so specialists' schedules and spreadsheet bots run on the server whether or not the user is signed in on a device.
+  `/context/dream` failed for the owner's account on 17 dreams kept before review existed, converted with ren's
+  `migrate_brain._old_dreams` (the originals under `memory/dreams-v1` and in `/root` on the server). After the deploy
+  a Context Agent turn from the emulator answered 200 and reached the computer. ren desktop records the screen only
+  once macOS allows its Electron app in Privacy & Security › Screen & System Audio Recording; it was denied on the
+  owner's Mac (2026-12-04), and ren PR #66 opens that pane when macOS refuses.
 - **Ren drives the browser in view**: while a turn uses a `browser_*` tool, the agent panel takes the lower half of
   the screen, so the page Ren works on stays visible above it, as ren desktop's panel sits beside its browser.
 - **Reasoning**: the VM's `/gemini/text` sends Strands' `reasoningText` stream events as `{"reasoning": …}`, and
@@ -879,7 +901,7 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
    simplified Settings), CloudFS, and triggers and webhooks.
 7. **The Strands agents** (plan https://claude.ai/artifact/Ri9R22DZiVUhd2x2oW6CeL): they run on the Gemini API (AI
    Studio, owner, 2026-11-06), NIM, Mistral, Telnyx and xAI. The `gemini` and `search` images are built on the VM
-   (`emrys-gemini:1.64.0`, `ren-api:52b1060`) and start once their env files are in `/opt/emrys`: `gemini.env`
+   (`emrys-gemini:1.64.0`, `ren-api:5a3ba4d`) and start once their env files are in `/opt/emrys`: `gemini.env`
    (`GOOGLE_API_KEY`, `NVIDIA_NIM_API_KEY`, `MISTRAL_API_KEY`, `TELNYX_API_KEY`, `XAI_API_KEY`; without `TELNYX_MCP_AUTHORIZATION` oubliai-telnyx
    doesn't load there), `search.env` (`BRAVE_SEARCH_API_KEY`, `BRAVE_ANSWERS_API_KEY`, `NVIDIA_NIM_API_KEY`) and
    `ren.env` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `HF_TOKEN`, `PERPLEXITY_API_KEY`, `RON_CHAT_PROVIDERS` and ren desktop's provider keys).

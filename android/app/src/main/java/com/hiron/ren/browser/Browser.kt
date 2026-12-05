@@ -62,6 +62,7 @@ import com.hiron.ren.MainActivity
 import com.hiron.ren.R
 import com.hiron.ren.core.CliAuth
 import com.hiron.ren.core.RenVoice
+import com.hiron.ren.core.ren
 import com.hiron.ren.core.Settings
 import com.hiron.ren.ui.ThemeChoice
 import kotlinx.coroutines.CoroutineScope
@@ -1187,7 +1188,7 @@ public class Browser internal constructor(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             // Ren's pages ask for the workspace token their requests carry, the theme and the favorites, give back the
             // favorites Discover changed, say which ren account they are signed in to and hand over a file they made,
-            // as a data URL with its name, and say when they show a full-screen dialog; Vibe asks whose library it shows and sets Ren's voice. No other origin
+            // as a data URL with its name, say when they show a full-screen dialog and ask for the screen (`getDisplayMedia`); Vibe asks whose library it shows and sets Ren's voice. No other origin
             // reaches this listener.
             WebViewCompat.addWebMessageListener(webView, "RenHost", setOf("https://$ORIGIN_HOST")) { _, message, _, isMainFrame, reply ->
                 val asked = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -1215,6 +1216,7 @@ public class Browser internal constructor(
                         "ren-voice" -> asked.optJSONObject("voice")?.let(RenVoice::of)?.let { browserSettings?.renVoice = it }
                         "download" -> savePageFile(asked.optString("name"), asked.optString("url"))
                         "modal" -> _modal.update { if (asked.optBoolean("open")) it + id else it - id }
+                        "screen-start", "screen-stop" -> context.ren.screen.asked(asked, reply)
                     }
                 }
             }
