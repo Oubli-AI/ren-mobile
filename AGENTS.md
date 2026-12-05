@@ -69,7 +69,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   agent panel (`HomeScreen.kt` under a header) over the browser.
 - **Favorites** (2026-11-13, `browser/Favorites.kt`): one list, kept by the app (`Settings.favorites`), starting with
   ren desktop's `DEFAULT_FAVORITES` and added and normalized as its `favoritesStore.ts` does. Home shows them under
-  the search box in one row that scrolls sideways (2026-11-15; long-press removes, Add opens a dialog); Discover shows the same list through ren's own store, which
+  the search box four across, in the destinations' columns (2026-12-05; long-press removes, Add opens a dialog); Discover shows the same list through ren's own store, which
   the page reads from and writes back to the app over `RenHost` (`{"type":"favorites"}`). An addition on either side
   shows on the other.
 - **ren desktop's destinations** (2026-11-14, `ren://discover`, `ren://squad` (2026-11-15; ren's `research` tab, the address renamed 2026-12-03), `ren://execute`, `ren://documents`,

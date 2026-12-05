@@ -93,6 +93,12 @@ void favorites().then((list) => {
   })
 })
 
+/**
+ * The page's scroll area takes focus when it first mounts, so a page that focuses its own field when nothing else holds
+ * focus (Squad's prompt) opens without a focused field and keyboard. Stable, so React calls it once, on mount.
+ */
+const holdFocus = (el: HTMLDivElement | null) => el?.focus({ preventScroll: true })
+
 /** ren desktop's destinations side by side as words (Home is the app's page), the one on show underlined and in view. */
 function Destinations() {
   const shown = useNavigationStore((state) => state.activeTab)
@@ -180,7 +186,7 @@ function Page() {
         <div className="flex h-full flex-col bg-surface-0 dark:bg-surface-900">
           <Destinations />
           {/* The page scrolls here, as BrowserLayout scrolls a tab's content on the desktop: ren's body never does. */}
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div ref={holdFocus} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none">
             <Content />
           </div>
         </div>
