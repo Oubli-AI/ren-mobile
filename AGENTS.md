@@ -724,7 +724,9 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     every built-in on (shell, read, write, edit, web_fetch, Google Search, programmatic_tool_caller, subagent, todos,
     sessions) plus python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph and
     mcp_router. Gemini's default text model is gemini-3.5-flash-lite (owner, 2026-11-20; `GEMINI_MODEL` overrides it).
-  - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on gemini-3.8-live, voice Algieba, the same
+  - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on Gemini 4 Live (`gemini-4-live`, owner
+    2026-12-05) at thinking level High through the model's documented `params` (`VOICE_THINKING`; its tools default to
+    `NON_BLOCKING`, which thinking needs, https://aistudio.google.com/docs/live-api/tools), voice Algieba, the same
     vended tools except swarm and graph (subagent and web_fetch run on the text model) and the bidi docs'
     `end_conversation`. Live, 2026-11-06 on the Gemini API: `enable_affective_dialog` is refused (1007 "Request
     contains an invalid argument"), and Strands 1.64.0 sends swarm's and graph's schemas as `additional_properties`,

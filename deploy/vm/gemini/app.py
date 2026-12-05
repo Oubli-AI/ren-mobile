@@ -113,7 +113,10 @@ from providers import ProviderName, build_model, list_provider_models, provider_
 
 VOICE_AGENT = "agent_2901m620nzwrev2r7ekqpydcxe25"
 TEXT_AGENT = "agent_9601m623qa72ffs9cyy3ezc0p6tb"
-VOICE_MODEL = "gemini-3.8-live"
+VOICE_MODEL = "gemini-4-live"
+# Gemini 4 Live thinks at its highest level; its tools default to NON_BLOCKING, which thinking requires
+# (https://aistudio.google.com/docs/live-api/tools).
+VOICE_THINKING = {"thinking_config": {"thinking_level": "HIGH"}}
 # Google's prebuilt voice described as "Smooth", like the ElevenLabs voice agent's "Eric - Smooth, Trustworthy".
 VOICE = "Algieba"
 PERMISSIONS = (
@@ -308,7 +311,7 @@ async def voice(
     await websocket.accept()
     helper = text_model(provider, model or provider_default_model(provider), effort)
     agent = BidiAgent(
-        model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice),
+        model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING),
         system_prompt=await instructions(VOICE_AGENT, variables(websocket, text_only=False)) + work_prompt(work) + dreaming.MEMORY_PROTOCOL
         + "\n\n" + await dreaming.index_block(user_id),
         tools=[
