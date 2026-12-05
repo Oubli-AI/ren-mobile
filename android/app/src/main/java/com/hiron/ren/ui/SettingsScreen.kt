@@ -18,6 +18,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,6 +44,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Language
@@ -819,7 +821,7 @@ private fun Permissions(context: Context, refresh: Int, onChanged: () -> Unit) {
 @Composable
 internal fun ScreenAccessRows(context: Context, refresh: Int) {
     val listener = remember(refresh) { notificationAccess(context) || RenNotificationListener.connected }
-    val operator = remember(refresh) { ScreenOperator.connected }
+    val operator by ScreenOperator.state.collectAsStateWithLifecycle()
     if (Build.VERSION.SDK_INT >= 33 && !(listener && operator)) {
         PermissionRow(Access(Icons.Outlined.Lock, "Restricted settings", "First, in Ren's app info: ⋮ › Allow restricted settings"), false) {
             context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
@@ -830,6 +832,12 @@ internal fun ScreenAccessRows(context: Context, refresh: Int) {
     }
     PermissionRow(Access(Icons.Outlined.TouchApp, "App operator", "Let Ren read the screen and tap and type in other apps: Accessibility › Ren app operator"), operator) {
         context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+    // Android's own "let app always run in background?" dialog (battery Unrestricted), so the battery saver doesn't stop
+    // Ren, which takes the App operator down with it.
+    val unrestricted = remember(refresh) { context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true }
+    PermissionRow(Access(Icons.Outlined.BatteryChargingFull, "Keep Ren running", "So the battery saver doesn't stop Ren and turn the App operator off"), unrestricted) {
+        context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null)))
     }
 }
 

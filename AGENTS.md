@@ -438,7 +438,15 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   on the emulator an update and a reboot left the operator bound and the hub link running. Force-stopping Ren turns its
   accessibility service off in Android (seen on the emulator: `am force-stop` cleared `enabled_accessibility_services`).
   The agent panel shows "Ren can't see your screen" while the operator isn't connected, and its Set up opens
-  `ScreenAccessSheet` (restricted settings on Android 13+, Notification access, App operator). The agents' hints point
+  `ScreenAccessSheet` (restricted settings on Android 13+, Notification access, App operator, Keep Ren running).
+  **Why it goes off** (2026-12-05, AOSP main): a force stop (or clearing data) makes `AccessibilityManagerService.
+  onPackagesForceStoppedLocked` take the service off `enabled_accessibility_services` for good; Stop under Active apps
+  (`stopAppForUserInternal`) and a crash loop leave it enabled but unbound; an update (`killApplication`) and a
+  low-memory kill don't turn it off. Android connects it a moment after Ren's process starts, so the screens follow
+  `ScreenOperator.state` instead of reading it once, and the banner names the cause when the last exit of Ren's main
+  process after the operator last connected (`ApplicationExitInfo`, Android 11+) was a user stop or a crash. Keep Ren
+  running asks Android's `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` dialog. `ACTION_ACCESSIBILITY_DETAILS_SETTINGS`
+  (straight to Ren's own switch) is `@SystemApi`, so the row opens Accessibility's list. The agents' hints point
   to Settings › What Ren can use; Settings › Permissions holds the agents' approval switches, not Android's.
 - **Search**: `ren://search?q=…&level=…` is ren desktop's own results page. `android/web/src/ren/` holds
   `src/pages/SearchResultsPage.tsx` and everything it imports from ren desktop at `0f6fa57`, unmodified (hashes in
