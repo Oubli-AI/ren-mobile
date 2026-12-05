@@ -209,14 +209,50 @@ function oauthCallbackOf(data: string): string | null {
   return message !== null && message["type"] === "oauth-callback" && typeof message["url"] === "string" ? message["url"] : null
 }
 
+/** The phone's address for one of ren's: `ron://search?…` is `ren://search?…`. */
+export function phoneAddress(url: string): string {
+  return url.startsWith("ron://") ? `ren://${url.slice("ron://".length)}` : url
+}
+
+/**
+ * The ElevenLabs agents' `browser_*` client tools in ren's pages, which Electron answers on the desktop
+ * (`window.electron.agentBrowser`): the app answers them with the phone's own browser tools (`browser-tool`), the ones
+ * its native ElevenLabs agents and the hub use.
+ */
+const browserCalls = new Map<string, { resolve: (text: string) => void; reject: (error: Error) => void }>()
+
+function browserAnswer(data: string): boolean {
+  const message = record(JSON.parse(data))
+  if (message === null || message["type"] !== "browser-tool") return false
+  const id = text(message, "id")
+  const call = browserCalls.get(id)
+  browserCalls.delete(id)
+  if (typeof message["error"] === "string") call?.reject(new Error(message["error"]))
+  else call?.resolve(text(message, "text"))
+  return true
+}
+
 const host = window.RenHost
 if (host !== undefined) {
+  Object.assign(window, {
+    electron: {
+      agentBrowser: {
+        run: (name: string, parameters: unknown) => new Promise<string>((resolve, reject) => {
+          const id = crypto.randomUUID()
+          const given = record(parameters) ?? {}
+          const url = given["url"]
+          browserCalls.set(id, { resolve, reject })
+          host.postMessage(JSON.stringify({ type: "browser-tool", id, name, parameters: typeof url === "string" ? { ...given, url: phoneAddress(url) } : given }))
+        }),
+      },
+    },
+  })
   host.onmessage = (event) => {
     if (typeof event.data !== "string") {
       screenFrame(event.data)
       return
     }
-    if (screenMessage(event.data)) return
+    if (screenMessage(event.data) || browserAnswer(event.data)) return
     const callback = oauthCallbackOf(event.data)
     if (callback !== null) {
       oauthCallback?.(callback)
