@@ -2,21 +2,23 @@ package com.hiron.ren.voice
 
 import android.Manifest
 import android.app.KeyguardManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -33,15 +35,20 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.hiron.ren.MainActivity
 import com.hiron.ren.core.ren
 import com.hiron.ren.service.Notifications
+import com.hiron.ren.ui.AgentMatrixView
 import com.hiron.ren.ui.AssistOverlay
+import com.hiron.ren.ui.LocalPalette
 import com.hiron.ren.ui.RenTheme
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
- * The assistant overlay in the session's own window, over whatever app is showing. It listens as soon as it
- * opens, shows the words as they are heard, sends the request to the text agent with `ren.ask` and shows the
- * reply from `ren.state`. A session window is not an activity, so the session owns the lifecycle, saved state and
+ * The assistant overlay in the session's own window, over whatever app is showing. It starts Ren's voice agent as
+ * soon as it opens, the same live conversation as the app's talk key (two-way audio the user can interrupt, and the
+ * ElevenLabs voice agent's Matrix), with [TalkService] holding the microphone; typing sends to the text agent with
+ * `ren.ask`. Both show from `ren.state`. A session window is not an activity, so the session owns the lifecycle, saved state and
  * view-model store that Compose looks up from the view tree.
  */
 public class RenSession(context: Context) :
@@ -55,10 +62,6 @@ public class RenSession(context: Context) :
 
     private val runtime get() = context.ren
     private val local = MutableStateFlow(AssistLocal())
-    private var recognizer: SpeechRecognizer? = null
-
-    /** Bumped for every recognizer, so callbacks from one already dropped are ignored. */
-    private var take = 0
     private var showing = false
 
     /** Whether Ren's own screen was in front when the overlay opened; restored when it closes. */
@@ -115,7 +118,19 @@ public class RenSession(context: Context) :
             onOpen = { open(null) },
             onAllowMic = { open(RenVoiceService.ACTION_ALLOW_MIC) },
             onDismiss = ::hide,
+            matrix = { Matrix() },
         )
+    }
+
+    /** The ElevenLabs voice agent's Matrix, on the panel's own surface; other providers' voice shows none. */
+    @Composable
+    private fun Matrix() {
+        val shown by remember { runtime.matrix.map { it != null }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
+        if (!shown) return
+        val p = LocalPalette.current
+        CompositionLocalProvider(LocalPalette provides p.copy(bg = p.raised)) {
+            AgentMatrixView(runtime.matrix, Modifier.fillMaxWidth().height(MATRIX_HEIGHT))
+        }
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
@@ -132,7 +147,7 @@ public class RenSession(context: Context) :
         registry.currentState = Lifecycle.State.RESUMED
         val locked = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
         local.value = AssistLocal(locked = locked)
-        if (!locked) listen()
+        if (!locked) talk()
     }
 
     override fun onHide() {
@@ -147,12 +162,15 @@ public class RenSession(context: Context) :
         super.onDestroy()
     }
 
-    /** Stops listening, and gives `ren.visible` back to whoever had it. */
+    /** Ends the voice conversation, and gives `ren.visible` back to whoever had it. */
     private fun leave() {
-        drop()
         if (!showing) return
         showing = false
-        if (!handedOff) {
+        if (handedOff) {
+            // The conversation carries on in the app, whose activity has the microphone.
+            TalkService.stop(context)
+        } else {
+            quiet()
             runtime.visible = appWasVisible
             if (!appWasVisible) {
                 runtime.state.value.approvals.filter { it.id !in knownApprovals }.forEach { Notifications.approval(context, it) }
@@ -162,48 +180,29 @@ public class RenSession(context: Context) :
     }
 
     private fun mic() {
-        if (local.value.listening) recognizer?.stopListening() else listen()
+        if (runtime.state.value.voice) quiet() else talk()
     }
 
-    private fun listen() {
-        drop()
+    /** Talks with Ren's voice agent, as the app's talk key does, once the microphone is allowed. */
+    private fun talk() {
         val typing = local.value.typing
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             local.value = AssistLocal(needsMic = true, typing = typing)
             return
         }
-        val target = Recognizers.target(context)
-        if (target == null) {
-            local.value = AssistLocal(problem = AssistModel.NO_RECOGNIZER, typing = true)
-            return
-        }
-        val mine = ++take
-        recognizer = SpeechRecognizer.createSpeechRecognizer(context, ComponentName(target.pkg, target.cls)).apply {
-            setRecognitionListener(Heard(mine))
-            startListening(
-                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName),
-            )
-        }
-        local.value = AssistLocal(listening = true)
-        runtime.listening(true)
+        TalkService.start(context)
+        local.value = AssistLocal(since = runtime.state.value.messages.size, typing = typing)
+        runtime.agent.switchMode(AgentMode.Voice)
     }
 
-    /** Drops the recognizer; anything it was still hearing is abandoned. */
-    private fun drop() {
-        take++
-        recognizer?.destroy()
-        recognizer = null
-        if (local.value.listening) {
-            local.update { it.copy(listening = false, level = 0f) }
-            runtime.listening(false)
-        }
+    /** Ends the voice conversation, if one is on, and lets the microphone go. */
+    private fun quiet() {
+        if (runtime.agent.mode == AgentMode.Voice) runtime.agent.stop()
+        TalkService.stop(context)
     }
 
     private fun typing(on: Boolean) {
-        if (on) drop()
+        if (on) quiet()
         local.update { it.copy(typing = on) }
     }
 
@@ -219,42 +218,7 @@ public class RenSession(context: Context) :
         context.startActivity(Intent(context, MainActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         hide()
     }
-
-    private inner class Heard(private val mine: Int) : RecognitionListener {
-        private val live get() = mine == take
-
-        override fun onReadyForSpeech(params: Bundle?) = Unit
-
-        override fun onBeginningOfSpeech() = Unit
-
-        override fun onRmsChanged(rmsdB: Float) {
-            if (live) local.update { it.copy(level = AssistModel.level(rmsdB)) }
-        }
-
-        override fun onBufferReceived(buffer: ByteArray?) = Unit
-
-        override fun onEndOfSpeech() {
-            if (live) local.update { it.copy(level = 0f) }
-        }
-
-        override fun onPartialResults(partialResults: Bundle?) {
-            if (live) local.update { AssistModel.partial(it, partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)) }
-        }
-
-        override fun onResults(results: Bundle?) {
-            if (!live) return
-            val said = AssistModel.said(local.value, results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
-            drop()
-            if (said.isBlank()) local.value = AssistLocal(hint = AssistModel.DIDNT_CATCH) else ask(said)
-        }
-
-        override fun onError(error: Int) {
-            if (!live) return
-            val before = local.value
-            drop()
-            local.value = AssistModel.misheard(before, error)
-        }
-
-        override fun onEvent(eventType: Int, params: Bundle?) = Unit
-    }
 }
+
+/** The voice agent's Matrix strip, as in the agent panel: the 7 by 7 Matrix (148 px) with room around it. */
+private val MATRIX_HEIGHT = 176.dp

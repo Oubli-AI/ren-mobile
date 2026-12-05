@@ -404,8 +404,6 @@ public class RenRuntime(private val app: Context) {
         update { it.copy(messages = emptyList(), activity = Activity.Idle, lastError = null) }
     }
 
-    public fun listening(on: Boolean): Unit = update { it.copy(activity = if (on) Activity.Listening else Activity.Idle) }
-
     private fun note(kind: String, text: String) = update { RenStore.note(it, now(), kind, text) }
 
     private fun update(change: (RenState) -> RenState) {
