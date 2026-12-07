@@ -107,7 +107,7 @@ public val LightPalette: Palette = Palette(
 
 /** Dark is black and charcoal with no hue: volt is the only colour. */
 public val DarkPalette: Palette = Palette(
-    bg = Color(0xFF0C0C0C), chrome = Color(0xFF070707), raised = Color(0xFF141414), key = Color(0xFF1E1E1E),
+    bg = Color(0xFF0C0C0C), chrome = Color(0xFF0C0C0C), raised = Color(0xFF141414), key = Color(0xFF1E1E1E),
     keyHi = Color(0xFF2C2C2C), tile = Color(0xFF1E1E1E), high = Color(0xFF2C2C2C), ink = Color(0xFFF5F5F5), ink2 = Color(0xFFBDBDBD),
     muted = Color(0xFF919191), rule = Color(0xFF1E1E1E),
     accent = Color(0xFF8D98FE), accentInk = Color(0xFF0B0C17), accentHi = Color(0xFFB3BDFF), accentSoft = Color(0x268D98FE),
