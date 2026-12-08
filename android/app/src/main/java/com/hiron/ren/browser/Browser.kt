@@ -257,6 +257,10 @@ public class Browser internal constructor(
     private val _modal: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
     public val modal: StateFlow<Set<String>> = _modal.asStateFlow()
 
+    /** The tabs whose page holds a voice conversation of its own (ren's agent panel), which keeps the microphone. */
+    private val _voice: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
+    public val voice: StateFlow<Set<String>> = _voice.asStateFlow()
+
     /** A web page a tab finished loading, by address and title: ren's Context Agent hears about it. */
     public var visited: (url: String, title: String) -> Unit = { _, _ -> }
 
@@ -352,6 +356,7 @@ public class Browser internal constructor(
         httpsUpgradedUrls.remove(id)
         overHome.remove(id)
         _modal.update { it - id }
+        _voice.update { it - id }
         deleteTabStateBundle(id)
 
         val tabs = before.tabs.filterNot { it.id == id }
@@ -393,6 +398,7 @@ public class Browser internal constructor(
             httpsUpgradedUrls.remove(tab.id)
             overHome.remove(tab.id)
             _modal.update { it - tab.id }
+            _voice.update { it - tab.id }
             deleteTabStateBundle(tab.id)
         }
         if (before.active in closingIds && _findState.value.active) {
@@ -1217,6 +1223,7 @@ public class Browser internal constructor(
                         "ren-voice" -> asked.optJSONObject("voice")?.let(RenVoice::of)?.let { browserSettings?.renVoice = it }
                         "download" -> savePageFile(asked.optString("name"), asked.optString("url"))
                         "modal" -> _modal.update { if (asked.optBoolean("open")) it + id else it - id }
+                        "voice-awake" -> _voice.update { if (asked.optBoolean("on")) it + id else it - id }
                         "screen-start", "screen-stop" -> context.ren.screen.asked(asked, reply)
                         // ren's pages' ElevenLabs agents use the phone's browser, as the app's own do.
                         "browser-tool" -> mainScope.launch {
@@ -1509,6 +1516,7 @@ public class Browser internal constructor(
             // Ren's pages send the token cookie to the backend from another site; a website gets no third-party cookies.
             CookieManager.getInstance().setAcceptThirdPartyCookies(view, url.startsWith(PAGES))
             _modal.update { it - tabId }
+            _voice.update { it - tabId }
             if (overHome.contains(tabId)) return
             update(tabId) {
                 it.copy(
