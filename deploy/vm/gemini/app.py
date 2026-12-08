@@ -55,12 +55,14 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from typing import override
 
 import uvicorn
 from elevenlabs import AsyncElevenLabs
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from google import genai
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
 from strands import Agent, tool
@@ -266,6 +268,33 @@ class Phone(OutputStream):
         await self.websocket.send_json(to_jsonable_python(event, fallback=str))
 
 
+#: Google's documented signature for a function call the model did not generate.
+INJECTED_CALL_SIGNATURE = b"skip_thought_signature_validator"
+
+
+class SignedGeminiModel(GeminiModel):
+    """Strands' `GeminiModel`, signing the function calls the model never made, as ren desktop's does.
+
+    Strands' Background Tasks hand a finished task back as a tool call it writes itself, with no thought signature
+    (`background_tasks/_background_tasks.py` `_deliver_ready`), and Gemini 3 answers 400 "Function call is missing a
+    thought_signature". A signature can't be copied onto it ("You must return this signature in the exact part where it
+    was received"); for a call the model didn't generate Google documents "you can set thought_signature to
+    skip_thought_signature_validator" (https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thought-signatures,
+    https://aistudio.google.com/docs/thought-signatures?generate-content=true). The model signs the first call of every
+    step it makes, so only a step with no signature at all gets it.
+    """
+
+    @override
+    def _format_request_content(self, messages: Messages) -> list[genai.types.Content]:
+        contents = super()._format_request_content(messages)
+        for content in contents:
+            parts = content.parts or []
+            calls = [part for part in parts if part.function_call is not None]
+            if content.role == "model" and calls and not any(part.thought_signature for part in parts):
+                calls[0].thought_signature = INJECTED_CALL_SIGNATURE
+        return contents
+
+
 def text_model(provider: ProviderName, model: str, effort: str) -> Model:
     """The text model the phone chose: Gemini as Strands builds it, Claude Code and Antigravity as `cli_models.py` does,
     and NIM, Mistral, Telnyx and xAI as `providers.py` does.
@@ -273,7 +302,7 @@ def text_model(provider: ProviderName, model: str, effort: str) -> Model:
     A level the model doesn't list (one the phone kept from an earlier model) runs on Auto.
     """
     if provider == "gemini":
-        return GeminiModel(model_id=model)
+        return SignedGeminiModel(model_id=model)
     if provider == "claude-code" or provider == "antigravity":
         return cli_model(provider, model, effort if effort in reasoning_efforts(provider, model) else None)
     return build_model(provider, model, effort if effort in reasoning_efforts(provider, model) else None)
@@ -404,10 +433,12 @@ async def text(
             memory=dreaming.brain_memory(user_id, MEMORY_FOLDER),
         )
         if isinstance(agent.model, GeminiModel):
-            # Gemini thinks either way but sends its thoughts only when asked to, which the harness doesn't ask.
+            # Gemini thinks either way but sends its thoughts only when asked to, which the harness doesn't ask. The
+            # harness's own model, as `SignedGeminiModel` so the background tasks' hand-back calls are signed.
             config = agent.model.get_config()
             params = config.get("params", {})
             thinking = params.get("thinking_config", {})
+            agent.model = SignedGeminiModel(**config)
             agent.model.update_config(model_id=config["model_id"], params={**params, "thinking_config": {**thinking, "include_thoughts": True}})
         if provider == "xai":
             # As ren adds it: strands_xai appends the whole encrypted protobuf history to every assistant turn and
