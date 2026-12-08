@@ -1,6 +1,5 @@
 package com.hiron.ren.voice
 
-import android.speech.SpeechRecognizer
 import com.hiron.ren.core.Activity
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.Reply
@@ -8,31 +7,22 @@ import com.hiron.ren.ui.AssistPhase
 import com.hiron.ren.ui.AssistUi
 
 /**
- * What the assistant overlay knows that [RenState] does not: the microphone, the phone's lock, and which
- * request is this overlay's own.
+ * What the assistant overlay knows that [RenState] does not: the microphone, the phone's lock, and which part of
+ * the conversation is this overlay's own.
  */
 public data class AssistLocal(
-    val listening: Boolean = false,
-    /** The words heard so far. */
-    val partial: String = "",
+    /** How many messages the chat held when this overlay started talking with Ren's voice agent; null before it has. */
+    val since: Int? = null,
     /** The id of the message this overlay sent, once it has sent one. */
     val messageId: String? = null,
     val asked: String = "",
-    /** A nudge to try again, with nothing wrong. */
-    val hint: String? = null,
-    /** Why the overlay could not listen or send. */
-    val problem: String? = null,
     val needsMic: Boolean = false,
     val locked: Boolean = false,
     val typing: Boolean = false,
-    /** Microphone level, 0..1. */
-    val level: Float = 0f,
 )
 
-/** The overlay's pure logic: what the recognizer reports, and what the panel shows for it and for Ren's state. */
+/** The overlay's pure logic: what the panel shows for the voice conversation, a typed request and Ren's state. */
 public object AssistModel {
-    public const val DIDNT_CATCH: String = "I didn't catch that. Tap the mic and try again."
-    public const val NO_RECOGNIZER: String = "This phone has no speech recognizer Ren can use. Type instead."
     public const val MIC_NOTE: String = "Ren needs the microphone to hear you here. Allow it once in the app, or type instead."
     public const val LOCKED_NOTE: String = "Unlock your phone to talk to Ren. It can read and send your messages, so it waits until the phone is yours."
 
@@ -41,10 +31,30 @@ public object AssistModel {
         return when {
             local.locked -> AssistUi(AssistPhase.Locked, status = "LOCKED", note = LOCKED_NOTE)
             local.needsMic -> base.copy(phase = AssistPhase.NeedsMic, status = "MIC OFF", note = MIC_NOTE)
-            local.listening -> base.copy(phase = AssistPhase.Listening, heard = local.partial, status = "LISTENING", level = local.level)
-            local.problem != null -> base.copy(phase = AssistPhase.Failed, heard = local.asked.ifBlank { local.partial }, status = "DIDN'T FINISH", note = local.problem)
-            local.messageId == null -> base.copy(note = local.hint)
-            else -> turn(local.messageId, local.asked, state, base)
+            local.messageId != null -> turn(local.messageId, local.asked, state, base)
+            local.since != null -> live(local.since, state, base)
+            else -> base
+        }
+    }
+
+    /** The voice conversation since the overlay started it: the user's last words and Ren's answer to them. */
+    private fun live(since: Int, state: RenState, base: AssistUi): AssistUi {
+        val said = state.messages.drop(since)
+        val at = said.indexOfLast { it.fromUser }
+        val heard = if (at < 0) "" else said[at].text
+        val reply = said.drop(at + 1).filter { !it.fromUser && !it.system && it.text.isNotBlank() }.joinToString("\n\n") { it.text }
+        val waiting = state.approvals.size
+        val shown = base.copy(heard = heard, reply = reply, waiting = waiting, live = state.voice)
+        val listening = state.activity == Activity.Listening
+        return when {
+            !state.voice && state.activity == Activity.Failed ->
+                shown.copy(phase = AssistPhase.Failed, status = "DIDN'T FINISH", note = state.lastError ?: "I couldn't finish that.")
+            waiting > 0 -> shown.copy(phase = AssistPhase.Waiting, status = "NEEDS YOU")
+            !state.voice -> if (reply.isBlank()) shown else shown.copy(phase = AssistPhase.Done, status = "DONE")
+            reply.isBlank() && (listening || heard.isBlank()) -> shown.copy(phase = AssistPhase.Listening, status = if (listening) "LISTENING" else "CONNECTING")
+            reply.isBlank() -> shown.copy(phase = AssistPhase.Working, status = working(state))
+            listening -> shown.copy(phase = AssistPhase.Done, status = "LISTENING")
+            else -> shown.copy(phase = AssistPhase.Replying, status = "SPEAKING")
         }
     }
 
@@ -71,29 +81,4 @@ public object AssistModel {
         Activity.Emailing -> "EMAILING"
         else -> "THINKING"
     }
-
-    /** Keeps the last words heard when a partial result comes back empty. */
-    public fun partial(local: AssistLocal, results: List<String>?): AssistLocal =
-        results?.firstOrNull { it.isNotBlank() }?.let { local.copy(partial = it.trim()) } ?: local
-
-    /** The request to send: the final result, or the last partial one if the recognizer ended without one. */
-    public fun said(local: AssistLocal, results: List<String>?): String =
-        results?.firstOrNull { it.isNotBlank() }?.trim() ?: local.partial.trim()
-
-    /** What the overlay shows after a [SpeechRecognizer] error code. */
-    public fun misheard(local: AssistLocal, error: Int): AssistLocal {
-        val after = AssistLocal(typing = local.typing)
-        return when (error) {
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> after.copy(needsMic = true)
-            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> after.copy(hint = DIDNT_CATCH)
-            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
-                after.copy(problem = "Speech recognition can't reach its server. Check your connection, or type instead.")
-            SpeechRecognizer.ERROR_AUDIO -> after.copy(problem = "The microphone isn't available right now. Type instead.")
-            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> after.copy(problem = "The speech recognizer is busy. Try again in a moment.")
-            else -> after.copy(problem = "Speech recognition stopped (error $error). Try again, or type instead.")
-        }
-    }
-
-    /** Maps the recognizer's RMS dB (about -2 in silence to 10 when loud) to 0..1. */
-    public fun level(rmsDb: Float): Float = ((rmsDb + 2f) / 12f).coerceIn(0f, 1f)
 }
