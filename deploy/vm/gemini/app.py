@@ -72,6 +72,7 @@ from strands.bidi.types.io import InputStream, OutputStream
 from strands.bidi.types.agent import BidiAgentInput
 from strands.bidi.types.events import BidiOutputEvent
 from strands.bidi.types.media import AudioDelta
+from strands.hooks import AgentInitializedEvent, HookProvider, HookRegistry
 from strands.interrupt import Interrupt
 from strands.models import Model
 from strands.models.gemini import GeminiModel
@@ -295,6 +296,19 @@ class SignedGeminiModel(GeminiModel):
         return contents
 
 
+class SignGeminiCalls(HookProvider):
+    """Every harness-built Gemini model as `SignedGeminiModel`, the subagents' too: the harness rebuilds a subagent from
+    the parent's `create_harness` arguments, its `hooks` included (strands_harness `agent.py` `parent_config`)."""
+
+    def register_hooks(self, registry: HookRegistry, **kwargs: object) -> None:
+        registry.add_callback(AgentInitializedEvent, self.sign)
+
+    def sign(self, event: AgentInitializedEvent) -> None:
+        model = event.agent.model
+        if isinstance(model, GeminiModel) and not isinstance(model, SignedGeminiModel):
+            event.agent.model = SignedGeminiModel(**model.get_config())
+
+
 def text_model(provider: ProviderName, model: str, effort: str) -> Model:
     """The text model the phone chose: Gemini as Strands builds it, Claude Code and Antigravity as `cli_models.py` does,
     and NIM, Mistral, Telnyx and xAI as `providers.py` does.
@@ -431,14 +445,13 @@ async def text(
             mcp_servers=servers(user_id),
             session={"id": conversation, "dir": f"{HOME}/sessions"},
             memory=dreaming.brain_memory(user_id, MEMORY_FOLDER),
+            hooks=[SignGeminiCalls()],
         )
         if isinstance(agent.model, GeminiModel):
-            # Gemini thinks either way but sends its thoughts only when asked to, which the harness doesn't ask. The
-            # harness's own model, as `SignedGeminiModel` so the background tasks' hand-back calls are signed.
+            # Gemini thinks either way but sends its thoughts only when asked to, which the harness doesn't ask.
             config = agent.model.get_config()
             params = config.get("params", {})
             thinking = params.get("thinking_config", {})
-            agent.model = SignedGeminiModel(**config)
             agent.model.update_config(model_id=config["model_id"], params={**params, "thinking_config": {**thinking, "include_thoughts": True}})
         if provider == "xai":
             # As ren adds it: strands_xai appends the whole encrypted protobuf history to every assistant turn and
