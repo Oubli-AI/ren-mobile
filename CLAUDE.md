@@ -21,7 +21,7 @@ Tim owns ren desktop and ren mobile and decides every change. These rules apply 
 - Conversation history goes only through Strands' session manager and conversation manager. No custom history handling, trimming or truncation. When an agent runs out of context, hangs or errors, recover with a new agent instance restored from the same Strands session.
 - Never build anything around the ElevenLabs agents: no wrapper, harness, gateway, proxy or prompt layer. Use ElevenLabs' own agent and its native features as they are. Their settings in ElevenLabs are Tim's; change them only when he asks.
 - Every model provider, ElevenLabs included, gets the same setup and the same tools. Don't build or describe per-provider differences. Providers are options side by side; none replaces or backs up another.
-- Send no output-token limit to any model, with one exception: Claude gets 128k, because Anthropic's Messages API requires `max_tokens`.
+- Send no output-token limit to any model, with two exceptions: Claude gets 128k, because Anthropic's Messages API requires `max_tokens`; every Telnyx model gets 64k (Tim, 2026-12-08), because Telnyx caps a request without one at 8,192.
 - Thinking stays on for every model, Gemini Live included. Never set or propose thinking off or minimal.
 - Custom layers already in the code stay until Tim names them for change or removal. Don't add new ones.
 
