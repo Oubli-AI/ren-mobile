@@ -9,7 +9,8 @@ their client tools on the phone. Gemini, NVIDIA NIM and Mistral are optional Str
 (https://rivet.ron-ai.dev). The phone and ren desktop (`ImRonAI/TheBrowser`) each serve an MCP server through Ren's hub
 on that VM and call each other through it.
 
-`AGENTS.md` is the source of truth: how it works, its status, the rules, and the remaining work. Read it first.
+`AGENTS.md` holds the rules and the commands; `docs/agents-reference.md` is the source of truth for how it works, its
+status and the remaining work. Read `AGENTS.md` first.
 
 ## Repository
 
