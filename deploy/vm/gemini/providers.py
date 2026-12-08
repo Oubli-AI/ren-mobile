@@ -310,8 +310,15 @@ def _provider_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_
             raise ValueError(f"{model_id} has no documented reasoning_effort values; Telnyx models run on Auto")
         from strands.models.openai import OpenAIModel
 
+        from context_windows import telnyx_completion_ceiling
+
         # The SDK's OpenAI chat-completions model against Telnyx Inference's OpenAI-compatible endpoint.
-        return OpenAIModel(client_args={"api_key": provider_api_key("telnyx"), "base_url": TELNYX_BASE_URL}, model_id=model_id)
+        ceiling = telnyx_completion_ceiling(model_id)
+        if ceiling is None:
+            return OpenAIModel(client_args={"api_key": provider_api_key("telnyx"), "base_url": TELNYX_BASE_URL},
+                               model_id=model_id)
+        return OpenAIModel(client_args={"api_key": provider_api_key("telnyx"), "base_url": TELNYX_BASE_URL},
+                           model_id=model_id, params={"max_completion_tokens": ceiling})
 
     if provider == "xai":
         if not provider_api_key("xai"):

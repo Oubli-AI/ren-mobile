@@ -71,9 +71,10 @@ def _key(provider: str) -> str | None:
 
 
 def _catalogue(provider: str, field: str, url: str) -> dict[str, int]:
-    """``{id or alias: window}`` from a provider's ``/v1/models`` list (cached once it succeeds)."""
+    """``{id or alias: field}`` from a provider's ``/v1/models`` list (cached once it succeeds)."""
+    cache = provider if field in ("context_length", "max_context_length") else f"{provider}:{field}"
     with _lock:
-        cached = _catalogues.get(provider)
+        cached = _catalogues.get(cache)
     if cached is not None:
         return cached
     payload = _get(url, headers={"Authorization": f"Bearer {_key(provider)}"})
@@ -85,8 +86,24 @@ def _catalogue(provider: str, field: str, url: str) -> dict[str, int]:
                 if isinstance(name, str):
                     windows[name] = window
     with _lock:
-        _catalogues[provider] = windows
+        _catalogues[cache] = windows
     return windows
+
+
+def telnyx_completion_ceiling(model_id: str) -> int | None:
+    """A Telnyx model's declared ``max_completion_tokens`` (``ModelMetadata``), or None when it declares none.
+
+    Telnyx caps an omitted output limit at 8,192 tokens, reasoning included
+    (https://developers.telnyx.com/docs/inference/llm-token-gateway/inference-api), so a declared ceiling is sent.
+    """
+    if not _key("telnyx"):
+        return None
+    try:
+        return _catalogue("telnyx", "max_completion_tokens", TELNYX_MODELS_URL).get(model_id)
+    except (httpx.HTTPError, ValueError) as error:
+        logger.warning("model_id=<%s>, error=<%s> | telnyx output ceiling unavailable; Telnyx's default applies",
+                       model_id, error)
+        return None
 
 
 def provider_context_window(provider: str, model_id: str) -> int | None:
