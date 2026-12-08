@@ -1,12 +1,10 @@
 package com.hiron.ren.ui
 
-import android.Manifest
-import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.app.role.RoleManager
 import android.os.Build
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.BackHandler
@@ -25,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -33,35 +30,22 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.GppGood
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.PowerSettingsNew
-import androidx.compose.material.icons.outlined.RecordVoiceOver
-import androidx.compose.material.icons.outlined.ScreenSearchDesktop
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Swipe
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,86 +57,74 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import com.hiron.ren.R
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.hiron.ren.browser.Addresses
 import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.device.RenNotificationListener
-import com.hiron.ren.device.ScreenOperator
 
-/**
- * One group on the access step: what Ren uses, why, and the Android permissions behind it. [screen] marks
- * Ren's accessibility service, which Android turns on in its own settings rather than by a permission prompt.
- */
-public data class AccessGroup(
-    val name: String,
-    val why: String,
-    val icon: ImageVector,
-    val tone: Tone,
-    val permissions: List<String>,
-    val screen: Boolean = false,
-)
-
-public val ACCESS_GROUPS: List<AccessGroup> = listOf(
-    AccessGroup(
-        "Screen context", "Reads the screen when you ask, so Ren can help in any app.",
-        Icons.Outlined.ScreenSearchDesktop, Tone.Info, emptyList(), screen = true,
-    ),
-    AccessGroup(
-        "Notifications & calendar", "Checks your day, adds events, and brings you reminders and approvals.",
-        Icons.Outlined.NotificationsActive, Tone.Accent,
-        buildList {
-            add(Manifest.permission.READ_CALENDAR)
-            add(Manifest.permission.WRITE_CALENDAR)
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-        },
-    ),
-    AccessGroup(
-        "Messages & actions", "Reads and sends texts, finds contacts and calls people back, asking before it sends or calls.",
-        Icons.Outlined.Forum, Tone.Info,
-        listOf(
-            Manifest.permission.SEND_SMS, Manifest.permission.READ_SMS, Manifest.permission.READ_CONTACTS,
-            Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALL_LOG,
-        ),
-    ),
-)
-
-private const val STEPS = 5
+private const val STEPS = 3
 
 /** The steps' display headline: the greeting size, shrinking (never below [HEADLINE_MIN]) to stay on one line. */
 private val Headline = Type.display
 private val HEADLINE_MIN = 28.sp
 
+/** The opening's ink stage, behind ren://welcome while it loads. */
+private val STAGE = Color(0xFF06071A)
+
 /**
- * Ren's first run, in five steps: meet Ren, its voice and text models, the default assistant, the default browser, and
- * what it may use. Each step is its display headline, then its list, over its keys.
+ * Ren's first run, in ren desktop's order: ren://welcome (the opening, then Create account, then the interview), then
+ * [Onboarding], the phone's own setup. Each part is remembered, so a first run left halfway picks up where it was.
+ */
+@Composable
+public fun FirstRun(runtime: RenRuntime, onFinish: () -> Unit) {
+    var welcomed by rememberSaveable { mutableStateOf(runtime.settings.welcomed) }
+    if (welcomed) {
+        Onboarding(runtime, onFinish)
+    } else {
+        Welcome(runtime) {
+            runtime.settings.welcomed = true
+            welcomed = true
+        }
+    }
+}
+
+/** ren://welcome on the whole screen, with no browser chrome; the page says when it is through, and its tab closes. */
+@Composable
+private fun Welcome(runtime: RenRuntime, onDone: () -> Unit) {
+    val browser = runtime.browser
+    val id = remember(browser) {
+        browser.state.value.tabs.firstOrNull { it.url == Addresses.WELCOME }?.id?.also(browser::select) ?: browser.open(Addresses.WELCOME)
+    }
+    DisposableEffect(browser, id) {
+        browser.welcomed = {
+            browser.close(id)
+            onDone()
+        }
+        onDispose { browser.welcomed = {} }
+    }
+    Box(Modifier.fillMaxSize().background(STAGE).imePadding()) { TabView(browser, id) }
+}
+
+/**
+ * The phone's own setup, in three steps, each a list of what Ren can use with whether it is on, checked again whenever
+ * the user comes back from one of Android's pages: what Ren needs to see the screen (in the order Android allows), the
+ * messages, calls and day it reads, and Ren as the phone's browser, search engine and assistant.
  */
 @Composable
 public fun Onboarding(runtime: RenRuntime, onFinish: () -> Unit) {
@@ -172,11 +144,9 @@ public fun Onboarding(runtime: RenRuntime, onFinish: () -> Unit) {
         }
         AnimatedContent(step, Modifier.weight(1f).fillMaxWidth(), transitionSpec = { stepMotion(slide, reduce) }, label = "step") { shown ->
             when (shown) {
-                1 -> MeetStep(next = { step = 2 }, onFinish = onFinish)
-                2 -> ModelsStep(runtime, next = { step = 3 })
-                3 -> AssistantStep(next = { step = 4 })
-                4 -> BrowserStep(next = { step = 5 })
-                else -> AccessStep(onFinish)
+                1 -> ScreenStep(next = { step = 2 }, later = onFinish)
+                2 -> MessagesStep(next = { step = 3 })
+                else -> DefaultsStep(runtime, onFinish)
             }
         }
     }
@@ -192,17 +162,11 @@ private fun AnimatedContentTransitionScope<Int>.stepMotion(slide: Int, reduce: B
         (slideOutHorizontally(move) { -dir * slide } + fadeOut(fade))
 }
 
-/** Each step's headline, ended by the volt stop, and the warm line under it. */
+/** Each step's headline, ended by the volt stop, and the line under it. */
 private fun stepCopy(step: Int): Pair<AnnotatedString, String> = when (step) {
-    1 -> buildAnnotatedString {
-        append("Meet ")
-        append("Ren")
-        appendVoltStop()
-    } to "A browser with an assistant in it, with an honest heart."
-    2 -> headline("Talk or type") to "Ren's ElevenLabs agents answer you, out loud or in text."
-    3 -> headline("Default assistant") to "Set Ren as your phone's assistant so it's always one press away."
-    4 -> headline("Default browser") to "Open links from every app in Ren, with Ren one tap away on any page."
-    else -> headline("System access") to "Strictly opt-in. Revocable anytime in Android Settings."
+    1 -> headline("See your screen") to "Android keeps these off until you turn them on, top to bottom. Each opens its own page; come back here after."
+    2 -> headline("Your messages and day") to "So Ren can catch you up and act for you. It asks before it sends or calls."
+    else -> headline("Make Ren yours") to "Links, searches and your assistant key, all in Ren."
 }
 
 private fun headline(text: String) = buildAnnotatedString {
@@ -247,214 +211,67 @@ private fun StepScaffold(keys: @Composable ColumnScope.() -> Unit, content: @Com
     }
 }
 
-/** One entry of a step's list under a hairline; [last] closes the list with another. Entries rise in one by one. */
+/** A counter that goes up each time the app comes back to the front, so a step's rows check Android again. */
 @Composable
-private fun Ruled(index: Int, last: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth().enter(index)) {
-        Rule(color = p.line)
-        content()
-        if (last) Rule(color = p.line)
+private fun rememberResumes(): Int {
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        resumes++
+        onPauseOrDispose { }
     }
-}
-
-/**
- * A row of a step's list: an icon well, an Inter title (with an optional status [note] beside it) over a line of
- * body, and [trailing] on the right. A non-null [checked] makes the row report a switch's state, and [onToggle]
- * (when set) lets the whole row flip it; the well lifts while it is on.
- */
-@Composable
-private fun SetupRow(
-    icon: ImageVector,
-    title: String,
-    body: String,
-    modifier: Modifier = Modifier,
-    checked: Boolean? = null,
-    onToggle: (() -> Unit)? = null,
-    note: Pair<String, Tone>? = null,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    val p = LocalPalette.current
-    val haptics = LocalHapticFeedback.current
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    Row(
-        modifier.fillMaxWidth()
-            .then(if (checked != null) Modifier.semantics(mergeDescendants = true) { toggleableState = ToggleableState(checked) } else Modifier)
-            .then(
-                if (onToggle != null) {
-                    Modifier.clickable(interactionSource = source, indication = null, role = Role.Switch) {
-                        haptics.performHapticFeedback(if (checked == true) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                        onToggle()
-                    }
-                } else {
-                    Modifier
-                },
-            )
-            .background(if (pressed) p.edgeSoft else Color.Transparent)
-            .padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconWell(icon, selected = checked == true, size = 40.dp, iconSize = 20.dp)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = Type.label, color = p.ink, modifier = Modifier.weight(1f, fill = false))
-                if (note != null) {
-                    Spacer(Modifier.width(10.dp))
-                    StatusTag(note.first, note.second, outline = true)
-                }
-            }
-            Text(body, style = Type.body, color = p.ink2)
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(16.dp))
-            trailing()
-        }
-    }
+    return resumes
 }
 
 @Composable
-private fun MeetStep(next: () -> Unit, onFinish: () -> Unit) {
+private fun ScreenStep(next: () -> Unit, later: () -> Unit) {
+    val context = LocalContext.current
+    val refresh = rememberResumes()
     StepScaffold(
         keys = {
-            StepKey("Set up", next)
-            FooterLink("Not now", onFinish)
+            StepKey("Continue", next)
+            FooterLink("Set up later in Settings", later)
         },
     ) {
-        Ruled(0) {
-            SetupRow(Icons.Outlined.Shield, "You stay in control", "Ren only uses what you turn on, and you can turn any of it off.")
-        }
-        Ruled(1) {
-            SetupRow(Icons.Outlined.GppGood, "Asks before it acts", "Confirms before sending messages, booking, or taking actions.")
-        }
-        Ruled(2, last = true) {
-            SetupRow(
-                ImageVector.vectorResource(R.drawable.ic_ren), "A face you can see",
-                "Calm expressions and real reactions on your Android phone while Ren works.",
-            )
-        }
+        RenCard(Modifier.enter(0), padding = PaddingValues(0.dp)) { ScreenAccessRows(context, refresh) }
     }
 }
 
 @Composable
-private fun ModelsStep(runtime: RenRuntime, next: () -> Unit) {
+private fun MessagesStep(next: () -> Unit) {
+    val context = LocalContext.current
+    var changes by remember { mutableIntStateOf(0) }
+    val refresh = rememberResumes() + changes
+    val missing = remember(refresh) { missingPermissions(context) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { changes++ }
+    StepScaffold(
+        keys = {
+            if (missing.isEmpty()) {
+                StepKey("Continue", next)
+            } else {
+                StepKey("Allow all") { ask.launch(missing.toTypedArray()) }
+                FooterLink("Skip for now", next)
+            }
+        },
+    ) {
+        RenCard(Modifier.enter(0), padding = PaddingValues(0.dp)) { RuntimeAccessRows(context, refresh) { changes++ } }
+    }
+}
+
+@Composable
+private fun DefaultsStep(runtime: RenRuntime, onFinish: () -> Unit) {
+    val context = LocalContext.current
+    var changes by remember { mutableIntStateOf(0) }
+    val refresh = rememberResumes() + changes
     val settings = runtime.settings
     var voice by remember { mutableStateOf(settings.voiceModel) }
-    val setVoice = { on: Boolean ->
-        voice = on
-        settings.voiceModel = on
-    }
-    StepScaffold(
-        keys = { StepKey("Save & continue", next) },
-    ) {
-        Ruled(0) {
-            SetupRow(Icons.Outlined.RecordVoiceOver, "ElevenLabs agents", "Talk and type with Ren's ElevenLabs agents.")
-        }
-        Ruled(1, last = true) {
-            SetupRow(
-                Icons.Outlined.GraphicEq, "Talk key", "Shows the mic key, so you can talk to Ren out loud.",
-                note = "When you talk" to Tone.Accent,
-                checked = voice, onToggle = { setVoice(!voice) }, trailing = { RenToggle(voice, null) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun AssistantStep(next: () -> Unit) {
-    val context = LocalContext.current
-    val held = remember { context.holdsAssistantRole() }
-    StepScaffold(
-        keys = {
-            if (held) {
-                StepKey("Continue", next)
-            } else {
-                StepKey("Open assistant settings") {
-                    context.openFirst(
-                        AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
-                        AndroidSettings.ACTION_VOICE_INPUT_SETTINGS,
-                        AndroidSettings.ACTION_SETTINGS,
-                    )
-                    next()
-                }
-                FooterLink("Skip for now", next)
-            }
-        },
-    ) {
-        val strip = Modifier.enter(0)
-        if (held) {
-            InfoStrip("Ren is already your assistant.", strip, icon = Icons.Outlined.CheckCircle, tone = Tone.Green)
-        } else {
-            InfoStrip("Tapping below will open Android Assistant settings to select Ren. Then hold the power button to call it.", strip)
-        }
-    }
-}
-
-/** Android's own browser-role prompt; the step moves on whatever the answer. */
-@Composable
-private fun BrowserStep(next: () -> Unit) {
-    val context = LocalContext.current
-    val held = remember { context.holdsBrowserRole() }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { next() }
-    StepScaffold(
-        keys = {
-            val prompt = if (held) null else context.browserRoleIntent()
-            if (prompt == null) {
-                StepKey("Continue", next)
-            } else {
-                StepKey("Make Ren my browser") { ask.launch(prompt) }
-                FooterLink("Skip for now", next)
-            }
-        },
-    ) {
-        val strip = Modifier.enter(0)
-        if (held) {
-            InfoStrip("Ren is already your browser.", strip, icon = Icons.Outlined.CheckCircle, tone = Tone.Green)
-        } else {
-            InfoStrip("Tapping below asks Android to make Ren your default browser. Links from other apps then open in Ren.", strip)
-        }
-    }
-}
-
-@Composable
-private fun AccessStep(onFinish: () -> Unit) {
-    val context = LocalContext.current
-    val granted = remember { ACCESS_GROUPS.map { context.has(it) } }
-    var chosen by rememberSaveable { mutableStateOf(granted.map { !it }) }
-    val screenWanted = ACCESS_GROUPS.indices.any { chosen[it] && !granted[it] && ACCESS_GROUPS[it].screen }
-    val done = {
-        if (screenWanted) context.openFirst(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)
-        onFinish()
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { done() }
-    StepScaffold(
-        keys = {
-            StepKey("Complete setup") {
-                val wanted = ACCESS_GROUPS.filterIndexed { i, _ -> chosen[i] && !granted[i] }.flatMap { it.permissions }
-                if (wanted.isEmpty()) done() else ask.launch(wanted.toTypedArray())
-            }
-            FooterLink("Customize later in Settings", onFinish)
-        },
-    ) {
-        ACCESS_GROUPS.forEachIndexed { i, g ->
-            val on = granted[i] || chosen[i]
-            val flip = { chosen = chosen.toMutableList().also { it[i] = !it[i] } }
-            Ruled(i, last = i == ACCESS_GROUPS.lastIndex) {
-                SetupRow(
-                    g.icon, g.name, g.why,
-                    checked = on,
-                    onToggle = if (granted[i]) null else flip,
-                    note = if (granted[i]) "On" to Tone.Green else null,
-                    trailing = { RenToggle(on, null, enabled = !granted[i]) },
-                )
+    StepScaffold(keys = { StepKey("Done", onFinish) }) {
+        RenCard(Modifier.enter(0), padding = PaddingValues(0.dp)) {
+            DefaultRoleRows(context, refresh) { changes++ }
+            Toggle("Talk key", voice, "Shows the mic key, so you can talk to Ren out loud.") {
+                voice = it
+                settings.voiceModel = it
             }
         }
-        Spacer(Modifier.height(16.dp))
-        TrustFooter(
-            "Revocable any time in Android Settings",
-            Modifier.enter(ACCESS_GROUPS.size), tone = Tone.Neutral,
-        )
     }
 }
 
@@ -492,18 +309,6 @@ private fun FooterLink(text: String, onClick: () -> Unit) {
     }
 }
 
-private fun Context.has(group: AccessGroup): Boolean =
-    if (group.screen) {
-        ScreenOperator.connected
-    } else {
-        group.permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
-    }
-
-internal fun Context.holdsAssistantRole(): Boolean {
-    val roles = getSystemService(RoleManager::class.java) ?: return false
-    return roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && roles.isRoleHeld(RoleManager.ROLE_ASSISTANT)
-}
-
 internal fun Context.holdsBrowserRole(): Boolean {
     val roles = getSystemService(RoleManager::class.java) ?: return false
     return roles.isRoleAvailable(RoleManager.ROLE_BROWSER) && roles.isRoleHeld(RoleManager.ROLE_BROWSER)
@@ -526,17 +331,8 @@ internal fun Context.openNotificationAccess() {
         } catch (_: ActivityNotFoundException) {
         }
     }
-    openFirst(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-}
-
-/** Opens the first of [actions] this phone has a screen for. */
-internal fun Context.openFirst(vararg actions: String) {
-    for (action in actions) {
-        try {
-            startActivity(Intent(action))
-            return
-        } catch (_: ActivityNotFoundException) {
-            continue
-        }
+    try {
+        startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    } catch (_: ActivityNotFoundException) {
     }
 }

@@ -83,7 +83,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EditNote
 import com.hiron.ren.ui.LocalImages
 import com.hiron.ren.ui.LocalPalette
-import com.hiron.ren.ui.Onboarding
+import com.hiron.ren.ui.FirstRun
 import com.hiron.ren.ui.RenTheme
 import com.hiron.ren.ui.Quick
 import com.hiron.ren.ui.SettingsScreen
@@ -309,7 +309,7 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
             listen()
         }
     }
-    // First launch: the power-on screens ask for what Ren uses, instead of making the user hunt through Settings.
+    // First launch: ren's opening, an account and the interview, then the setup asks for what Ren uses, instead of making the user hunt through Settings.
     var onboarded by rememberSaveable { mutableStateOf(runtime.settings.onboarded) }
     val finish = {
         runtime.settings.onboarded = true
@@ -337,7 +337,7 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
                 })
             }
         } else {
-            Onboarding(runtime, onFinish = finish)
+            FirstRun(runtime, onFinish = finish)
         }
     }
     BackHandler(onboarded && page != null) { page = null }

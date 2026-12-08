@@ -40,8 +40,9 @@ function MicrosoftIcon({ className }: { className?: string }) {
 
 const inputClass = 'block h-11 w-full rounded-lg border border-surface-200 bg-surface-0 px-3.5 text-[14px] text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-surface-300 focus:border-blurple-500 focus:outline-none dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted dark:hover:border-surface-700 dark:focus:border-blurple-400'
 
-export function SignInPage({ onContinueAsGuest }: { onContinueAsGuest?: () => void } = {}) {
-  const [isSignUp, setIsSignUp] = useState(false)
+/** `startOnSignUp` opens the form on Create account, as a fresh install's first screen after the opening does. */
+export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onContinueAsGuest?: () => void; startOnSignUp?: boolean } = {}) {
+  const [isSignUp, setIsSignUp] = useState(startOnSignUp)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')

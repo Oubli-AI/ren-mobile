@@ -177,7 +177,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   draws those blocks as ren's cards again (`splitAttachments`, `SentAttachments`).
 - **Default browser** (2026-11-13): `MainActivity` takes `VIEW` `http`/`https` links (BROWSABLE, DEFAULT) and
   `APP_BROWSER`, so Android offers Ren for the browser role; a link from another app opens in a new tab in front.
-  Onboarding's step 4 and Settings › What Ren can use › Default browser ask for the role
+  The setup's Make Ren yours and Settings › What Ren can use › Default browser ask for the role
   (`RoleManager.createRequestRoleIntent(ROLE_BROWSER)`); on the emulator Ren took the role and a link opened in it.
 - **Ren as a search engine** (2026-11-20): other apps' web searches (`Intent.ACTION_WEB_SEARCH`, the query in
   `SearchManager.QUERY`) and "Search with Ren" in every app's text selection menu (`ACTION_PROCESS_TEXT`) open the
@@ -873,8 +873,15 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
 - **Interface (`ui/`)**: Ink & Volt (see "ren mobile" above). The kit is in `Theme.kt`, `Kit.kt`, `Keys.kt`,
   `Surfaces.kt`, `Chrome.kt` and `Meters.kt`; the brand mark is the "ren." logotype. The app opens on the browser
   (`BrowserScreen.kt`); the screens below are the agent panel and the pages its menu opens.
-  - **Power-on screen** (`Onboarding.kt`): meet Emrys ("Set up" or "Not now"), the talk key, the default assistant,
-    and phone access.
+  - **First run** (`Onboarding.kt`, owner 2026-12-05/08: an epic opening, then create an account first, then a setup
+    that guides): `FirstRun` shows `ren://welcome` on the whole screen (`destinations/main.tsx`'s `Welcome`): ren
+    desktop's opening sequence (`OpeningSequence`, unmodified in `src/ren`: one SVG scene per sidebar word, then Home
+    with "More life. Less everything else."), ren's sign-in page on Create account (or a guest), then ren's interview
+    for a new account. The page then tells the app (`welcome-done` over `RenHost`, `Settings.welcomed`), its tab
+    closes, and the phone's setup takes three steps, each the rows Settings › What Ren can use shows with whether each
+    is on, checked again whenever the user comes back from Android's page: See your screen (`ScreenAccessRows`:
+    restricted settings, Notification access, App operator, Keep Ren running), Your messages and day
+    (`RuntimeAccessRows`, with Allow all) and Make Ren yours (`DefaultRoleRows` and the talk key).
   - **Agent panel** (`HomeScreen.kt`, opened by Ask Ren over the whole screen): the status, a
     greeting, and the dock: quick keys (Catch me up, My day, Texts, Calls), the composer (text agent) and the voice
     disc (voice agent, asking for the microphone first). A conversation, typed or spoken, takes the whole panel: the

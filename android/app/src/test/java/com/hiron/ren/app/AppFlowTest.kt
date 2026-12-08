@@ -70,9 +70,12 @@ class AppFlowTest {
 
     @Test
     fun anAgentsApprovalShowsTheSheetAndDenyAnswersIt() {
-        compose.onNodeWithText("Set up").assertIsDisplayed()
+        passWelcome()
+        compose.onNodeWithText("See your screen.").assertIsDisplayed()
         shot("00-onboarding")
-        skipOnboarding()
+        compose.onNodeWithText("Set up later in Settings").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.activity.ren.settings.onboarded)
         shot("01-browser-home")
 
         // The text agent called request_approval: the sheet asks, and Deny goes back as the tool's result.
@@ -107,23 +110,40 @@ class AppFlowTest {
     }
 
     @Test
-    fun firstRunWalksEveryStep() {
-        compose.onNodeWithText("Set up").performClick()
-        compose.onNodeWithText("Save & continue").assertIsDisplayed()
-        compose.onNodeWithText("Save & continue").performClick()
+    fun firstRunOpensRensWelcomeThenWalksTheSetup() {
+        val runtime = compose.activity.ren
+        // A fresh install opens on ren's first-run page, the whole screen, and the setup waits for it.
+        assertEquals(Addresses.WELCOME, runtime.browser.state.value.current?.url)
+        assertEquals(1, webViews().size)
+        assertEquals(0, compose.onAllNodesWithTextCount("See your screen."))
+        passWelcome()
+        assertTrue(runtime.settings.welcomed)
+        assertTrue(runtime.browser.state.value.tabs.none { it.url == Addresses.WELCOME })
+        compose.onNodeWithText("See your screen.").assertIsDisplayed()
+        compose.onNodeWithText("App operator").assertIsDisplayed()
+        compose.onNodeWithText("Continue").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Your messages and day.").assertIsDisplayed()
         compose.onNodeWithText("Skip for now").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Default browser.").assertIsDisplayed()
-        // Skip where Android offers the browser role, Continue where it doesn't.
-        compose.onNodeWithText(if (compose.onAllNodesWithTextCount("Skip for now") > 0) "Skip for now" else "Continue").performClick()
-        compose.onNodeWithText("Customize later in Settings").performClick()
+        compose.onNodeWithText("Make Ren yours.").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
         compose.waitForIdle()
-        assertTrue(compose.activity.ren.settings.onboarded)
+        assertTrue(runtime.settings.onboarded)
+        compose.onNodeWithTag(HOME_SEARCH_TAG).assertIsDisplayed()
     }
 
-    /** Skips the power-on screens; the app then opens on the browser's home page. */
+    /** What ren://welcome says once the opening, an account (or a guest) and the interview are through. */
+    private fun passWelcome() {
+        val browser = compose.activity.ren.browser
+        compose.runOnUiThread { browser.welcomed() }
+        compose.waitForIdle()
+    }
+
+    /** Past ren's first-run page and the setup; the app then opens on the browser's home page. */
     private fun skipOnboarding() {
-        compose.onNodeWithText("Not now").performClick()
+        passWelcome()
+        compose.onNodeWithText("Set up later in Settings").performClick()
         compose.waitForIdle()
         assertTrue(compose.activity.ren.settings.onboarded)
     }

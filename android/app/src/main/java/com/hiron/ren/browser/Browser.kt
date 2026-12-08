@@ -263,6 +263,9 @@ public class Browser internal constructor(
     /** The ren account one of Ren's pages is signed in to, whenever it reports it. */
     public var accountReported: (RenAccount) -> Unit = {}
 
+    /** ren://welcome is through: the opening, then an account or a guest, then the interview. */
+    public var welcomed: () -> Unit = {}
+
     /** An Android app of the account's Applications to install, by id: Install on the Squad run that built it. */
     public var installApplication: (id: String) -> Unit = {}
 
@@ -1210,6 +1213,7 @@ public class Browser internal constructor(
                         "favorites" -> asked.optJSONArray("favorites")?.let { favorites.replace(Favorites.parse(it)) }
                             ?: reply.postMessage(JSONObject().put("type", "favorites").put("favorites", JSONArray(Favorites.json(favorites.list.value))).toString())
                         "account" -> accountReported(RenAccount.parse(asked))
+                        "welcome-done" -> welcomed()
                         "vibe" -> reply.postMessage(
                             JSONObject().put("type", "vibe").put("user", browserSettings?.userId.orEmpty())
                                 .put("voice", browserSettings?.renVoice?.json() ?: JSONObject.NULL).toString(),
@@ -1822,10 +1826,12 @@ public class Browser internal constructor(
         /** How long a tap's finger stays down. */
         private const val TAP_MS: Long = 60L
         private const val PAGES: String = "https://$ORIGIN_HOST/assets/ren/web"
+        private const val WELCOME_TAB: String = "welcome"
 
         /** The bundled page behind one of Ren's `ren://` addresses (a destination may name a part, `ren://discover#signin`); null for a web address. */
         internal fun internal(url: String): String? = when {
             Addresses.searchQuery(url) != null -> "$PAGES/search/index.html?${Uri.parse(url).encodedQuery.orEmpty()}"
+            url == Addresses.WELCOME -> "$PAGES/destinations/index.html?tab=$WELCOME_TAB"
             else -> Destination.of(url.substringBefore('#'))?.let { destination ->
                 "$PAGES/destinations/index.html?tab=${destination.tab}" + url.substringAfter('#', "").let { if (it.isEmpty()) "" else "#$it" }
             }
@@ -1834,6 +1840,7 @@ public class Browser internal constructor(
         /** The address the bar shows for a loaded URL: Ren's pages by their `ren://` names. */
         internal fun display(url: String): String = when {
             url.startsWith("$PAGES/search/index.html") -> "ren://search?${Uri.parse(url).encodedQuery.orEmpty()}"
+            url.startsWith("$PAGES/destinations/index.html") && Uri.parse(url).getQueryParameter("tab") == WELCOME_TAB -> Addresses.WELCOME
             url.startsWith("$PAGES/destinations/index.html") ->
                 Destination.entries.firstOrNull { it.tab == Uri.parse(url).getQueryParameter("tab") }?.address ?: url
             else -> url

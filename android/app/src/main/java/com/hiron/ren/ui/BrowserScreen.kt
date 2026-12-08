@@ -551,7 +551,7 @@ private fun SplitPanes(browser: Browser, ids: List<String>, active: String) {
 
 /** The active tab's WebView, in the activity's context while it is shown so its own dialogs and menus can open. */
 @Composable
-private fun TabView(browser: Browser, id: String) {
+internal fun TabView(browser: Browser, id: String) {
     val context = LocalContext.current
     AndroidView(
         factory = { FrameLayout(it) },
