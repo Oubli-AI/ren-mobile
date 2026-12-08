@@ -6,8 +6,6 @@ import com.hiron.ren.browser.ContentBlocker
 import com.hiron.ren.browser.DnsMode
 import com.hiron.ren.browser.SearchEngine
 import com.hiron.ren.browser.SearchLevel
-import com.hiron.ren.device.CarrierStyle
-import com.hiron.ren.device.ForwardMode
 import com.hiron.ren.ui.ThemeChoice
 import com.hiron.ren.voice.Provider
 import org.json.JSONObject
@@ -25,20 +23,6 @@ public class Settings(context: Context) {
     public var answeringNumber: String
         get() = prefs.getString("answering_number", null) ?: BuildConfig.DEFAULT_ANSWERING_NUMBER
         set(value) = prefs.edit().putString("answering_number", value.trim()).apply()
-
-    public var answeringMode: ForwardMode
-        get() = runCatching { ForwardMode.valueOf(prefs.getString("answering_mode", null).orEmpty()) }.getOrDefault(ForwardMode.Unanswered)
-        set(value) = prefs.edit().putString("answering_mode", value.name).apply()
-
-    /** Null means detect from the SIM. */
-    public var carrierStyle: CarrierStyle?
-        get() = prefs.getString("carrier_style", null)?.let { runCatching { CarrierStyle.valueOf(it) }.getOrNull() }
-        set(value) = prefs.edit().putString("carrier_style", value?.name).apply()
-
-    /** The number Ren last asked the carrier to forward to ("" after turning it off); the carrier is the truth. */
-    public var forwardedTo: String
-        get() = prefs.getString("forwarded_to", "").orEmpty()
-        set(value) = prefs.edit().putString("forwarded_to", value.trim()).apply()
 
     /** The Brave Search plan's key, for the agents' search tools (web, news, images, videos, places, page text). */
     /** The open tabs, as [com.hiron.ren.browser.BrowserStore] writes them. */
