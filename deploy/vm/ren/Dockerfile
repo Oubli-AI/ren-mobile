@@ -11,7 +11,7 @@ RUN git clone --filter=blob:none --no-checkout https://github.com/Oubli-AI/ren.g
 # The second install is ren's own pin for the MCP packages, then electron-playwright-mcp as ren installs it
 # (deploy/vps-install.sh): ren's MCP server (agent/api/core/ren_mcp.py) builds its browser tools from it at startup.
 # That package has no remote; the VM's build context holds a copy of its pyproject.toml, README.md and
-# src/electron_playwright_mcp from the owner's checkout (see AGENTS.md).
+# src/electron_playwright_mcp from the owner's checkout (see docs/agents-reference.md).
 COPY electron-playwright-mcp /opt/electron-playwright-mcp
 RUN bash deploy/prepare-strands.sh && pip install --no-cache-dir -r agent/api/requirements.txt \
     && pip install --no-cache-dir 'fastmcp[apps]==3.4.0' 'mcp==1.26.0' 'pyyaml>=6.0.3' 'httpx>=0.28.1' \
