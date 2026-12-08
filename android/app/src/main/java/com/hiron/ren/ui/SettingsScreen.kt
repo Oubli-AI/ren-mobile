@@ -651,57 +651,73 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
 
 private const val SEARCH_ENGINE_ROLE = "android.app.role.SEARCH_ENGINE"
 
-private data class Access(val icon: ImageVector, val title: String, val why: String)
+internal data class Access(val icon: ImageVector, val title: String, val why: String)
 
 @Composable
 private fun Permissions(context: Context, refresh: Int, onChanged: () -> Unit) {
-    val icons = mapOf(
-        "Texts" to Icons.AutoMirrored.Outlined.Chat, "Contacts" to Icons.Outlined.Person, "Calendar" to Icons.Outlined.Event,
-        "Phone" to Icons.Outlined.Call, "Microphone" to Icons.Outlined.Mic, "Notifications" to Icons.Outlined.Notifications,
-    )
-    val runtimePerms = PermissionGroups.ALL.map { g -> Access(icons[g.name] ?: Icons.Outlined.Notifications, g.name, g.why) to g.permissions }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onChanged() }
-    val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onChanged() }
-    val missing = remember(refresh) {
-        runtimePerms.flatMap { it.second }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
-    }
+    val missing = remember(refresh) { missingPermissions(context) }
     RenCard(padding = PaddingValues(0.dp)) {
-        runtimePerms.forEach { (access, perms) ->
-            val granted = remember(refresh) { perms.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED } }
-            PermissionRow(access, granted) { request.launch(perms.toTypedArray()) }
-        }
+        RuntimeAccessRows(context, refresh, onChanged)
         ScreenAccessRows(context, refresh)
-        val roles = context.getSystemService(RoleManager::class.java)
-        val browser = remember(refresh) { context.holdsBrowserRole() }
-        PermissionRow(Access(Icons.Outlined.Language, "Default browser", "Open links from every app in Ren"), browser) {
-            context.browserRoleIntent()?.let { role.launch(it) }
-        }
-        // Android's search engine role (RoleManager.ROLE_SEARCH_ENGINE, Android SDK 37.2), only on phones that have it.
-        val searchRole = SEARCH_ENGINE_ROLE.takeIf { roles?.isRoleAvailable(it) == true }
-        if (roles != null && searchRole != null) {
-            val search = remember(refresh) { roles.isRoleHeld(searchRole) }
-            PermissionRow(Access(Icons.Outlined.Search, "Default search engine", "Search from every app with Ren"), search) {
-                role.launch(roles.createRequestRoleIntent(searchRole))
-            }
-        }
-        val usage = remember(refresh) { AppUsage(context).allowed() }
-        PermissionRow(Access(Icons.Outlined.QueryStats, "App usage", "Which apps you use, for your ren context"), usage) {
-            context.startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
-        }
-        val screening = remember(refresh) { roles?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true }
-        PermissionRow(Access(Icons.Outlined.PhoneInTalk, "Call screening", "See who's calling"), screening) {
-            roles?.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)?.let { role.launch(it) }
-        }
-        val assistant = remember(refresh) { roles?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true }
-        PermissionRow(Access(Icons.Outlined.RecordVoiceOver, "Default assistant", "Long-press Home or Power to talk to Ren"), assistant) {
-            context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-        }
+        DefaultRoleRows(context, refresh, onChanged)
         Row(Modifier.padding(horizontal = RowInset, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (missing.isNotEmpty()) Keycap("Allow all", { request.launch(missing.toTypedArray()) }, Modifier.weight(1f), tone = KeyTone.Accent)
             Keycap("Open Ren's app info", {
                 context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             }, Modifier.weight(1f))
         }
+    }
+}
+
+/** The Android permissions behind [RuntimeAccessRows] that aren't granted yet, for one "Allow all" prompt. */
+internal fun missingPermissions(context: Context): List<String> =
+    PermissionGroups.ALL.flatMap { it.permissions }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+
+/** Ren's texts, contacts, calendar, phone, microphone and notifications, then app usage and call screening, each with whether it is on. */
+@Composable
+internal fun RuntimeAccessRows(context: Context, refresh: Int, onChanged: () -> Unit) {
+    val icons = mapOf(
+        "Texts" to Icons.AutoMirrored.Outlined.Chat, "Contacts" to Icons.Outlined.Person, "Calendar" to Icons.Outlined.Event,
+        "Phone" to Icons.Outlined.Call, "Microphone" to Icons.Outlined.Mic, "Notifications" to Icons.Outlined.Notifications,
+    )
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onChanged() }
+    val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onChanged() }
+    PermissionGroups.ALL.forEach { g ->
+        val granted = remember(refresh) { g.permissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED } }
+        PermissionRow(Access(icons[g.name] ?: Icons.Outlined.Notifications, g.name, g.why), granted) { request.launch(g.permissions.toTypedArray()) }
+    }
+    val usage = remember(refresh) { AppUsage(context).allowed() }
+    PermissionRow(Access(Icons.Outlined.QueryStats, "App usage", "Which apps you use, for your ren context"), usage) {
+        context.startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
+    }
+    val roles = context.getSystemService(RoleManager::class.java)
+    val screening = remember(refresh) { roles?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true }
+    PermissionRow(Access(Icons.Outlined.PhoneInTalk, "Call screening", "See who's calling"), screening) {
+        roles?.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)?.let { role.launch(it) }
+    }
+}
+
+/** Ren as the phone's browser, search engine (where Android has that role) and assistant, each with whether it is. */
+@Composable
+internal fun DefaultRoleRows(context: Context, refresh: Int, onChanged: () -> Unit) {
+    val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onChanged() }
+    val roles = context.getSystemService(RoleManager::class.java)
+    val browser = remember(refresh) { context.holdsBrowserRole() }
+    PermissionRow(Access(Icons.Outlined.Language, "Default browser", "Open links from every app in Ren"), browser) {
+        context.browserRoleIntent()?.let { role.launch(it) }
+    }
+    // Android's search engine role (RoleManager.ROLE_SEARCH_ENGINE, Android SDK 37.2), only on phones that have it.
+    val searchRole = SEARCH_ENGINE_ROLE.takeIf { roles?.isRoleAvailable(it) == true }
+    if (roles != null && searchRole != null) {
+        val search = remember(refresh) { roles.isRoleHeld(searchRole) }
+        PermissionRow(Access(Icons.Outlined.Search, "Default search engine", "Search from every app with Ren"), search) {
+            role.launch(roles.createRequestRoleIntent(searchRole))
+        }
+    }
+    val assistant = remember(refresh) { roles?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true }
+    PermissionRow(Access(Icons.Outlined.RecordVoiceOver, "Default assistant", "Long-press Home or Power to talk to Ren"), assistant) {
+        context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
     }
 }
 
@@ -761,7 +777,7 @@ private fun notificationAccess(context: Context): Boolean {
 
 /** One thing Ren can use: a quiet glyph, what it is and why, then "On" with a sage dot or an Allow key; a hairline under it. */
 @Composable
-private fun PermissionRow(access: Access, granted: Boolean, onGrant: () -> Unit) {
+internal fun PermissionRow(access: Access, granted: Boolean, onGrant: () -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = RowInset, vertical = 14.dp),
@@ -783,7 +799,7 @@ internal fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: 
 
 /** A setting row: an Inter label, an optional grey [detail] under it and a slim switch; the whole row toggles. */
 @Composable
-private fun Toggle(label: String, value: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
+internal fun Toggle(label: String, value: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).toggleable(value, role = Role.Switch, onValueChange = onChange)

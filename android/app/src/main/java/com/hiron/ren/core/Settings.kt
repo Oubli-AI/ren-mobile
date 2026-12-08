@@ -132,6 +132,11 @@ public class Settings(context: Context) {
         set(value) = prefs.edit().putString("brave_answers_key", value.trim()).apply()
 
     /** Whether the one-time permission request has been shown. */
+    /** The first run's page (ren://welcome) is through; the phone's own setup comes next. */
+    public var welcomed: Boolean
+        get() = prefs.getBoolean("welcomed", false)
+        set(value) = prefs.edit().putBoolean("welcomed", value).apply()
+
     public var onboarded: Boolean
         get() = prefs.getBoolean("onboarded", false)
         set(value) = prefs.edit().putBoolean("onboarded", value).apply()

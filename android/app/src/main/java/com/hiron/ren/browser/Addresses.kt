@@ -72,6 +72,9 @@ public enum class Destination(public val tab: String) {
  */
 public object Addresses {
     public const val HOME: String = "ren://home"
+
+    /** The first run's page: ren desktop's opening, then Create account, then the interview. */
+    public const val WELCOME: String = "ren://welcome"
     private const val SEARCH = "ren://search"
     private const val IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)"
 

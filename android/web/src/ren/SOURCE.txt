@@ -1,3 +1,6 @@
+Synced whole on 2026-12-08 from github.com/Oubli-AI/ren main 2943060 (pull 79: the opening that acts out every sidebar
+word, then the sign-in page on Create account). Before that:
+
 Synced whole on 2026-12-08 from github.com/Oubli-AI/ren main 6b449d4 (with pull 66: each agent the Context Agent
 recommends says how often it runs, and is scheduled with that once approved).
 

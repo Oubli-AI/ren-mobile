@@ -9,9 +9,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.hiron.ren.core.PermissionGroups
 import com.hiron.ren.core.ren
 import com.hiron.ren.testing.shot
 import org.junit.Assert.assertEquals
@@ -25,7 +25,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The four first-run steps with the real runtime; saves build/screens/00a–00d (and the narrow 00an–00dn) for review. */
+/** The phone's three setup steps with the real runtime; saves build/screens/00a–00c (and the narrow 00an–00cn) for review. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -46,45 +46,32 @@ class OnboardingTest {
 
     private fun shot(name: String) = shot(compose, compose.activity, name)
 
-    /** Past the browser step: Skip where Android offers the browser role, Continue where it doesn't. */
-    private fun pastBrowser() {
-        compose.onNodeWithText("Default browser.").assertIsDisplayed()
-        val skip = compose.onAllNodesWithText("Skip for now").fetchSemanticsNodes().isNotEmpty()
-        tap(if (skip) "Skip for now" else "Continue")
-    }
-
     @Test
     fun walksThroughEveryStep() {
         show()
-        compose.onNodeWithText("Meet Ren.").assertIsDisplayed()
-        compose.onNodeWithText("Set up").assertIsDisplayed()
-        compose.onNodeWithText("Not now").assertIsDisplayed()
-        compose.onNodeWithText("You stay in control").assertIsDisplayed()
-        shot("00a-onboarding-meet")
+        compose.onNodeWithText("See your screen.").assertIsDisplayed()
+        compose.onNodeWithText("Restricted settings").assertIsDisplayed()
+        compose.onNodeWithText("Notification access").assertIsDisplayed()
+        compose.onNodeWithText("App operator").assertIsDisplayed()
+        compose.onNodeWithText("Keep Ren running").assertIsDisplayed()
+        shot("00a-onboarding-screen")
 
-        tap("Set up")
-        compose.onNodeWithText("Talk or type.").assertIsDisplayed()
-        compose.onNodeWithText("ElevenLabs agents").assertExists()
-        shot("00b-onboarding-models")
-
-        tap("Save & continue")
-        compose.onNodeWithText("Default assistant.").assertIsDisplayed()
-        compose.onNodeWithText("Then hold the power button", substring = true).assertIsDisplayed()
-        shot("00c-onboarding-assistant")
+        tap("Continue")
+        compose.onNodeWithText("Your messages and day.").assertIsDisplayed()
+        compose.onNodeWithText("Texts").assertIsDisplayed()
+        compose.onNodeWithText("Allow all").assertIsDisplayed()
+        shot("00b-onboarding-messages")
 
         tap("Skip for now")
-        compose.onNodeWithText("Default browser.").assertIsDisplayed()
-        shot("00d-onboarding-browser")
-
-        pastBrowser()
-        compose.onNodeWithText("System access.").assertIsDisplayed()
-        compose.onNodeWithText("Complete setup").assertIsDisplayed()
-        shot("00e-onboarding-access")
+        compose.onNodeWithText("Make Ren yours.").assertIsDisplayed()
+        compose.onNodeWithText("Default browser").assertIsDisplayed()
+        compose.onNodeWithText("Default assistant").assertIsDisplayed()
+        shot("00c-onboarding-defaults")
 
         // Back walks one step back, not out of the app.
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
-        compose.onNodeWithText("Default browser.").assertIsDisplayed()
+        compose.onNodeWithText("Your messages and day.").assertIsDisplayed()
         assertEquals(0, finished)
     }
 
@@ -93,83 +80,56 @@ class OnboardingTest {
     fun everyStepFitsANarrowPhoneWithLargeText() {
         RuntimeEnvironment.setFontScale(1.3f)
         show()
-        compose.onNodeWithText("Meet Ren.").assertIsDisplayed()
-        compose.onNodeWithText("Set up").assertIsDisplayed()
-        shot("00an-onboarding-meet-narrow")
-        tap("Set up")
-        compose.onNodeWithText("Talk or type.").assertIsDisplayed()
-        shot("00bn-onboarding-models-narrow")
-        tap("Save & continue")
-        compose.onNodeWithText("Default assistant.").assertIsDisplayed()
-        shot("00cn-onboarding-assistant-narrow")
+        compose.onNodeWithText("See your screen.").assertIsDisplayed()
+        compose.onNodeWithText("Continue").assertIsDisplayed()
+        shot("00an-onboarding-screen-narrow")
+        tap("Continue")
+        compose.onNodeWithText("Your messages and day.").assertIsDisplayed()
+        shot("00bn-onboarding-messages-narrow")
         tap("Skip for now")
-        compose.onNodeWithText("Default browser.").assertIsDisplayed()
-        shot("00dn-onboarding-browser-narrow")
-        pastBrowser()
-        compose.onNodeWithText("System access.").assertIsDisplayed()
-        shot("00en-onboarding-access-narrow")
+        compose.onNodeWithText("Make Ren yours.").assertIsDisplayed()
+        shot("00cn-onboarding-defaults-narrow")
     }
 
     @Test
-    fun notNowFinishesInOneTap() {
+    fun setUpLaterFinishesInOneTap() {
         show()
-        tap("Not now")
+        tap("Set up later in Settings")
         assertEquals(1, finished)
     }
 
     @Test
-    fun theModelsStepWritesSettings() {
+    fun theAppOperatorRowOpensAccessibility() {
+        show()
+        val allow = compose.onAllNodesWithText("Allow")
+        // Restricted settings, Notification access, App operator, Keep Ren running: the operator is the third.
+        allow[2].performClick()
+        assertEquals(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
+    }
+
+    @Test
+    fun grantedPermissionsShowOnAndTheStepMovesOn() {
+        shadowOf(compose.activity.application).grantPermissions(*PermissionGroups.ALL.flatMap { it.permissions }.toTypedArray())
+        show()
+        tap("Continue")
+        assertEquals(0, compose.onAllNodesWithText("Allow all").fetchSemanticsNodes().size)
+        tap("Continue")
+        compose.onNodeWithText("Make Ren yours.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theTalkKeyWritesSettings() {
         val settings = compose.activity.ren.settings
         settings.voiceModel = true
         show()
-        tap("Set up")
-
+        tap("Continue")
+        tap("Skip for now")
         val voice = compose.onNode(isToggleable() and hasText("Talk key"))
         voice.assertIsOn().performClick()
         compose.waitForIdle()
         voice.assertIsOff()
         assertFalse(settings.voiceModel)
-    }
-
-    @Test
-    fun openAssistantSettingsGoesToAndroidAndMovesOn() {
-        show()
-        tap("Set up")
-        tap("Save & continue")
-        tap("Open assistant settings")
-        assertEquals(AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
-        compose.onNodeWithText("Default browser.").assertIsDisplayed()
-    }
-
-    @Test
-    fun completeSetupOpensScreenAccessWhenTheRestIsGranted() {
-        shadowOf(compose.activity.application).grantPermissions(
-            *ACCESS_GROUPS.flatMap { it.permissions }.toTypedArray(),
-        )
-        show()
-        tap("Set up")
-        tap("Save & continue")
-        tap("Skip for now")
-        pastBrowser()
-        compose.onNode(isToggleable() and hasText("Messages & actions")).assertIsOn()
-        compose.onNode(isToggleable() and hasText("Screen context")).assertIsOn()
-        tap("Complete setup")
-        assertEquals(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
+        tap("Done")
         assertEquals(1, finished)
-    }
-
-    @Test
-    fun customizeLaterFinishesWithoutAsking() {
-        show()
-        tap("Set up")
-        tap("Save & continue")
-        tap("Skip for now")
-        pastBrowser()
-        compose.onNode(isToggleable() and hasText("Screen context")).performClick()
-        compose.waitForIdle()
-        compose.onNode(isToggleable() and hasText("Screen context")).assertIsOff()
-        tap("Customize later in Settings")
-        assertEquals(1, finished)
-        assertEquals(null, shadowOf(compose.activity).nextStartedActivity)
     }
 }

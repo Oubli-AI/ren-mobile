@@ -10,12 +10,16 @@
  * Context widget; the interview and interest graph follow that account (`useAccountProfileSync`), so one taken on the
  * desktop counts here.
  *
+ * ren://welcome (`?tab=welcome`) is the phone's first run, in ren desktop's order: the opening sequence, then the sign-in
+ * page on Create account, then the interview; once the account has finished it, or the user goes on as a guest, the page
+ * tells the app (`welcome-done`), which goes on to the phone's own setup.
+ *
  * On the desktop these live among ren's tabs. Here they are one tab of the phone's browser, so ren's tab store holds
  * just this page: a web page or a search opened in a new tab opens in a new browser tab (`followTabs`), and a page of
  * ren's own (a project, a document, a story, another destination) opens here, as ren desktop's openInternalUrl does
  * without Electron.
  */
-import { favorites, reportAccount, saveFavorites } from "../host"
+import { favorites, reportAccount, saveFavorites, tell } from "../host"
 import { phoneOAuth } from "../oauth"
 import { Shell, followTabs } from "../shell"
 import { applyTheme } from "../theme"
@@ -24,12 +28,15 @@ import "../page.css"
 import "@/index.css"
 import "../phone.css"
 import { StrictMode, useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { AgentWorkspace } from "@/components/agent-panel/AgentPanel"
+import { OpeningSequence } from "@/components/brand/OpeningSequence"
 import { DESTINATIONS, type Destination } from "@/components/navigation/destinations"
 import { AuthPageLayout } from "@/layouts/AuthPageLayout"
 import { parseResearchUrl, researchUrl } from "@/lib/deep-research-api"
 import { documentsLibraryUrl, parseDocumentsLibraryUrl } from "@/lib/project-documents"
+import { markIntroSeen } from "@/lib/intro"
 import { SIGN_IN_HASH, closeSignIn, markLaunched } from "@/lib/sign-in"
 import { DeepResearchPage } from "@/pages/DeepResearchPage"
 import { ArticleReaderPage } from "@/pages/ArticleReaderPage"
@@ -59,6 +66,8 @@ const READ = "ron://read?"
 const asked = new URLSearchParams(window.location.search).get("tab")
 /** ren://agent: ren's agent panel, the whole page. */
 const agent = asked === "agent"
+/** ren://welcome: the first run. */
+const welcome = asked === "welcome"
 const tab: Destination = PAGES.find((it) => it.id === asked) ?? DISCOVER
 
 applyTheme()
@@ -150,6 +159,30 @@ function Content() {
   return <HomePage />
 }
 
+/** The first run: the opening, then Create account (or a guest), then the interview, then the app's own setup. */
+function Welcome() {
+  const [opening, setOpening] = useState(true)
+  const [guest, setGuest] = useState(false)
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
+  const surveyComplete = useOnboardingStore((state) => state.isComplete)
+  useAccountProfileSync()
+  const profileReady = useAccountProfileReady()
+  const done = !opening && (guest || (isAuthenticated && profileReady && surveyComplete))
+  useEffect(() => { if (isAuthenticated) markLaunched() }, [isAuthenticated])
+  useEffect(() => { if (done) tell("welcome-done", { guest }) }, [done, guest])
+  // OpeningSequence makes #root inert while it plays, so it goes over the page as the desktop's gate puts it.
+  if (opening) return createPortal(<OpeningSequence onDone={() => { markIntroSeen(); setOpening(false) }} />, document.body)
+  if (!isAuthenticated && !guest) {
+    return (
+      <AuthPageLayout>
+        <SignInPage startOnSignUp onContinueAsGuest={() => { markLaunched(); setGuest(true) }} />
+      </AuthPageLayout>
+    )
+  }
+  if (guest || !profileReady || surveyComplete) return null
+  return <OnboardingPage />
+}
+
 function Page() {
   const [hash, setHash] = useState(window.location.hash)
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
@@ -203,6 +236,6 @@ if (root === null) throw new Error("The page has no root element.")
 
 createRoot(root).render(
   <StrictMode>
-    <Page />
+    {welcome ? <Welcome /> : <Page />}
   </StrictMode>,
 )
