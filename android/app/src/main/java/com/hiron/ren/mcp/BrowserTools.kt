@@ -15,9 +15,10 @@ import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import io.modelcontextprotocol.kotlin.sdk.types.error
 import io.modelcontextprotocol.kotlin.sdk.types.success
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.awaitFrame
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -30,16 +31,21 @@ import org.json.JSONTokener
 
 /**
  * Ren's browser as MCP tools: its tabs, navigation, and reading and acting on the page in a tab. A page is read the
- * way ren desktop's browser tools read one: its title and address, up to [TEXT_LIMIT] characters of text and up to
- * [ELEMENT_LIMIT] interactive elements, each with a `ref` that `browser_click` and `browser_type` take. Refs belong to
- * the page as it was last read; a navigation makes them stale. `browser_type` types a vault item's field, as
+ * way ren desktop's browser tools read one: its title, address, text and interactive elements, each with a `ref` that
+ * `browser_click` and `browser_type` take. Refs belong to the page as it was last read; a navigation makes them stale. `browser_type` types a vault item's field, as
  * [VaultTools] sends one: the page has to be on one of the item's sites, and the field never reads back.
+ *
+ * A page read is saved in [pages] as a markdown file, vault values taken out, and handed over the way Strands' "auto"
+ * context mode hands over a tool result (docs: user-guide/sdk/context-management/built-in-modes, "threshold: 1,500
+ * tokens, preview: 750 tokens", at its "characters / 4" estimate): whole when it is short, otherwise in parts the agent
+ * asks for by `offset`. A page that is as it was last read answers `unchanged`; `offset: 0` sends it again.
  */
 internal class BrowserTools(
     private val browser: Browser,
     private val level: () -> SearchLevel,
     private val vault: Vault,
     private val consent: suspend (VaultItem, String) -> Boolean,
+    private val pages: File,
 ) {
     val tools: List<Tool> = listOf(
         tool("browser_tabs", "The tabs of the browser in the Ren app on the user's phone, the one they are looking at: id, address, title, and which is active. Use the browser_ tools for anything on the web, as the user would.", readOnly = true),
@@ -53,7 +59,7 @@ internal class BrowserTools(
         tool("browser_select", "Make a tab the active one.", false, listOf("tab"), "tab" to str("The tab's id from browser_tabs")),
         tool("browser_close", "Close a tab.", false, listOf("tab"), "tab" to str("The tab's id from browser_tabs"), destructive = true),
         tool("browser_read", "Read a tab's page: title, address, text, and its links, buttons and fields with a ref for each.", true, emptyList(),
-            "tab" to str(TAB), "offset" to int("Skip this many elements, to page through a long page (default 0)")),
+            "tab" to str(TAB), "offset" to int("Where to start in the saved page: the last answer's next. 0 sends the page again")),
         tool("browser_click", "Click an element of the page last read.", false, listOf("ref"), "ref" to int(REF), "tab" to str(TAB), openWorld = true),
         tool("browser_type", "Type into a field of the page last read: text, or a field of an item in the user's vault (vault_list), which the phone types itself, only on the item's sites, without you seeing it.", false, listOf("ref"),
             "ref" to int(REF), "text" to str("The text to put in the field"), "item" to str("A vault item's name, to type its field instead of text"),
@@ -84,7 +90,7 @@ internal class BrowserTools(
         "browser_reload" -> tab(input).let { browser.select(it); browser.reload(); settled(it) }
         "browser_select" -> tab(input).let { browser.select(it); ok(tabs()) }
         "browser_close" -> tab(input).let { browser.close(it); ok(tabs()) }
-        "browser_read" -> read(tab(input), input.optInt("offset", 0))
+        "browser_read" -> read(tab(input), if (input.has("offset")) input.getInt("offset") else null)
         "browser_click" -> click(tab(input), input.getInt("ref"))
         "browser_type" -> type(tab(input), input)
         "browser_scroll" -> act(tab(input), "scroll(${if (input.getString("direction") == "up") -1 else 1})", navigates = false)
@@ -106,31 +112,47 @@ internal class BrowserTools(
         return JSONObject().put("tabs", list)
     }
 
-    /**
-     * The tab once it has settled: a click or a submit gets [START_WAIT_MS] to begin a navigation, and a page that is
-     * loading gets [LOAD_WAIT_MS] to finish. Says where the tab ended up.
-     */
+    /** Once a loading page has finished (the browser's own loading state), where the tab is. */
     private suspend fun settled(id: String): CallToolResult {
-        fun tab() = browser.state.value.tabs.firstOrNull { it.id == id }
-        val before = tab()?.url
-        var waited = 0L
-        while (waited < START_WAIT_MS && tab()?.let { !it.loading && it.url == before } == true) {
-            delay(STEP_MS)
-            waited += STEP_MS
-        }
-        waited = 0L
-        while (waited < LOAD_WAIT_MS && tab()?.loading == true) {
-            delay(STEP_MS)
-            waited += STEP_MS
-        }
-        val tab = tab() ?: return CallToolResult.error("The tab closed.")
-        return ok(JSONObject().put("tab", tab.id).put("url", tab.url).put("title", tab.label).put("loading", tab.loading))
+        val tab = browser.state.first { state -> state.tabs.none { it.id == id && it.loading } }.tabs.firstOrNull { it.id == id }
+            ?: return CallToolResult.error("The tab closed.")
+        return ok(JSONObject().put("tab", tab.id).put("url", tab.url).put("title", tab.label))
     }
 
-    private suspend fun read(id: String, offset: Int): CallToolResult {
-        val page = browser.evaluate(id, "$PAGE_SCRIPT; ren.read(${offset.coerceAtLeast(0)}, $TEXT_LIMIT, $ELEMENT_LIMIT)")
+    private suspend fun read(id: String, offset: Int?): CallToolResult {
+        val file = File(pages, "$id.md")
+        if (offset != null && offset > 0) return if (file.exists()) ok(part(id, file.readText(), offset)) else CallToolResult.error("Read the page first.")
+        browser.state.first { state -> state.tabs.none { it.id == id && it.loading } }
+        val answer = browser.evaluate(id, "$PAGE_SCRIPT; ren.read()")
             ?: return ok(JSONObject().put("tab", id).put("url", Addresses.HOME).put("title", "Home").put("text", "Ren's home page: a search box. Use browser_navigate to go somewhere."))
-        return ok(JSONObject(unquote(page)).put("tab", id))
+        val page = vault.scrub(markdown(JSONObject(unquote(answer))))
+        if (offset == null && file.exists() && file.readText() == page) {
+            return ok(JSONObject().put("tab", id).put("unchanged", true).put("note", "The page is as you last read it. Call browser_read with offset 0 to get it again."))
+        }
+        pages.mkdirs()
+        file.writeText(page)
+        return ok(part(id, page, 0))
+    }
+
+    /** A page as `ren.read` answers it, as markdown: title, address, text, then one line per element ref. */
+    private fun markdown(page: JSONObject): String {
+        val elements = page.optJSONArray("elements") ?: JSONArray()
+        val lines = (0 until elements.length()).map { i ->
+            val e = elements.getJSONObject(i)
+            val type = e.optString("type").takeIf { !e.isNull("type") && it.isNotEmpty() }?.let { " ($it)" }.orEmpty()
+            val href = e.optString("href").takeIf { !e.isNull("href") && it.isNotEmpty() }?.let { " <$it>" }.orEmpty()
+            "- [${e.optInt("ref")}] ${e.optString("tag")}$type ${e.optString("label")}$href"
+        }
+        return "# ${page.optString("title")}\n${page.optString("url")}\n\n${page.optString("text")}\n\n## Elements\n${lines.joinToString("\n")}\n"
+    }
+
+    /** The part of a saved page from [offset]: all of a short page, else one part and where the next starts. */
+    private fun part(id: String, saved: String, offset: Int): JSONObject {
+        if (offset == 0 && saved.length <= WHOLE) return JSONObject().put("tab", id).put("page", saved)
+        val start = offset.coerceIn(0, saved.length)
+        val end = minOf(saved.length, start + PART)
+        val result = JSONObject().put("tab", id).put("page", saved.substring(start, end)).put("length", saved.length)
+        return if (end < saved.length) result.put("next", end).put("note", "Call browser_read with offset $end for the rest.") else result.put("next", JSONObject.NULL)
     }
 
     /** Runs a page action; one that can start a navigation ([navigates]) waits for the tab to settle. */
@@ -202,13 +224,10 @@ internal class BrowserTools(
     private fun enum(vararg values: String): JsonObject = buildJsonObject { put("type", "string"); putJsonArray("enum") { values.forEach { add(it) } } }
 
     companion object {
-        const val TEXT_LIMIT = 8000
-        const val ELEMENT_LIMIT = 60
+        private const val WHOLE = 1_500 * 4
+        private const val PART = 750 * 4
         private const val TAB = "The tab's id from browser_tabs; the active tab when left out"
         private const val REF = "The element's ref from browser_read"
-        private const val STEP_MS = 100L
-        private const val START_WAIT_MS = 1_200L
-        private const val LOAD_WAIT_MS = 12_000L
 
         /**
          * What the tools run in the page: `ren.read` lists the visible interactive elements and keeps them as the
@@ -220,15 +239,12 @@ internal class BrowserTools(
             window.ren = window.ren || {
               refs: [],
               seen(e) { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; },
-              label(e) { return (e.innerText || (e.dataset.renSecret || e.type === 'password' ? '' : e.value) || e.placeholder || e.getAttribute('aria-label') || e.title || '').trim().replace(/\s+/g, ' ').slice(0, 80); },
-              read(offset, textLimit, limit) {
-                const all = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),textarea,select,[role=button],[role=link],[contenteditable=true]')].filter(this.seen);
-                this.refs = all.slice(offset, offset + limit);
-                const text = (document.body ? document.body.innerText : '');
+              label(e) { return (e.innerText || (e.dataset.renSecret || e.type === 'password' ? '' : e.value) || e.placeholder || e.getAttribute('aria-label') || e.title || '').trim().replace(/\s+/g, ' '); },
+              read() {
+                this.refs = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),textarea,select,[role=button],[role=link],[contenteditable=true]')].filter(this.seen);
                 return JSON.stringify({
-                  url: location.href, title: document.title, text: text.slice(0, textLimit), truncated: text.length > textLimit,
+                  url: location.href, title: document.title, text: document.body ? document.body.innerText : '',
                   elements: this.refs.map((e, i) => ({ ref: i + 1, tag: e.tagName.toLowerCase(), type: e.getAttribute('type'), label: this.label(e), href: e.href || null })),
-                  nextOffset: all.length > offset + limit ? offset + limit : null,
                 });
               },
               target(ref) { const e = this.refs[ref - 1]; return e && e.isConnected && this.seen(e) ? e : null; },
@@ -264,7 +280,7 @@ internal class BrowserTools(
                 return JSON.stringify({ ok: true });
               },
               holdsSecret() { return [...document.querySelectorAll('[data-ren-secret]')].some(e => e.isConnected && (e.value || e.textContent)); },
-              scroll(direction) { window.scrollBy({ top: direction * window.innerHeight * 0.85, behavior: 'instant' }); return JSON.stringify({ ok: true }); },
+              scroll(direction) { window.scrollBy({ top: direction * window.innerHeight, behavior: 'instant' }); return JSON.stringify({ ok: true }); },
             }
         """.trimIndent()
     }
