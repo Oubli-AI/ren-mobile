@@ -70,6 +70,9 @@ public class RenSession(context: Context) :
     /** Set when the overlay hands over to the app, which then owns `ren.visible`. */
     private var handedOff = false
 
+    /** Set when the lock screen closes the overlay; the conversation carries on, as a phone call does. */
+    private var locking = false
+
     /** Approvals already pending when the overlay opened; any others are notified when it closes unseen. */
     private var knownApprovals = emptySet<String>()
 
@@ -139,6 +142,7 @@ public class RenSession(context: Context) :
             showing = true
             appWasVisible = runtime.visible
             handedOff = false
+            locking = false
             knownApprovals = runtime.state.value.approvals.map { it.id }.toSet()
         }
         // As with the app on screen: device tools may open apps directly, and approvals show here instead of as
@@ -148,6 +152,12 @@ public class RenSession(context: Context) :
         val locked = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
         local.value = AssistLocal(locked = locked)
         if (!locked) talk()
+    }
+
+    /** The lock screen closes the overlay (the platform's default here), and leaves the conversation on. */
+    override fun onLockscreenShown() {
+        locking = true
+        super.onLockscreenShown()
     }
 
     override fun onHide() {
@@ -162,15 +172,12 @@ public class RenSession(context: Context) :
         super.onDestroy()
     }
 
-    /** Ends the voice conversation, and gives `ren.visible` back to whoever had it. */
+    /** Ends the voice conversation (unless the lock screen closed the overlay), and gives `ren.visible` back. */
     private fun leave() {
         if (!showing) return
         showing = false
-        if (handedOff) {
-            // The conversation carries on in the app, whose activity has the microphone.
-            TalkService.stop(context)
-        } else {
-            quiet()
+        if (!handedOff) {
+            if (!locking) quiet()
             runtime.visible = appWasVisible
             if (!appWasVisible) {
                 runtime.state.value.approvals.filter { it.id !in knownApprovals }.forEach { Notifications.approval(context, it) }
@@ -190,15 +197,13 @@ public class RenSession(context: Context) :
             local.value = AssistLocal(needsMic = true, typing = typing)
             return
         }
-        TalkService.start(context)
         local.value = AssistLocal(since = runtime.state.value.messages.size, typing = typing)
         runtime.agent.switchMode(AgentMode.Voice)
     }
 
-    /** Ends the voice conversation, if one is on, and lets the microphone go. */
+    /** Ends the voice conversation, if one is on. */
     private fun quiet() {
         if (runtime.agent.mode == AgentMode.Voice) runtime.agent.stop()
-        TalkService.stop(context)
     }
 
     private fun typing(on: Boolean) {

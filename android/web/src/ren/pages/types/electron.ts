@@ -128,6 +128,9 @@ export interface ElectronWindow {
       run: (name: string, parameters: unknown) => Promise<string>
     }
 
+    // Keeps the computer from sleeping while a voice conversation is on
+    voiceAwake?: (on: boolean) => void
+
     // Event listeners for browser state
     onUrlChanged: (callback: (url: string) => void) => () => void
     onNavigationComplete: (callback: (url: string) => void) => () => void

@@ -1,3 +1,6 @@
+Synced whole on 2026-12-08 from github.com/Oubli-AI/ren main 9145f0e (pull 78: a voice conversation keeps the computer
+awake, `window.electron.voiceAwake`, which the phone answers with its microphone service).
+
 Synced whole on 2026-12-05 from github.com/Oubli-AI/ren main eae3f0f (pull 73: ElevenLabs first and default in every
 agent conversation; with pull 71, a new agent instance after any model failure). The history below is older.
 

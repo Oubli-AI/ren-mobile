@@ -245,6 +245,9 @@ if (host !== undefined) {
           host.postMessage(JSON.stringify({ type: "browser-tool", id, name, parameters: typeof url === "string" ? { ...given, url: phoneAddress(url) } : given }))
         }),
       },
+      // A voice conversation in the page holds the phone's microphone and keeps the tab running, as Electron keeps
+      // the computer awake for it.
+      voiceAwake: (on: boolean) => host.postMessage(JSON.stringify({ type: "voice-awake", on })),
     },
   })
   host.onmessage = (event) => {

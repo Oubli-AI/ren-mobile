@@ -38,6 +38,7 @@ import com.hiron.ren.voice.RenAgent
 import com.hiron.ren.voice.Provider
 import com.hiron.ren.voice.StrandsAgent
 import com.hiron.ren.voice.SearchTools
+import com.hiron.ren.voice.TalkService
 import com.hiron.ren.widget.RenWidgets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +50,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import mozilla.components.lib.publicsuffixlist.PublicSuffixList
 import okhttp3.OkHttpClient
@@ -197,6 +201,14 @@ public class RenRuntime(private val app: Context) {
                 Toast.makeText(app, found?.let { "Downloading ${it.name}…" } ?: "That app isn't in your Applications.", Toast.LENGTH_SHORT).show()
                 found?.let { applications.install(it) }?.let { Toast.makeText(app, it, Toast.LENGTH_LONG).show() }
             }
+        }
+        // Every voice conversation, the app's (on any provider) or one in ren's pages, holds the microphone in a
+        // foreground service of type microphone, so it carries on with the screen off or another app in front, as
+        // Android's while-in-use rule for audio capture requires.
+        scope.launch {
+            combine(state.map { it.voice }, browser.voice.map { it.isNotEmpty() }) { native, page -> native || page }
+                .distinctUntilChanged()
+                .collect { if (it) TalkService.start(app) else TalkService.stop(app) }
         }
         RenNotificationListener.posted = contextWidget::notification
         contextWidget.asked = ::opened

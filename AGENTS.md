@@ -897,10 +897,17 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
 - **Default assistant** (`voice/`): a `VoiceInteractionService` overlay over any app (long-press Home) that starts Ren's
   voice agent as it opens, the same live conversation as the app's talk key: the picked provider's voice (the
   ElevenLabs voice agent, real-time two-way audio the user can interrupt, with its Matrix; Gemini Live for the
-  others). The overlay's window isn't an activity, so `TalkService`, a foreground service of type microphone started
-  while it shows, holds the microphone. The voice disc ends or restarts the conversation; typing sends to the text
-  agent; closing the overlay ends the conversation, and Open Ren carries it on in the app. Locked out on a secured
-  lock screen (owner, 2026-12-05: it was speech-to-text into the text agent, turn by turn, with no voice).
+  others). The voice disc ends or restarts the conversation; typing sends to the text agent; closing the overlay ends
+  the conversation, Open Ren carries it on in the app, and the lock screen (which closes the overlay,
+  `VoiceInteractionSession.onLockscreenShown`'s default) leaves it on. Locked out on a secured lock screen (owner,
+  2026-12-05: it was speech-to-text into the text agent, turn by turn, with no voice).
+- **Voice with the screen off** (owner, 2026-12-06: Ren stopped talking when the screen slept): every voice
+  conversation, from the talk key, a widget or the overlay and on any provider, holds the microphone in `TalkService`,
+  a foreground service of type microphone that `RenRuntime` starts when the conversation starts and stops when it
+  ends, as Android allows background audio capture only from one; its "Talking with Ren" notification's End ends it.
+  The app no longer ends a voice conversation when it leaves the screen. A voice conversation in ren's pages (ren PR
+  #78's `window.electron.voiceAwake`, which keeps a computer awake on the desktop) tells the app over `RenHost`
+  (`voice-awake`): it holds the same service, and its tab keeps running while the app is out of view.
 - **Notifications** (`service/Notifications.kt`): approvals ("Emrys needs your OK: …", cleared when the app comes to
   the front) and reminders.
 - **Device access**: SMS, contacts, calendar, call log, notification listener (reply in any app), call screening (logs
