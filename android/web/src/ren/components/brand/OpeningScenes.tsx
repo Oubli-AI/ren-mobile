@@ -76,10 +76,11 @@ function Discover() {
       })}
       {stars.map(([deg, r], i) => {
         const [x, y] = pol(r, deg)
-        const [nx, ny] = i < stars.length - 1 ? pol(stars[i + 1][1], stars[i + 1][0]) : [x, y]
+        const next = stars[i + 1]
+        const [nx, ny] = next ? pol(next[1], next[0]) : [x, y]
         return (
           <g key={i}>
-            {i < stars.length - 1 && <motion.line x1={x} y1={y} x2={nx} y2={ny} stroke={V} strokeWidth={1} opacity={0.6} {...draw(0.55 + i * 0.05, 0.4)} />}
+            {next && <motion.line x1={x} y1={y} x2={nx} y2={ny} stroke={V} strokeWidth={1} opacity={0.6} {...draw(0.55 + i * 0.05, 0.4)} />}
             <motion.circle cx={x} cy={y} r={i % 3 === 0 ? 5 : 3} fill={i % 3 === 0 ? W : V} filter="url(#ren-open-glow)" {...pop(0.5 + i * 0.05)} />
           </g>
         )
@@ -110,7 +111,7 @@ function Squad() {
       <circle cx={C} cy={C} r={175} fill="url(#ren-open-halo)" opacity={0.45} />
       <motion.circle cx={C} cy={C} r={128} fill="none" stroke={FAINT} strokeWidth={22} {...draw(0.1, 1)} />
       {nodes.map(([x, y], i) => {
-        const [nx, ny] = nodes[(i + 1) % nodes.length]
+        const [nx, ny] = nodes[(i + 1) % nodes.length] ?? [x, y]
         return (
           <g key={i}>
             <motion.line x1={C} y1={C} x2={x} y2={y} stroke={V} strokeWidth={1.6} {...draw(0.45 + i * 0.05, 0.5)} />
