@@ -54,8 +54,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mozilla.components.lib.publicsuffixlist.PublicSuffixList
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
@@ -289,8 +293,17 @@ public class RenRuntime(private val app: Context) {
     /** Result thumbnails and images, cached in memory only. */
     public val images: ImageLoader = ImageLoader(http)
 
+    /** Keeps a long page the browser tools read in the hub's pages folder on the server, or deletes it ([markdown] null). */
+    private suspend fun keepPage(name: String, markdown: String?): Unit = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url("${settings.hubUrl.trimEnd('/').replaceFirst("ws", "http")}/pages/$name")
+            .header("Authorization", "Bearer ${settings.geminiToken}")
+            .apply { if (markdown == null) delete() else put(markdown.toRequestBody("text/markdown".toMediaType())) }
+            .build()
+        http.newCall(request).execute().use { check(it.isSuccessful) { "The server didn't take the page (HTTP ${it.code})." } }
+    }
+
     /** Ren's browser as the agents' tools: the ElevenLabs agents' client tools, in the app and in ren's pages. */
-    internal val browserTools: BrowserTools = BrowserTools(browser, { settings.searchLevel }, vault, ::useVault, File(app.cacheDir, PAGES_DIR))
+    internal val browserTools: BrowserTools = BrowserTools(browser, { settings.searchLevel }, vault, ::useVault, ::keepPage)
 
     private val elevenLabs = RenAgent(
         app, settings, ::runTool, ::approve, ::update, scope, braveSearch,
@@ -341,7 +354,7 @@ public class RenRuntime(private val app: Context) {
         vault = vault,
         consent = ::useVault,
         http = http,
-        pages = File(app.cacheDir, PAGES_DIR),
+        keep = ::keepPage,
         run = ::runTool,
     )
 
@@ -431,6 +444,3 @@ private val PHONE_ACTIONS = setOf("device", "approval", "call")
 
 /** The most calls and the most texts one phone report carries, as many as `calls_recent` and `sms_list` return. */
 private const val PHONE_ROWS: Int = 100
-
-/** Where the browser tools save the pages they read, in the app's cache. */
-private const val PAGES_DIR: String = "pages"

@@ -15,7 +15,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import io.modelcontextprotocol.kotlin.sdk.types.error
 import io.modelcontextprotocol.kotlin.sdk.types.success
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.flow.first
@@ -35,18 +34,25 @@ import org.json.JSONTokener
  * `browser_click` and `browser_type` take. Refs belong to the page as it was last read; a navigation makes them stale. `browser_type` types a vault item's field, as
  * [VaultTools] sends one: the page has to be on one of the item's sites, and the field never reads back.
  *
- * A page read is saved in [pages] as a markdown file, vault values taken out, and handed over the way Strands' "auto"
- * context mode hands over a tool result (docs: user-guide/sdk/context-management/built-in-modes, "threshold: 1,500
- * tokens, preview: 750 tokens", at its "characters / 4" estimate): whole when it is short, otherwise in parts the agent
- * asks for by `offset`. A page that is as it was last read answers `unchanged`; `offset: 0` sends it again.
+ * A page read is handed over the way Strands' "auto" context mode hands over a tool result (docs:
+ * user-guide/sdk/context-management/built-in-modes, "threshold: 1,500 tokens, preview: 750 tokens", at its
+ * "characters / 4" estimate) for the ElevenLabs agents, which have no context management of their own: a short page
+ * whole, a long one as a preview with the whole page kept on the server as a markdown file ([keep], vault values taken
+ * out) in the conversation's folder (`conversation`, ElevenLabs' `system__conversation_id`), for their file tools there.
+ * `done` deletes the file, and the server deletes the folder when the conversation ends; a page that is as it was last
+ * kept isn't sent again. A call without a conversation (an agent on the hub, whose Strands context manager keeps large
+ * results itself) gets the page whole.
  */
 internal class BrowserTools(
     private val browser: Browser,
     private val level: () -> SearchLevel,
     private val vault: Vault,
     private val consent: suspend (VaultItem, String) -> Boolean,
-    private val pages: File,
+    private val keep: suspend (name: String, markdown: String?) -> Unit,
 ) {
+    /** What each tab's long page last kept on the server was. */
+    private val kept = mutableMapOf<String, String>()
+
     val tools: List<Tool> = listOf(
         tool("browser_tabs", "The tabs of the browser in the Ren app on the user's phone, the one they are looking at: id, address, title, and which is active. Use the browser_ tools for anything on the web, as the user would.", readOnly = true),
         tool("browser_open", "Open a new tab on an address or a search and make it active. Returns the tab.", false, listOf("url"),
@@ -59,7 +65,7 @@ internal class BrowserTools(
         tool("browser_select", "Make a tab the active one.", false, listOf("tab"), "tab" to str("The tab's id from browser_tabs")),
         tool("browser_close", "Close a tab.", false, listOf("tab"), "tab" to str("The tab's id from browser_tabs"), destructive = true),
         tool("browser_read", "Read a tab's page: title, address, text, and its links, buttons and fields with a ref for each.", true, emptyList(),
-            "tab" to str(TAB), "offset" to int("Where to start in the saved page: the last answer's next. 0 sends the page again")),
+            "tab" to str(TAB), "done" to bool("True once you are finished with the page's file on the server: it is deleted")),
         tool("browser_click", "Click an element of the page last read.", false, listOf("ref"), "ref" to int(REF), "tab" to str(TAB), openWorld = true),
         tool("browser_type", "Type into a field of the page last read: text, or a field of an item in the user's vault (vault_list), which the phone types itself, only on the item's sites, without you seeing it.", false, listOf("ref"),
             "ref" to int(REF), "text" to str("The text to put in the field"), "item" to str("A vault item's name, to type its field instead of text"),
@@ -90,7 +96,7 @@ internal class BrowserTools(
         "browser_reload" -> tab(input).let { browser.select(it); browser.reload(); settled(it) }
         "browser_select" -> tab(input).let { browser.select(it); ok(tabs()) }
         "browser_close" -> tab(input).let { browser.close(it); ok(tabs()) }
-        "browser_read" -> read(tab(input), if (input.has("offset")) input.getInt("offset") else null)
+        "browser_read" -> read(tab(input), input.optString("conversation").takeIf { it.matches(NAME) }, input.optBoolean("done", false))
         "browser_click" -> click(tab(input), input.getInt("ref"))
         "browser_type" -> type(tab(input), input)
         "browser_scroll" -> act(tab(input), "scroll(${if (input.getString("direction") == "up") -1 else 1})", navigates = false)
@@ -119,19 +125,27 @@ internal class BrowserTools(
         return ok(JSONObject().put("tab", tab.id).put("url", tab.url).put("title", tab.label))
     }
 
-    private suspend fun read(id: String, offset: Int?): CallToolResult {
-        val file = File(pages, "$id.md")
-        if (offset != null && offset > 0) return if (file.exists()) ok(part(id, file.readText(), offset)) else CallToolResult.error("Read the page first.")
+    private suspend fun read(id: String, conversation: String?, done: Boolean): CallToolResult {
+        val name = "$conversation/phone-" + id.replace(Regex("[^A-Za-z0-9_-]"), "-")
+        if (done && conversation != null) {
+            keep(name, null)
+            kept.remove(name)
+            return ok(JSONObject().put("tab", id).put("deleted", "$PAGES/$name.md"))
+        }
         browser.state.first { state -> state.tabs.none { it.id == id && it.loading } }
         val answer = browser.evaluate(id, "$PAGE_SCRIPT; ren.read()")
             ?: return ok(JSONObject().put("tab", id).put("url", Addresses.HOME).put("title", "Home").put("text", "Ren's home page: a search box. Use browser_navigate to go somewhere."))
         val page = vault.scrub(markdown(JSONObject(unquote(answer))))
-        if (offset == null && file.exists() && file.readText() == page) {
-            return ok(JSONObject().put("tab", id).put("unchanged", true).put("note", "The page is as you last read it. Call browser_read with offset 0 to get it again."))
+        if (conversation == null || page.length <= WHOLE) return ok(JSONObject().put("tab", id).put("page", page))
+        if (kept[name] != page) {
+            keep(name, page)
+            kept[name] = page
         }
-        pages.mkdirs()
-        file.writeText(page)
-        return ok(part(id, page, 0))
+        return ok(
+            JSONObject().put("tab", id).put("file", "$PAGES/$name.md").put("characters", page.length).put("lines", page.lines().size)
+                .put("preview", page.take(PREVIEW))
+                .put("note", "The whole page is in that file on the server: read it with your file tools. Call browser_read with done true when you're finished with it."),
+        )
     }
 
     /** A page as `ren.read` answers it, as markdown: title, address, text, then one line per element ref. */
@@ -144,15 +158,6 @@ internal class BrowserTools(
             "- [${e.optInt("ref")}] ${e.optString("tag")}$type ${e.optString("label")}$href"
         }
         return "# ${page.optString("title")}\n${page.optString("url")}\n\n${page.optString("text")}\n\n## Elements\n${lines.joinToString("\n")}\n"
-    }
-
-    /** The part of a saved page from [offset]: all of a short page, else one part and where the next starts. */
-    private fun part(id: String, saved: String, offset: Int): JSONObject {
-        if (offset == 0 && saved.length <= WHOLE) return JSONObject().put("tab", id).put("page", saved)
-        val start = offset.coerceIn(0, saved.length)
-        val end = minOf(saved.length, start + PART)
-        val result = JSONObject().put("tab", id).put("page", saved.substring(start, end)).put("length", saved.length)
-        return if (end < saved.length) result.put("next", end).put("note", "Call browser_read with offset $end for the rest.") else result.put("next", JSONObject.NULL)
     }
 
     /** Runs a page action; one that can start a navigation ([navigates]) waits for the tab to settle. */
@@ -225,7 +230,13 @@ internal class BrowserTools(
 
     companion object {
         private const val WHOLE = 1_500 * 4
-        private const val PART = 750 * 4
+        private const val PREVIEW = 750 * 4
+
+        /** The hub's folder for kept pages, as the agents' file tools on the server see it. */
+        private const val PAGES = "/config/ren-pages"
+
+        /** An ElevenLabs conversation id, as a folder name. */
+        private val NAME = Regex("[A-Za-z0-9_-]+")
         private const val TAB = "The tab's id from browser_tabs; the active tab when left out"
         private const val REF = "The element's ref from browser_read"
 

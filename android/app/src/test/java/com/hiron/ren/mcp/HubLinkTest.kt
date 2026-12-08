@@ -27,7 +27,6 @@ import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.server.WebSocketMcpServerTransport
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,7 +109,7 @@ class HubLinkTest {
                 true
             },
             http = OkHttpClient(),
-            pages = File(context.cacheDir, "pages"),
+            keep = { _, _ -> },
         ) { tool, input ->
             calls += tool to input.toString()
             answer

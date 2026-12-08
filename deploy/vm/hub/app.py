@@ -12,6 +12,11 @@ desktop runs on (ren's ``agent/local_computer.py``, started by ren desktop), the
 says which sides are attached. Caddy puts the hub at
 ``https://rivet.ron-ai.dev/hub/`` behind the bearer token; the agents on the VM reach it at ``http://hub:8300/mcp``.
 
+``/pages/{conversation}/{name}`` keeps a long page a browser tool read for an ElevenLabs agent, as markdown, in the
+conversation's folder in the agents' folder on the VM (``/config/ren-pages``, the laptop home every agent's file tools
+see, Desktop Commander's included): the phone and ren desktop PUT it there and DELETE it when the agent says it is done
+with it. The hooks service deletes the conversation's folder when ElevenLabs reports the conversation over.
+
 ``/agents/mcp`` is the same hub for the ElevenLabs agents, which already run the phone's own tools as client tools on
 the phone: it serves what they lack, the phone's browser (``browser_*``) and vault (``vault_*``), ren desktop
 (``desktop_*``) and the user's computer (``local_*``).
@@ -19,8 +24,10 @@ the phone: it serves what they lack, the phone's browser (``browser_*``) and vau
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal, Unpack, get_args
 
 import anyio
@@ -38,7 +45,9 @@ from mcp import ClientSession
 from mcp.server.websocket import websocket_server
 from mcp.shared.message import SessionMessage
 from starlette.applications import Starlette
-from starlette.routing import Mount, WebSocketRoute
+from starlette.requests import Request
+from starlette.responses import Response
+from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.websockets import WebSocket
 
 Peer = Literal["phone", "desktop", "local"]
@@ -159,6 +168,24 @@ async def attach(websocket: WebSocket) -> None:
                         del attached[peer]
 
 
+#: Where the pages the browser tools read are kept for the agents, in the laptop home the agents' file tools see.
+PAGES = Path("/config/ren-pages")
+
+
+async def page(request: Request) -> Response:
+    """PUT keeps a page's markdown as ``{conversation}/{name}.md`` in PAGES; DELETE removes it."""
+    conversation, name = str(request.path_params["conversation"]), str(request.path_params["name"])
+    if not all(re.fullmatch(r"[A-Za-z0-9_-]+", part) for part in (conversation, name)):
+        return Response(status_code=400)
+    path = PAGES / conversation / f"{name}.md"
+    if request.method == "DELETE":
+        path.unlink(missing_ok=True)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(await request.body())
+    return Response(status_code=204)
+
+
 mcp_app = hub.http_app(path="/mcp")
 agents_app = agents.http_app(path="/mcp")
 
@@ -170,7 +197,12 @@ async def lifespan(app: Starlette) -> AsyncIterator[None]:
 
 
 app = Starlette(
-    routes=[WebSocketRoute("/attach/{peer}", attach), Mount("/agents", app=agents_app), Mount("/", app=mcp_app)],
+    routes=[
+        WebSocketRoute("/attach/{peer}", attach),
+        Route("/pages/{conversation}/{name}", page, methods=["PUT", "DELETE"]),
+        Mount("/agents", app=agents_app),
+        Mount("/", app=mcp_app),
+    ],
     lifespan=lifespan,
 )
 

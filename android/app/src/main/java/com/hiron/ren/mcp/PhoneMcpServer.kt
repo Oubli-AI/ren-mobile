@@ -15,7 +15,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.error
 import io.modelcontextprotocol.kotlin.sdk.types.success
-import java.io.File
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 
@@ -25,7 +24,7 @@ import org.json.JSONObject
  * and the search tools to [search] (served only with one), which answer what the agent is told or why the call failed;
  * the `browser_*` tools drive [browser], and they and the `vault_*` tools use [vault]'s items, each use after
  * [consent]. Every answer leaves with the vault's values taken out ([Vault.scrub]).
- * [version] is the app's version name, reported in `initialize`; [pages] is where the browser tools save the pages they read.
+ * [version] is the app's version name, reported in `initialize`; [keep] keeps a long page the browser tools read on the server (null deletes it).
  */
 public class PhoneMcpServer(
     private val version: String,
@@ -36,7 +35,7 @@ public class PhoneMcpServer(
     private val vault: Vault,
     private val consent: suspend (VaultItem, String) -> Boolean,
     private val http: OkHttpClient,
-    private val pages: File,
+    private val keep: suspend (name: String, markdown: String?) -> Unit,
     private val run: suspend (String, JSONObject) -> ToolResult,
 ) {
     public fun build(): Server {
@@ -48,7 +47,7 @@ public class PhoneMcpServer(
         PhoneTools.all.forEach { tool -> add(tool) { answer(run(tool.name, it)) } }
         add(PhoneTools.approval) { answer(approve(it)) }
         search?.let { search -> PhoneTools.searches.forEach { tool -> add(tool) { answer(search(tool.name, it)) } } }
-        val pages = BrowserTools(browser, level, vault, consent, pages)
+        val pages = BrowserTools(browser, level, vault, consent, keep)
         pages.tools.forEach { tool -> add(tool) { pages.call(tool.name, it) } }
         val safe = VaultTools(vault, http, consent)
         safe.tools.forEach { tool -> add(tool) { safe.call(tool.name, it) } }
