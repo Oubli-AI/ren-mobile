@@ -1,4 +1,5 @@
-Synced whole on 2026-12-05 from github.com/Oubli-AI/ren main eae3f0f (pull 73: ElevenLabs first and default in every
+Synced whole on 2026-12-08 from github.com/Oubli-AI/ren main 681fd24 (pull 66: each agent the Context Agent
+recommends says how often it runs, and is scheduled with that once approved). Before it: Synced whole on 2026-12-05 from github.com/Oubli-AI/ren main eae3f0f (pull 73: ElevenLabs first and default in every
 agent conversation; with pull 71, a new agent instance after any model failure). The history below is older.
 
 ren desktop's pages and components, unmodified: github.com/Oubli-AI/ren (was ImRonAI/TheBrowser) at b55c50d (pull 64:
