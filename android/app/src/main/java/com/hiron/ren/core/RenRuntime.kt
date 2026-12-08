@@ -290,7 +290,7 @@ public class RenRuntime(private val app: Context) {
     public val images: ImageLoader = ImageLoader(http)
 
     /** Ren's browser as the agents' tools: the ElevenLabs agents' client tools, in the app and in ren's pages. */
-    internal val browserTools: BrowserTools = BrowserTools(browser, { settings.searchLevel }, vault, ::useVault)
+    internal val browserTools: BrowserTools = BrowserTools(browser, { settings.searchLevel }, vault, ::useVault, File(app.cacheDir, PAGES_DIR))
 
     private val elevenLabs = RenAgent(
         app, settings, ::runTool, ::approve, ::update, scope, braveSearch,
@@ -341,6 +341,7 @@ public class RenRuntime(private val app: Context) {
         vault = vault,
         consent = ::useVault,
         http = http,
+        pages = File(app.cacheDir, PAGES_DIR),
         run = ::runTool,
     )
 
@@ -430,3 +431,6 @@ private val PHONE_ACTIONS = setOf("device", "approval", "call")
 
 /** The most calls and the most texts one phone report carries, as many as `calls_recent` and `sms_list` return. */
 private const val PHONE_ROWS: Int = 100
+
+/** Where the browser tools save the pages they read, in the app's cache. */
+private const val PAGES_DIR: String = "pages"
