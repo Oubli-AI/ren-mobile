@@ -77,6 +77,8 @@ export type RecommendationKind = 'agent' | 'web' | 'android' | 'project'
 export interface AgentRecommendation {
   id: string; kind: RecommendationKind; name: string; description: string; interest: string; rationale: string
   tools: string[]; skills: string[]; key?: string; issues?: string[]
+  /** How often an agent recommendation runs once built (`recommend_agent`). */
+  cadence?: AgentCadence
 }
 
 /** A drafted reply to an incoming text or app notification (`draft_reply`). Sent only after approval. */
@@ -459,6 +461,15 @@ export function interestsFromOutput(output: unknown): AgentInterest[] | null {
   })
 }
 
+const EVERY: readonly ScheduleEvery[] = ['hours', 'day', 'weekdays', 'week']
+function cadenceOf(value: unknown): { cadence: AgentCadence } | null {
+  const entry = record(value)
+  const every = EVERY.find((item) => item === entry["every"])
+  if (!every || typeof entry["hours"] !== 'number' || typeof entry["time"] !== 'string' || typeof entry["weekday"] !== 'number'
+    || typeof entry["timezone"] !== 'string') return null
+  return { cadence: { every, hours: entry["hours"], time: entry["time"], weekday: entry["weekday"], timezone: entry["timezone"] } }
+}
+
 export function recommendationFromOutput(output: unknown): AgentRecommendation | null {
   const entry = record(jsonBlock(output, 'agent_recommendation'))
   const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
@@ -469,6 +480,7 @@ export function recommendationFromOutput(output: unknown): AgentRecommendation |
     rationale: String(entry["rationale"] ?? ''), tools: strings(entry["tools"]), skills: strings(entry["skills"]),
     ...(typeof entry["key"] === 'string' && entry["key"] ? { key: entry["key"] } : {}),
     ...(Array.isArray(entry["issues"]) ? { issues: strings(entry["issues"]) } : {}),
+    ...(cadenceOf(entry["cadence"]) ?? {}),
   }
 }
 

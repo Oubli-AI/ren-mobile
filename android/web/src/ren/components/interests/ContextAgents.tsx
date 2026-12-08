@@ -58,6 +58,8 @@ export function ContextAgents() {
           {recommendation.issues && recommendation.issues.length > 0 && <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] text-ink-secondary dark:text-ink-inverse-secondary">
             {recommendation.issues.slice(0, 4).map((issue) => <li key={issue}>{issue}</li>)}
           </ul>}
+          {recommendation.cadence && <p className="mt-1 text-[11px] font-medium text-ink-secondary dark:text-ink-inverse-secondary">
+            {cadenceLabel(recommendation.cadence)} · runs on Ren's server</p>}
           <p className="mt-1 text-[11px] text-ink-muted dark:text-ink-inverse-muted">{recommendation.rationale}</p>
           <div className="mt-2 flex justify-end gap-1">
             <button type="button" disabled={Boolean(building)} onClick={() => dismiss(recommendation.id)} className={ghostButton}>Not now</button>

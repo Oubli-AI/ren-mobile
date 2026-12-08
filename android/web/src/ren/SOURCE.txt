@@ -1,3 +1,6 @@
+Synced whole on 2026-12-08 from github.com/Oubli-AI/ren main 6b449d4 (with pull 66: each agent the Context Agent
+recommends says how often it runs, and is scheduled with that once approved).
+
 Synced whole on 2026-12-08 from github.com/Oubli-AI/ren main 9145f0e (pull 78: a voice conversation keeps the computer
 awake, `window.electron.voiceAwake`, which the phone answers with its microphone service).
 
