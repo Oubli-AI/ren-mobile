@@ -22,6 +22,7 @@ import { cn } from '@/utils/cn'
 import { recordingCanSend, videoFrameMessage, VIDEO_FRAME_INTERVAL_MS } from '@/lib/bidi-recording'
 import pcmWorkletUrl from '@/lib/bidi-pcm.worklet.js?url'
 import { getAccessToken } from '@/api/supabase'
+import { useVoiceAwake } from '@/lib/voice-awake'
 import { useLivePlayback } from './useLivePlayback'
 import { useMusicPlayback } from './useMusicPlayback'
 import { useLiveMusicStore } from '@/stores/liveMusicStore'
@@ -92,6 +93,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
   const stopAcknowledged = useRef(false)
   const settings = useVoiceSettingsStore()
   const status = live.status
+  useVoiceAwake(status === 'ready' || status === 'connecting')
   const apiBaseUrl = isIssueScope(agentScope) ? projectEndpoint(userId, LIVE_API_BASE_URL) : LIVE_API_BASE_URL
 
   const commit = useCallback((next: LiveState) => { state.current = next; setLive(next); noteLiveTools(historyKey, next.turns) }, [historyKey])

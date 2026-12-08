@@ -1,6 +1,5 @@
 package com.hiron.ren.voice
 
-import android.speech.SpeechRecognizer
 import com.hiron.ren.core.Activity
 import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
@@ -24,26 +23,48 @@ class AssistModelTest {
 
     private fun RenState.replied(text: String) = copy(messages = messages + ChatMessage("m4", false, text), activity = Activity.Done)
 
+    /** The overlay started the voice agent when the chat held [sent]'s three messages. */
+    private val talking = AssistLocal(since = 3)
+
     @Test
-    fun listeningShowsTheWordsAsTheyAreHeard() {
-        var local = AssistLocal(listening = true)
-        local = AssistModel.partial(local, listOf("what's on my"))
-        local = AssistModel.partial(local, listOf(""))
-        local = local.copy(level = AssistModel.level(4f))
-        val ui = AssistModel.ui(local, sent())
-        assertEquals(AssistPhase.Listening, ui.phase)
-        assertEquals("what's on my", ui.heard)
-        assertEquals("LISTENING", ui.status)
-        assertEquals(0.5f, ui.level, 0.001f)
-        assertEquals("", ui.reply)
+    fun theVoiceConversationListensThenShowsWhatWasSaidAndRensAnswer() {
+        val connecting = AssistModel.ui(talking, sent().copy(voice = true, activity = Activity.Idle))
+        assertEquals(AssistPhase.Listening, connecting.phase)
+        assertEquals("CONNECTING", connecting.status)
+        assertEquals("", connecting.heard)
+        assertTrue(connecting.live)
+
+        val listening = sent().copy(voice = true, activity = Activity.Listening)
+        assertEquals("LISTENING", AssistModel.ui(talking, listening).status)
+
+        val heard = listening.copy(messages = listening.messages + ChatMessage("v1", true, "Call mom"), activity = Activity.Thinking)
+        val thinking = AssistModel.ui(talking, heard)
+        assertEquals(AssistPhase.Working, thinking.phase)
+        assertEquals("Call mom", thinking.heard)
+        // The earlier exchange is not this conversation's.
+        assertEquals("", thinking.reply)
+
+        val speaking = heard.copy(messages = heard.messages + ChatMessage("v2", false, "Calling her now."), activity = Activity.Idle)
+        val replying = AssistModel.ui(talking, speaking)
+        assertEquals(AssistPhase.Replying, replying.phase)
+        assertEquals("SPEAKING", replying.status)
+        assertEquals("Calling her now.", replying.reply)
+
+        val after = AssistModel.ui(talking, speaking.copy(activity = Activity.Listening))
+        assertEquals(AssistPhase.Done, after.phase)
+        assertEquals("LISTENING", after.status)
+
+        val ended = AssistModel.ui(talking, speaking.copy(voice = false, activity = Activity.Idle))
+        assertEquals(AssistPhase.Done, ended.phase)
+        assertEquals("Calling her now.", ended.reply)
+        assertTrue(!ended.live)
     }
 
     @Test
-    fun theFinalResultIsSentOrTheLastPartialWhenThereIsNone() {
-        val heard = AssistLocal(listening = true, partial = "call mom")
-        assertEquals("call mom back", AssistModel.said(heard, listOf("  ", "call mom back ")))
-        assertEquals("call mom", AssistModel.said(heard, null))
-        assertEquals("", AssistModel.said(AssistLocal(), emptyList()))
+    fun aVoiceAgentThatCouldNotStartSaysWhy() {
+        val failed = AssistModel.ui(talking, sent().copy(voice = false, activity = Activity.Failed, lastError = RenAgent.COULD_NOT_START))
+        assertEquals(AssistPhase.Failed, failed.phase)
+        assertEquals(RenAgent.COULD_NOT_START, failed.note)
     }
 
     @Test
@@ -84,25 +105,8 @@ class AssistModelTest {
     }
 
     @Test
-    fun recognizerErrorsBecomeAMicKeyANudgeOrAProblem() {
-        val typing = AssistLocal(listening = true, typing = true)
-        assertTrue(AssistModel.misheard(typing, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS).needsMic)
-        assertTrue(AssistModel.misheard(typing, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS).typing)
-        assertEquals(AssistPhase.NeedsMic, AssistModel.ui(AssistModel.misheard(typing, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS), RenState()).phase)
-
-        val missed = AssistModel.ui(AssistModel.misheard(AssistLocal(listening = true), SpeechRecognizer.ERROR_NO_MATCH), RenState())
-        assertEquals(AssistPhase.Ready, missed.phase)
-        assertEquals(AssistModel.DIDNT_CATCH, missed.note)
-
-        val offline = AssistModel.ui(AssistModel.misheard(AssistLocal(listening = true), SpeechRecognizer.ERROR_NETWORK), RenState())
-        assertEquals(AssistPhase.Failed, offline.phase)
-        assertTrue(offline.note!!.contains("connection"))
-        assertTrue(AssistModel.misheard(AssistLocal(), 42).problem!!.contains("error 42"))
-    }
-
-    @Test
     fun aLockedPhoneOnlyOffersToUnlock() {
-        val ui = AssistModel.ui(AssistLocal(locked = true, listening = true, partial = "read my texts"), sent())
+        val ui = AssistModel.ui(AssistLocal(since = 3, locked = true), sent())
         assertEquals(AssistPhase.Locked, ui.phase)
         assertEquals("", ui.heard)
         assertEquals(AssistModel.LOCKED_NOTE, ui.note)
@@ -116,9 +120,7 @@ class AssistModelTest {
     }
 
     @Test
-    fun levelAndTailStayInBounds() {
-        assertEquals(0f, AssistModel.level(-10f))
-        assertEquals(1f, AssistModel.level(30f))
+    fun tailStaysInBounds() {
         assertEquals("short", tail("short"))
         val long = (1..60).joinToString(" ") { "word$it" }
         val shown = tail(long)

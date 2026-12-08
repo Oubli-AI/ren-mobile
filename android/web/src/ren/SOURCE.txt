@@ -1,5 +1,12 @@
-Synced whole on 2026-12-08 from github.com/Oubli-AI/ren claude/first-run-opening 7d66be6 (on main 8a27886: the opening
+Synced whole on 2026-12-08 from github.com/Oubli-AI/ren claude/first-run-opening 5558663 (main 6b449d4 with the opening
 that acts out every sidebar word, then the sign-in page on Create account). Before that:
+
+Synced whole on 2026-12-08 from github.com/Oubli-AI/ren main 6b449d4 (with pull 66: each agent the Context Agent
+recommends says how often it runs, and is scheduled with that once approved).
+
+Synced whole on 2026-12-08 from github.com/Oubli-AI/ren main 9145f0e (pull 78: a voice conversation keeps the computer
+awake, `window.electron.voiceAwake`, which the phone answers with its microphone service).
+
 Synced whole on 2026-12-05 from github.com/Oubli-AI/ren main eae3f0f (pull 73: ElevenLabs first and default in every
 agent conversation; with pull 71, a new agent instance after any model failure). The history below is older.
 

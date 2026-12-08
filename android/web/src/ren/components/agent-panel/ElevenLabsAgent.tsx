@@ -4,6 +4,7 @@ import { PhoneIcon, PhoneOffIcon } from 'lucide-react'
 import { Matrix, chevronLeft, chevronRight, digits, loader, pulse, snake, wave, type Frame } from '@/elevenlabs/components/ui/matrix'
 import { buildSearchRonUrl, looksLikeUrl } from '@/components/chrome/UrlBar'
 import { toNavigableUrl } from '@/lib/navigable-url'
+import { useVoiceAwake } from '@/lib/voice-awake'
 import { useSearchStore } from '@/stores/searchStore'
 import type { PanelMessage, ToolPart } from '@/lib/panel-stream'
 import {
@@ -151,6 +152,7 @@ export function useElevenLabsAgents(userId: string, tools?: (sessionId: string) 
     setError('')
   }, [end])
   useEffect(() => () => endSession(), [endSession])
+  useVoiceAwake(voice && (status === 'connected' || status === 'connecting'))
 
   const speaking = voice && status === 'connected' && isSpeaking
   useEffect(() => {

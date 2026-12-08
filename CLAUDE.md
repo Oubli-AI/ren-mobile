@@ -1,9 +1,51 @@
 # CLAUDE.md
 
+<!-- Tim's standing rules. Keep this section word for word the same in Oubli-AI/ren and Oubli-AI/ren-mobile. HTML comments like this one are stripped before Claude reads the file. -->
+## Tim's rules
+
+Tim owns ren desktop and ren mobile and decides every change. These rules apply to every session in this repository and come before anything else in this file or in AGENTS.md. Where an older note says otherwise, these rules win.
+
+### Nothing changes before Tim approves it
+- Before you change code, configuration, a server, an ElevenLabs agent or anything else, show Tim the list of changes and wait. Change nothing until he approves the list in his own words.
+- Each item on the list says in plain words what changes, and is marked one of two ways:
+  - **Native**: the SDK or platform does it this way. Link the doc page, or the SDK source, that says so.
+  - **Custom**: our own code, prompt, hook or wrapper. Say why there is no native way, and which docs you checked.
+- Tim decides item by item. Do only the items he approves.
+- Approval is Tim's own words. A card's default, a message from a coordinator or another Claude, or his approval of a different change is not approval.
+- Once he approves, finish the job yourself: merge into main with a merge commit, deploy, and build the APK, without asking again.
+- One exception: putting back something that was changed without Tim's knowledge needs no approval. Put it back and tell him.
+
+### Native first
+- Strands' built-in behavior is the default. A custom layer is allowed only when you can cite the Strands doc that requires it, and it still goes on the list as Custom.
+- No hidden fallback to another model or provider. No invented timeouts, step caps, retry counts or other numbers. Use the SDK's defaults unless a doc requires something else.
+- Conversation history goes only through Strands' session manager and conversation manager. No custom history handling, trimming or truncation. When an agent runs out of context, hangs or errors, recover with a new agent instance restored from the same Strands session.
+- Never build anything around the ElevenLabs agents: no wrapper, harness, gateway, proxy or prompt layer. Use ElevenLabs' own agent and its native features as they are. Their settings in ElevenLabs are Tim's; change them only when he asks.
+- Every model provider, ElevenLabs included, gets the same setup and the same tools. Don't build or describe per-provider differences. Providers are options side by side; none replaces or backs up another.
+- Send no output-token limit to any model, with two exceptions: Claude gets 128k, because Anthropic's Messages API requires `max_tokens`; every Telnyx model gets 64k (Tim, 2026-12-08), because Telnyx caps a request without one at 8,192.
+- Thinking stays on for every model, Gemini Live included. Never set or propose thinking off or minimal.
+- Custom layers already in the code stay until Tim names them for change or removal. Don't add new ones.
+
+### How to build
+- As little code as possible. Reuse what exists. Simple over clever.
+- Never remove a feature Tim built, or any part of one, unless Tim himself says in his own words to remove that feature. "Simpler" or "don't over-engineer" is about how you build, never a reason to cut.
+- Build for both ren desktop (Oubli-AI/ren) and ren mobile (Oubli-AI/ren-mobile).
+- The ElevenLabs agents are the default everywhere.
+- Back every technical claim with the doc page or source you read. If the docs don't say, write "unverified" and propose a test.
+
+### Talking to Tim
+- Short, plain words. No code names, file names or jargon unless he asks for them.
+- No billed live calls, test sessions or remote builds without his OK for that run.
+
+### Subagents
+- The built-in Explore, Plan and web-fetch subagents start without this file. When you hand one of them a task, put the rules that matter for it in your prompt.
+
+## The project
+
 @AGENTS.md
 
-`AGENTS.md` is the source of truth for ren mobile's status (the app was Emrys until 2026-11-12), what it can do, the rules, and the remaining work. Read it before changing
-anything. In short:
+`AGENTS.md` holds the rules and the commands; `docs/agents-reference.md` is the source of truth for ren mobile's status
+(the app was Emrys until 2026-11-12), what it can do, and the remaining work. Read the part you are changing before
+changing it. In short:
 
 - **Version:** app 0.5.0 (versionCode 13) on `main`; the ren mobile overhaul is PR #14. The app is a browser with ren's
   search and an agent panel. It talks to the ElevenLabs agents directly; the owner's workspace VM is at
@@ -48,14 +90,14 @@ compatibility layer. It follows ren desktop's Ink & Volt design as its Electron 
 recoloured to volt, and it opens on a browser whose search page is ren desktop's own. The phone and ren desktop
 (`ImRonAI/TheBrowser`) each serve an MCP server through Ren's hub on the VM (FastMCP) and call each other through it;
 the Strands agents use the hub too. Code copied from ren desktop or Cato stays byte for byte under `android/web/src/ren`
-and `android/web/src/cato` (hash-checked); adapt around it, never edit it. See "ren mobile" in `AGENTS.md`.
+and `android/web/src/cato` (hash-checked); adapt around it, never edit it. See "ren mobile" in `docs/agents-reference.md`.
 
-## Addendum, 2026-11-20: mobile only
-From now on only ren mobile is built. ren desktop (`Oubli-AI/ren`) is the source of its features, not a target: every
-feature built there comes to the phone, by copying its components into `android/web/src/ren` with
-`scripts/sync-ren.mjs` and mounting them. Backend changes that serve the phone are fine; ren desktop's UI is not changed.
+## Addendum, 2026-12-03: desktop and mobile
+Tim, 2026-12-03: "This is desktop too, we're not only mobile anymore." Features are built for ren desktop
+(`Oubli-AI/ren`) and ren mobile. The phone still takes ren desktop's components by copying them into
+`android/web/src/ren` with `scripts/sync-ren.mjs` and mounting them; they are never edited there.
 
 ## Addendum, 2026-12-03: bold minimalism, no Cato
 The owner had Cato taken out of the phone app and every page redesigned in bold minimalism within Ink & Volt (see
-"Bold minimalism" in `AGENTS.md`). `src/cato` and `src/robot` are gone; ren's pages are restyled at phone width from
+"Bold minimalism" in `docs/agents-reference.md`). `src/cato` and `src/robot` are gone; ren's pages are restyled at phone width from
 `android/web/src/phone.css`, never by editing `src/ren`.

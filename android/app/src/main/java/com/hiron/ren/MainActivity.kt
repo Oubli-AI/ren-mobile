@@ -176,9 +176,9 @@ public class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         ren.visible = false
-        if (!ren.settings.backgroundMedia) ren.browser.visible(false)
+        // A tab holding a voice conversation keeps running, so the conversation carries on out of view.
+        if (!ren.settings.backgroundMedia && ren.browser.voice.value.isEmpty()) ren.browser.visible(false)
         ren.sitePermissions.requestOsPermissions = null
-        if (ren.agent.mode == AgentMode.Voice) ren.agent.stop()
         super.onStop()
     }
 

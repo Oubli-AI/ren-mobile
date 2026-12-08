@@ -38,7 +38,6 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Mic
@@ -47,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -99,16 +97,13 @@ public data class AssistUi(
     val waiting: Int = 0,
     /** Whether the keyboard field is open. */
     val typing: Boolean = false,
-    /** Microphone level, 0..1, while listening. */
-    val level: Float = 0f,
+    /** Whether the user is talking with Ren's voice agent: live two-way audio, which they can interrupt. */
+    val live: Boolean = false,
 )
 
 public const val ASSIST_SCRIM_TAG: String = "assist-scrim"
 public const val ASSIST_PANEL_TAG: String = "assist-panel"
 public const val ASSIST_FIELD_TAG: String = "assist-field"
-
-/** How many recent microphone levels the meter shows when the panel is wide enough for all of them. */
-private const val METER_BARS = 24
 
 /** The words as they are heard: a display line, the user's own voice on the page. */
 private val Words = Type.display.copy(fontSize = 26.sp, lineHeight = 31.sp)
@@ -119,9 +114,9 @@ private val BlockedTitle = Type.display.copy(fontSize = 24.sp, lineHeight = 29.s
 private const val CARET = "caret"
 
 /**
- * Ren over another app: a scrim, and a floating glass panel with the Ren wordmark and status, the words in the display face
- * as they are heard, Ren's reply as it streams, and the voice disc, type and open-app keys. Tapping the scrim
- * closes it.
+ * Ren over another app: a scrim, and a floating glass panel with the Ren wordmark and status, the voice agent's [matrix]
+ * while the user talks with it, what they said, Ren's reply, and the voice disc, type and open-app keys. Tapping the
+ * scrim closes it.
  */
 @Composable
 public fun AssistOverlay(
@@ -133,6 +128,7 @@ public fun AssistOverlay(
     onOpen: () -> Unit = {},
     onAllowMic: () -> Unit = {},
     onDismiss: () -> Unit = {},
+    matrix: (@Composable () -> Unit)? = null,
 ) {
     val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -148,7 +144,7 @@ public fun AssistOverlay(
             modifier = Modifier.statusBarsPadding(),
             enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 300f)) { it / 2 } + fadeIn(tween(Motion.BASE)),
         ) {
-            Panel(ui, onMic, onTyping, onSend, onOpen, onAllowMic)
+            Panel(ui, onMic, onTyping, onSend, onOpen, onAllowMic, matrix)
         }
     }
 }
@@ -179,6 +175,7 @@ private fun Panel(
     onSend: (String) -> Unit,
     onOpen: () -> Unit,
     onAllowMic: () -> Unit,
+    matrix: (@Composable () -> Unit)?,
 ) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(28.dp)
@@ -209,6 +206,7 @@ private fun Panel(
     ) {
         Header(ui.status, led)
         Rule(color = p.line)
+        if (ui.live && matrix != null) matrix()
         val blocked = ui.phase == AssistPhase.NeedsMic || ui.phase == AssistPhase.Locked
         // With the keyboard open and nothing asked yet, the field is the whole body.
         val heard = !blocked && !(ui.typing && ui.heard.isBlank() && ui.phase == AssistPhase.Ready)
@@ -255,7 +253,7 @@ private fun caret(): Map<String, InlineTextContent> {
     )
 }
 
-/** The user's words in the display face, with a volt caret and a level meter while the microphone is live. */
+/** The user's words in the display face, with a volt caret while Ren listens. */
 @Composable
 private fun Heard(ui: AssistUi) {
     val p = LocalPalette.current
@@ -270,31 +268,6 @@ private fun Heard(ui: AssistUi) {
             },
             style = Words, color = p.ink, inlineContent = if (listening) caret() else emptyMap(),
         )
-        if (listening) MicMeter(ui.level)
-        if (ui.phase == AssistPhase.Ready && ui.note != null) InfoStrip(ui.note, Modifier.padding(top = 4.dp), icon = Icons.Outlined.Info, tone = Tone.Amber)
-    }
-}
-
-/**
- * The last few microphone levels as rounded volt bars, newest on the right. It shows as many of [METER_BARS] as fit,
- * so a narrow phone or a large font never clips it.
- */
-@Composable
-private fun MicMeter(level: Float) {
-    val p = LocalPalette.current
-    val history = remember { mutableStateListOf<Float>().apply { repeat(METER_BARS) { add(0f) } } }
-    LaunchedEffect(level) {
-        history.add(level)
-        while (history.size > METER_BARS) history.removeAt(0)
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Mic", style = Type.caption, color = p.ink2)
-        Spacer(Modifier.width(14.dp))
-        BoxWithConstraints(Modifier.weight(1f)) {
-            // Each bar is 4dp wide with a 9dp gap after it.
-            val fits = ((maxWidth + 9.dp) / 13.dp).toInt().coerceIn(1, METER_BARS)
-            LevelMeter(history.takeLast(fits), height = 28.dp)
-        }
     }
 }
 
@@ -363,7 +336,7 @@ private fun Reply(ui: AssistUi, onReview: () -> Unit) {
             Spacer(Modifier.size(12.dp))
             Text(ui.note, style = Type.body, color = p.ink)
             Spacer(Modifier.size(6.dp))
-            Text("Tap the mic to try again, or type.", style = Type.body, color = p.ink2)
+            Text("Tap the mic to talk again, or type.", style = Type.body, color = p.ink2)
         }
     }
 }
@@ -406,12 +379,11 @@ private fun TypeRow(onSend: (String) -> Unit) {
 }
 
 /**
- * The key row: the volt voice disc, Type and Open Ren. When the overlay can't listen, the one action that
+ * The key row: the volt voice disc (talk with Ren, or end the conversation), Type and Open Ren. When the overlay can't listen, the one action that
  * unblocks it (unlocking, or allowing the microphone) takes the full width above.
  */
 @Composable
 private fun Keys(ui: AssistUi, onMic: () -> Unit, onTyping: (Boolean) -> Unit, onOpen: () -> Unit, onAllowMic: () -> Unit) {
-    val listening = ui.phase == AssistPhase.Listening
     Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (ui.phase) {
             AssistPhase.Locked -> PrimaryKey("Unlock and open Ren", onOpen, leading = Icons.Outlined.LockOpen, trailingArrow = false)
@@ -432,9 +404,9 @@ private fun Keys(ui: AssistUi, onMic: () -> Unit, onTyping: (Boolean) -> Unit, o
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (disc) {
                         TalkKey(
-                            if (listening) TalkState.Listening else TalkState.Idle,
+                            if (ui.live) TalkState.Listening else TalkState.Idle,
                             onMic,
-                            if (listening) "Stop listening" else "Speak to Ren",
+                            if (ui.live) "End the conversation" else "Speak to Ren",
                         )
                     }
                     SysKey("Type", ui.typing, onTyping)
@@ -448,7 +420,7 @@ private fun Keys(ui: AssistUi, onMic: () -> Unit, onTyping: (Boolean) -> Unit, o
     }
 }
 
-/** The end of [text] when it runs long: live speech grows at the end, so that is the part to keep in view. */
+/** The end of [text] when it runs long: speech grows at the end, so that is the part to keep in view. */
 internal fun tail(text: String, limit: Int = 140): String {
     if (text.length <= limit) return text
     val cut = text.takeLast(limit)

@@ -68,7 +68,8 @@ class AssistOverlayTest {
     private val mine = AssistLocal(messageId = "m1", asked = asked)
     private val sent = RenState(activity = Activity.Thinking, messages = listOf(ChatMessage("m1", true, asked)))
 
-    private val speech = listOf(0.08f, 0.22f, 0.41f, 0.66f, 0.52f, 0.31f, 0.74f, 0.88f, 0.61f, 0.37f, 0.18f, 0.29f, 0.57f, 0.81f, 0.69f, 0.44f, 0.26f, 0.12f, 0.35f, 0.58f, 0.47f, 0.63f, 0.39f, 0.62f)
+    /** The voice agent on, Ren listening, the user's words heard. */
+    private val talking = RenState(activity = Activity.Listening, voice = true, messages = listOf(ChatMessage("v1", true, "What's on my calendar tomorrow aft")))
 
     /** Text Dana, waiting on the approval the text agent asked for. */
     private val texting = RenState(
@@ -88,17 +89,19 @@ class AssistOverlayTest {
 
     @Test
     fun everyStateRendersOverAnotherApp() {
-        var ui by mutableStateOf(AssistModel.ui(AssistLocal(listening = true, partial = "What's on my calendar tomorrow aft", level = 0.62f), sent))
+        var ui by mutableStateOf(AssistModel.ui(AssistLocal(since = 0), talking))
         compose.setContent { RenTheme { Box(Modifier.fillMaxSize()) { SomeOtherApp(); AssistOverlay(ui) } } }
 
-        // A second of speech, so the meter has a history to show.
-        speech.forEach { level ->
-            ui = AssistModel.ui(AssistLocal(listening = true, partial = "What's on my calendar tomorrow aft", level = level), sent)
-            compose.waitForIdle()
-        }
-        compose.onNodeWithContentDescription("Stop listening").assertIsDisplayed()
+        compose.onNodeWithContentDescription("End the conversation").assertIsDisplayed()
         compose.onNodeWithText("What's on my calendar tomorrow aft", substring = true).assertIsDisplayed()
         shot("assist-listening")
+
+        ui = AssistModel.ui(
+            AssistLocal(since = 0),
+            talking.copy(activity = Activity.Idle, messages = talking.messages + ChatMessage("v2", false, "Tomorrow afternoon you have a dentist cleaning at 2 PM.")),
+        )
+        compose.onNodeWithText("Speaking").assertIsDisplayed()
+        shot("assist-speaking")
 
         ui = AssistModel.ui(mine, sent)
         compose.onNodeWithText("Thinking").assertIsDisplayed()
@@ -171,12 +174,8 @@ class AssistOverlayTest {
     @Config(qualifiers = "w360dp-h740dp-xxhdpi")
     fun nothingClipsOnANarrowPhoneWithLargeText() {
         RuntimeEnvironment.setFontScale(1.3f)
-        var ui by mutableStateOf(AssistModel.ui(AssistLocal(listening = true, partial = "Text Dana that Friday at 9", level = 0.5f), RenState()))
+        var ui by mutableStateOf(AssistModel.ui(AssistLocal(since = 0), talking))
         compose.setContent { RenTheme { Box(Modifier.fillMaxSize()) { SomeOtherApp(); AssistOverlay(ui) } } }
-        speech.forEach { level ->
-            ui = AssistModel.ui(AssistLocal(listening = true, partial = "Text Dana that Friday at 9", level = level), RenState())
-            compose.waitForIdle()
-        }
         compose.onNodeWithText("Open Ren").assertIsDisplayed()
         shot("assist-narrow-listening")
 

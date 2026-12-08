@@ -50,6 +50,9 @@ GEMINI_DEFAULT_MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 # Telnyx Inference's OpenAI-compatible endpoint, and the model its catalogue marks "(Recommended)"
 # (https://developers.telnyx.com/docs/inference/models.md).
 TELNYX_BASE_URL = os.getenv("TELNYX_BASE_URL") or "https://api.telnyx.com/v2/ai/openai"
+# Every Telnyx model's output limit (Tim, 2026-12-08: "make them all 64k"). Telnyx caps an omitted limit at 8,192
+# tokens, reasoning included (https://developers.telnyx.com/docs/inference/llm-token-gateway/inference-api).
+TELNYX_MAX_OUTPUT_TOKENS = 64000
 TELNYX_DEFAULT_MODEL = os.getenv("TELNYX_MODEL") or "zai-org/GLM-5.3-Flash"
 #: The catalogue's chat models; the same list carries embedding (``feature-extraction``) and audio models, and an
 #: entry without ``task`` is text generation (``ModelMetadata.task`` defaults to it).
@@ -311,7 +314,8 @@ def _provider_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_
         from strands.models.openai import OpenAIModel
 
         # The SDK's OpenAI chat-completions model against Telnyx Inference's OpenAI-compatible endpoint.
-        return OpenAIModel(client_args={"api_key": provider_api_key("telnyx"), "base_url": TELNYX_BASE_URL}, model_id=model_id)
+        return OpenAIModel(client_args={"api_key": provider_api_key("telnyx"), "base_url": TELNYX_BASE_URL},
+                           model_id=model_id, params={"max_completion_tokens": TELNYX_MAX_OUTPUT_TOKENS})
 
     if provider == "xai":
         if not provider_api_key("xai"):
