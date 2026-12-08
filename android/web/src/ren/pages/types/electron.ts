@@ -112,6 +112,12 @@ export interface ElectronWindow {
     getTheme: () => Promise<'light' | 'dark' | 'glass' | 'system'>
     setTheme: (theme: 'light' | 'dark' | 'glass' | 'system') => Promise<void>
 
+    // Ren as the system's web browser (http and https); true once it is the default
+    defaultBrowser: {
+      get: () => Promise<boolean>
+      set: () => Promise<boolean>
+    }
+
     // Deep Links
     onDeepLink: (callback: (url: string) => void) => () => void
 
