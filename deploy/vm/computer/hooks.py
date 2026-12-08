@@ -11,6 +11,7 @@ import asyncio
 import hmac
 import logging
 import os
+import shutil
 from collections.abc import Coroutine, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,6 +43,8 @@ TASK_AGENT = "agent_4901m6gdwby2fetbqddcpfkevvpp"
 CALLBACK_PROCEDURE = "agtprc_2801m6ge2jbzebp8126nvrbc7520"  # the voice agent's "Report background task results"
 PHONE_NUMBER = "phnum_5501m6ademjmf39b1646vkbwyg4k"  # +17608769757 on the Telnyx SIP trunk
 JOBS = Path("/config/workspace/jobs")
+#: The pages the browser tools keep on the hub for each conversation (ren mobile's deploy/vm/hub/app.py).
+PAGES = Path("/config/ren-pages")
 PERMISSIONS = (
     "perm_use_apps",
     "perm_send_messages",
@@ -374,7 +377,9 @@ async def call_back(job_id: str) -> None:
 
 
 def conversation_ended(conversation: Conversation) -> None:
-    """A voice or text conversation is over: its tasks may call back, and one it didn't start begins now."""
+    """A voice or text conversation is over: its tasks may call back, and one it didn't start begins now; the pages its
+    browser tools kept on the hub (``/config/ren-pages/<conversation>``) are deleted."""
+    shutil.rmtree(PAGES / conversation.conversation_id, ignore_errors=True)
     jobs = JOBS / conversation.conversation_id
     if jobs.is_dir():
         for folder in jobs.iterdir():

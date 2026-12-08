@@ -126,6 +126,9 @@ services:
     image: ren-hub:3.4.0
     restart: unless-stopped
     mem_limit: 1g
+    # The pages the browser tools read go in ren-pages here, where the agents' file tools read them.
+    volumes:
+      - laptop_home:/config
 
   # ren desktop's backend (its agent/api/main.py, as ren desktop runs it) for ren's pages in the app: search, Discover,
   # Projects, Documents, Calendar, Vibe and Build, at https://rivet.ron-ai.dev/.
