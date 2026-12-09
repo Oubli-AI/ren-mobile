@@ -20,8 +20,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -130,6 +132,26 @@ public class StrandsAgent(
             .addQueryParameter("provider", provider.strands).addQueryParameter("model", model).build()
         val efforts = get(url).getJSONArray("efforts")
         return (0 until efforts.length()).map(efforts::getString)
+    }
+
+    /**
+     * Ren's number answers with [provider], as the agent panel does: ElevenLabs' voice agent, or this service's voice
+     * agent on Gemini Live with [provider]'s text model for its helpers (`PUT /gemini/answering`).
+     */
+    public suspend fun answerWith(provider: Provider): Unit = withContext(Dispatchers.IO) {
+        val choice = JSONObject()
+            .put("provider", provider.strands ?: "elevenlabs")
+            .put("effort", settings.effort(provider))
+            .put("user_id", account().ifEmpty { settings.userId })
+            .apply { settings.textModel(provider)?.let { put("model", it) } }
+            .apply { settings.renVoice?.takeIf { it.live }?.let { put("voice", it.id) } }
+        val request = Request.Builder().url(SERVICE.toHttpUrl().newBuilder().addPathSegment("answering").build())
+            .header("Authorization", "Bearer ${settings.geminiToken}")
+            .put(choice.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("The workspace answered ${response.code}")
+        }
     }
 
     private suspend fun get(url: HttpUrl): JSONObject = withContext(Dispatchers.IO) {

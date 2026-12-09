@@ -17,7 +17,16 @@
 		@page header X-Ren-Token {$EMRYS_GEMINI_TOKEN}
 		@cookie header Cookie *ren_token={$EMRYS_GEMINI_TOKEN}*
 		@preflight method OPTIONS
+		# Telnyx fetches the TeXML for a call to Ren's number and opens its media stream with the token in the URL,
+		# since its TeXML application and <Stream> set no headers.
+		@call {
+			path /gemini/answer /gemini/call
+			query token={$EMRYS_GEMINI_TOKEN}
+		}
 		handle @token {
+			reverse_proxy gemini:8100
+		}
+		handle @call {
 			reverse_proxy gemini:8100
 		}
 		handle @page {
