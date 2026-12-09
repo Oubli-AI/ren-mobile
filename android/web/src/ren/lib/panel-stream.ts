@@ -1005,8 +1005,9 @@ export function hydratePanelSession(sessionId: string, value: unknown): PanelSta
     const message = record(raw)
     const blocks = Array.isArray(message["content"]) ? message["content"] : []
     // Legacy sessions (before ephemeral request-context injection) persisted the
-    // browser-context block as user text; never render it.
-    const userBlocks = blocks.filter((block) => !record(block)["toolResult"] && !record(block)["interruptResponse"] && !isRequestContextBlock(block))
+    // browser-context block as user text; never render it. An `injected` block is text the app
+    // added for the model (Strands InjectedBlock: "Readers of agent.messages can skip it").
+    const userBlocks = blocks.filter((block) => !record(block)["toolResult"] && !record(block)["interruptResponse"] && !record(block)["injected"] && !isRequestContextBlock(block))
     if (message["role"] === 'user' && userBlocks.length) {
       state.messages.push({ id: `history-user-${messageIndex}`, role: 'user', parts: userBlocks.map((block, i) => ({
         kind: 'text', key: `history-${messageIndex}-${i}`, path: [],
