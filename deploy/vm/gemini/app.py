@@ -138,8 +138,6 @@ PERMISSIONS = (
     "perm_create_music",
 )
 HOME = "/config/emrys-gemini"
-# Fresh agents a turn may start in a row after a model failure, as ren's panel runtime does (PANEL_RUN_MAX_RECOVERIES).
-MAX_RECOVERIES = 2
 # The phone's Strands agents' folder in the user's second brain and journal.
 MEMORY_FOLDER = "phone"
 # Every agent here searches and reads the web with ren desktop's Brave tools (`brave_tools()`, on with `RON_BRAVE_TOOLS=1`,
@@ -473,7 +471,6 @@ async def talk(
         )
 
     agent = build(None)
-    recoveries, kept = 0, 0
     while True:
         try:
             await agent.run(inputs=[listen], outputs=[say])
@@ -482,15 +479,10 @@ async def talk(
             break
         except Exception:
             # BidiAgent already replaces its connection on a timeout or the provider's limit, keeping the history
-            # (bidi docs, Connection restarts); any other failure gets a fresh agent with the conversation so far.
-            if len(agent.messages) > kept:
-                recoveries = 0
-            if recoveries == MAX_RECOVERIES:
-                raise
-            recoveries += 1
+            # (bidi docs, Connection restarts); any other failure gets a fresh agent with the conversation so far,
+            # every time, until the phone hangs up.
             agent.tool_registry.cleanup()
             agent = build(agent.messages)
-            kept = len(agent.messages)
 
 
 class Answering(BaseModel):
@@ -610,7 +602,6 @@ async def text(
                 if pending
                 else said
             )
-            recoveries = 0
             while True:
                 try:
                     async for event in agent.stream_async(prompt):
@@ -636,15 +627,10 @@ async def text(
                     break
                 except WebSocketDisconnect:
                     raise
-                except Exception as error:
-                    if recoveries == MAX_RECOVERIES:
-                        # Still failing on fresh agents (no quota, a model it has retired): told to the phone as it
-                        # is, and the conversation stays open for the next message.
-                        await websocket.send_json({"error": f"{type(error).__name__}: {error}"})
-                        break
+                except Exception:
                     # Strands' retry strategy retries throttling only. A fresh agent on the same session id rehydrates
-                    # the conversation the failed turn saved (the harness's sessions), and [] continues it.
-                    recoveries += 1
+                    # the conversation the failed turn saved (the harness's sessions), and [] continues it, every
+                    # time, until the turn finishes.
                     await retire(agent, built)
                     agent, built = build()
                     prompt = []
