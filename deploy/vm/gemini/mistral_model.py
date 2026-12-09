@@ -242,8 +242,8 @@ def _reasoning_aware_content(blocks: Sequence[Mapping[str, Any]], vended: Any) -
     """Rebuild an assistant message's ``content`` with ``ThinkChunk``s in their original order.
 
     Returns ``None`` when the message holds no reasoning (the vended rendering stands).
-    Text and thinking blocks are rendered from the native blocks in order; the other chunks the
-    vended formatter produced (images) are appended after them when present.
+    Text blocks are rendered from the native blocks in order; image chunks the vended
+    formatter produced are appended after their surrounding text when present.
     """
     if not any("reasoningContent" in b for b in blocks):
         return None
@@ -325,28 +325,31 @@ class RonMistralModel(MistralModel):
             await load_capability("mistral", self.config["model_id"])
 
     @staticmethod
-    def _replay_reasoning(messages: Messages, formatted: list[dict[str, Any]]) -> None:
-        """Replay stored ``reasoningContent`` with each block's ``signature`` on assistant messages.
+    def _yields_vended_role_message(blocks: Sequence[Mapping[str, Any]]) -> bool:
+        for b in blocks:
+            if "cachePoint" in b:
+                continue
+            if "image" in b and "location" in (b["image"].get("source") or {}):
+                continue
+            if "text" in b or "image" in b or "toolUse" in b:
+                return True
+            if "reasoningContent" in b and ((b["reasoningContent"] or {}).get("reasoningText") or {}).get("text"):
+                return True
+        return False
 
-        Strands 1.64.0's vended formatter replays ``reasoningContent`` as ``thinking`` chunks in their
-        original position and keeps a reasoning-only assistant message, but drops the ``signature``.
-        Mistral asks callers to replay the full assistant message (thinking included) across turns, so
-        each assistant message that holds reasoning is rebuilt from the native blocks, signatures kept.
-        ``redactedContent`` has no Mistral representation and is skipped.
+    @classmethod
+    def _replay_reasoning(cls, messages: Messages, formatted: list[dict[str, Any]]) -> None:
+        """Keep each stored ``reasoningContent`` block's ``signature`` on its ``thinking`` chunk.
+
+        The vended formatter replays reasoning text as ``thinking`` chunks in order but drops the
+        signature (``ThinkChunk.signature``: "Signature to replay some reasoning blocks across turns").
+        It emits a message's ``tool`` messages first, then its role message; the walk follows that.
         """
-        # Re-derive the vended formatter's source -> target mapping instead of counting roles: the
-        # system prompt comes first, then for each source message one ``tool`` message per toolResult,
-        # then one role message iff it has text/image/toolUse/reasoning text.
         cursor = 1 if formatted and formatted[0].get("role") == "system" else 0
         for source in messages:
             blocks = list(source["content"])
             cursor += sum(1 for b in blocks if "toolResult" in b)
-            yields_role_message = any(
-                ("text" in b or "image" in b or "toolUse" in b
-                 or ("reasoningContent" in b and (b["reasoningContent"].get("reasoningText") or {}).get("text")))
-                for b in blocks
-            )
-            if not yields_role_message:
+            if not cls._yields_vended_role_message(blocks):
                 continue
             if cursor >= len(formatted) or formatted[cursor].get("role") != source["role"]:
                 return  # unexpected shape: leave the vended request untouched
@@ -445,13 +448,13 @@ class RonMistralModel(MistralModel):
                                         # Native reasoning signature: the loop stores it on this block only.
                                         yield {"contentBlockDelta": {"delta": {"reasoningContent": {"signature": signature}}}}
                                 elif kind == "text":
-                                    piece_text = _chunk_text(piece)
-                                    if not piece_text:
+                                    said = _chunk_text(piece)
+                                    if not said:
                                         continue
                                     for ev in start("text"):
                                         yield ev
                                     yield self.format_chunk(
-                                        {"chunk_type": "content_delta", "data_type": "text", "data": piece_text}
+                                        {"chunk_type": "content_delta", "data_type": "text", "data": said}
                                     )
 
                         fragments = getattr(delta, "tool_calls", None)
@@ -571,11 +574,11 @@ class RonMistralModel(MistralModel):
                         events.append({"contentBlockDelta": {"delta": {"reasoningContent": {"signature": signature}}}})
                     events.append(self.format_chunk({"chunk_type": "content_stop", "data_type": "text"}))
                 elif kind == "text":
-                    piece_text = _chunk_text(piece)
-                    if not piece_text:
+                    said = _chunk_text(piece)
+                    if not said:
                         continue
                     events.append(self.format_chunk({"chunk_type": "content_start", "data_type": "text"}))
-                    events.append(self.format_chunk({"chunk_type": "content_delta", "data_type": "text", "data": piece_text}))
+                    events.append(self.format_chunk({"chunk_type": "content_delta", "data_type": "text", "data": said}))
                     events.append(self.format_chunk({"chunk_type": "content_stop", "data_type": "text"}))
         assembler = _ToolCallAssembler()
         for fragment in getattr(message, "tool_calls", None) or []:

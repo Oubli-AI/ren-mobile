@@ -9,11 +9,7 @@ catalogues. Only the three providers Emrys offers are kept; `mistral_model.py`, 
 
 The copies differ from ren in two ways. For Emrys's strict mypy: imports point at the files beside this one, the NIM
 model's `params` is passed by name, two variables are renamed, and `mistral_model.py` hands the vended formatter the
-image as the content block it types. For Strands 1.64.0, whose vended Mistral formatter already replays reasoning in
-place (without its signature) and puts tool replies before the assistant message: `_replay_reasoning` follows that order
-and only adds the signatures back, so thinking is not sent twice. Ren's `_tool_results_before_user_messages` (`b112adf`)
-is not copied for the same reason: 1.64.0's formatter already sends a message's tool replies before its user text. Ren's
-own `test_mistral_tool_stream.py` and `test_mistral_model.py` (at `b112adf`) pass against these copies on 1.64.0. The
+image as the content block it types. `mistral_model.py` is ren's as written for Strands 1.68.0 (`8015a9e`). The
 service pins ren's `mistralai` 2.10.1 and `openai` 2.50.0 (`Dockerfile`).
 
 Telnyx is not in ren; it is built the way ren builds NIM. Telnyx Inference serves its open-weight models on an
@@ -302,6 +298,13 @@ def build_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_id: 
     window = provider_context_window(provider, model_id)
     if window:
         model.update_config(context_window_limit=window)
+    if model.model_info.capabilities.accepted_mime_types is None:
+        # Strands' "Model info": media the SDK's shared model info doesn't know the model reads reach it as a note.
+        from media_capabilities import accepted_mime_types
+        from strands.models import ModelCapabilities, ModelInfo
+
+        model.update_config(model_info=ModelInfo(
+            capabilities=ModelCapabilities(accepted_mime_types=accepted_mime_types(provider, model_id))))
     return model
 
 
