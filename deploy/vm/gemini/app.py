@@ -106,7 +106,7 @@ from strands_harness.tools.programmatic_tool_caller import programmatic_tool_cal
 from agent.api.core import dreaming
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
 from agent.api.core.brave_tools import brave_tools
-from agent.api.core.web_tools import web_tools
+from agent.api.core.web_tools import hosted_web_clients, web_tools
 from agent.api.core.xai_model import XAIStatePruner
 
 import studio
@@ -398,6 +398,7 @@ async def voice(
                     *studio.VibeTools(user_id).tools,
                     end_conversation,
                 ) if not gemini_live_undeclarable(value)),
+                *hosted_web_clients(VOICE_TOOL_FILTERS),
             ],
         )
 
@@ -446,7 +447,7 @@ async def text(
             # A CLI keeps its own conversation (a stateful model), which the Agent refuses a context manager for.
             context_manager=None if isinstance(built, CliModel) else "auto",
             instructions=prompt_text,
-            tools=[python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph, make_mcp_router(servers=servers(user_id)), *brave_tools(), *web_tools(), *studio.VibeTools(user_id).tools],
+            tools=[python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph, make_mcp_router(servers=servers(user_id)), *brave_tools(), *web_tools(), *hosted_web_clients(), *studio.VibeTools(user_id).tools],
             builtin_tools=GEMINI_BUILTINS if provider == "gemini" else None,
             mcp_servers=servers(user_id),
             session={"id": conversation, "dir": f"{HOME}/sessions"},
