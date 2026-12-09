@@ -744,4 +744,5 @@ async def vibe_music(websocket: WebSocket, user_id: str) -> None:
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8100)
+    # No access log: Telnyx reaches /gemini/answer and /gemini/call with the token in the query (uvicorn --no-access-log).
+    uvicorn.run(app, host="0.0.0.0", port=8100, access_log=False)
