@@ -63,7 +63,7 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from google import genai
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from pydantic_core import to_jsonable_python
 from strands import Agent, tool
 from strands.bidi import BidiAgent
@@ -165,10 +165,11 @@ def servers(user_id: str) -> dict[str, MCPServerConfig]:
     return {**SERVERS, "ren-connections": {"url": "http://ren:8765/connections/mcp/", "headers": {"X-Ren-User": user_id}, "prefix": ""}}
 
 
-# Strands' Gemini Live model validates each tool's input schema as a genai `Schema` (`_format_tools_for_live_api`):
-# `$schema`, `$ref` and `$defs` fail there and `additionalProperties` reaches the Live API, which refuses the session
-# with 1007. Tools whose schema carries them (swarm, graph, some MCP tools) stay off voice.
-UNDECLARABLE_SCHEMA_KEYS = frozenset({"additionalProperties", "$schema", "$ref", "$defs"})
+# Strands' Gemini Live model validates each tool's input schema as a genai `Schema` (`_format_tools_for_live_api`), which
+# refuses any key it doesn't define (`$schema`, `$ref`, `$defs`, GitHub's `x-mcp-header`), failing the whole session;
+# `additionalProperties` passes that check and reaches the Live API, which refuses the session with 1007. Tools whose
+# schema carries either (swarm, graph, some MCP tools) stay off voice.
+UNDECLARABLE_SCHEMA_KEYS = frozenset({"additionalProperties"})
 
 
 def gemini_live_undeclarable(tool: AgentTool, **_: object) -> bool:
@@ -181,7 +182,12 @@ def gemini_live_undeclarable(tool: AgentTool, **_: object) -> bool:
             return all(clean(item) for item in value)
         return True
 
-    return not clean(tool.tool_spec["inputSchema"]["json"])
+    schema = tool.tool_spec["inputSchema"]["json"]
+    try:
+        genai.types.Schema.model_validate(schema)
+    except ValidationError:
+        return True
+    return not clean(schema)
 
 
 #: A server config's tool_filters are regexes; MCPClient's own also take a callable.
