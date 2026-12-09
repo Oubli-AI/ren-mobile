@@ -17,6 +17,9 @@ conversation's folder in the agents' folder on the VM (``/config/ren-pages``, th
 see, Desktop Commander's included): the phone and ren desktop PUT it there and DELETE it when the agent says it is done
 with it. The hooks service deletes the conversation's folder when ElevenLabs reports the conversation over.
 
+``/texts`` is where Telnyx delivers each text sent to Ren's number (its messaging profile's inbound webhook): the hub
+keeps it as a line of ``/config/ren-texts/texts.jsonl``, in the laptop home every agent's file tools see, and
+``number_texts`` reads them back.
 ``/agents/mcp`` is the same hub for the ElevenLabs agents, which already run the phone's own tools as client tools on
 the phone: it serves what they lack, the phone's browser (``browser_*``) and vault (``vault_*``), ren desktop
 (``desktop_*``) and the user's computer (``local_*``).
@@ -28,7 +31,7 @@ import re
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal, Unpack, get_args
+from typing import Literal, NotRequired, TypedDict, Unpack, get_args
 
 import anyio
 import mcp.types
@@ -44,6 +47,7 @@ from fastmcp.utilities.versions import VersionSpec
 from mcp import ClientSession
 from mcp.server.websocket import websocket_server
 from mcp.shared.message import SessionMessage
+from pydantic import TypeAdapter
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import Response
@@ -125,6 +129,61 @@ hub.add_provider(ProxyProvider(lambda: session("desktop"), cache_ttl=0), namespa
 hub.add_provider(ProxyProvider(lambda: session("local"), cache_ttl=0), namespace="local")
 hub.tool(hub_peers, annotations={"readOnlyHint": True})
 
+
+#: The texts sent to Ren's number, one JSON line each, in the laptop home the agents' file tools see.
+TEXTS = Path("/config/ren-texts/texts.jsonl")
+
+
+class TelnyxNumber(TypedDict):
+    phone_number: str
+
+
+class TelnyxMedia(TypedDict):
+    url: str
+    content_type: str
+
+
+#: A text sent to Ren's number as Telnyx delivers it: who sent it ("from"), to which number, when, what it says and any
+#: picture links.
+Text = TypedDict(
+    "Text",
+    {"from": TelnyxNumber, "to": list[TelnyxNumber], "received_at": str, "text": NotRequired[str],
+     "media": NotRequired[list[TelnyxMedia]]},
+)
+
+
+class TelnyxEvent(TypedDict):
+    event_type: str
+
+
+class TelnyxWebhook(TypedDict):
+    """Any event Telnyx sends for the number's messages (received, sent, finalized)."""
+
+    data: TelnyxEvent
+
+
+class TelnyxReceived(TypedDict):
+    payload: Text
+
+
+class TelnyxReceivedWebhook(TypedDict):
+    data: TelnyxReceived
+
+
+WEBHOOK = TypeAdapter(TelnyxWebhook)
+RECEIVED = TypeAdapter(TelnyxReceivedWebhook)
+TEXT = TypeAdapter(Text)
+
+
+def number_texts() -> list[Text]:
+    """The texts people have sent to Ren's own phone number (such as sign-in codes), oldest first."""
+    if not TEXTS.exists():
+        return []
+    return [TEXT.validate_json(line) for line in TEXTS.read_text().splitlines() if line]
+
+
+hub.tool(number_texts, annotations={"readOnlyHint": True})
+
 #: The hub as the ElevenLabs agents see it: the phone's browser and vault, ren desktop and the user's computer.
 agents: FastMCP[None] = FastMCP(
     "ren-hub",
@@ -141,6 +200,7 @@ agents.add_provider(phone_browser)
 agents.add_provider(ProxyProvider(lambda: session("desktop"), cache_ttl=0), namespace="desktop")
 agents.add_provider(ProxyProvider(lambda: session("local"), cache_ttl=0), namespace="local")
 agents.tool(hub_peers, annotations={"readOnlyHint": True})
+agents.tool(number_texts, annotations={"readOnlyHint": True})
 
 
 async def attach(websocket: WebSocket) -> None:
@@ -186,6 +246,17 @@ async def page(request: Request) -> Response:
     return Response(status_code=204)
 
 
+async def text(request: Request) -> Response:
+    """Telnyx's webhook for Ren's number: keeps each received text (``message.received``) in TEXTS."""
+    body = await request.body()
+    if WEBHOOK.validate_json(body)["data"]["event_type"] == "message.received":
+        received = RECEIVED.validate_json(body)["data"]["payload"]
+        TEXTS.parent.mkdir(parents=True, exist_ok=True)
+        with TEXTS.open("ab") as texts:
+            texts.write(TEXT.dump_json(received) + b"\n")
+    return Response(status_code=200)
+
+
 mcp_app = hub.http_app(path="/mcp")
 agents_app = agents.http_app(path="/mcp")
 
@@ -200,6 +271,7 @@ app = Starlette(
     routes=[
         WebSocketRoute("/attach/{peer}", attach),
         Route("/pages/{conversation}/{name}", page, methods=["PUT", "DELETE"]),
+        Route("/texts", text, methods=["POST"]),
         Mount("/agents", app=agents_app),
         Mount("/", app=mcp_app),
     ],
@@ -207,4 +279,5 @@ app = Starlette(
 )
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8300)
+    # No access log: Telnyx calls /texts with the token in the query (uvicorn --no-access-log).
+    uvicorn.run(app, host="0.0.0.0", port=8300, access_log=False)
