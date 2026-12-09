@@ -350,7 +350,11 @@ public class RenRuntime(private val app: Context) {
     /** Ren's number answers with the provider, model and reasoning chosen here, like the agent panel. */
     private fun answerCalls() {
         val provider = settings.provider
-        scope.launch { runCatching { strands.answerWith(provider) } }
+        scope.launch {
+            runCatching { strands.answerWith(provider) }.onFailure { error ->
+                update { RenStore.note(it, System.currentTimeMillis(), "error", "Ren's number couldn't switch to ${provider.label}: ${error.message}") }
+            }
+        }
     }
 
     /** The phone tools, approvals, searches and the browser's tools as an MCP server, served through Ren's hub ([hub]). */
