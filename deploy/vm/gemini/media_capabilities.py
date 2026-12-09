@@ -228,6 +228,23 @@ def media_capability(provider: str, model_id: str) -> MediaCapability:
     return _unknown(provider, model_id, "unknown provider")
 
 
+_MIME_FAMILIES: dict[str, tuple[str, ...]] = {
+    "image": ("image/*",), "audio": ("audio/*",), "video": ("video/*",), "document": ("application/*", "text/*"),
+}
+
+
+def accepted_mime_types(provider: str, model_id: str) -> tuple[str, ...]:
+    """``model_info.capabilities.accepted_mime_types`` from the inputs the provider lists for the model; ``()`` when unknown.
+
+    With it set, Strands sends each media block the model can't read, in a message or a tool result, as a text saying
+    it was omitted (``strands/models/_model_proxy.py``; docs: Model providers, "Model info").
+    """
+    capability = media_capability(provider, model_id)
+    # One list covers messages and tool results, so pictures count only where they reach the model in a tool result.
+    kinds = sorted(capability.inputs - (set() if capability.tool_result_images else {"image"}))
+    return tuple(mime for kind in kinds for mime in _MIME_FAMILIES.get(kind, ()))
+
+
 def cached_tool_result_images(provider: str, model_id: str) -> bool | None:
     """Non-blocking read for model adapters: ``None`` until the provider's listing has been fetched."""
     if provider in _FETCHERS:
@@ -249,5 +266,5 @@ def has_tool_result_images(messages: Any) -> bool:
                if "toolResult" in block for item in block["toolResult"].get("content", []))
 
 
-__all__ = ["ANTHROPIC_VISION_MODELS", "GEMINI_INPUTS", "MediaCapability", "cached_tool_result_images",
+__all__ = ["ANTHROPIC_VISION_MODELS", "GEMINI_INPUTS", "MediaCapability", "accepted_mime_types", "cached_tool_result_images",
            "has_tool_result_images", "load_capability", "media_capability"]
