@@ -32,6 +32,7 @@ from google import genai
 from google.genai.interactions import Interaction
 from pydantic import BaseModel
 from strands import tool
+from strands.types.tools import AgentTool
 
 from agent.api.core.music_generation import lyria_generate
 
@@ -243,7 +244,7 @@ class VibeTools:
         self.user = user
 
     @property
-    def tools(self) -> list[object]:
+    def tools(self) -> list[AgentTool]:
         return [self.vibe_create, self.vibe_voices, self.vibe_library]
 
     @tool
