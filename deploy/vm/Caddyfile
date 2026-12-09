@@ -45,10 +45,19 @@
 	handle @hub {
 		uri strip_prefix /hub
 		@token header Authorization "Bearer {$EMRYS_GEMINI_TOKEN}"
+		# Telnyx delivers the texts sent to Ren's number with the token in the URL, since its messaging profile's
+		# webhook sets no headers.
+		@texts {
+			path /texts
+			query token={$EMRYS_GEMINI_TOKEN}
+		}
 		handle @token {
 			reverse_proxy hub:8300 {
 				flush_interval -1
 			}
+		}
+		handle @texts {
+			reverse_proxy hub:8300
 		}
 		respond 401
 	}
