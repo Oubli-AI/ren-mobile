@@ -23,8 +23,8 @@ android {
         targetSdk = 36
         // Phones only: the ElevenLabs SDK's WebRTC library is ~12 MB per ABI, and the x86/armv7 copies were 34 MB.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 48
-        versionName = "0.5.35"
+        versionCode = 49
+        versionName = "0.5.36"
         // Ready-to-use defaults from ren.local.properties (never committed), or else from the build machine's
         // environment (REN_ANSWERING_NUMBER and the rest, a cloud environment's secrets); they stay editable in Settings.
         val local = Properties().apply {
@@ -131,7 +131,7 @@ val webBuild = tasks.register<Exec>("webBuild") {
     inputs.dir(web.dir("src"))
     inputs.dir(web.dir("scripts"))
     inputs.files(
-        web.file("package-lock.json"), web.file("vite.config.ts"), web.file("tailwind.config.ts"), web.file(".env"),
+        web.file("package-lock.json"), web.file("vite.config.ts"), web.file("tailwind.config.ts"), web.file(".env"), web.file(".env.local"),
         web.file("tsconfig.json"), web.file("tsconfig.app.json"), web.file("tsconfig.ren.json"),
     )
     outputs.dir(layout.projectDirectory.dir("src/main/assets/ren/web"))
