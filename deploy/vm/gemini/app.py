@@ -65,7 +65,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from google import genai
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 from strands import Agent, tool
 from strands.bidi import BidiAgent
@@ -80,11 +80,11 @@ from strands.interrupt import Interrupt
 from strands.models import Model
 from strands.models.gemini import GeminiModel
 from strands.multiagent.spec import Fixed
-from strands.tools.mcp import MCPClient, MCPServerConfig, ToolFilters
+from strands.tools.mcp import MCPClient, MCPServerConfig
 from strands.types.agent import AgentInput
 from strands.types.content import Messages
 from strands.types.interrupt import InterruptResponse, InterruptResponseContent
-from strands.types.tools import AgentTool, ToolContext
+from strands.types.tools import ToolContext, ToolSpec
 from strands.vended_tools import (
     edit,
     graph,
@@ -169,33 +169,23 @@ def servers(user_id: str) -> dict[str, MCPServerConfig]:
     return {**SERVERS, "ren-connections": {"url": "http://ren:8765/connections/mcp/", "headers": {"X-Ren-User": user_id}, "prefix": ""}}
 
 
-# Strands' Gemini Live model validates each tool's input schema as a genai `Schema` (`_format_tools_for_live_api`), which
-# refuses any key it doesn't define (`$schema`, `$ref`, `$defs`, GitHub's `x-mcp-header`), failing the whole session;
-# `additionalProperties` passes that check and reaches the Live API, which refuses the session with 1007. Tools whose
-# schema carries either (swarm, graph, some MCP tools) stay off voice.
-UNDECLARABLE_SCHEMA_KEYS = frozenset({"additionalProperties"})
+class JsonSchemaLiveModel(GoogleGeminiLiveModel):
+    """Strands' Gemini Live model, declaring each tool's input as the JSON Schema it is (`parameters_json_schema`), as
+    Strands' own `GeminiModel` declares tools (strands/models/gemini.py, `parameters_json_schema=tool_spec["inputSchema"]
+    ["json"]`). Strands' Live model (1.64-1.69, `_format_tools_for_live_api`) converts each schema to genai's `Schema`,
+    which refuses `$schema` and the Live API then refuses `additionalProperties`, so every tool of the Telnyx and computer
+    MCP servers, and swarm and graph, were left off voice."""
 
-
-def gemini_live_undeclarable(tool: AgentTool, **_: object) -> bool:
-    """Whether Strands cannot declare this tool to Gemini Live (also an MCPClient ``tool_filters`` callable)."""
-
-    def clean(value: object) -> bool:
-        if isinstance(value, dict):
-            return not UNDECLARABLE_SCHEMA_KEYS & value.keys() and all(clean(item) for item in value.values())
-        if isinstance(value, list):
-            return all(clean(item) for item in value)
-        return True
-
-    schema = tool.tool_spec["inputSchema"]["json"]
-    try:
-        genai.types.Schema.model_validate(schema)
-    except ValidationError:
-        return True
-    return not clean(schema)
-
-
-#: A server config's tool_filters are regexes; MCPClient's own also take a callable.
-VOICE_TOOL_FILTERS: ToolFilters = {"rejected": [gemini_live_undeclarable]}
+    @override
+    def _format_tools_for_live_api(self, tool_specs: list[ToolSpec]) -> list[genai.types.Tool]:
+        if not tool_specs:
+            return []
+        return [genai.types.Tool(function_declarations=[
+            genai.types.FunctionDeclaration(
+                name=spec["name"], description=spec["description"], parameters_json_schema=spec["inputSchema"]["json"],
+            )
+            for spec in tool_specs
+        ])]
 
 
 #: The agents' prompts come from their ElevenLabs agents when ELEVENLABS_API_KEY is set; without it, from
@@ -449,7 +439,7 @@ async def talk(
 
     def build(messages: Messages | None) -> BidiAgent:
         return BidiAgent(
-            model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING, audio=audio),
+            model=JsonSchemaLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING, audio=audio),
             system_prompt=system_prompt,
             messages=messages,
             tools=[
@@ -457,30 +447,28 @@ async def talk(
                     url=config["url"],
                     headers={key: os.path.expandvars(value) for key, value in config.get("headers", {}).items()},
                     prefix=config["prefix"],
-                    tool_filters=VOICE_TOOL_FILTERS,
                     continue_on_error=True,
                 ) for config in servers(user_id).values()),
-                # swarm and graph are left out: their schemas carry `additionalProperties` (see gemini_live_undeclarable).
-                *(value for value in (
-                    programmatic_tool_caller,
-                    shell,
-                    read,
-                    write,
-                    edit,
-                    make_web_fetch(model=helper),
-                    python_repl,
-                    http_request,
-                    notebook,
-                    sleep,
-                    make_subagent(model=Fixed(helper)),
-                    make_mcp_router(servers=servers(user_id)),
-                    *brave_tools(),
-                    *web_tools(),
-                    *dreaming.agent_memory_tools(user_id, MEMORY_FOLDER),
-                    *studio.VibeTools(user_id).tools,
-                    end_conversation,
-                ) if not gemini_live_undeclarable(value)),
-                *hosted_web_clients(VOICE_TOOL_FILTERS),
+                programmatic_tool_caller,
+                shell,
+                read,
+                write,
+                edit,
+                make_web_fetch(model=helper),
+                python_repl,
+                http_request,
+                notebook,
+                sleep,
+                swarm,
+                graph,
+                make_subagent(model=Fixed(helper)),
+                make_mcp_router(servers=servers(user_id)),
+                *brave_tools(),
+                *web_tools(),
+                *hosted_web_clients(),
+                *dreaming.agent_memory_tools(user_id, MEMORY_FOLDER),
+                *studio.VibeTools(user_id).tools,
+                end_conversation,
             ],
         )
 
