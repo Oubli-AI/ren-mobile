@@ -329,6 +329,7 @@ public class RenRuntime(private val app: Context) {
         if (provider == settings.provider) return
         newChat()
         settings.provider = provider
+        answerCalls()
     }
 
     /** Switches the text model (null: the provider's default) and its reasoning; the next conversation uses them. */
@@ -336,12 +337,20 @@ public class RenRuntime(private val app: Context) {
         if (model == settings.textModel(provider)) return
         if (provider == settings.provider) agent.stop()
         settings.setTextModel(provider, model)
+        if (provider == settings.provider) answerCalls()
     }
 
     public fun chooseEffort(provider: Provider, effort: String) {
         if (effort == settings.effort(provider)) return
         if (provider == settings.provider) agent.stop()
         settings.setEffort(provider, effort)
+        if (provider == settings.provider) answerCalls()
+    }
+
+    /** Ren's number answers with the provider, model and reasoning chosen here, like the agent panel. */
+    private fun answerCalls() {
+        val provider = settings.provider
+        scope.launch { runCatching { strands.answerWith(provider) } }
     }
 
     /** The phone tools, approvals, searches and the browser's tools as an MCP server, served through Ren's hub ([hub]). */

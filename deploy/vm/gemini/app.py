@@ -50,27 +50,30 @@ its prompt and the same tools.
 """
 
 import asyncio
+import audioop
 import base64
 import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import override
+from typing import Literal, override
+from xml.sax.saxutils import quoteattr
 
 import uvicorn
 from elevenlabs import AsyncElevenLabs
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from google import genai
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from pydantic_core import to_jsonable_python
 from strands import Agent, tool
 from strands.bidi import BidiAgent
+from strands.bidi.models.configs import GoogleGeminiLiveAudioConfig
 from strands.bidi.models.google import GoogleGeminiLiveModel
 from strands.bidi.types.io import InputStream, OutputStream
 from strands.bidi.types.agent import BidiAgentInput
-from strands.bidi.types.events import BidiOutputEvent
+from strands.bidi.types.events import BidiAudioDeltaEvent, BidiBargeInEvent, BidiOutputEvent
 from strands.bidi.types.media import AudioDelta
 from strands.hooks import AgentInitializedEvent, HookProvider, HookRegistry
 from strands.interrupt import Interrupt
@@ -102,6 +105,7 @@ from strands.vended_tools import (
 from strands_harness import BuiltinToolsConfig, Effort, create_harness
 from strands_harness.models import EFFORT_LEVELS
 from strands_harness.tools.programmatic_tool_caller import programmatic_tool_caller
+from telnyx import AsyncTelnyx
 
 from agent.api.core import dreaming
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
@@ -275,6 +279,66 @@ class Phone(OutputStream):
         await self.websocket.send_json(to_jsonable_python(event, fallback=str))
 
 
+# A call to Ren's number reaches this service as Telnyx's media stream: G.711 at 8 kHz both ways, each frame base64 in
+# JSON (https://developers.telnyx.com/docs/voice/programmable-voice/media-streaming.md). Gemini Live takes the caller's
+# audio at its sample rate (Strands' `GoogleGeminiLiveAudioConfig` input) and talks PCM at 24 kHz only ("Output is mono
+# PCM at 24000 Hz"), so its voice is brought to the call's rate.
+CALL_RATE = 8000
+CALL_CODECS = {"PCMU": (audioop.ulaw2lin, audioop.lin2ulaw), "PCMA": (audioop.alaw2lin, audioop.lin2alaw)}
+
+
+class TelnyxMediaFormat(BaseModel):
+    encoding: Literal["PCMU", "PCMA"]
+
+
+class TelnyxStart(BaseModel):
+    caller: str = Field(alias="from")
+    called: str = Field(alias="to")
+    media_format: TelnyxMediaFormat
+
+
+class TelnyxMedia(BaseModel):
+    payload: str
+
+
+class TelnyxFrame(BaseModel):
+    """A frame from Telnyx's stream; `connected`, `mark` and `dtmf` frames carry neither `start` nor `media`."""
+
+    event: str
+    start: TelnyxStart | None = None
+    media: TelnyxMedia | None = None
+
+
+class CallAudio(InputStream):
+    """The caller's voice, one Telnyx media frame at a time, as 16-bit PCM at the call's rate."""
+
+    def __init__(self, websocket: WebSocket, encoding: Literal["PCMU", "PCMA"]) -> None:
+        self.websocket = websocket
+        self.decode = CALL_CODECS[encoding][0]
+
+    async def __call__(self) -> BidiAgentInput:
+        while True:
+            frame = TelnyxFrame.model_validate_json(await self.websocket.receive_text())
+            if frame.media is not None:
+                return AudioDelta(format="pcm", source={"bytes": self.decode(base64.b64decode(frame.media.payload), 2)})
+
+
+class Call(OutputStream):
+    """Ren's voice to the caller as Telnyx media frames; a barge-in clears what Telnyx hasn't played yet."""
+
+    def __init__(self, websocket: WebSocket, encoding: Literal["PCMU", "PCMA"]) -> None:
+        self.websocket = websocket
+        self.encode = CALL_CODECS[encoding][1]
+        self.state: tuple[int, tuple[tuple[int, int], ...]] | None = None
+
+    async def __call__(self, event: BidiOutputEvent) -> None:
+        if isinstance(event, BidiAudioDeltaEvent):
+            pcm, self.state = audioop.ratecv(base64.b64decode(event.audio), 2, 1, event.sample_rate, CALL_RATE, self.state)
+            await self.websocket.send_json({"event": "media", "media": {"payload": base64.b64encode(self.encode(pcm, 2)).decode()}})
+        elif isinstance(event, BidiBargeInEvent):
+            await self.websocket.send_json({"event": "clear"})
+
+
 #: Google's documented signature for a function call the model did not generate.
 INJECTED_CALL_SIGNATURE = b"skip_thought_signature_validator"
 
@@ -361,13 +425,31 @@ async def voice(
     voice: str = VOICE,
 ) -> None:
     await websocket.accept()
+    await talk(variables(websocket, text_only=False), user_id, provider, model, effort, work, voice,
+               PhoneAudio(websocket), Phone(websocket), None)
+
+
+async def talk(
+    values: Mapping[str, str],
+    user_id: str,
+    provider: ProviderName,
+    model: str | None,
+    effort: str,
+    work: str | None,
+    voice: str,
+    listen: InputStream,
+    say: OutputStream,
+    audio: GoogleGeminiLiveAudioConfig | None,
+) -> None:
+    """The voice agent, a BidiAgent on Gemini Live, hearing [listen] and talking to [say]: the phone's voice mode and a
+    call to Ren's number are the same agent with the same tools."""
     helper = text_model(provider, model or provider_default_model(provider), effort)
-    system_prompt = (await instructions(VOICE_AGENT, variables(websocket, text_only=False)) + work_prompt(work) + dreaming.MEMORY_PROTOCOL
+    system_prompt = (await instructions(VOICE_AGENT, values) + work_prompt(work) + dreaming.MEMORY_PROTOCOL
                      + "\n\n" + await dreaming.index_block(user_id))
 
     def build(messages: Messages | None) -> BidiAgent:
         return BidiAgent(
-            model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING),
+            model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING, audio=audio),
             system_prompt=system_prompt,
             messages=messages,
             tools=[
@@ -405,7 +487,7 @@ async def voice(
     recoveries, kept = 0, 0
     while True:
         try:
-            await agent.run(inputs=[PhoneAudio(websocket)], outputs=[Phone(websocket)])
+            await agent.run(inputs=[listen], outputs=[say])
             break
         except WebSocketDisconnect:
             break
@@ -420,6 +502,64 @@ async def voice(
             agent.tool_registry.cleanup()
             agent = build(agent.messages)
             kept = len(agent.messages)
+
+
+class Answering(BaseModel):
+    """Who answers Ren's number: the configuration chosen in Settings › Agents, for its owner."""
+
+    provider: ProviderName | Literal["elevenlabs"]
+    model: str | None = None
+    effort: str = "auto"
+    user_id: str
+    voice: str = VOICE
+
+
+#: Ren's number (+17608769757) answers with the user's configuration: ElevenLabs' voice agent on its SIP connection
+#: (the number's connection in Telnyx, `TELNYX_ELEVENLABS_CONNECTION`), every other one with this service's voice agent
+#: through a TeXML application whose voice URL is `/gemini/answer` (`TELNYX_TEXML_APPLICATION`). Telnyx routes a number to
+#: one connection or application (https://developers.telnyx.com/api-reference/phone-numbers/update-a-phone-number).
+NUMBER = "+17608769757"
+ANSWERING = Path(HOME) / "answering.json"
+
+
+@app.put("/gemini/answering")
+async def answer_with(choice: Answering) -> None:
+    async with AsyncTelnyx(api_key=os.environ["TELNYX_API_KEY"]) as telnyx:
+        async for number in telnyx.phone_numbers.list(filter={"phone_number": NUMBER}):
+            await telnyx.phone_numbers.update(number.id, connection_id=os.environ[
+                "TELNYX_ELEVENLABS_CONNECTION" if choice.provider == "elevenlabs" else "TELNYX_TEXML_APPLICATION"])
+    ANSWERING.write_text(choice.model_dump_json(), encoding="utf-8")
+
+
+@app.api_route("/gemini/answer", methods=["GET", "POST"])
+async def answer(request: Request) -> Response:
+    """The TeXML that connects a call to `/gemini/call` as a bidirectional stream (TeXML `<Connect>` and `<Stream>`,
+    https://developers.telnyx.com/docs/voice/programmable-voice/texml-verbs/stream.md), with this request's token."""
+    stream = quoteattr(f"wss://{request.url.netloc}/gemini/call?{request.url.query}")
+    return Response(
+        f'<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url={stream} '
+        'bidirectionalMode="rtp" bidirectionalCodec="PCMU" codec="PCMU"/></Connect></Response>',
+        media_type="application/xml",
+    )
+
+
+@app.websocket("/gemini/call")
+async def call(websocket: WebSocket) -> None:
+    """A call to Ren's number: the voice agent with the owner's choice, every permission asking first, as the ElevenLabs
+    agents take a call."""
+    await websocket.accept()
+    choice = Answering.model_validate_json(ANSWERING.read_text(encoding="utf-8"))
+    if choice.provider == "elevenlabs":
+        await websocket.close(reason="ElevenLabs answers Ren's number")
+        return
+    start = None
+    while start is None:
+        start = TelnyxFrame.model_validate_json(await websocket.receive_text()).start
+    values = {"system__channel": "phone", "system__is_text_only": "false", "system__caller_id": start.caller,
+              "system__called_number": start.called, "user_id": choice.user_id, **{name: "prompt" for name in PERMISSIONS}}
+    encoding = start.media_format.encoding
+    await talk(values, choice.user_id, choice.provider, choice.model, choice.effort, None, choice.voice,
+               CallAudio(websocket, encoding), Call(websocket, encoding), {"input": {"sample_rate": CALL_RATE}})
 
 
 @app.websocket("/gemini/text")
