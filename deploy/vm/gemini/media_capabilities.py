@@ -105,6 +105,16 @@ ANTHROPIC_VISION_MODELS = frozenset({
     "claude-opus-4-5-20251101", "claude-sonnet-4-5-20250929",
 })
 
+#: NVIDIA NIM multimodal vision models (verified on build.nvidia.com / NIM model metadata).
+NIM_VISION_MODELS = frozenset({
+    "minimaxai/minimax-m3.1-flash",
+    "moonshotai/kimi-k3.1-pro",
+    "thinkingmachines/inkling-2-mini",
+    "thinkingmachines/inkling-2-small",
+    "stepfun-ai/step-5-preview",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+})
+
 
 @dataclass(frozen=True)
 class MediaCapability:
@@ -223,6 +233,14 @@ def media_capability(provider: str, model_id: str) -> MediaCapability:
     if provider == "openai":
         return _unknown(provider, model_id, "the OpenAI models endpoint exposes no input modalities")
     if provider == "nim":
+        if model_id in NIM_VISION_MODELS:
+            return MediaCapability(
+                provider,
+                model_id,
+                frozenset({"image"}),
+                tool_result_images=False,
+                source=f"NVIDIA NIM multimodal vision model ({model_id})",
+            )
         return _unknown(provider, model_id, "the NIM models endpoint exposes no input modalities")
     return _unknown(provider, model_id, "unknown provider")
 
@@ -265,5 +283,5 @@ def has_tool_result_images(messages: Any) -> bool:
                if "toolResult" in block for item in block["toolResult"].get("content", []))
 
 
-__all__ = ["ANTHROPIC_VISION_MODELS", "GEMINI_INPUTS", "MediaCapability", "accepted_mime_types", "cached_tool_result_images",
+__all__ = ["ANTHROPIC_VISION_MODELS", "GEMINI_INPUTS", "NIM_VISION_MODELS", "MediaCapability", "accepted_mime_types", "cached_tool_result_images",
            "has_tool_result_images", "load_capability", "media_capability"]
