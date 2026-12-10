@@ -81,11 +81,11 @@
 			reverse_proxy ren:8765
 		}
 		@token header X-Ren-Token {$EMRYS_GEMINI_TOKEN}
-		# Deep research and the tool fixer's decisions (Approve, Decline, Cancel, Roll back) are loopback-only in ren
+		# Deep research, MCP Apps, and the tool fixer's decisions are loopback-only in ren
 		# desktop; with the token they go through the container's own loopback.
 		@research {
 			header X-Ren-Token {$EMRYS_GEMINI_TOKEN}
-			path /deep-research /deep-research/* /tools/repairs /tools/repairs/*
+			path /deep-research /deep-research/* /tools/repairs /tools/repairs/* /mcp-apps /mcp-apps/*
 		}
 		handle @research {
 			reverse_proxy ren:8766 {

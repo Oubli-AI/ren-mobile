@@ -11,7 +11,7 @@ import kotlin.concurrent.thread
  * The loopback listener a social sign-in's provider redirects to, `http://127.0.0.1:<port>/auth/callback`, as ren
  * desktop's Electron keeps one (its `auth.oauthRedirect`) and ren's Supabase project allows. It answers each request
  * with a page that sends the user back to Ren, hands the callback's address to [received] on the main thread, and
- * stops after it or after [TIMEOUT_MS].
+ * stops after it.
  */
 internal class OAuthLoopback(private val packageName: String, private val received: (String) -> Unit) {
     private var server: ServerSocket? = null
@@ -19,7 +19,7 @@ internal class OAuthLoopback(private val packageName: String, private val receiv
     /** Starts listening (closing an earlier listener) and returns the redirect address. */
     fun start(): String {
         server?.close()
-        val socket = ServerSocket(0, BACKLOG, InetAddress.getLoopbackAddress()).apply { soTimeout = TIMEOUT_MS }
+        val socket = ServerSocket(0, BACKLOG, InetAddress.getLoopbackAddress())
         server = socket
         val redirect = "http://127.0.0.1:${socket.localPort}$CALLBACK"
         val _ = thread(name = "ren-oauth", isDaemon = true) {
@@ -57,8 +57,5 @@ internal class OAuthLoopback(private val packageName: String, private val receiv
     private companion object {
         const val CALLBACK = "/auth/callback"
         const val BACKLOG = 4
-
-        /** As long as ren desktop's Electron keeps its listener: ten minutes. */
-        const val TIMEOUT_MS = 600_000
     }
 }

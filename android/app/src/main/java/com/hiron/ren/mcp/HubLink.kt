@@ -112,7 +112,7 @@ public class HubLink(
             // A socket the hub refused can close before the callback is in place, so the link is proven by a ping the
             // hub answers, and watched with another every [PING_EVERY].
             while (true) {
-                withTimeoutOrNull(PING_TIMEOUT) { session.ping() } ?: error("The hub didn't answer.")
+                session.ping()
                 if (_state.value != HubState.Attached) {
                     _state.value = HubState.Attached
                     onAttached()
@@ -151,7 +151,6 @@ public class HubLink(
         private val FIRST_RETRY = 2.seconds
         private val LAST_RETRY = 60.seconds
         private val PING_EVERY = 20.seconds
-        private val PING_TIMEOUT = 10.seconds
 
         /** The hub tool that says which sides are attached. */
         public const val PEERS: String = "hub_peers"

@@ -43,12 +43,6 @@ router = APIRouter(prefix="/gemini/cli-auth")
 
 #: How long an unfinished browser sign-in stays open before its CLI process is reaped.
 LOGIN_TTL_SECONDS = 600.0
-#: How long `/start` waits for the CLI to print its OAuth URL and prompt.
-START_TIMEOUT_SECONDS = 20.0
-#: How long `/complete` waits for the CLI to exchange the code and save credentials.
-COMPLETE_TIMEOUT_SECONDS = 30.0
-#: Maximum status check duration before failing fast.
-STATUS_TIMEOUT_SECONDS = 15.0
 
 DEFAULT_CALLBACK_PREFIX: dict[CliName, str] = {
     "claude-code": "https://platform.claude.com/oauth/code/callback",
@@ -250,10 +244,8 @@ async def _wait_for_auth_url(provider: CliName, proc: subprocess.Popen[bytes], m
     markers = PROMPT_MARKERS[provider]
     buf = ""
     found_url: str | None = None
-    deadline = time.monotonic() + START_TIMEOUT_SECONDS
-    while time.monotonic() < deadline:
-        remaining = max(0.05, min(0.2, deadline - time.monotonic()))
-        chunk = await asyncio.to_thread(_read_available, master_fd, remaining)
+    while True:
+        chunk = await asyncio.to_thread(_read_available, master_fd, 0.2)
         if chunk:
             buf += strip_ansi(chunk.decode("utf-8", errors="replace"))
             if found_url is None and (match := pattern.search(buf)):
@@ -265,10 +257,6 @@ async def _wait_for_auth_url(provider: CliName, proc: subprocess.Popen[bytes], m
                 return found_url
             detail = _last_meaningful_line(buf) or f"exited with code {code}"
             raise RuntimeError(f"Could not start {provider} sign-in: {detail}")
-    if found_url is not None:
-        return found_url
-    detail = _last_meaningful_line(buf) or "timed out waiting for the sign-in link"
-    raise RuntimeError(f"Could not start {provider} sign-in: {detail}")
 
 
 def _last_meaningful_line(output: str) -> str:
@@ -310,12 +298,7 @@ async def _claude_status() -> tuple[bool, str, str]:
         binary, "auth", "status", "--json",
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
-    try:
-        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=STATUS_TIMEOUT_SECONDS)
-    except TimeoutError:
-        proc.kill()
-        await proc.wait()
-        raise RuntimeError("Claude Code status check timed out.") from None
+    stdout, _ = await proc.communicate()
     raw = stdout.decode("utf-8", errors="replace").strip()
     if not raw:
         return False, "", ""
@@ -340,7 +323,7 @@ async def _agy_status() -> tuple[bool, str, str]:
     session.folder.mkdir(parents=True, exist_ok=True)
     try:
         await session.start([binary, "acp"], str(session.folder))
-        await asyncio.wait_for(acp_session(session, None), timeout=STATUS_TIMEOUT_SECONDS)
+        await acp_session(session, None)
         return True, _google_account_email(), "google"
     except RuntimeError as error:
         if "authentication required" in str(error).lower() or "-32000" in str(error):
@@ -442,10 +425,8 @@ async def complete_cli_auth(session_id: str, raw_input: str) -> CliAuthStatus:
 
         output = ""
         failure_seen_at: float | None = None
-        deadline = time.monotonic() + COMPLETE_TIMEOUT_SECONDS
-        while time.monotonic() < deadline:
-            remaining = max(0.05, min(0.2, deadline - time.monotonic()))
-            chunk = await asyncio.to_thread(_read_available, login.master_fd, remaining)
+        while True:
+            chunk = await asyncio.to_thread(_read_available, login.master_fd, 0.2)
             if chunk:
                 output += strip_ansi(chunk.decode("utf-8", errors="replace"))
                 if failure_seen_at is None and _extract_failure(login.provider, output) is not None:
@@ -488,8 +469,7 @@ async def logout_cli_auth(provider: CliName) -> CliAuthStatus:
                 binary, "auth", "logout",
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             )
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(proc.communicate(), timeout=STATUS_TIMEOUT_SECONDS)
+            await proc.communicate()
     else:
         binary = agy_binary()
         if binary:
@@ -497,11 +477,8 @@ async def logout_cli_auth(provider: CliName) -> CliAuthStatus:
             session.folder.mkdir(parents=True, exist_ok=True)
             try:
                 await session.start([binary, "acp"], str(session.folder))
-                await asyncio.wait_for(
-                    acp_request(session, "initialize", {"protocolVersion": 1, "clientCapabilities": {}, "clientInfo": {"name": "ren", "version": "1"}}),
-                    timeout=STATUS_TIMEOUT_SECONDS,
-                )
-                await asyncio.wait_for(acp_request(session, "logout", {}), timeout=STATUS_TIMEOUT_SECONDS)
+                await acp_request(session, "initialize", {"protocolVersion": 1, "clientCapabilities": {}, "clientInfo": {"name": "ren", "version": "1"}})
+                await acp_request(session, "logout", {})
             finally:
                 await session.close()
     return await cli_auth_status(provider)

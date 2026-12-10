@@ -176,6 +176,10 @@ export interface ElectronWindow {
       ensureAccess: (kind: 'microphone' | 'camera') => Promise<{ status: string; granted: boolean }>
       openSettings: (kind: 'microphone' | 'camera') => Promise<boolean>
     }
+
+    mcpApps?: {
+      sandboxOrigin: () => Promise<string>
+    }
   }
 }
 

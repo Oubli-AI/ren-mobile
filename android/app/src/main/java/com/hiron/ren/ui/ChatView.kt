@@ -241,7 +241,7 @@ private class ChatHost(context: Context, background: Int, private val onImage: (
             .build()
         webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                loader.shouldInterceptRequest(request.url)
+                loader.shouldInterceptRequest(request.url) ?: com.hiron.ren.browser.McpAppSandbox.intercept(request.url)
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val _ = openExternally(view.context, request.url.toString())

@@ -15,6 +15,8 @@ import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/componen
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import { detectPreviewUrl, fileFromToolCall, filesFromListDir, getToolView, toolOutputText } from '@/components/ai-elements/ide-tool-mapping'
 import { displayValue, groupThinkParts, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
+import { mcpAppFromToolPart } from '@/lib/mcp-app'
+import { McpAppView } from './McpAppView'
 import { UiView } from './UiView'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { ContextMentionList, ContextPicker, type ContextItem } from './ContextPicker'
@@ -201,6 +203,9 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
   const supersededViews = useMemo(() => supersededUiParts(messages), [messages])
   const onUiAction = useCallback((viewId: string, action: unknown, payload: unknown) => {
     void sendMessage(uiActionText(viewId, action, payload))
+  }, [sendMessage])
+  const onMcpMessage = useCallback((text: string) => {
+    void sendMessage(text)
   }, [sendMessage])
   const active = status === 'running'
   const paused = status === 'checkpointed' || status === 'interrupted'
@@ -668,7 +673,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                   </div>}
                 </div>}
                 <PanelSteering chat={chat}>
-                  {messages.map((message) => <MessageBubble key={message.id} message={message} status={!eleven && message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} superseded={supersededViews} />)}
+                  {messages.map((message) => <MessageBubble key={message.id} message={message} status={!eleven && message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} onSendMessage={onMcpMessage} superseded={supersededViews} />)}
                   {eleven && elevenLabs.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{elevenLabs.error}</p>}
                 </PanelSteering>
                 {!hero && (ideState.files.length > 0 || ideState.output) && <details className="rounded-xl border border-surface-200 dark:border-surface-700 p-3">
@@ -1090,7 +1095,7 @@ function AgentComposer({ target, input, setInput, steering }: {
   </>
 }
 
-export function MessageBubble({ message, status, onUiAction, superseded }: { message: PanelMessage; status: RunStatus; onUiAction: UiActionHandler; superseded: ReadonlySet<string> }) {
+export function MessageBubble({ message, status, onUiAction, onSendMessage, superseded }: { message: PanelMessage; status: RunStatus; onUiAction: UiActionHandler; onSendMessage?: ((text: string) => void) | undefined; superseded: ReadonlySet<string> }) {
   // A user message's prompt attachments (pastes, picked context) show as cards above its bubble.
   const sent = useMemo(() => {
     const cards = new Map<string, NonNullable<ReturnType<typeof parseAttachmentBlock>>>()
@@ -1110,7 +1115,7 @@ export function MessageBubble({ message, status, onUiAction, superseded }: { mes
         ? item.tool.name === SUBAGENT
           ? <SteerTarget key={item.tool.key} agent={SUBAGENT}><ThinkChain tool={item.tool} steps={item.steps} running={status === 'running'} /></SteerTarget>
           : <ThinkChain key={item.tool.key} tool={item.tool} steps={item.steps} running={status === 'running'} />
-        : <PartView key={item.part.key} part={item.part} allParts={message.parts} isUser={message.role === 'user'} status={status} onUiAction={onUiAction} superseded={superseded.has(item.part.key)} />)}
+        : <PartView key={item.part.key} part={item.part} allParts={message.parts} isUser={message.role === 'user'} status={status} onUiAction={onUiAction} onSendMessage={onSendMessage} superseded={superseded.has(item.part.key)} />)}
     </MessageContent>}
   </Message>
 }
@@ -1192,7 +1197,7 @@ function xSearchFinalItemPresent(parts: PanelPart[]): boolean {
   return parts.some((p) => p.kind === 'native' && p.itemType === 'x_search_results' && (p as NativePart).item)
 }
 
-function PartView({ part, allParts, isUser, status, onUiAction, superseded }: { part: PanelPart; allParts: PanelPart[]; isUser: boolean; status: RunStatus; onUiAction: UiActionHandler; superseded: boolean }) {
+function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, superseded }: { part: PanelPart; allParts: PanelPart[]; isUser: boolean; status: RunStatus; onUiAction: UiActionHandler; onSendMessage?: ((text: string) => void) | undefined; superseded: boolean }) {
   const path = part.path.length ? part.path.map(displayValue).join(' / ') : ''
   if (part.kind === 'tool' && part.name === RENDER_UI_TOOL && part.finished) {
     // The agent built a view: render it (sandboxed iframe or the component kit) instead of its JSON result.
@@ -1200,18 +1205,23 @@ function PartView({ part, allParts, isUser, status, onUiAction, superseded }: { 
     if (view) return <UiView view={view} superseded={superseded} onAction={(action, payload) => onUiAction(view.viewId, action, payload)} />
   }
   if (part.kind === 'tool') {
+    const mcpApp = mcpAppFromToolPart(part)
     const failed = part.status === 'error' || part.status === 'failed'
     const toolState = part.finished ? failed ? 'output-error' : 'output-available' : status === 'running' ? 'input-available' : 'input-streaming'
-    return <Tool className="my-3 overflow-hidden border-surface-200 dark:border-surface-700">
-      <ToolHeader type="dynamic-tool" toolName={part.name} title={repairToolTitle(part) ?? part.name} state={toolState} />
-      {!part.finished && status !== 'running' && <p className="px-3 pb-2 text-xs text-ink-muted dark:text-ink-inverse-muted">{status === 'interrupted' || status === 'checkpointed' ? 'Paused' : 'No result received'} </p>}
-      {path && <p className="px-3 pb-2 text-[10px] text-ink-muted dark:text-ink-inverse-muted break-words">Node · {path}</p>}
-      <ToolContent>
-        <ToolInput input={part.input} />
-        {part.progress.length > 0 && <div className="max-h-48 overflow-auto"><h4 className="text-xs font-medium mb-2">Progress</h4><pre className="whitespace-pre-wrap break-words text-xs">{part.progress.join('\n')}</pre></div>}
-        {part.finished && <ToolOutput output={part.output ?? '(empty result)'} errorText={failed ? displayValue(part.output) || 'Tool failed' : undefined} />}
-      </ToolContent>
-    </Tool>
+    const handleMcpMessage = onSendMessage ?? ((text: string) => onUiAction(mcpApp?.toolName ?? part.name, 'message', { text }))
+    return <>
+      {mcpApp && <McpAppView app={mcpApp} part={part} onSendMessage={handleMcpMessage} />}
+      <Tool className="my-3 overflow-hidden border-surface-200 dark:border-surface-700">
+        <ToolHeader type="dynamic-tool" toolName={part.name} title={repairToolTitle(part) ?? part.name} state={toolState} />
+        {!part.finished && status !== 'running' && <p className="px-3 pb-2 text-xs text-ink-muted dark:text-ink-inverse-muted">{status === 'interrupted' || status === 'checkpointed' ? 'Paused' : 'No result received'} </p>}
+        {path && <p className="px-3 pb-2 text-[10px] text-ink-muted dark:text-ink-inverse-muted break-words">Node · {path}</p>}
+        <ToolContent>
+          <ToolInput input={part.input} />
+          {part.progress.length > 0 && <div className="max-h-48 overflow-auto"><h4 className="text-xs font-medium mb-2">Progress</h4><pre className="whitespace-pre-wrap break-words text-xs">{part.progress.join('\n')}</pre></div>}
+          {part.finished && <ToolOutput output={part.output ?? '(empty result)'} errorText={failed ? displayValue(part.output) || 'Tool failed' : undefined} />}
+        </ToolContent>
+      </Tool>
+    </>
   }
   if (part.kind === 'native') {
     const streaming = status === 'running'

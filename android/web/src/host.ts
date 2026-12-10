@@ -248,6 +248,9 @@ if (host !== undefined) {
       // A voice conversation in the page holds the phone's microphone and keeps the tab running, as Electron keeps
       // the computer awake for it.
       voiceAwake: (on: boolean) => host.postMessage(JSON.stringify({ type: "voice-awake", on })),
+      mcpApps: {
+        sandboxOrigin: () => Promise.resolve("https://sandbox.androidplatform.net"),
+      },
     },
   })
   host.onmessage = (event) => {

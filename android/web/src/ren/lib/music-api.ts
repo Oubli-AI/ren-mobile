@@ -56,7 +56,7 @@ export function createMusicRequest(baseUrl: string, getSession: () => Promise<Se
     let response: Response
     try {
       response = await fetcher(`${baseUrl.replace(/\/$/, '')}/music${path}`, {
-        method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(30000),
+        method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       })
     } catch {
       throw new Error('Cannot reach the music deck backend.')

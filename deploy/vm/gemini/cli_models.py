@@ -288,10 +288,7 @@ class Session:
             await self.client.disconnect()
         if self.running and self.process is not None:
             self.process.terminate()
-            try:
-                await asyncio.wait_for(self.process.wait(), 10)
-            except TimeoutError:
-                self.process.kill()
+            await self.process.wait()
         for reader in self.readers:
             reader.cancel()
         shutil.rmtree(self.folder, ignore_errors=True)

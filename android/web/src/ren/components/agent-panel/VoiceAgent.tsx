@@ -288,9 +288,6 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
     historySentUpTo.current = 0
     const ws = new WebSocket(`${liveSocketUrl(apiBaseUrl, '/bidi')}?${params}`)
     socket.current = ws
-    const timeout = window.setTimeout(() => {
-      if (socket.current === ws) { setError('Live connection timed out.'); disconnect() }
-    }, 30000)
     ws.onopen = () => {
       if (socket.current !== ws) return
       if (auth) ws.send(JSON.stringify(auth))
@@ -315,21 +312,19 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
       const { state: next, effects } = reduceLiveEvent(state.current, data)
       recordFinalTurns(state.current, next)
       commit(next)
-      if (frame?.type === 'ready') clearTimeout(timeout)
-      if (frame?.type === 'error') { clearTimeout(timeout); setError(next.error ?? 'Live session failed.') }
+      if (frame?.type === 'error') { setError(next.error ?? 'Live session failed.') }
       for (const effect of effects) {
         if (effect === 'stop_playback') stopPlayback()
-        if (effect === 'close' && !stopResolvers.current.length) { clearTimeout(timeout); disconnect() }
+        if (effect === 'close' && !stopResolvers.current.length) { disconnect() }
       }
       // `stopped` is the server's stop acknowledgement (close 1000 follows); resolve the hand-off now.
       if (frame?.type === 'stopped') {
         stopAcknowledged.current = !next.unknownResults?.length
-        clearTimeout(timeout); disconnect()
+        disconnect()
       }
     }
     ws.onerror = () => setError(`Cannot reach the Live agent at ${apiBaseUrl}.`)
     ws.onclose = () => {
-      clearTimeout(timeout)
       if (socket.current !== ws) return
       const pending = pendingTools(state.current).map(turn => turn.id)
       if (!stopAcknowledged.current && pending.length) {

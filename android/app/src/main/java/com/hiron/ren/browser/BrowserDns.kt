@@ -199,6 +199,7 @@ internal class BrowserDns(
             val config = ProxyConfig.Builder()
                 .addProxyRule("127.0.0.1:$port")
                 .addBypassRule("appassets.androidplatform.net")
+                .addBypassRule(McpAppSandbox.HOST)
                 .addBypassRule("<local>")
                 .addBypassRule("localhost")
                 .addBypassRule("127.0.0.1")

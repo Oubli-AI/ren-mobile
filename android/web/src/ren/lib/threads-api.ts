@@ -37,15 +37,14 @@ export async function listThreads(baseUrl: string, userId: string, destination?:
   Promise<{ threads: ThreadSummary[]; sign_in_required: boolean }> {
   const query = new URLSearchParams({ user_id: userId })
   if (destination) query.set('destination', destination)
-  const response = await fetcher(`${baseUrl.replace(/\/$/, '')}/sessions?${query}`, { signal: AbortSignal.timeout(15000) })
+  const response = await fetcher(`${baseUrl.replace(/\/$/, '')}/sessions?${query}`)
   if (!response.ok) throw new Error(`Threads request failed (${response.status})`)
   return response.json()
 }
 
 export async function readThread(baseUrl: string, userId: string, sessionId: string, fetcher: typeof fetch = fetch): Promise<Thread> {
   const response = await fetcher(
-    `${baseUrl.replace(/\/$/, '')}/sessions/${encodeURIComponent(sessionId)}/thread?user_id=${encodeURIComponent(userId)}`,
-    { signal: AbortSignal.timeout(15000) })
+    `${baseUrl.replace(/\/$/, '')}/sessions/${encodeURIComponent(sessionId)}/thread?user_id=${encodeURIComponent(userId)}`)
   if (!response.ok) throw new Error(`Thread request failed (${response.status})`)
   return response.json()
 }

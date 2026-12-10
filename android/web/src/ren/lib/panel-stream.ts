@@ -36,6 +36,9 @@ export interface ToolPart {
   progress: string[]
   status?: string | undefined
   output?: unknown
+  structuredContent?: unknown
+  resultMeta?: Record<string, unknown> | undefined
+  mcpApp?: { server: string; toolName: string; resourceUri: string } | undefined
   finished: boolean
   taskId?: string | undefined
 }
@@ -824,6 +827,25 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
         tool.taskId = dispatchedTaskId
       } else {
         tool.output = event["content"]
+        if (event["structured_content"] !== undefined) {
+          tool.structuredContent = event["structured_content"]
+        }
+        const metaRec = record(event["metadata"])
+        if (Object.keys(metaRec).length > 0) {
+          tool.resultMeta = metaRec
+        }
+        const appRec = record(event["mcp_app"])
+        if (
+          typeof appRec["server"] === 'string' &&
+          typeof appRec["toolName"] === 'string' &&
+          typeof appRec["resourceUri"] === 'string'
+        ) {
+          tool.mcpApp = {
+            server: appRec["server"],
+            toolName: appRec["toolName"],
+            resourceUri: appRec["resourceUri"],
+          }
+        }
         tool.status = typeof event["status"] === 'string' ? event["status"] : 'success'
         tool.finished = true
       }
@@ -1039,7 +1061,28 @@ export function hydratePanelSession(sessionId: string, value: unknown): PanelSta
             if (dispatchedTaskId) {
               part.taskId = dispatchedTaskId
             } else {
-              part.finished = true; part.output = result["content"]; part.status = String(result["status"] || 'success')
+              part.finished = true
+              part.output = result["content"]
+              if (result["structuredContent"] !== undefined) {
+                part.structuredContent = result["structuredContent"]
+              }
+              const metaRec = record(result["metadata"])
+              if (Object.keys(metaRec).length > 0) {
+                part.resultMeta = metaRec
+              }
+              const appRec = record(result["mcpApp"])
+              if (
+                typeof appRec["server"] === 'string' &&
+                typeof appRec["toolName"] === 'string' &&
+                typeof appRec["resourceUri"] === 'string'
+              ) {
+                part.mcpApp = {
+                  server: appRec["server"],
+                  toolName: appRec["toolName"],
+                  resourceUri: appRec["resourceUri"],
+                }
+              }
+              part.status = String(result["status"] || 'success')
             }
           }
         }

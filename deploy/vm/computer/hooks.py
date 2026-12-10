@@ -55,8 +55,6 @@ PERMISSIONS = (
     "perm_deploy",
     "perm_create_music",
 )
-# Both agents end a conversation after 600 seconds, so a finished task never waits longer for the one it came from.
-SOURCE_LIMIT = 600
 RETRY_AFTER = 60
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -319,10 +317,7 @@ async def finish(job_id: str, report: Report) -> None:
     save(job)
     log.info("job %s finished: %s", job_id, report.outcome)
     if job.source_summary is None:
-        try:
-            await asyncio.wait_for(ending(job.source).wait(), SOURCE_LIMIT)
-        except TimeoutError:
-            log.info("job %s calls while its conversation %s may still be on", job_id, job.source)
+        await ending(job.source).wait()
     await call_back(job_id)
 
 

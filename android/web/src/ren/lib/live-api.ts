@@ -16,7 +16,7 @@ export function liveSocketUrl(base: string, path: string): string {
 export async function checkLiveApi(base: string, request: typeof fetch = fetch): Promise<void> {
   let response: Response
   try {
-    response = await request(`${base}/bidi/settings`, { signal: AbortSignal.timeout(5000) })
+    response = await request(`${base}/bidi/settings`)
   } catch {
     throw new Error(`Cannot reach the Live agent backend at ${base}. Start the current backend before connecting.`)
   }
