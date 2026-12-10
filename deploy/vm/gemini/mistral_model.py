@@ -14,10 +14,7 @@ Authoritative sources:
   a list during the thinking phase and a plain string afterwards. Multi-turn
   callers must replay the full assistant message including ``ThinkChunk``.
 - The installed ``mistralai`` 2.10.1 ``ReasoningEffort`` literal is
-  ``none|minimal|low|medium|high|xhigh``; ``zai-glm-5-3`` additionally takes
-  ``max`` (documented and live-verified). The SDK marshaller drops a literal it
-  does not know (``UnrecognizedStr`` serializes to nothing), so ``max`` is
-  re-inserted on the wire by a ``BeforeRequestHook`` instead of a request field.
+  ``none|minimal|low|medium|high|xhigh``: only those values are offered.
 
 The pinned ``MistralModel`` forwards only ``max_tokens``/``temperature``/``top_p``
 /``stream`` and reads ``delta.content`` as a string, so a list delta would be
@@ -51,9 +48,7 @@ import logging
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from typing import Any, TypeVar, cast
 
-import httpx
 from mistralai.client import Mistral
-from mistralai.client._hooks.types import BeforeRequestContext, BeforeRequestHook
 from mistralai.client.errors import MistralError
 from pydantic import BaseModel
 from strands.agent.agent_metadata import AgentMetadata
@@ -69,9 +64,6 @@ from media_capabilities import cached_tool_result_images, has_tool_result_images
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
-
-#: Effort values the pinned ``mistralai`` ``ReasoningEffort`` literal serializes itself.
-SDK_REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
 
 #: The installed SDK's default for an omitted ``ToolCall.id`` (``mistralai/client/models/toolcall.py``).
 SDK_MISSING_TOOL_CALL_ID = "null"
@@ -185,34 +177,6 @@ def _preview(value: Any, limit: int = 160) -> str:
     return text if len(text) <= limit else text[:limit] + "…"
 
 
-class _MistralReasoningEffortHook(BeforeRequestHook):
-    """Re-insert a ``reasoning_effort`` the SDK marshaller dropped (``max``)."""
-
-    def __init__(self, effort: str) -> None:
-        self.effort = effort
-
-    def before_request(self, hook_ctx: BeforeRequestContext, request: httpx.Request) -> httpx.Request:
-        if hook_ctx.operation_id not in ("chat_completion_v1_chat_completions_post", "stream_chat"):
-            if not request.url.path.endswith("/v1/chat/completions"):
-                return request
-        try:
-            body = json.loads(request.content or b"{}")
-        except ValueError:
-            return request
-        if body.get("reasoning_effort") == self.effort:
-            return request
-        body["reasoning_effort"] = self.effort
-        headers = dict(request.headers)
-        headers.pop("content-length", None)
-        return httpx.Request(
-            request.method,
-            request.url,
-            headers=headers,
-            content=json.dumps(body, separators=(",", ":")).encode("utf-8"),
-            extensions=request.extensions,
-        )
-
-
 def _thinking_text(chunk: Any) -> str:
     """Flatten a ``ThinkChunk`` (or its dict form) into its text."""
     inner = chunk.get("thinking", []) if isinstance(chunk, dict) else getattr(chunk, "thinking", None) or []
@@ -276,14 +240,6 @@ class RonMistralModel(MistralModel):
         super().__init__(*args, **kwargs)
         self.reasoning_effort = reasoning_effort
 
-    def _client(self) -> Mistral:
-        client = Mistral(**self.client_args)
-        if self.reasoning_effort and self.reasoning_effort not in SDK_REASONING_EFFORTS:
-            client.sdk_configuration.__dict__["_hooks"].register_before_request_hook(
-                _MistralReasoningEffortHook(self.reasoning_effort)
-            )
-        return client
-
     @override
     def format_request(
         self,
@@ -294,7 +250,6 @@ class RonMistralModel(MistralModel):
     ) -> dict[str, Any]:
         request = super().format_request(messages, tool_specs, system_prompt, agent_metadata)
         if self.reasoning_effort:
-            # Values outside the SDK literal (``max``) are added on the wire by the hook.
             request["reasoning_effort"] = self.reasoning_effort
         self._replay_reasoning(messages, request["messages"])
         return request
@@ -378,9 +333,9 @@ class RonMistralModel(MistralModel):
         logger.debug("request=<%s>", request)
 
         if not self.config.get("stream", True):
-            # Same client (so the ``max`` hook applies), same content/tool-call handling as streaming.
+            # Same content/tool-call handling as streaming.
             try:
-                async with self._client() as client:
+                async with Mistral(**self.client_args) as client:
                     response = await client.chat.complete_async(**request)
             except Exception as e:
                 classified = self._classify(e)
@@ -392,7 +347,7 @@ class RonMistralModel(MistralModel):
             return
 
         try:
-            async with self._client() as client:
+            async with Mistral(**self.client_args) as client:
                 stream_response = await client.chat.stream_async(**request)
 
                 yield self.format_chunk({"chunk_type": "message_start"})
@@ -501,10 +456,9 @@ class RonMistralModel(MistralModel):
     ) -> AsyncGenerator[dict[str, T | Any], None]:
         """Vended ``structured_output`` over Ron's client and tool-call validation.
 
-        The inherited implementation builds its own ``Mistral`` client (so the ``max`` effort
-        hook never applies) and trusts the first tool call's arguments. This keeps its request
+        The inherited implementation trusts the first tool call's arguments. This keeps its request
         shape (``tool_choice="any"``, ``parallel_tool_calls=False``) and goes through
-        ``_client`` / ``_ToolCallAssembler`` instead.
+        ``_ToolCallAssembler`` instead.
         """
         tool_spec: ToolSpec = {
             "name": f"extract_{output_model.__name__.lower()}",
@@ -517,7 +471,7 @@ class RonMistralModel(MistralModel):
         request["parallel_tool_calls"] = False
         request.pop("stream", None)
         try:
-            async with self._client() as client:
+            async with Mistral(**self.client_args) as client:
                 response = await client.chat.complete_async(**request)
         except Exception as e:
             classified = self._classify(e)

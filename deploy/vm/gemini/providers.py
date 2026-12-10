@@ -120,9 +120,9 @@ MISTRAL_REASONING_EFFORTS_BY_MODEL: dict[str, tuple[str, ...]] = {
     "mistral-vibe-cli": ("none", "high"),
     "magistral-medium": ("none", "high"),
     "magistral-small": ("none", "high"),
-    "zai-glm-5-3": ("low", "high", "max"),
-    "zai-glm-5": ("low", "high", "max"),
-    "zai-glm-latest": ("low", "high", "max"),
+    "zai-glm-5-3": ("low", "high"),
+    "zai-glm-5": ("low", "high"),
+    "zai-glm-latest": ("low", "high"),
 }
 
 #: Mistral ids that match a family prefix above but reject the parameter live

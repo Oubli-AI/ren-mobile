@@ -84,7 +84,7 @@ from strands.tools.mcp import MCPClient, MCPServerConfig
 from strands.types.agent import AgentInput
 from strands.types.content import Messages
 from strands.types.interrupt import InterruptResponse, InterruptResponseContent
-from strands.types.tools import ToolContext, ToolSpec
+from strands.types.tools import ToolContext
 from strands.vended_tools import (
     edit,
     graph,
@@ -165,25 +165,6 @@ def servers(user_id: str) -> dict[str, MCPServerConfig]:
     """SERVERS and the accounts the user connected in Ren (Vercel, Netlify, GitHub, GitLab, Supabase, Bitbucket), which
     ren serves per user at /connections/mcp, each provider's tools under its name; a change asks the user first."""
     return {**SERVERS, "ren-connections": {"url": "http://ren:8765/connections/mcp/", "headers": {"X-Ren-User": user_id}, "prefix": ""}}
-
-
-class JsonSchemaLiveModel(GoogleGeminiLiveModel):
-    """Strands' Gemini Live model, declaring each tool's input as the JSON Schema it is (`parameters_json_schema`), as
-    Strands' own `GeminiModel` declares tools (strands/models/gemini.py, `parameters_json_schema=tool_spec["inputSchema"]
-    ["json"]`). Strands' Live model (1.64-1.69, `_format_tools_for_live_api`) converts each schema to genai's `Schema`,
-    which refuses `$schema` and the Live API then refuses `additionalProperties`, so every tool of the Telnyx and computer
-    MCP servers, and swarm and graph, were left off voice."""
-
-    @override
-    def _format_tools_for_live_api(self, tool_specs: list[ToolSpec]) -> list[genai.types.Tool]:
-        if not tool_specs:
-            return []
-        return [genai.types.Tool(function_declarations=[
-            genai.types.FunctionDeclaration(
-                name=spec["name"], description=spec["description"], parameters_json_schema=spec["inputSchema"]["json"],
-            )
-            for spec in tool_specs
-        ])]
 
 
 #: The agents' prompts come from their ElevenLabs agents when ELEVENLABS_API_KEY is set; without it, from
@@ -439,7 +420,7 @@ async def talk(
 
     def build(messages: Messages | None) -> BidiAgent:
         return BidiAgent(
-            model=JsonSchemaLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING, audio=audio),
+            model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING, audio=audio),
             system_prompt=system_prompt,
             messages=messages,
             tools=[
