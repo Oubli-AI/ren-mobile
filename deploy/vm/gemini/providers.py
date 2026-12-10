@@ -89,9 +89,15 @@ XAI_REASONING_EFFORTS_BY_MODEL: dict[str, tuple[str, ...]] = {
     "grok-build": (),
 }
 
-#: ``reasoning_effort`` values of the NIM chat-completions reference for each model
-#: (https://docs.api.nvidia.com/nim/reference/z-ai-glm-5-3-flash-infer); unlisted ids take none.
-NIM_REASONING_EFFORTS_BY_MODEL: dict[str, tuple[str, ...]] = {"z-ai/glm-5.3-flash": ("low", "high", "max")}
+#: ``reasoning_effort`` values documented on NVIDIA Build (build.nvidia.com) for each NIM model;
+#: unlisted ids take none (``stepfun-ai/step-5-preview`` does not accept ``reasoning_effort``).
+NIM_REASONING_EFFORTS_BY_MODEL: dict[str, tuple[str, ...]] = {
+    "z-ai/glm-5.3-flash": ("low", "high", "max"),
+    "moonshotai/kimi-k3.1-pro": ("low", "high", "max"),
+    "thinkingmachines/inkling-2-mini": ("none", "minimal", "low", "medium", "high", "xhigh", "max"),
+    "thinkingmachines/inkling-2-small": ("none", "minimal", "low", "medium", "high", "xhigh", "max"),
+    "nvidia/nemotron-3.5-super-vl-120b-a12b": ("none", "low", "high"),
+}
 
 #: Per-model Mistral ``reasoning_effort`` values on ``POST /v1/chat/completions``.
 #: Sources, which agree: https://docs.mistral.ai/studio/conversations/reasoning
