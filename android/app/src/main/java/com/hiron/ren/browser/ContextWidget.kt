@@ -249,7 +249,7 @@ public class ContextWidget(
         isHorizontalScrollBarEnabled = false
         webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                if (request.url.host == ORIGIN_HOST) loader.shouldInterceptRequest(request.url) else null
+                if (request.url.host == ORIGIN_HOST) loader.shouldInterceptRequest(request.url) else McpAppSandbox.intercept(request.url)
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
 

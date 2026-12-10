@@ -48,7 +48,6 @@ NIM_CONTEXT_WINDOWS = {"z-ai/glm-5.3-flash": 1_048_576}
 
 #: Transport for metadata requests; ``None`` is the network. Tests set an ``httpx.MockTransport``.
 HTTP_TRANSPORT: httpx.BaseTransport | None = None
-TIMEOUT = 15.0
 
 #: Perplexity Agent API vendor prefix -> the provider whose metadata publishes that model's window.
 PERPLEXITY_VENDORS = {"xai": "xai", "mistral": "mistral", "google": "gemini"}
@@ -58,7 +57,7 @@ _catalogues: dict[str, dict[str, int]] = {}
 
 
 def _get(url: str, **kwargs: Any) -> Any:
-    with httpx.Client(transport=HTTP_TRANSPORT, timeout=TIMEOUT) as client:
+    with httpx.Client(transport=HTTP_TRANSPORT, timeout=None) as client:
         response = client.get(url, **kwargs)
         response.raise_for_status()
         return response.json()

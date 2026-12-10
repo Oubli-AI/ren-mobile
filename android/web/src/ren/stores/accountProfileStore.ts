@@ -9,7 +9,6 @@ import { useInterestsStore } from '@/stores/interestsStore'
 import { useOnboardingStore } from '@/stores/onboardingStore'
 
 const SAVE_AFTER_MS = 1500
-const READ_TIMEOUT_MS = 8000
 
 interface AccountProfileState {
   /** The account this device's interview and graph belong to (null: not synced with one yet). */
@@ -89,7 +88,6 @@ export function useAccountProfileSync(): void {
 
     const start = async () => {
       useAccountProfileStore.setState({ readyFor: '', error: '' })
-      const timeout = window.setTimeout(() => aborted.abort(), READ_TIMEOUT_MS)
       try {
         const remote = await client.read(aborted.signal)
         if (stopped) return
@@ -118,7 +116,6 @@ export function useAccountProfileSync(): void {
         synced = localProfile(0)
         useAccountProfileStore.setState({ error: `Your profile could not be loaded from your account: ${messageOf(error)}` })
       } finally {
-        window.clearTimeout(timeout)
         if (!stopped) useAccountProfileStore.setState({ readyFor: userId })
       }
     }

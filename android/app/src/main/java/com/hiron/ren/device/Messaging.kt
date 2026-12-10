@@ -21,7 +21,6 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -55,8 +54,7 @@ public class Messaging(private val context: Context) {
                 )
             })
             sms.sendMultipartTextMessage(number, null, parts, sent, null)
-            val codes = withTimeoutOrNull(SEND_TIMEOUT_MS) { List(parts.size) { results.receive() } }
-                ?: return ToolResult.error("The phone handed the text to the carrier but got no confirmation in 60s; it may not have sent.")
+            val codes = List(parts.size) { results.receive() }
             val failed = codes.count { it != Activity.RESULT_OK }
             if (failed > 0) return ToolResult.error("The carrier rejected the text (${failedReason(codes.first { it != Activity.RESULT_OK })}). It was not sent.")
             return ToolResult.ok(JSONObject().put("sent", true).put("to", number).put("parts", parts.size))
@@ -251,10 +249,6 @@ public class Messaging(private val context: Context) {
         SmsManager.RESULT_ERROR_NULL_PDU -> "bad message"
         SmsManager.RESULT_ERROR_GENERIC_FAILURE -> "generic failure"
         else -> "error $code"
-    }
-
-    public companion object {
-        private const val SEND_TIMEOUT_MS = 60_000L
     }
 }
 

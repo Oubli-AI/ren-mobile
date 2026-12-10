@@ -20,7 +20,6 @@ export function createProjectsRequest(
         method,
         headers: { ...(guest ? { 'X-Ron-Workspace': userId.slice(6) } : { Authorization: `Bearer ${session!.access_token}` }), 'Content-Type': 'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(45000),
       })
     } catch {
       throw new Error('Connection interrupted; no save was confirmed. Reload before retrying.')

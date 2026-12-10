@@ -90,8 +90,6 @@ const tableAvailability: Record<SupabaseTable, boolean | null> = {
 let authSubscription: { unsubscribe: () => void } | null = null
 let initializePromise: Promise<void> | null = null
 /** Social sign-in: how long to wait for the loopback redirect before reporting it (electron/main.ts keeps the listener 10 min). */
-const OAUTH_CALLBACK_TIMEOUT_MS = 3 * 60_000
-let oauthWatchdog: ReturnType<typeof setTimeout> | null = null
 /** Ron tab that is showing the provider page, closed when the loopback callback arrives. */
 let oauthTabId: string | null = null
 
@@ -462,16 +460,6 @@ export const useAuthStore = create<AuthState>()(
           // The session arrives through onAuthStateChange (SIGNED_IN) after the provider redirects
           // back through the loopback listener.
           set({ isLoading: false })
-          // If the loopback listener never fires (Supabase silently falls back to the Site URL when
-          // the ephemeral http://127.0.0.1:<port>/auth/callback is not in its Redirect URL allow list),
-          // say so instead of waiting forever. Any later SIGNED_IN clears the error.
-          if (oauthWatchdog) clearTimeout(oauthWatchdog)
-          oauthWatchdog = setTimeout(() => {
-            oauthWatchdog = null
-            if (!useAuthStore.getState().isAuthenticated) {
-              set({ error: { code: 'OAUTH_TIMEOUT', message: 'Sign-in did not finish. Google and GitHub must allow this project’s Supabase callback (https://<project>.supabase.co/auth/v1/callback), and Supabase must allow http://127.0.0.1:*/auth/callback.' } })
-            }
-          }, OAUTH_CALLBACK_TIMEOUT_MS)
         } catch (error) {
           set({
             error: mapAuthError(error),
@@ -683,7 +671,6 @@ export const useAuthStore = create<AuthState>()(
 )
 
 export async function handleDeepLinkCallback(url: string) {
-  if (oauthWatchdog) { clearTimeout(oauthWatchdog); oauthWatchdog = null }
   await closeOAuthTab()
   try {
     const callbackUrl = new URL(url)

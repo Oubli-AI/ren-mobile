@@ -61,7 +61,6 @@ export function createBuildRequest(baseUrl: string, fetcher: typeof fetch = fetc
         ...(init.body === undefined
           ? {}
           : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body) }),
-        signal: AbortSignal.timeout(30000),
       })
     } catch {
       throw new Error('Cannot reach the Build workspace. Is the Ren backend running?')

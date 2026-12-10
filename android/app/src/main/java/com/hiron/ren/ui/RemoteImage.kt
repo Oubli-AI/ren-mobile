@@ -29,7 +29,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /** Fetches result images. Only `https` images load. */
 public interface Images {
@@ -41,8 +40,7 @@ public interface Images {
 }
 
 /** [Images] over OkHttp, decoded with BitmapFactory at a sample size for the width, cached in memory (1/8 of the heap). */
-public class ImageLoader(http: OkHttpClient) : Images {
-    private val http = http.newBuilder().readTimeout(20, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS).build()
+public class ImageLoader(private val http: OkHttpClient) : Images {
     private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount / 1024
     }

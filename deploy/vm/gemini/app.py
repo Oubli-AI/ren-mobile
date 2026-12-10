@@ -428,11 +428,13 @@ async def talk(
     listen: InputStream,
     say: OutputStream,
     audio: GoogleGeminiLiveAudioConfig | None,
+    extra_prompt: str = "",
 ) -> None:
     """The voice agent, a BidiAgent on Gemini Live, hearing [listen] and talking to [say]: the phone's voice mode and a
     call to Ren's number are the same agent with the same tools."""
     helper = text_model(provider, model or provider_default_model(provider), effort)
-    system_prompt = (await instructions(VOICE_AGENT, values) + work_prompt(work) + dreaming.MEMORY_PROTOCOL
+    system_prompt = (await instructions(VOICE_AGENT, values) + work_prompt(work) + telnyx_prompt()
+                     + (f"\n\n{extra_prompt}" if extra_prompt else "") + dreaming.MEMORY_PROTOCOL
                      + "\n\n" + await dreaming.index_block(user_id))
 
     def build(messages: Messages | None) -> BidiAgent:
@@ -500,7 +502,31 @@ class Answering(BaseModel):
 #: through a TeXML application whose voice URL is `/gemini/answer` (`TELNYX_TEXML_APPLICATION`). Telnyx routes a number to
 #: one connection or application (https://developers.telnyx.com/api-reference/phone-numbers/update-a-phone-number).
 NUMBER = "+17608769757"
+TEXML_APP_ID = os.getenv("TELNYX_TEXML_APPLICATION", "3110772920528405758")
 ANSWERING = Path(HOME) / "answering.json"
+
+
+def telnyx_prompt() -> str:
+    """Instructions for Ren's Telnyx line via OubliTelnyxMCP (SMS, MMS, incoming and outgoing voice calls)."""
+    return (
+        f"\n\n## Ren's Telnyx line ({NUMBER}, TeXML app {TEXML_APP_ID})\n"
+        "Use the connected OubliTelnyxMCP tools (CodeMode search/get_schema/execute and FastMCP Apps) for SMS, MMS, "
+        "and voice calls on Ren's line:\n"
+        f"- **Send SMS / MMS**: call Telnyx `POST /v2/messages` with `from: \"{NUMBER}\"`, `to: \"+1...\"`, `text`, "
+        "and optional `media_urls` (for MMS).\n"
+        "- **Read inbound SMS / MMS**: call `number_texts` (from ren-hub), which holds every text and MMS media URL "
+        "sent to Ren's number.\n"
+        f"- **Place an outgoing voice call (live AI voice)**: call Telnyx `POST /v2/texml/calls/{TEXML_APP_ID}` with "
+        f"`From: \"{NUMBER}\"` and `To: \"+1...\"`. Omit `Url` to use the default `/gemini/answer` voice stream, or "
+        "append `&direction=outbound&purpose=...&context=...` to `/gemini/answer` so Ren speaks live with the full "
+        "outbound goal as soon as the callee answers."
+    )
+
+
+def _load_answering(default_user_id: str) -> Answering:
+    if ANSWERING.is_file():
+        return Answering.model_validate_json(ANSWERING.read_text(encoding="utf-8"))
+    return Answering(provider="gemini", user_id=default_user_id)
 
 
 @app.put("/gemini/answering")
@@ -514,8 +540,8 @@ async def answer_with(choice: Answering) -> None:
 
 @app.api_route("/gemini/answer", methods=["GET", "POST"])
 async def answer(request: Request) -> Response:
-    """The TeXML that connects a call to `/gemini/call` as a bidirectional stream (TeXML `<Connect>` and `<Stream>`,
-    https://developers.telnyx.com/docs/voice/programmable-voice/texml-verbs/stream.md), with this request's token."""
+    """The TeXML that connects an inbound or outbound call to `/gemini/call` as a bidirectional stream (TeXML `<Connect>`
+    and `<Stream>`, https://developers.telnyx.com/docs/voice/programmable-voice/texml-verbs/stream.md)."""
     stream = quoteattr(f"wss://{request.url.netloc}/gemini/call?{request.url.query}")
     return Response(
         f'<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url={stream} '
@@ -526,21 +552,51 @@ async def answer(request: Request) -> Response:
 
 @app.websocket("/gemini/call")
 async def call(websocket: WebSocket) -> None:
-    """A call to Ren's number: the voice agent with the owner's choice, every permission asking first, as the ElevenLabs
-    agents take a call."""
+    """An inbound or outbound call on Ren's number: the voice agent with the owner's choice."""
     await websocket.accept()
-    choice = Answering.model_validate_json(ANSWERING.read_text(encoding="utf-8"))
+    params = websocket.query_params
+    direction = (params.get("direction") or "inbound").strip().lower()
+    choice = _load_answering(params.get("user_id") or "default")
+    provider: ProviderName
+    model = choice.model
     if choice.provider == "elevenlabs":
-        await websocket.close(reason="ElevenLabs answers Ren's number")
-        return
+        if direction != "outbound":
+            await websocket.close(reason="ElevenLabs answers Ren's number")
+            return
+        provider = "gemini"
+        model = None
+    else:
+        provider = choice.provider
     start = None
     while start is None:
         start = TelnyxFrame.model_validate_json(await websocket.receive_text()).start
-    values = {"system__channel": "phone", "system__is_text_only": "false", "system__caller_id": start.caller,
-              "system__called_number": start.called, "user_id": choice.user_id, **{name: "prompt" for name in PERMISSIONS}}
+    purpose = (params.get("purpose") or "").strip()
+    context = (params.get("context") or "").strip()
+    opening = (params.get("opening") or "").strip()
+    values = {
+        "system__channel": "phone",
+        "system__is_text_only": "false",
+        "system__call_direction": direction,
+        "system__caller_id": start.caller,
+        "system__called_number": start.called,
+        "user_id": choice.user_id,
+        **{name: "prompt" for name in PERMISSIONS},
+    }
+    extra_parts: list[str] = []
+    if direction == "outbound" or purpose:
+        extra_parts.append("## Outbound phone call")
+        extra_parts.append(f"You placed this outgoing call from {start.caller or NUMBER} to {start.called}.")
+        if purpose:
+            extra_parts.append(f"Goal: {purpose}")
+        if context:
+            extra_parts.append(f"Context: {context}")
+        if opening:
+            extra_parts.append(f"Opening line: {opening}")
+        extra_parts.append("Greet the person as soon as the call connects and carry out the goal clearly and naturally.")
     encoding = start.media_format.encoding
-    await talk(values, choice.user_id, choice.provider, choice.model, choice.effort, None, choice.voice,
-               CallAudio(websocket, encoding), Call(websocket, encoding), {"input": {"sample_rate": CALL_RATE}})
+    await talk(values, choice.user_id, provider, model, choice.effort, None, choice.voice,
+               CallAudio(websocket, encoding), Call(websocket, encoding), {"input": {"sample_rate": CALL_RATE}},
+               extra_prompt="\n".join(extra_parts))
 
 
 @app.websocket("/gemini/text")
@@ -557,7 +613,7 @@ async def text(
 ) -> None:
     await websocket.accept()
     chosen = model or provider_default_model(provider)
-    prompt_text = await instructions(TEXT_AGENT, variables(websocket, text_only=True)) + work_prompt(work) + dreaming.MEMORY_PROTOCOL
+    prompt_text = await instructions(TEXT_AGENT, variables(websocket, text_only=True)) + work_prompt(work) + telnyx_prompt() + dreaming.MEMORY_PROTOCOL
 
     def build() -> tuple[Agent, Model | None]:
         built = None if provider == "gemini" else text_model(provider, chosen, effort)

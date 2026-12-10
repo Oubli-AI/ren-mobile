@@ -1129,6 +1129,7 @@ public class Browser internal constructor(
                     object : ServiceWorkerClientCompat() {
                         override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {
                             if (request.url.host == ORIGIN_HOST) return loader.shouldInterceptRequest(request.url)
+                            McpAppSandbox.intercept(request.url)?.let { return it }
                             val shieldsOn = browserSettings?.shieldsEnabled ?: true
                             val disabledHosts = browserSettings?.shieldsDisabledHosts ?: emptySet()
                             return if (ContentBlocker.shouldBlockRequest(request.url, null, shieldsOn, disabledHosts)) {
@@ -1457,6 +1458,7 @@ public class Browser internal constructor(
     private inner class Pages(private val tabId: String) : WebViewClientCompat() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.url.host == ORIGIN_HOST) return loader.shouldInterceptRequest(request.url)
+            McpAppSandbox.intercept(request.url)?.let { return it }
             if (!request.isForMainFrame) {
                 val pageUrl = _state.value.tabs.firstOrNull { it.id == tabId }?.url
                 val shieldsOn = browserSettings?.shieldsEnabled ?: true

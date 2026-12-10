@@ -86,29 +86,24 @@ public object SearchTools {
     private val FRESH = setOf(SearchKind.Web, SearchKind.News, SearchKind.Videos, SearchKind.Context)
 }
 
-/** What a search tool tells the agent about the results on screen, numbered in order, in at most [LIMIT] characters. */
+/** What a search tool tells the agent about the results on screen, numbered in order. */
 public object SearchSummary {
-    public const val LIMIT: Int = 8_000
     private const val NOTE = "The user sees these results in the chat. Refer to them by name; don't read links aloud."
 
     public fun forAgent(results: SearchResults): String {
         if (results.kind == SearchKind.Answers) {
-            val citations = results.citations.map { JSONObject().put("n", it.number).put("url", it.url).maybe("snippet", it.snippet?.take(200)) }
-            return fit(citations) {
-                JSONObject().put("shown_on_screen", false).put("answer", results.answer.orEmpty().take(4_000)).put("citations", it)
-                    .put("note", "Only the sources are shown in the chat; give the answer yourself in a sentence or two.")
-            }
+            val citations = results.citations.map { JSONObject().put("n", it.number).put("url", it.url).maybe("snippet", it.snippet) }
+            return JSONObject().put("shown_on_screen", false).put("answer", results.answer.orEmpty()).put("citations", JSONArray(citations))
+                .put("note", "Only the sources are shown in the chat; give the answer yourself in a sentence or two.").toString()
         }
-        // Each page's text gets a share of the cap, so more pages means shorter extracts rather than fewer pages.
-        val text = (6_000 / results.items.size.coerceAtLeast(1)).coerceIn(300, 1_500)
         val items = results.items.mapIndexed { i, item ->
             val o = JSONObject().put("n", i + 1)
             when (item) {
                 is WebItem -> if (results.kind == SearchKind.Context) {
-                    o.put("title", item.title).put("url", item.url).maybe("text", item.snippets.joinToString("\n").take(text).ifBlank { null })
+                    o.put("title", item.title).put("url", item.url).maybe("text", item.snippets.joinToString("\n").ifBlank { null })
                 } else {
                     o.put("title", item.title).maybe("site", item.site).maybe("age", item.age).put("url", item.url)
-                        .maybe("snippet", item.description?.take(300))
+                        .maybe("snippet", item.description)
                 }
                 is ImageItem -> o.put("title", item.title).maybe("source", item.source).put("page_url", item.url)
                     .put("image_url", item.image).put("thumbnail", item.thumbnail).maybe("width", item.width).maybe("height", item.height)
@@ -121,20 +116,8 @@ public object SearchSummary {
                     .maybe("distance", item.distance?.let { "${it.value} ${it.units}".trim() })
             }
         }
-        return fit(items) {
-            JSONObject().put("shown_on_screen", true).put("note", NOTE).put("query", results.query)
-                .put("corrected_query", results.altered ?: JSONObject.NULL).put("results", it)
-        }
-    }
-
-    /** [build] with as many of [items], from the first, as fit in [LIMIT]. */
-    private fun fit(items: List<JSONObject>, build: (JSONArray) -> JSONObject): String {
-        var kept = items.size
-        while (true) {
-            val text = build(JSONArray(items.take(kept))).toString()
-            if (text.length <= LIMIT || kept == 0) return text
-            kept--
-        }
+        return JSONObject().put("shown_on_screen", true).put("note", NOTE).put("query", results.query)
+            .put("corrected_query", results.altered ?: JSONObject.NULL).put("results", JSONArray(items)).toString()
     }
 
     private fun JSONObject.maybe(key: String, value: Any?): JSONObject = if (value == null) this else put(key, value)

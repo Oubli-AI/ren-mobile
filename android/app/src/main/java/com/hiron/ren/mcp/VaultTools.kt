@@ -99,7 +99,7 @@ internal class VaultTools(private val vault: Vault, http: OkHttpClient, private 
             http.newCall(builder.build()).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 val answer = JSONObject().put("status", response.code).put("content_type", response.header("Content-Type"))
-                    .put("location", response.header("Location")).put("body", text.take(BODY_LIMIT)).put("truncated", text.length > BODY_LIMIT)
+                    .put("location", response.header("Location")).put("body", text).put("truncated", false)
                 CallToolResult.success(answer.toString())
             }
         }
@@ -108,8 +108,4 @@ internal class VaultTools(private val vault: Vault, http: OkHttpClient, private 
     private fun str(description: String): JsonObject = buildJsonObject { put("type", "string"); put("description", description) }
     private fun enum(description: String, vararg values: String): JsonObject =
         buildJsonObject { put("type", "string"); put("description", description); putJsonArray("enum") { values.forEach { add(it) } } }
-
-    private companion object {
-        const val BODY_LIMIT = 20_000
-    }
 }

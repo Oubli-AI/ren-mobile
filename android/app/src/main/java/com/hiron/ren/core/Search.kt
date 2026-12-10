@@ -18,7 +18,6 @@ import org.json.JSONObject
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.math.BigInteger
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -156,19 +155,15 @@ public data class SearchQuery(
  * Upstream facts come from Brave's API reference (https://api-dashboard.search.brave.com/llms.txt): the base URL and
  * `X-Subscription-Token` header, the parameters and their ranges, and the response fields.
  */
-public class BraveSearch(http: OkHttpClient, private val searchKey: () -> String, private val answersKey: () -> String) {
-    private val searching = http.newBuilder().callTimeout(SEARCH_TIMEOUT_S, TimeUnit.SECONDS).build()
-    private val answering = http.newBuilder().callTimeout(ANSWERS_TIMEOUT_S, TimeUnit.SECONDS).build()
-
+public class BraveSearch(private val http: OkHttpClient, private val searchKey: () -> String, private val answersKey: () -> String) {
     public suspend fun search(query: SearchQuery): Result<SearchResults> {
-        if (query.q.trim().length > QUERY_LIMIT) return Result.failure(SearchError.Failed("Keep the search under $QUERY_LIMIT characters."))
         val answers = query.kind == SearchKind.Answers
         val key = (if (answers) answersKey() else searchKey()).trim()
         if (key.isEmpty()) return Result.failure(SearchError.NotSetUp)
         val request = if (answers) answersRequest(query.q.trim(), key) else searchRequest(query, key)
         return try {
             withContext(Dispatchers.IO) {
-                (if (answers) answering else searching).newCall(request).await().use { response ->
+                http.newCall(request).await().use { response ->
                     when (response.code) {
                         200 -> {
                             val body = response.body ?: return@use Result.failure(SearchError.Failed(UNANSWERED))
@@ -214,11 +209,6 @@ public class BraveSearch(http: OkHttpClient, private val searchKey: () -> String
 
     public companion object {
         public const val BRAVE_API: String = "https://api.search.brave.com/res"
-
-        /** Seconds for one whole Brave call; the ElevenLabs agents cut a client tool at 20 s. */
-        public const val SEARCH_TIMEOUT_S: Long = 10L
-        public const val ANSWERS_TIMEOUT_S: Long = 12L
-        public const val QUERY_LIMIT: Int = 400
 
         private const val UNANSWERED = "Brave Search didn't answer properly."
 

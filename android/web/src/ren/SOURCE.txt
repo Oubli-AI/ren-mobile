@@ -1,3 +1,6 @@
+Synced whole on 2026-12-10 from github.com/Oubli-AI/ren main 282f5b9 (native Strands/FastMCP Apps, active-provider
+tool fixer, Telnyx MCP SMS/MMS/calls, no invented timeouts/limits, supervised Ren.app launcher). Before that:
+
 Synced whole on 2026-12-08 from github.com/Oubli-AI/ren main 4d348df (pull 83: the opening scenes type-check under
 noUncheckedIndexedAccess). Before that:
 

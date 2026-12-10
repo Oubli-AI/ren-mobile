@@ -62,7 +62,6 @@ PERPLEXITY_MODEL_DOCS = "https://docs.perplexity.ai/docs/agent-api/models"
 
 #: Transport for catalogue requests; ``None`` is the network. Tests set an ``httpx.MockTransport``.
 HTTP_TRANSPORT: httpx.BaseTransport | None = None
-CATALOGUE_TIMEOUT = 15.0
 
 _ALL = frozenset({"image", "video", "audio", "document"})
 _IMAGE_VIDEO_AUDIO = frozenset({"image", "video", "audio"})
@@ -129,7 +128,7 @@ _logged: set[tuple[str, str]] = set()
 
 
 def _client() -> httpx.Client:
-    return httpx.Client(timeout=CATALOGUE_TIMEOUT, transport=HTTP_TRANSPORT)
+    return httpx.Client(timeout=None, transport=HTTP_TRANSPORT)
 
 
 def _api_key(provider: str) -> str | None:
