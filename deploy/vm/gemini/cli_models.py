@@ -11,7 +11,7 @@ Client Protocol server, https://antigravity.google/docs/ide/extensions/acp) and 
   write_to_file and the rest) run inside the CLI, as a provider's server-side tools run at the provider. Strands gives
   those no toolUse/toolResult ("They have no toolUse/toolResult equivalent (the agent never runs them)",
   `strands/models/anthropic.py`), so each goes out as a raw chunk `{"nativeTool": …}`, which Strands' `process_stream`
-  passes on as `{"event": chunk}`, the way ren's xAI model sends xAI's server-side tools (`{"xai": …}`).
+  passes on as `{"event": chunk}`.
 - The agent's own tools, the ones `create_harness` gives it, reach the CLI as one MCP server, `ren`: the SDK's in-process
   server for Claude Code (`create_sdk_mcp_server`), and for Antigravity `cli_bridge.py`, a stdio relay to `/bridge/<token>`
   here. A call there ends the message with that `toolUse`, as the custom provider docs' Tool Support says, Strands runs

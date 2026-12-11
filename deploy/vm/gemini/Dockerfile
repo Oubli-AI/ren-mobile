@@ -8,7 +8,7 @@ RUN UV_PYTHON_INSTALL_DIR=/opt/python uv venv /opt/gemini --python 3.12 \
 # (agent/api/core/web_tools.py, brave_tools.py, dreaming.py and what they import), with the one package of
 # ren's that the image lacks and huggingface_hub (ren's pin) for its bucket storage; strands-agents-tools above vends the
 # Tavily, Exa and Bright Data tools web_tools() gives.
-ARG REN_COMMIT=6e99f8a0010b36be0bbbd87506405ddb4c0e9cfb
+ARG REN_COMMIT=d3130583e6bbcefd817881bb756e160c06565935
 RUN git clone --filter=blob:none --no-checkout https://github.com/Oubli-AI/ren.git /opt/ren \
     && git -C /opt/ren sparse-checkout set agent \
     && git -C /opt/ren checkout --detach "$REN_COMMIT" \
