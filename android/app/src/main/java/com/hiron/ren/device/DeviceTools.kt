@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import com.hiron.ren.service.Notifications
 import org.json.JSONObject
 
 /**
@@ -46,6 +47,10 @@ public class DeviceTools(
         "reminder_create" to Tool { reminders.create(it.req("text"), it.req("at")) },
         "reminders_list" to Tool { reminders.list() },
         "reminder_cancel" to Tool { reminders.cancel(it.req("id")) },
+        "notify_user" to Tool {
+            Notifications.alert(context, it.req("title"), it.req("text"), it.optString("kind") == "crisis")
+            ToolResult.ok(JSONObject().put("notified", true))
+        },
         "email_draft" to Tool {
             apps.emailDraft(it.optString("to"), it.optString("subject"), it.optString("body"))
         },

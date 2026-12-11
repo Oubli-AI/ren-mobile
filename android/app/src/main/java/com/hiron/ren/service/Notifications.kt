@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -25,26 +26,31 @@ public object Notifications {
     public const val REMINDERS: String = "ren.reminders"
     public const val ACTIONS: String = "ren.actions"
     public const val SERVER: String = "ren.server"
+    public const val ALERTS: String = "ren.alerts"
     public const val APPROVAL_SUMMARY_ID: Int = 999
     public const val ACTION_SUMMARY_ID: Int = 998
     public const val REMINDER_SUMMARY_ID: Int = 997
+    public const val ALERT_SUMMARY_ID: Int = 993
     private val APPROVAL_IDS = 1000..4999
     private val ACTION_IDS = 5000..8999
     private val REMINDER_IDS = 9000..9999
+    private val ALERT_IDS = 10000..10999
 
     /** The id ranges single notifications hash into; the group summary ids sit outside all of them. */
-    internal val CHILD_ID_RANGES: List<IntRange> = listOf(APPROVAL_IDS, ACTION_IDS, REMINDER_IDS)
+    internal val CHILD_ID_RANGES: List<IntRange> = listOf(APPROVAL_IDS, ACTION_IDS, REMINDER_IDS, ALERT_IDS)
 
     /** A group of notifications and its summary. */
     public enum class Group(public val key: String, public val summaryId: Int, public val channel: String) {
         Approvals("ren.group.approvals", APPROVAL_SUMMARY_ID, APPROVALS),
         Reminders("ren.group.reminders", REMINDER_SUMMARY_ID, REMINDERS),
-        Actions("ren.group.actions", ACTION_SUMMARY_ID, ACTIONS);
+        Actions("ren.group.actions", ACTION_SUMMARY_ID, ACTIONS),
+        Alerts("ren.group.alerts", ALERT_SUMMARY_ID, ALERTS);
 
         public fun title(count: Int): String = when (this) {
             Approvals -> "$count things need your OK"
             Reminders -> "$count reminders"
             Actions -> "$count things ready to open"
+            Alerts -> "$count things from Ren"
         }
     }
 
@@ -61,6 +67,9 @@ public object Notifications {
                 },
                 NotificationChannel(SERVER, "Remote tools", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "Shows while the agents can reach this phone over Tailscale"
+                },
+                NotificationChannel(ALERTS, "From Ren", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "What Ren noticed that needs you, and what you asked Ren to watch for"
                 },
             ),
         )
@@ -123,6 +132,34 @@ public object Notifications {
             Group.Actions,
         )
     }
+
+    /**
+     * Something Ren noticed for the user (`notify_user`). A [crisis] alert carries one-tap Call 988, Text 988 and Chat
+     * buttons for the 988 Suicide and Crisis Lifeline (https://988lifeline.org).
+     */
+    public fun alert(context: Context, title: String, text: String, crisis: Boolean) {
+        val id = slot(ALERT_IDS, title + text)
+        val builder = NotificationCompat.Builder(context, ALERTS)
+            .setSmallIcon(R.drawable.ic_ren)
+            .setColor(context.getColor(R.color.ren_accent))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+        if (crisis) {
+            builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .addAction(0, "Call 988", link(context, id * 3, Intent(Intent.ACTION_DIAL, Uri.parse("tel:988"))))
+                .addAction(0, "Text 988", link(context, id * 3 + 1, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:988"))))
+                .addAction(0, "Chat", link(context, id * 3 + 2, Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.988lifeline.org/"))))
+        }
+        post(context, id, builder, Group.Alerts)
+    }
+
+    private fun link(context: Context, code: Int, intent: Intent): PendingIntent = PendingIntent.getActivity(
+        context, code, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     /** The link to Ren's hub, while Remote tools is on: attached, or what it is waiting for. */
     public fun hub(context: Context, state: HubState): Notification = NotificationCompat.Builder(context, SERVER)

@@ -57,7 +57,7 @@ These are checked on a real phone:
       starts a voice session with the voice agent.
 - [ ] Each phone tool from a live agent: `sms_list`, `sms_send`, `contacts_search`, `calls_recent`, `phone_call`,
       `calendar_list`, `calendar_create`, `notifications_list`, `notification_reply`, `reminder_create`,
-      `reminders_list`, `reminder_cancel`, `email_draft`, `apps_list`, `app_open`, `device_status`, `screen_read`,
+      `reminders_list`, `reminder_cancel`, `notify_user`, `email_draft`, `apps_list`, `app_open`, `device_status`, `screen_read`,
       `screen_act`.
 - [ ] `request_approval` (once the owner attaches it to an agent): the approval sheet, Approve behind biometrics,
       Deny, "Always allow", and the notification while Ren is in the background.

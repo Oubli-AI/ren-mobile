@@ -20,6 +20,7 @@ public object Plain {
         "reminder_create" to ("Set a reminder" to "Set a reminder"),
         "reminders_list" to ("Check your reminders" to "Checked reminders"),
         "reminder_cancel" to ("Cancel a reminder" to "Cancelled a reminder"),
+        "notify_user" to ("Notify you" to "Notified you"),
         "email_draft" to ("Draft an email" to "Drafted an email"),
         "apps_list" to ("List your apps" to "Listed apps"),
         "app_open" to ("Open an app" to "Opened an app"),
