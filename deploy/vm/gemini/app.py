@@ -101,8 +101,7 @@ from strands.vended_tools import (
     swarm,
     write,
 )
-from strands_harness import BuiltinToolsConfig, Effort, create_harness
-from strands_harness.models import EFFORT_LEVELS
+from strands_harness import BuiltinToolsConfig, create_harness
 from strands_harness.tools.programmatic_tool_caller import programmatic_tool_caller
 from telnyx import AsyncTelnyx
 
@@ -389,15 +388,33 @@ class Call(OutputStream):
             await self.websocket.send_json({"event": "clear"})
 
 
-def text_model(provider: ProviderName, model: str, effort: str, *, session_id: str | None = None) -> Model:
+def text_model(
+    provider: ProviderName,
+    model: str,
+    effort: str,
+    *,
+    session_id: str | None = None,
+    web_search: bool = True,
+) -> Model:
     """The text model the phone chose: native Strands GeminiModel, Claude Code / Antigravity CLI,
     or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`) on lifespan-pooled clients.
 
     A level the model doesn't list (one the phone kept from an earlier model) runs on Auto.
     """
     if provider == "gemini":
+        from google.genai import types as genai_types
+
         api_key = provider_api_key("gemini")
-        return GeminiModel(client=get_gemini_client(api_key=api_key), model_id=model) if api_key else GeminiModel(model_id=model)
+        thinking: dict[str, object] = {"include_thoughts": True}
+        level = effort.lower()
+        if level in reasoning_efforts("gemini", model):
+            thinking["thinking_level"] = level.upper()
+        extra: dict[str, object] = {"params": {"thinking_config": genai_types.ThinkingConfig(**thinking)}}
+        if web_search and GEMINI_BUILTINS.get("web_search"):
+            extra["gemini_tools"] = [genai_types.Tool(google_search=genai_types.GoogleSearch())]
+        if api_key:
+            return GeminiModel(client=get_gemini_client(api_key=api_key), model_id=model, **extra)  # type: ignore[arg-type]
+        return GeminiModel(model_id=model, **extra)  # type: ignore[arg-type]
     if provider == "claude-code" or provider == "antigravity":
         return cli_model(provider, model, effort if effort in reasoning_efforts(provider, model) else None)
     return build_model(
@@ -406,14 +423,6 @@ def text_model(provider: ProviderName, model: str, effort: str, *, session_id: s
         effort if effort in reasoning_efforts(provider, model) else None,
         session_id=session_id,
     )
-
-
-def harness_effort(effort: str) -> Effort:
-    """The phone's reasoning level as the harness names it; it checks the level against the Gemini model itself."""
-    for level in EFFORT_LEVELS:
-        if level == effort:
-            return level
-    raise ValueError(f"Unknown effort {effort!r}")
 
 
 @app.get("/gemini/models")
@@ -460,7 +469,7 @@ async def talk(
 ) -> None:
     """The voice agent, a BidiAgent on Gemini Live, hearing [listen] and talking to [say]: the phone's voice mode and a
     call to Ren's number are the same agent with the same tools."""
-    helper = text_model(provider, model or provider_default_model(provider), effort)
+    helper = text_model(provider, model or provider_default_model(provider), effort, web_search=False)
     system_prompt = (await instructions(VOICE_AGENT, values) + work_prompt(work) + telnyx_prompt()
                      + (f"\n\n{extra_prompt}" if extra_prompt else "") + dreaming.MEMORY_PROTOCOL
                      + "\n\n" + await dreaming.index_block(user_id))
@@ -495,7 +504,7 @@ async def talk(
             ],
         )
 
-    agent = build(None)
+    agent = await asyncio.to_thread(build, None)
     while True:
         try:
             await agent.run(inputs=[listen], outputs=[say])
@@ -506,8 +515,8 @@ async def talk(
             # BidiAgent already replaces its connection on a timeout or the provider's limit, keeping the history
             # (bidi docs, Connection restarts); any other failure gets a fresh agent with the conversation so far,
             # every time, until the phone hangs up.
-            agent.tool_registry.cleanup()
-            agent = build(agent.messages)
+            await asyncio.to_thread(agent.tool_registry.cleanup)
+            agent = await asyncio.to_thread(build, agent.messages)
 
 
 class Answering(BaseModel):
@@ -638,11 +647,12 @@ async def text(
     chosen = model or provider_default_model(provider)
     prompt_text = await instructions(TEXT_AGENT, variables(websocket, text_only=True)) + work_prompt(work) + telnyx_prompt() + dreaming.MEMORY_PROTOCOL
 
-    def build() -> tuple[Agent, Model | None]:
-        built = None if provider == "gemini" else text_model(provider, chosen, effort, session_id=conversation)
+    def build() -> tuple[Agent, Model]:
+        built = text_model(provider, chosen, effort, session_id=conversation)
         agent = create_harness(
-            model=f"google/{chosen}" if built is None else built,
-            effort=harness_effort(effort) if provider == "gemini" else "auto",
+            model=built,
+            effort="auto",
+            caching=False,
             # A CLI keeps its own conversation (a stateful model), which the Agent refuses a context manager for.
             context_manager=None if isinstance(built, CliModel) else "auto",
             instructions=prompt_text,
@@ -662,26 +672,20 @@ async def text(
                 *hosted_web_clients(),
                 *studio.VibeTools(user_id).tools,
             ],
-            builtin_tools=GEMINI_BUILTINS if provider == "gemini" else None,
+            builtin_tools={"web_search": False},
             session={"id": conversation, "dir": f"{HOME}/sessions"},
             memory=dreaming.brain_memory(user_id, MEMORY_FOLDER),
             sort_tools=True,
         )
-        if isinstance(agent.model, GeminiModel):
-            # Gemini thinks either way but sends its thoughts only when asked to, which the harness doesn't ask.
-            config = agent.model.get_config()
-            params = config.get("params", {})
-            thinking = params.get("thinking_config", {})
-            agent.model.update_config(model_id=config["model_id"], params={**params, "thinking_config": {**thinking, "include_thoughts": True}})
         return agent, built
 
     async def retire(agent: Agent, built: Model | None) -> None:
         await agent.shutdown_async()
-        agent.cleanup()
+        await asyncio.to_thread(agent.cleanup)
         if isinstance(built, CliModel):
             await built.close()
 
-    agent, built = build()
+    agent, built = await asyncio.to_thread(build)
     pending: list[Interrupt] = []
     try:
         while True:
@@ -721,7 +725,7 @@ async def text(
                     # the conversation the failed turn saved (the harness's sessions), and [] continues it, every
                     # time, until the turn finishes.
                     await retire(agent, built)
-                    agent, built = build()
+                    agent, built = await asyncio.to_thread(build)
                     prompt = []
     except WebSocketDisconnect:
         pass
