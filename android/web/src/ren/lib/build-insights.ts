@@ -75,7 +75,23 @@ const commandLine = (input: unknown): string => {
  * one block per command (`Command:`, `Status:`, `Exit Code:`, `Output:`, `Error:`); the console shows each
  * command's output and error text, not that envelope. Text in any other shape is returned as it is.
  */
+type ShellResult = { output: string; error: string; exit_code: number }
+
+function shellResult(value: unknown): ShellResult | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const { output, error, exit_code: code } = value as Record<string, unknown>
+  return typeof output === 'string' && typeof code === 'number' ? { output, error: typeof error === 'string' ? error : '', exit_code: code } : null
+}
+
+function parsedShell(text: string): ShellResult | null {
+  if (!text.startsWith('{')) return null
+  try { return shellResult(JSON.parse(text)) } catch { return null }
+}
+
 export function shellOutput(output: unknown): { text: string; failed: boolean } {
+  // Strands' vended shell answers {output, error, exit_code} (strands/vended_tools/shell/types.py ShellOutput).
+  const shell = shellResult(output) ?? parsedShell(toolText(output).trim())
+  if (shell) return { text: [shell.output, shell.error].filter(Boolean).join('\n').replace(/\s+$/, ''), failed: shell.exit_code !== 0 }
   const blocks = Array.isArray(output) ? output.map(toolText) : [toolText(output)]
   const commands = blocks.filter((block) => block.startsWith('Command: ') && block.includes('\nOutput: '))
   if (!commands.length) return { text: blocks.join('\n'), failed: false }
@@ -122,6 +138,11 @@ export function buildInsights(messages: PanelMessage[], apiPort = 8765): BuildIn
       noteServers(command.command)
       const summary = parseTestSummary(output)
       if (summary) tests = { ...summary, commandId: command.id }
+      return
+    }
+    if (part.name === 'write' || part.name === 'edit') {
+      const path = (part.input as { path?: unknown } | null)?.path
+      if (typeof path === 'string') changes.push({ path, action: part.name, at: index })
       return
     }
     if (part.name === 'editor' || part.name === 'file_editor') {

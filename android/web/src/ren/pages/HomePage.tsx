@@ -40,6 +40,14 @@ import videoData from '../../data/video.json'
 import umData from '../../data/um.json'
 import localData from '../../data/local.json'
 
+export function DiscoverPage() {
+  return (
+    <div className="h-full overflow-auto bg-surface-0 text-ink dark:bg-surface-900 dark:text-ink-inverse">
+      <ErrorBoundary componentName="Discover"><DiscoverContent /></ErrorBoundary>
+    </div>
+  )
+}
+
 export function HomePage() {
   const { isSplitPane } = useTabPane()
   const activeTab = useNavigationStore((state) => state.activeTab)

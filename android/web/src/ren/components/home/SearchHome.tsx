@@ -65,13 +65,14 @@ function Spotlight() {
 
 /** Ren's other environments, one click from home. */
 function EnvironmentDock({ compact = false }: { compact?: boolean }) {
+  const { isSplitPane, tabId } = useTabPane()
   return (
     <nav aria-label="Environments" className="flex flex-wrap items-center justify-center gap-0.5 rounded-full border border-surface-200/80 bg-surface-0/60 p-1 backdrop-blur-md dark:border-surface-800 dark:bg-surface-850/50">
       {DESTINATIONS.filter((destination) => destination.id !== 'home').map(({ id, label, icon: Icon, hint }) => (
         <button
           key={id}
           type="button"
-          onClick={() => openDestination(id)}
+          onClick={() => openDestination(id, isSplitPane ? tabId : undefined)}
           aria-label={label}
           title={`${label}: ${hint}`}
           className={cn(

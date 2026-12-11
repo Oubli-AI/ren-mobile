@@ -2,9 +2,8 @@
 
 The text agent runs on Claude Code, Antigravity CLI, Gemini, NVIDIA NIM, Mistral, Telnyx or xAI, the phone's choice in
 Settings › Agents (`provider`,
-`model`, the provider's default when left out, and `effort`, the reasoning level or `auto`). NIM and Mistral models are
-built the way ren builds them, as is xAI's on ren's own `RonXAIModel`, and Telnyx's the way ren builds NIM's, on Telnyx's
-OpenAI-compatible API (`providers.py`);
+`model`, the provider's default when left out, and `effort`, the reasoning level or `auto`). Every non-CLI provider runs
+on its plain native Strands SDK model (`providers.py`);
 Claude Code and Antigravity are their CLIs on this server, signed in with the owner's accounts, each a Strands model
 (`cli_models.py`): the CLI keeps its native tools and its own conversation, gets the agent's tools as the MCP server `ren`
 (`/bridge/<token>`, loopback only), and its native tool calls reach the phone as `{"native_tool": …}` with their whole
@@ -56,7 +55,7 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal, override
+from typing import Literal
 from xml.sax.saxutils import quoteattr
 
 import uvicorn
@@ -64,7 +63,6 @@ from elevenlabs import AsyncElevenLabs
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
-from google import genai
 from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 from strands import Agent, tool
@@ -75,7 +73,6 @@ from strands.bidi.types.io import InputStream, OutputStream
 from strands.bidi.types.agent import BidiAgentInput
 from strands.bidi.types.events import BidiAudioDeltaEvent, BidiBargeInEvent, BidiOutputEvent
 from strands.bidi.types.media import AudioDelta
-from strands.hooks import AgentInitializedEvent, HookProvider, HookRegistry
 from strands.interrupt import Interrupt
 from strands.models import Model
 from strands.models.gemini import GeminiModel
@@ -84,7 +81,7 @@ from strands.tools.mcp import MCPClient, MCPServerConfig
 from strands.types.agent import AgentInput
 from strands.types.content import Messages
 from strands.types.interrupt import InterruptResponse, InterruptResponseContent
-from strands.types.tools import ToolContext, ToolSpec
+from strands.types.tools import ToolContext
 from strands.vended_tools import (
     edit,
     graph,
@@ -111,7 +108,6 @@ from agent.api.core import dreaming
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
 from agent.api.core.brave_tools import brave_tools
 from agent.api.core.web_tools import hosted_web_clients, web_tools
-from agent.api.core.xai_model import XAIStatePruner
 
 import studio
 from cli_auth import router as cli_auth_router
@@ -165,25 +161,6 @@ def servers(user_id: str) -> dict[str, MCPServerConfig]:
     """SERVERS and the accounts the user connected in Ren (Vercel, Netlify, GitHub, GitLab, Supabase, Bitbucket), which
     ren serves per user at /connections/mcp, each provider's tools under its name; a change asks the user first."""
     return {**SERVERS, "ren-connections": {"url": "http://ren:8765/connections/mcp/", "headers": {"X-Ren-User": user_id}, "prefix": ""}}
-
-
-class JsonSchemaLiveModel(GoogleGeminiLiveModel):
-    """Strands' Gemini Live model, declaring each tool's input as the JSON Schema it is (`parameters_json_schema`), as
-    Strands' own `GeminiModel` declares tools (strands/models/gemini.py, `parameters_json_schema=tool_spec["inputSchema"]
-    ["json"]`). Strands' Live model (1.64-1.69, `_format_tools_for_live_api`) converts each schema to genai's `Schema`,
-    which refuses `$schema` and the Live API then refuses `additionalProperties`, so every tool of the Telnyx and computer
-    MCP servers, and swarm and graph, were left off voice."""
-
-    @override
-    def _format_tools_for_live_api(self, tool_specs: list[ToolSpec]) -> list[genai.types.Tool]:
-        if not tool_specs:
-            return []
-        return [genai.types.Tool(function_declarations=[
-            genai.types.FunctionDeclaration(
-                name=spec["name"], description=spec["description"], parameters_json_schema=spec["inputSchema"]["json"],
-            )
-            for spec in tool_specs
-        ])]
 
 
 #: The agents' prompts come from their ElevenLabs agents when ELEVENLABS_API_KEY is set; without it, from
@@ -327,54 +304,14 @@ class Call(OutputStream):
             await self.websocket.send_json({"event": "clear"})
 
 
-#: Google's documented signature for a function call the model did not generate.
-INJECTED_CALL_SIGNATURE = b"skip_thought_signature_validator"
-
-
-class SignedGeminiModel(GeminiModel):
-    """Strands' `GeminiModel`, signing the function calls the model never made, as ren desktop's does.
-
-    Strands' Background Tasks hand a finished task back as a tool call it writes itself, with no thought signature
-    (`background_tasks/_background_tasks.py` `_deliver_ready`), and Gemini 3 answers 400 "Function call is missing a
-    thought_signature". A signature can't be copied onto it ("You must return this signature in the exact part where it
-    was received"); for a call the model didn't generate Google documents "you can set thought_signature to
-    skip_thought_signature_validator" (https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thought-signatures,
-    https://aistudio.google.com/docs/thought-signatures?generate-content=true). The model signs the first call of every
-    step it makes, so only a step with no signature at all gets it.
-    """
-
-    @override
-    def _format_request_content(self, messages: Messages) -> list[genai.types.Content]:
-        contents = super()._format_request_content(messages)
-        for content in contents:
-            parts = content.parts or []
-            calls = [part for part in parts if part.function_call is not None]
-            if content.role == "model" and calls and not any(part.thought_signature for part in parts):
-                calls[0].thought_signature = INJECTED_CALL_SIGNATURE
-        return contents
-
-
-class SignGeminiCalls(HookProvider):
-    """Every harness-built Gemini model as `SignedGeminiModel`, the subagents' too: the harness rebuilds a subagent from
-    the parent's `create_harness` arguments, its `hooks` included (strands_harness `agent.py` `parent_config`)."""
-
-    def register_hooks(self, registry: HookRegistry, **kwargs: object) -> None:
-        registry.add_callback(AgentInitializedEvent, self.sign)
-
-    def sign(self, event: AgentInitializedEvent) -> None:
-        model = event.agent.model
-        if isinstance(model, GeminiModel) and not isinstance(model, SignedGeminiModel):
-            event.agent.model = SignedGeminiModel(**model.get_config())
-
-
 def text_model(provider: ProviderName, model: str, effort: str) -> Model:
-    """The text model the phone chose: Gemini as Strands builds it, Claude Code and Antigravity as `cli_models.py` does,
-    and NIM, Mistral, Telnyx and xAI as `providers.py` does.
+    """The text model the phone chose: native Strands GeminiModel, Claude Code / Antigravity CLI,
+    or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`).
 
     A level the model doesn't list (one the phone kept from an earlier model) runs on Auto.
     """
     if provider == "gemini":
-        return SignedGeminiModel(model_id=model)
+        return GeminiModel(model_id=model)
     if provider == "claude-code" or provider == "antigravity":
         return cli_model(provider, model, effort if effort in reasoning_efforts(provider, model) else None)
     return build_model(provider, model, effort if effort in reasoning_efforts(provider, model) else None)
@@ -439,7 +376,7 @@ async def talk(
 
     def build(messages: Messages | None) -> BidiAgent:
         return BidiAgent(
-            model=JsonSchemaLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING, audio=audio),
+            model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING, audio=audio),
             system_prompt=system_prompt,
             messages=messages,
             tools=[
@@ -628,7 +565,6 @@ async def text(
             mcp_servers=servers(user_id),
             session={"id": conversation, "dir": f"{HOME}/sessions"},
             memory=dreaming.brain_memory(user_id, MEMORY_FOLDER),
-            hooks=[SignGeminiCalls()],
         )
         if isinstance(agent.model, GeminiModel):
             # Gemini thinks either way but sends its thoughts only when asked to, which the harness doesn't ask.
@@ -636,10 +572,6 @@ async def text(
             params = config.get("params", {})
             thinking = params.get("thinking_config", {})
             agent.model.update_config(model_id=config["model_id"], params={**params, "thinking_config": {**thinking, "include_thoughts": True}})
-        if provider == "xai":
-            # As ren adds it: strands_xai appends the whole encrypted protobuf history to every assistant turn and
-            # only ever reads the newest copy; keep one so history/snapshots/token estimates stay linear.
-            agent.hooks.add_hook(XAIStatePruner())
         return agent, built
 
     async def retire(agent: Agent, built: Model | None) -> None:

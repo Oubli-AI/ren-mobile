@@ -1,12 +1,13 @@
 /**
  * Ren's destinations, shared by the sidebar and the home page's environment dock so both open a
- * destination the same way. Home (the search page) and Discover render on `ron://home`, picked by the
- * persisted `activeTab`; Execute and Build have their own internal URLs; Documents is the library.
+ * destination the same way. Every destination has its own `ron://` URL so tabs stay independent and
+ * a new `ron://home` tab always opens the Home search page.
  */
 import { Calendar, Columns3, Compass, FileText, Hammer, Home, Microscope, Music2 } from 'lucide-react'
+import { navigateTabByIdOrActive } from '@/context/TabPaneContext'
+import { urlForDestination } from '@/lib/internal-routes'
 import { useNavigationStore, type HomeTab } from '@/stores/navigationStore'
-import { documentsLibraryUrl } from '@/lib/project-documents'
-import { researchUrl } from '@/lib/deep-research-api'
+import { useSearchStore } from '@/stores/searchStore'
 import { openInternalUrl } from '@/components/board/task-detail/editor/extensions/blocks/workspace'
 
 export interface Destination { id: HomeTab; label: string; icon: typeof Compass; hint: string; description?: string }
@@ -22,18 +23,14 @@ export const DESTINATIONS: readonly Destination[] = [
   { id: 'build', label: 'Build', icon: Hammer, hint: 'Build Agent workbench' },
 ]
 
-/** Switch the active tab to a destination. */
-export function openDestination(id: HomeTab) {
+/** Switch the active (or specified split-pane) tab to a destination. */
+export function openDestination(id: HomeTab, tabId?: string | null) {
   useNavigationStore.getState().setActiveTab(id)
-  openInternalUrl(
-    id === 'execute'
-      ? 'ron://execute'
-      : id === 'documents'
-        ? documentsLibraryUrl()
-        : id === 'build'
-          ? 'ron://build'
-          : id === 'research'
-            ? researchUrl()
-            : 'ron://home',
-  )
+  useSearchStore.getState().clearSearch()
+  const target = urlForDestination(id)
+  if (tabId) {
+    navigateTabByIdOrActive(tabId, target)
+    return
+  }
+  openInternalUrl(target)
 }

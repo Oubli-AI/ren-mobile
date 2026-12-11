@@ -1,3 +1,7 @@
+Synced whole on 2026-12-11 from github.com/Oubli-AI/ren main 9f2473f (streamlined native Strands SDK providers,
+lifespan-pooled MCP/HTTP clients, two-tier local+HF storage, in-process SOPs, instant newChat and live mid-run steer
+in usePanelChat.ts). Before that:
+
 Synced whole on 2026-12-10 from github.com/Oubli-AI/ren main 282f5b9 (native Strands/FastMCP Apps, active-provider
 tool fixer, Telnyx MCP SMS/MMS/calls, no invented timeouts/limits, supervised Ren.app launcher). Before that:
 

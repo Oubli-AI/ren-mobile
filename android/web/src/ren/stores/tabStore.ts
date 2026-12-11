@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { internalTitleForUrl } from '@/lib/internal-routes'
 import {
   SINGLE_SPLIT_STATE,
   getSlotForTab,
@@ -49,13 +50,6 @@ interface TabState {
 
 const DEFAULT_TAB_URL = 'ron://home'
 
-// Map ron:// URLs to tab titles
-const RON_URL_TITLES: Record<string, string> = {
-  'ron://home': 'Home',
-  'ron://board': 'Task Board',
-  'ron://search': 'Search',
-}
-
 function decorateTabsWithSplit(tabs: Tab[], split: SplitState, activeTabId: string | null): Tab[] {
   const splitIds = new Set(getSplitTabIds(split))
   return tabs.map((tab) => {
@@ -82,7 +76,7 @@ export const useTabStore = create<TabState>()(
         const newTab: Tab = {
           id: `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
           url,
-          title: RON_URL_TITLES[url] || 'New Tab',
+          title: url.startsWith('ron://') ? internalTitleForUrl(url) : 'New Tab',
           isLoading: false,
           canGoBack: false,
           canGoForward: false,

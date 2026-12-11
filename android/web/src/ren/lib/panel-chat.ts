@@ -18,7 +18,7 @@ export type PanelConnection = 'loading' | 'connected' | 'reconnecting' | 'detach
 
 /** Native runtime options a new conversation starts with (changed only by slash commands before the first turn). */
 export const DEFAULT_RUNTIME_OPTIONS: RuntimeOptions = {
-  checkpointing: false, tool_execution: 'concurrent', context: 'auto', goal: '', background: true,
+  checkpointing: false, tool_execution: 'concurrent', context: 'auto', goal: '', background: false,
 }
 
 function requireIssue(destination: AgentDestination, issueId: string | undefined): string {
@@ -51,4 +51,23 @@ export function panelStatusText({ connection, status, background }: { connection
     status === 'running' ? background ? 'Working · background enabled' : 'Working' :
     status === 'checkpointed' ? 'Paused at checkpoint' : status === 'interrupted' ? 'Waiting for your response' :
     status === 'cancelled' ? 'Stopped' : status === 'error' ? 'Run failed' : status === 'completed' ? 'Completed' : 'Ready'
+}
+
+/**
+ * Whether `usePanelChat` must reload/attach after `POST /sessions/{id}/steer`.
+ * When the active run's SSE stream is still open and the server accepted steering on that same run,
+ * the live stream delivers `steering_accepted`/`steering_applied` directly — aborting and reloading would
+ * add an unnecessary snapshot fetch + replay teardown.
+ */
+export function shouldReloadAfterSteer({
+  status, streamOpen, currentRunId, acceptedRunId,
+}: {
+  status: RunStatus
+  streamOpen: boolean
+  currentRunId?: string | undefined
+  acceptedRunId?: string | undefined
+}): boolean {
+  if (status !== 'running' || !streamOpen) return true
+  if (acceptedRunId && currentRunId && acceptedRunId !== currentRunId) return true
+  return false
 }

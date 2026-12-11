@@ -10,24 +10,19 @@ Sources, per provider (never guessed; anything not covered is "unknown" = text-o
 
 - **mistral**: ``GET https://api.mistral.ai/v1/models`` ``capabilities.vision`` / ``capabilities.audio``
   (installed ``mistralai/client/models/modelcapabilities.py:47,55``), matched on ``id`` and ``aliases``.
-  Tool-result images: the chat-completions ``ToolMessage.content`` is ``str | List[ContentChunk]``
-  (``mistralai/client/models/toolmessage.py:21-26``); a vision model reads an ``image_url`` chunk in a ``tool``
-  message (live 2026-11-07: ``zai-glm-5-3-flash`` and ``mistral-medium-latest`` both read it; ``zai-glm-5-3``
-  answers ``400 Image input is not enabled for this model``). The vended formatter drops tool-result images
-  (``strands/models/mistral.py:218-222``), so ``RonMistralModel`` adds them for vision models.
+  Tool-result images: Strands' native ``MistralModel`` formatter drops tool-result images
+  (``strands/models/mistral.py:218-222``), so ``tool_result_images`` is ``False``.
 - **xai**: ``GET https://api.x.ai/v1/language-models`` ``input_modalities`` (the gRPC ``LanguageModel.input_modalities``
   in the installed ``xai_sdk/proto/v5/models_pb2.pyi:46``), matched on ``id`` and ``aliases``. Tool-result images:
-  ``strands_xai`` keeps only text/json of a tool result (``strands_xai/xai.py:661-670``) and ``xai_sdk.chat.tool_result``
-  takes a string (``xai_sdk/chat.py:682``); ``RonXAIModel`` sends the images as the next user message, the
-  SDK's own pattern for OpenAI chat (``strands/models/openai.py:280-330``), live-verified on ``grok-4.7``.
+  native ``strands_xai.xAIModel`` keeps only text/json of a tool result (``strands_xai/xai.py:661-670``), so
+  ``tool_result_images`` is ``False``.
 - **gemini**: the models list has no modality field (``supportedGenerationMethods`` etc. only; google-genai
   ``types.Model``), so the per-model "Supported data types → Inputs" of the official model pages
   (``https://aistudio.google.com/docs/models/<id>``, read 2026-11-07) are tabled below by exact id. Aliases
   (``gemini-flash-latest`` …) have no page and stay unknown. Tool-result images: "For Gemini 3 series models,
   you can include multimodal content in the function response parts"
-  (https://aistudio.google.com/docs/function-calling?generate-content=true#multimodal); the vended formatter
-  serializes images into the JSON ``response`` instead (``strands/models/gemini.py:189-206``), so
-  ``RonGeminiModel`` puts them in ``FunctionResponse.parts`` for ``gemini-3*`` models only.
+  (https://aistudio.google.com/docs/function-calling?generate-content=true#multimodal); native Strands
+  ``GeminiModel._format_tool_result`` sends every tool-result image as ``FunctionResponse.parts``.
 - **anthropic**: the installed SDK's ``ModelInfo`` has no capability field (``id, created_at, display_name, type``),
   so the ``supportedModels`` list of https://platform.claude.com/docs/en/build-with-claude/vision is used by exact
   id. Tool-result images are native (``strands/models/anthropic.py:253-266``; the doc counts "images nested inside
@@ -216,7 +211,7 @@ def media_capability(provider: str, model_id: str) -> MediaCapability:
         if model_id not in catalogue:
             return _unknown(provider, model_id, f"not listed by {url}")
         inputs = catalogue[model_id]
-        return MediaCapability(provider, model_id, inputs, tool_result_images="image" in inputs, source=url)
+        return MediaCapability(provider, model_id, inputs, tool_result_images=False, source=url)
     if provider == "gemini":
         if model_id not in GEMINI_INPUTS:
             return _unknown(provider, model_id, f"no model page under {GEMINI_MODEL_DOCS}")

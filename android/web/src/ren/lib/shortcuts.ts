@@ -4,7 +4,7 @@
  * renderer's own keydown listener uses the same table for internal pages and
  * plain-browser runs. Pure: no React, no DOM globals at import time.
  */
-export type ChromeShortcut = 'ask-ron' | 'search' | 'toggle-sidebar' | 'focus-url'
+export type ChromeShortcut = 'ask-ron' | 'search' | 'toggle-sidebar' | 'focus-url' | 'new-tab'
 
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '')
 
@@ -16,6 +16,7 @@ export const SHORTCUTS: ReadonlyArray<{ id: ChromeShortcut; key: string; label: 
   { id: 'search', key: 'k', label: 'Search' },
   { id: 'toggle-sidebar', key: '\\', label: 'Toggle sidebar' },
   { id: 'focus-url', key: 'l', label: 'Address bar' },
+  { id: 'new-tab', key: 't', label: 'New tab' },
 ]
 
 export interface ShortcutKeyEvent {

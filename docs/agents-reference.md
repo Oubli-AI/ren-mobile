@@ -735,29 +735,27 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   "makes no sense"): the agent panel's first pill reads the provider, model and reasoning in use, and opens them in a
   sheet (`AgentChoice` and `ModelPickerSheet` in `ui/ModelPicker.kt`, which Settings › Agents shares). A new model or
   reasoning level carries the conversation on; a new provider starts a new chat. Research Depth is not in it.
-  - NIM and Mistral are ren's (`ImRonAI/TheBrowser` at `0c973a6`; `b112adf`'s reordering of tool results is not copied,
-    because Strands 1.64.0's formatter already puts them first), copied into `providers.py`, `mistral_model.py`,
-    `media_capabilities.py` and `context_windows.py`: NIM is Strands' `OpenAIModel` on `integrate.api.nvidia.com/v1`
-    (ren's default `z-ai/glm-5.3-flash`; the VM's `NIM_MODEL` is `minimaxai/minimax-m3.1-flash`), Mistral is ren's `RonMistralModel` (owner, 2026-11-13: Strands' own `MistralModel` groups a streamed tool call's pieces by id, and only the first piece carries one, so every Mistral tool ran with `{}`; ren's subclass groups them by index; default `mistral-large-latest`), each passed to
-    `create_harness(model=<Model>)`, with ren's per-model reasoning tables. `providers.py`'s header lists what the copies
-    change for mypy and for Strands 1.64.0. Keys: `NVIDIA_NIM_API_KEY` and `MISTRAL_API_KEY` in `gemini.env`.
-  - Telnyx (2026-11-13) is built the way ren builds NIM, since ren has no Telnyx provider: Telnyx Inference serves its
-    open-weight models on an OpenAI-compatible API (https://developers.telnyx.com/docs/inference/getting-started.md),
-    so the model is Strands' `OpenAIModel` on `https://api.telnyx.com/v2/ai/openai` with `TELNYX_API_KEY` (in
-    `gemini.env`) as the bearer, passed to `create_harness(model=<Model>)`. The catalogue is `client.models.list()` there
-    (`GET /v2/ai/openai/models`), kept to `task` `text-generation` (the same list holds embedding and audio models);
-    its `context_length` is the harness's `context_window_limit`. The default is `zai-org/GLM-5.3-Flash`, the model
-    Telnyx's catalogue marks Recommended (https://developers.telnyx.com/docs/inference/models.md). Telnyx takes
-    `reasoning_effort` (none to max) but documents no values per model and answers an unsupported one with a 400, so
-    its models offer Auto only, and `reasoning_content` streams as Strands' reasoning.
-  - xAI (2026-11-13) is ren's, copied from `ImRonAI/TheBrowser` at `5a23a3d`: ren's `RonXAIModel` and `XAIStatePruner`
-    (`agent/api/core/xai_model.py`, in the image's copy of ren at `/opt/ren`) on strands-xai 0.6.1 and xai-sdk 1.19.0,
-    built as ren builds it in `providers.py`: xAI's server-side `web_search`, `x_search` and `code_execution` (and
-    `collections_search` when `XAI_COLLECTION_IDS` is set), its citations included, and ren's per-model reasoning table.
-    The default is ren's `grok-4.5` (`XAI_MODEL`), the catalogue is xai-sdk's `models.list_language_models()`, and the
-    key is `XAI_API_KEY` in `gemini.env`. Every Strands provider, xAI and Gemini included, has ren's seven `brave_*`
-    tools, as ren desktop gives them to all its providers (`build_core_tools`). Not run live (owner, 2026-11-13: the
-    owner tests it).
+  - NIM and Mistral use plain native Strands SDK models in `providers.py` (`media_capabilities.py` and
+    `context_windows.py` beside it): NIM is Strands' `OpenAIModel` on `integrate.api.nvidia.com/v1` (ren's default
+    `z-ai/glm-5.3-flash`; the VM's `NIM_MODEL` is `minimaxai/minimax-m3.1-flash`), and Mistral is Strands' native
+    `strands.models.mistral.MistralModel` (default `mistral-large-latest`, Auto effort; custom `mistral_model.py`
+    removed 2026-12-11), each passed to `create_harness(model=<Model>)`. Keys: `NVIDIA_NIM_API_KEY` and
+    `MISTRAL_API_KEY` in `gemini.env`.
+  - Telnyx (2026-11-13) is built the way ren builds NIM: Telnyx Inference serves its open-weight models on an
+    OpenAI-compatible API (https://developers.telnyx.com/docs/inference/getting-started.md), so the model is Strands'
+    `OpenAIModel` on `https://api.telnyx.com/v2/ai/openai` with `TELNYX_API_KEY` (in `gemini.env`) as the bearer,
+    passed to `create_harness(model=<Model>)`. The catalogue is `client.models.list()` there (`GET /v2/ai/openai/models`),
+    kept to `task` `text-generation` (the same list holds embedding and audio models); its `context_length` is the
+    harness's `context_window_limit`. The default is `zai-org/GLM-5.3-Flash`, the model Telnyx's catalogue marks
+    Recommended (https://developers.telnyx.com/docs/inference/models.md). Telnyx takes `reasoning_effort` (none to max)
+    but documents no values per model and answers an unsupported one with a 400, so its models offer Auto only, and
+    `reasoning_content` streams as Strands' reasoning.
+  - xAI uses plain native `strands_xai.xAIModel` directly in `providers.py` on strands-xai 0.6.1 and xai-sdk 1.19.0
+    (custom `RonXAIModel` / `XAIStatePruner` removed 2026-12-11): xAI's server-side `web_search`, `x_search` and
+    `code_execution` (and `collections_search` when `XAI_COLLECTION_IDS` is set), its citations included, and ren's
+    per-model reasoning table. The default is ren's `grok-4.5` (`XAI_MODEL`), the catalogue is xai-sdk's
+    `models.list_language_models()`, and the key is `XAI_API_KEY` in `gemini.env`. Every Strands provider, xAI and
+    Gemini included, has ren's seven `brave_*` tools, as ren desktop gives them to all its providers (`build_core_tools`).
   - Text (`/gemini/text`): the Strands harness, `create_harness(model="google/<text model>", effort=…)` for Gemini, with
     every built-in on (shell, read, write, edit, web_fetch, Google Search, programmatic_tool_caller, subagent, todos,
     sessions) plus python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph and

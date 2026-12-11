@@ -10,7 +10,7 @@ import type { SplitDropZone, SplitPaneSlot, SplitState } from '@/lib/tab-split'
 // Browser API Types
 // ============================================
 
-export type ChromeShortcut = 'ask-ron' | 'search' | 'toggle-sidebar' | 'focus-url'
+export type ChromeShortcut = 'ask-ron' | 'search' | 'toggle-sidebar' | 'focus-url' | 'new-tab'
 export interface ChromeShortcutEvent { shortcut: ChromeShortcut; selectionText?: string; sourceUrl?: string }
 
 export interface TakeoverBreadcrumb {

@@ -54,10 +54,10 @@ function metaFrom(result: ExtractResponse): ArticleMeta {
   }
 }
 
-function goHome() {
+function goDiscover() {
   const tabs = useTabStore.getState()
-  if (tabs.activeTabId) tabs.updateTab(tabs.activeTabId, { url: 'ron://home', title: 'Home' })
-  void window.electron?.browser?.navigate('ron://home')
+  if (tabs.activeTabId) tabs.updateTab(tabs.activeTabId, { url: 'ron://discover', title: 'Discover' })
+  void window.electron?.browser?.navigate('ron://discover')
 }
 
 export function ArticleReaderPage({ href }: { href: string }) {
@@ -197,7 +197,7 @@ export function ArticleReaderPage({ href }: { href: string }) {
         </span>
         <h1 className="mt-4 font-display text-xl font-bold tracking-tight text-ink dark:text-ink-inverse">Nothing to read here</h1>
         <p role="alert" className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">{notice}</p>
-        <button type="button" onClick={goHome}
+        <button type="button" onClick={goDiscover}
           className="mt-6 inline-flex h-9 items-center gap-2 rounded-lg bg-blurple-600 px-3.5 text-[13px] font-semibold text-white transition-colors duration-150 ease-out hover:bg-blurple-700 active:bg-blurple-800 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300">
           <ArrowLeft className="h-4 w-4" />Back to Discover
         </button>
@@ -220,7 +220,7 @@ export function ArticleReaderPage({ href }: { href: string }) {
     {/* Exact surface tokens: opaque paper/ink in Light and Dark, the frosted blue content tint in Glass. */}
     <header className="sticky top-0 z-10 border-b border-surface-200 bg-surface-0 backdrop-blur-md dark:border-surface-800 dark:bg-surface-900">
       <div className="mx-auto flex h-12 max-w-[68ch] items-center gap-2 px-4 sm:px-0">
-        <button type="button" onClick={goHome}
+        <button type="button" onClick={goDiscover}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-ink-secondary transition-colors duration-150 ease-out hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-secondary dark:hover:bg-surface-850 dark:hover:text-ink-inverse">
           <ArrowLeft className="h-4 w-4" />Discover
         </button>
