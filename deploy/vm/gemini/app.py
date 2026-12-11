@@ -1,13 +1,8 @@
 """Emrys's Strands agents for the phone: the harness for text and a BidiAgent for voice, behind FastAPI WebSockets.
 
-The text agent runs on Claude Code, Antigravity CLI, Gemini, NVIDIA NIM, Mistral, Telnyx or xAI, the phone's choice in
-Settings › Agents (`provider`,
-`model`, the provider's default when left out, and `effort`, the reasoning level or `auto`). Every non-CLI provider runs
-on its plain native Strands SDK model (`providers.py`);
-Claude Code and Antigravity are their CLIs on this server, signed in with the owner's accounts, each a Strands model
-(`cli_models.py`): the CLI keeps its native tools and its own conversation, gets the agent's tools as the MCP server `ren`
-(`/bridge/<token>`, loopback only), and its native tool calls reach the phone as `{"native_tool": …}` with their whole
-input and output.
+The text agent runs on Gemini, NVIDIA NIM, Mistral, Telnyx or xAI, the phone's choice in Settings › Agents (`provider`,
+`model`, the provider's default when left out, and `effort`, the reasoning level or `auto`). Every provider runs on its
+plain native Strands SDK model (`providers.py`).
 `GET /gemini/models` and `GET /gemini/efforts` list each provider's live models and each model's reasoning levels.
 Voice is always Gemini Live; its helpers run on the chosen text model.
 
@@ -124,9 +119,6 @@ from agent.api.core.web_tools import hosted_web_clients, web_tools
 import context_windows
 import media_capabilities
 import studio
-from cli_auth import router as cli_auth_router
-from cli_models import CliModel, cli_model, cli_models
-from cli_models import router as cli_bridge
 from providers import (
     ProviderName,
     build_model,
@@ -267,8 +259,6 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(lifespan=_lifespan)
 # Vibe (ren://vibe) is one of the app's bundled pages, which call from that origin with the workspace token.
-app.include_router(cli_bridge)
-app.include_router(cli_auth_router)
 app.add_middleware(CORSMiddleware, allow_origins=[os.environ.get("CORS_ORIGINS", "https://appassets.androidplatform.net")], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -402,8 +392,7 @@ def text_model(
     session_id: str | None = None,
     web_search: bool = True,
 ) -> Model:
-    """The text model the phone chose: native Strands GeminiModel, Claude Code / Antigravity CLI,
-    or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`) on lifespan-pooled clients.
+    """The text model the phone chose: native Strands GeminiModel, or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`) on lifespan-pooled clients.
 
     A level the model doesn't list (one the phone kept from an earlier model) runs on Auto.
     """
@@ -421,8 +410,6 @@ def text_model(
         if api_key:
             return GeminiModel(client=get_gemini_client(api_key=api_key), model_id=model, **extra)  # type: ignore[arg-type]
         return GeminiModel(model_id=model, **extra)  # type: ignore[arg-type]
-    if provider == "claude-code" or provider == "antigravity":
-        return cli_model(provider, model, effort if effort in reasoning_efforts(provider, model) else None)
     return build_model(
         provider,
         model,
@@ -434,8 +421,6 @@ def text_model(
 @app.get("/gemini/models")
 async def models(provider: ProviderName) -> dict[str, object]:
     """The provider's live model catalogue and its default model, as ren's `GET /models` lists them."""
-    if provider == "claude-code" or provider == "antigravity":
-        return {"models": await cli_models(provider), "default": provider_default_model(provider)}
     return {"models": await asyncio.to_thread(list_provider_models, provider), "default": provider_default_model(provider)}
 
 
@@ -646,9 +631,6 @@ async def _retire_text_agent(agent: Agent, built: Model | None) -> None:
         await agent.shutdown_async()
     with suppress(Exception):
         await asyncio.to_thread(agent.cleanup)
-    if isinstance(built, CliModel):
-        with suppress(Exception):
-            await built.close()
 
 
 class _TextSession:
@@ -729,9 +711,6 @@ class _TextSession:
                     async for event in self.agent.stream_async(prompt):
                         if "reasoningText" in event:
                             self._emit({"reasoning": event["reasoningText"]})
-                        elif "nativeTool" in event.get("event", {}):
-                            # One of a CLI's own tool calls, which Strands passes on as a raw chunk (`cli_models.py`).
-                            self._emit({"native_tool": event["event"]["nativeTool"]})
                         elif "data" in event:
                             self._emit({"data": event["data"]})
                         elif "message" in event:
@@ -828,8 +807,7 @@ async def text(
             model=built,
             effort="auto",
             caching=False,
-            # A CLI keeps its own conversation (a stateful model), which the Agent refuses a context manager for.
-            context_manager=None if isinstance(built, CliModel) else "auto",
+            context_manager="auto",
             instructions=prompt_text,
             tools=[
                 *pooled_mcp_clients(user_id),

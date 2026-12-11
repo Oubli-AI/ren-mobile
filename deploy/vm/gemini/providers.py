@@ -1,7 +1,6 @@
-"""The text agent's model providers besides ElevenLabs: NVIDIA NIM, Mistral, Gemini, Telnyx and xAI, and Claude Code and
-Antigravity CLI (`cli_models.py`).
+"""The text agent's model providers besides ElevenLabs: NVIDIA NIM, Mistral, Gemini, Telnyx and xAI.
 
-Every non-CLI provider constructs the plain native upstream Strands SDK model directly:
+Every provider constructs the plain native upstream Strands SDK model directly:
 - NIM / Telnyx -> ``strands.models.openai.OpenAIModel``
 - Mistral -> ``strands.models.mistral.MistralModel``
 - xAI -> ``strands_xai.xAIModel``
@@ -11,16 +10,12 @@ Every non-CLI provider constructs the plain native upstream Strands SDK model di
 from __future__ import annotations
 
 import os
-import shutil
 from typing import Literal
 
 from strands.models import Model
 
-from cli_auth import claude_binary
-from cli_models import ANTIGRAVITY_EFFORTS, CLAUDE_EFFORTS, DEFAULT_MODEL
-
-ProviderName = Literal["nim", "mistral", "gemini", "telnyx", "xai", "claude-code", "antigravity"]
-PROVIDERS: tuple[ProviderName, ...] = ("nim", "mistral", "gemini", "telnyx", "xai", "claude-code", "antigravity")
+ProviderName = Literal["nim", "mistral", "gemini", "telnyx", "xai"]
+PROVIDERS: tuple[ProviderName, ...] = ("nim", "mistral", "gemini", "telnyx", "xai")
 
 # NVIDIA NIM hosted endpoint (OpenAI-compatible chat completions): https://docs.api.nvidia.com/nim/reference/
 NVIDIA_NIM_BASE_URL = os.getenv("NVIDIA_NIM_BASE_URL") or "https://integrate.api.nvidia.com/v1"
@@ -38,8 +33,7 @@ TELNYX_DEFAULT_MODEL = os.getenv("TELNYX_MODEL") or "zai-org/GLM-5.3-Flash"
 #: entry without ``task`` is text generation (``ModelMetadata.task`` defaults to it).
 TELNYX_CHAT_TASK = "text-generation"
 
-# xAI native provider (strands-xai). Distinct from Perplexity catalogue ids
-# such as "xai/grok-4.5", which still route through the Agent API.
+# xAI native provider (strands-xai).
 XAI_MODEL = os.getenv("XAI_MODEL", "grok-4.5")
 XAI_DEFAULT_MODEL = XAI_MODEL
 XAI_NATIVE_TOOLS_ENABLED = os.getenv("XAI_NATIVE_TOOLS_ENABLED", "true").lower() == "true"
@@ -129,15 +123,7 @@ MISTRAL_FALLBACK_MODELS = ("mistral-large-latest",)
 
 
 def provider_api_key(provider: str) -> str | None:
-    """The provider's key from the service's environment; Gemini's is the harness's `GOOGLE_API_KEY`.
-
-    Claude Code and Antigravity sign in on the server (`cli_auth.py`), so their "key" is either the token or the CLI
-    being installed.
-    """
-    if provider == "antigravity":
-        return shutil.which("agy")
-    if provider == "claude-code":
-        return os.getenv("CLAUDE_CODE_OAUTH_TOKEN") or claude_binary()
+    """The provider's key from the service's environment; Gemini's is the harness's `GOOGLE_API_KEY`."""
     name = {
         "nim": "NVIDIA_NIM_API_KEY",
         "mistral": "MISTRAL_API_KEY",
@@ -155,8 +141,6 @@ def provider_default_model(provider: ProviderName) -> str:
         "gemini": GEMINI_DEFAULT_MODEL,
         "telnyx": TELNYX_DEFAULT_MODEL,
         "xai": XAI_DEFAULT_MODEL,
-        "claude-code": DEFAULT_MODEL,
-        "antigravity": DEFAULT_MODEL,
     }[provider]
 
 
@@ -205,10 +189,6 @@ def reasoning_efforts(provider: ProviderName, model_id: str) -> tuple[str, ...]:
     """
     if provider == "telnyx":
         return ()
-    if provider == "claude-code":
-        return CLAUDE_EFFORTS
-    if provider == "antigravity":
-        return ANTIGRAVITY_EFFORTS
     if provider == "nim":
         return NIM_REASONING_EFFORTS_BY_MODEL.get(model_id, ())
     if provider == "xai":

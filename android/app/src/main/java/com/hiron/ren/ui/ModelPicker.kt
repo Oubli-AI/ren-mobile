@@ -41,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.core.Settings
 import com.hiron.ren.voice.Catalogue
@@ -55,17 +54,13 @@ private sealed interface Listing {
 }
 
 /**
- * Model Provider, then the CLI's sign-in where it has one, then Model and Reasoning Effort: Settings › Agents and the
+ * Model Provider, then Model and Reasoning Effort: Settings › Agents and the
  * composer's sheet are this one piece. [onProvider] hears a switch of provider, which starts a new chat.
  */
 @Composable
 internal fun AgentChoice(runtime: RenRuntime, refresh: Int, modifier: Modifier = Modifier, onProvider: (Provider) -> Unit = {}) {
     val p = LocalPalette.current
     var provider by remember(refresh) { mutableStateOf(runtime.settings.provider) }
-    val auth by runtime.cliAuth.state.collectAsStateWithLifecycle()
-    LaunchedEffect(provider, refresh) {
-        if (provider.cliAuth) runtime.cliAuth.refresh(provider)
-    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Provider", style = Type.caption, color = p.ink2)
@@ -75,8 +70,7 @@ internal fun AgentChoice(runtime: RenRuntime, refresh: Int, modifier: Modifier =
                 onProvider(it)
             }
         }
-        if (provider.cliAuth) CliProviderAuth(runtime, provider, auth)
-        if (provider.strands != null) TextModelSetting(runtime, provider, refresh + auth.revision)
+        if (provider.strands != null) TextModelSetting(runtime, provider, refresh)
     }
 }
 

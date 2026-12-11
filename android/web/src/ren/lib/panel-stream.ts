@@ -43,7 +43,7 @@ export interface ToolPart {
   taskId?: string | undefined
 }
 /**
- * A Perplexity Agent API server-side tool event (`native_tool` envelope). Output items
+ * A provider's server-side tool event (`native_tool` envelope). Output items
  * (`sandbox_results`, `search_results`, `share_file`, ...) render once each; consecutive
  * `response.reasoning.*` steps of the same kind collapse into one part with all payloads.
  */
@@ -1230,8 +1230,8 @@ export type ThinkStep =
   | { kind: 'tool'; key: string; tool: ToolPart; active: boolean }
 
 /**
- * Root tools whose child agent events render as a chain of thought: the Perplexity
- * `think` child and the per-user tool fixer (`repair`, a synthetic root tool
+ * Root tools whose child agent events render as a chain of thought: the `think`
+ * child and the per-user tool fixer (`repair`, a synthetic root tool
  * `repair:<rev>` fed by the repair service), whose events arrive under
  * node_path=[<its toolUseId>].
  */

@@ -5,8 +5,7 @@
  * One search fans out to seven sources on the backend and streams SSE frames shaped
  * `event: <name>\ndata: <json>\n\n` (same framing as the panel protocol). This module
  * parses those frames, folds them into one immutable `SearchRunState` and merges the
- * Perplexity Agent API's own `search_results` / `image_search_results` with the Brave
- * sections for the Web and Images tabs.
+ * search agent's own sources and images with the Brave sections for the Web and Images tabs.
  */
 import type { DiscoverItem, FeedSection } from './discover-feed.ts'
 import type { FeedRequestBody } from './discover-profile.ts'
@@ -17,7 +16,6 @@ export const SEARCH_LEVELS: readonly SearchLevel[] = ['fast', 'low', 'medium', '
 export const DEFAULT_SEARCH_LEVEL: SearchLevel = 'low'
 
 export interface LevelInfo { id: SearchLevel; label: string; description: string }
-/** Preset descriptions per https://docs.perplexity.ai/docs/agent-api/presets */
 export const LEVEL_INFO: readonly LevelInfo[] = [
   { id: 'fast', label: 'Fast', description: 'Single-fact lookups and quick summaries — latency first.' },
   { id: 'low', label: 'Medium', description: 'Everyday research with current info and inline citations.' },
@@ -446,7 +444,7 @@ export interface MergedResult {
   url: string
   title: string
   snippet: string
-  /** 'agent' = only the Perplexity Agent API saw it, 'brave' = only Brave, 'both'. */
+  /** 'agent' = only the search agent saw it, 'brave' = only Brave, 'both'. */
   origin: 'agent' | 'brave' | 'both'
   kind: 'web' | 'discussion'
   favicon: string | null

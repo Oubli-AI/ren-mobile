@@ -41,7 +41,7 @@ public enum class ToolState { Running, Done, Failed }
 
 /**
  * One tool call; [type] is the agent's tool type: `client` (the phone), `webhook`, `mcp` or `system`, `strands` for the
- * Strands agents' other tools, or `native` for a CLI agent's own (Claude Code's, Antigravity's).
+ * Strands agents' other tools, or `native` for a provider's own hosted tools.
  */
 public data class ToolStep(
     override val id: String,
