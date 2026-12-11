@@ -53,8 +53,10 @@ import audioop
 import base64
 import os
 import re
-from collections.abc import AsyncIterator, Mapping
-from contextlib import asynccontextmanager
+import time
+from collections import deque
+from collections.abc import AsyncIterator, Callable, Mapping
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Literal
 from xml.sax.saxutils import quoteattr
@@ -108,7 +110,7 @@ from telnyx import AsyncTelnyx
 from agent.api.core import dreaming
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
 from agent.api.core.brave_tools import brave_tools
-from agent.api.core.panel_storage import flush_panel_storage, get_panel_storage
+from agent.api.core.panel_storage import flush_panel_storage, get_panel_storage, start_background_hydration
 from agent.api.core.provider_clients import (
     active_http_client,
     close_all_clients,
@@ -240,13 +242,16 @@ async def _load_prompt_template(agent_id: str) -> str:
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await init_provider_clients()
-    # Hydrate two-tier LocalFileStorage + HF bucket sync at boot so the first turn never blocks on sync_bucket.
-    await asyncio.to_thread(get_panel_storage)
+    # Validate HF bucket credentials at boot without blocking port 8100; hydrate panel/* in the background.
+    await asyncio.to_thread(get_panel_storage, hydrate=False)
+    hydrate_task = start_background_hydration()
     warm_tasks = [
+        *([] if hydrate_task is None else [hydrate_task]),
         asyncio.create_task(context_windows.warm_context_windows()),
         asyncio.create_task(media_capabilities.warm_media_capabilities()),
         asyncio.create_task(_load_prompt_template(TEXT_AGENT)),
         asyncio.create_task(_load_prompt_template(VOICE_AGENT)),
+        asyncio.create_task(_reap_idle_text_sessions()),
     ]
     try:
         yield
@@ -254,6 +259,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         for task in warm_tasks:
             if not task.done():
                 task.cancel()
+        await _close_all_text_sessions()
         await flush_panel_storage()
         await asyncio.to_thread(close_mcp_clients)
         await close_all_clients()
@@ -631,6 +637,172 @@ async def call(websocket: WebSocket) -> None:
                extra_prompt="\n".join(extra_parts))
 
 
+_IDLE_TEXT_SESSION_TTL = 1800.0
+_TEXT_EVENT_BUFFER_MAX = 4096
+
+
+async def _retire_text_agent(agent: Agent, built: Model | None) -> None:
+    with suppress(Exception):
+        await agent.shutdown_async()
+    with suppress(Exception):
+        await asyncio.to_thread(agent.cleanup)
+    if isinstance(built, CliModel):
+        with suppress(Exception):
+            await built.close()
+
+
+class _TextSession:
+    """Server-owned text conversation detached from any single WebSocket connection.
+
+    Leaving the phone app or dropping the WebSocket detaches only the subscriber queue:
+    the running Strands ``agent.stream_async`` task keeps executing to completion, buffers
+    sequenced events, and replays everything missed when the client reconnects with ``after``.
+    """
+
+    def __init__(
+        self,
+        key: tuple[str, str],
+        config_key: tuple[object, ...],
+        builder: Callable[[], tuple[Agent, Model]],
+        agent: Agent,
+        built: Model,
+        *,
+        voice: str | None,
+        voice_provider: studio.Provider,
+    ) -> None:
+        self.key = key
+        self.config_key = config_key
+        self._builder = builder
+        self.agent = agent
+        self.built = built
+        self.voice = voice
+        self.voice_provider = voice_provider
+        self.pending: list[Interrupt] = []
+        self.seq = 0
+        self.events: deque[tuple[int, dict[str, object]]] = deque(maxlen=_TEXT_EVENT_BUFFER_MAX)
+        self.subscribers: set[asyncio.Queue[tuple[int, dict[str, object]] | None]] = set()
+        self._queued: deque[str] = deque()
+        self.run_task: asyncio.Task[None] | None = None
+        self.last_active = time.monotonic()
+        self.closed = False
+
+    @property
+    def running(self) -> bool:
+        return self.run_task is not None and not self.run_task.done()
+
+    def _emit(self, payload: dict[str, object]) -> None:
+        self.seq += 1
+        self.last_active = time.monotonic()
+        event = {"seq": self.seq, **payload}
+        item = (self.seq, event)
+        self.events.append(item)
+        for queue in tuple(self.subscribers):
+            queue.put_nowait(item)
+
+    def attach(self, after: int = 0) -> tuple[list[dict[str, object]], asyncio.Queue[tuple[int, dict[str, object]] | None]]:
+        self.last_active = time.monotonic()
+        missed = [event for seq, event in self.events if seq > after]
+        queue: asyncio.Queue[tuple[int, dict[str, object]] | None] = asyncio.Queue()
+        self.subscribers.add(queue)
+        return missed, queue
+
+    def detach(self, queue: asyncio.Queue[tuple[int, dict[str, object]] | None]) -> None:
+        self.subscribers.discard(queue)
+        self.last_active = time.monotonic()
+
+    def submit(self, said: str) -> None:
+        self.last_active = time.monotonic()
+        self._queued.append(said)
+        if not self.running:
+            self.run_task = asyncio.create_task(self._drain(), name=f"gemini-text-{self.key[1]}")
+
+    async def _drain(self) -> None:
+        while self._queued and not self.closed:
+            said = self._queued.popleft()
+            prompt: AgentInput = (
+                [InterruptResponseContent(interruptResponse=InterruptResponse(interruptId=interrupt.id, response=said)) for interrupt in self.pending]
+                if self.pending
+                else said
+            )
+            while not self.closed:
+                try:
+                    async for event in self.agent.stream_async(prompt):
+                        if "reasoningText" in event:
+                            self._emit({"reasoning": event["reasoningText"]})
+                        elif "nativeTool" in event.get("event", {}):
+                            # One of a CLI's own tool calls, which Strands passes on as a raw chunk (`cli_models.py`).
+                            self._emit({"native_tool": event["event"]["nativeTool"]})
+                        elif "data" in event:
+                            self._emit({"data": event["data"]})
+                        elif "message" in event:
+                            self._emit({"message": to_jsonable_python(event["message"], bytes_mode="base64")})
+                        elif "result" in event:
+                            self.pending = list(event["result"].interrupts or [])
+                            self._emit(
+                                {"stop_reason": event["result"].stop_reason, "interrupts": [str(interrupt.reason) for interrupt in self.pending]}
+                            )
+                            reply = str(event["result"]).strip()
+                            if self.voice and reply:
+                                # Ren's voice is one the user chose in Vibe that Gemini Live can't speak: the reply is read in it.
+                                spoken, mime = await studio.speech(self.voice_provider, reply, self.voice)
+                                self._emit({"speech": base64.b64encode(spoken).decode("ascii"), "mime": mime})
+                    break
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    if self.closed:
+                        break
+                    # Strands' retry strategy retries throttling only. A fresh agent on the same session id rehydrates
+                    # the conversation the failed turn saved (the harness's sessions), and [] continues it, every
+                    # time, until the turn finishes.
+                    await _retire_text_agent(self.agent, self.built)
+                    self.agent, self.built = await asyncio.to_thread(self._builder)
+                    prompt = []
+
+    async def close(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        if self.run_task is not None and not self.run_task.done():
+            self.run_task.cancel()
+            with suppress(BaseException):
+                await self.run_task
+        for queue in tuple(self.subscribers):
+            queue.put_nowait(None)
+        self.subscribers.clear()
+        await _retire_text_agent(self.agent, self.built)
+
+
+_TEXT_SESSIONS: dict[tuple[str, str], _TextSession] = {}
+_TEXT_SESSION_LOCKS: dict[tuple[str, str], asyncio.Lock] = {}
+
+
+async def _reap_idle_text_sessions() -> None:
+    while True:
+        await asyncio.sleep(60.0)
+        now = time.monotonic()
+        stale = [
+            key
+            for key, session in list(_TEXT_SESSIONS.items())
+            if not session.running and not session.subscribers and (now - session.last_active) > _IDLE_TEXT_SESSION_TTL
+        ]
+        for key in stale:
+            lock = _TEXT_SESSION_LOCKS.get(key)
+            if lock is None:
+                continue
+            async with lock:
+                session = _TEXT_SESSIONS.get(key)
+                if session is not None and not session.running and not session.subscribers and (time.monotonic() - session.last_active) > _IDLE_TEXT_SESSION_TTL:
+                    _TEXT_SESSIONS.pop(key, None)
+                    await session.close()
+
+
+async def _close_all_text_sessions() -> None:
+    sessions = list(_TEXT_SESSIONS.values())
+    _TEXT_SESSIONS.clear()
+    await asyncio.gather(*(session.close() for session in sessions), return_exceptions=True)
+
+
 @app.websocket("/gemini/text")
 async def text(
     websocket: WebSocket,
@@ -642,10 +814,13 @@ async def text(
     work: str | None = None,
     voice: str | None = None,
     voice_provider: studio.Provider = "gemini",
+    after: int = 0,
 ) -> None:
     await websocket.accept()
     chosen = model or provider_default_model(provider)
     prompt_text = await instructions(TEXT_AGENT, variables(websocket, text_only=True)) + work_prompt(work) + telnyx_prompt() + dreaming.MEMORY_PROTOCOL
+    session_key = (user_id, conversation)
+    config_key = (provider, chosen, effort, work)
 
     def build() -> tuple[Agent, Model]:
         built = text_model(provider, chosen, effort, session_id=conversation)
@@ -679,58 +854,70 @@ async def text(
         )
         return agent, built
 
-    async def retire(agent: Agent, built: Model | None) -> None:
-        await agent.shutdown_async()
-        await asyncio.to_thread(agent.cleanup)
-        if isinstance(built, CliModel):
-            await built.close()
-
-    agent, built = await asyncio.to_thread(build)
-    pending: list[Interrupt] = []
-    try:
-        while True:
-            said = await websocket.receive_text()
-            prompt: AgentInput = (
-                [InterruptResponseContent(interruptResponse=InterruptResponse(interruptId=interrupt.id, response=said)) for interrupt in pending]
-                if pending
-                else said
+    lock = _TEXT_SESSION_LOCKS.setdefault(session_key, asyncio.Lock())
+    async with lock:
+        session = _TEXT_SESSIONS.get(session_key)
+        if session is not None and session.config_key != config_key and not session.running:
+            _TEXT_SESSIONS.pop(session_key, None)
+            await session.close()
+            session = None
+        if session is None:
+            agent, built = await asyncio.to_thread(build)
+            session = _TextSession(
+                session_key,
+                config_key,
+                build,
+                agent,
+                built,
+                voice=voice,
+                voice_provider=voice_provider,
             )
+            _TEXT_SESSIONS[session_key] = session
+        else:
+            session.voice = voice
+            session.voice_provider = voice_provider
+
+    missed, queue = session.attach(after=after)
+    last_sent = after
+    try:
+        for event in missed:
+            ev_seq = int(event.get("seq", 0))  # type: ignore[arg-type]
+            if ev_seq > last_sent:
+                last_sent = ev_seq
+                await websocket.send_json(event)
+
+        async def _sender() -> None:
+            nonlocal last_sent
             while True:
-                try:
-                    async for event in agent.stream_async(prompt):
-                        if "reasoningText" in event:
-                            await websocket.send_json({"reasoning": event["reasoningText"]})
-                        elif "nativeTool" in event.get("event", {}):
-                            # One of a CLI's own tool calls, which Strands passes on as a raw chunk (`cli_models.py`).
-                            await websocket.send_json({"native_tool": event["event"]["nativeTool"]})
-                        elif "data" in event:
-                            await websocket.send_json({"data": event["data"]})
-                        elif "message" in event:
-                            await websocket.send_json({"message": to_jsonable_python(event["message"], bytes_mode="base64")})
-                        elif "result" in event:
-                            pending = list(event["result"].interrupts or [])
-                            await websocket.send_json(
-                                {"stop_reason": event["result"].stop_reason, "interrupts": [str(interrupt.reason) for interrupt in pending]}
-                            )
-                            reply = str(event["result"]).strip()
-                            if voice and reply:
-                                # Ren's voice is one the user chose in Vibe that Gemini Live can't speak: the reply is read in it.
-                                spoken, mime = await studio.speech(voice_provider, reply, voice)
-                                await websocket.send_json({"speech": base64.b64encode(spoken).decode("ascii"), "mime": mime})
-                    break
-                except WebSocketDisconnect:
-                    raise
-                except Exception:
-                    # Strands' retry strategy retries throttling only. A fresh agent on the same session id rehydrates
-                    # the conversation the failed turn saved (the harness's sessions), and [] continues it, every
-                    # time, until the turn finishes.
-                    await retire(agent, built)
-                    agent, built = await asyncio.to_thread(build)
-                    prompt = []
+                item = await queue.get()
+                if item is None:
+                    return
+                ev_seq, event = item
+                if ev_seq <= last_sent:
+                    continue
+                last_sent = ev_seq
+                await websocket.send_json(event)
+
+        async def _receiver() -> None:
+            while True:
+                said = await websocket.receive_text()
+                session.submit(said)
+
+        sender_task = asyncio.create_task(_sender())
+        receiver_task = asyncio.create_task(_receiver())
+        done, pending_tasks = await asyncio.wait({sender_task, receiver_task}, return_when=asyncio.FIRST_COMPLETED)
+        for task in pending_tasks:
+            task.cancel()
+        await asyncio.gather(*pending_tasks, return_exceptions=True)
+        for task in done:
+            exc = task.exception()
+            if exc is not None and not isinstance(exc, WebSocketDisconnect):
+                raise exc
     except WebSocketDisconnect:
         pass
     finally:
-        await retire(agent, built)
+        # Detach only this socket: any active agent turn continues running to completion and buffers events for reconnect.
+        session.detach(queue)
 
 
 class Make(BaseModel):

@@ -75,7 +75,13 @@ const focusComposer = (element: HTMLTextAreaElement | null) => {
 export function AgentPanel() {
   const { isPanelOpen } = useAgentUi()
   const user = useAuthStore((state) => state.user?.id || 'default')
-  return isPanelOpen ? <AgentConversation key={user} destination="panel" /> : null
+  // Keep the conversation mounted once opened so closing the panel slides it out via Transition.Root
+  // without aborting an active stream, ending an ElevenLabs session, or resetting model selection.
+  const [mounted, setMounted] = useState(isPanelOpen)
+  useEffect(() => {
+    if (isPanelOpen) setMounted(true)
+  }, [isPanelOpen])
+  return mounted ? <AgentConversation key={user} destination="panel" /> : null
 }
 
 /** `onChat` receives the conversation's live chat state (session, messages, status, send) on every change,

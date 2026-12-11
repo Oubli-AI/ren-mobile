@@ -16,6 +16,8 @@ import com.hiron.ren.core.Settings
 import com.hiron.ren.device.ScreenOperator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -32,6 +34,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /** One model in a provider's live catalogue on the workspace VM. */
 public data class TextModel(val id: String, val ownedBy: String)
@@ -60,21 +63,29 @@ public class StrandsAgent(
     // Main thread only. Every start and stop moves [generation] on, so a stale callback can tell.
     private var generation = 0
     private var socket: WebSocket? = null
+    private val wsHttp: OkHttpClient = http.newBuilder().pingInterval(WS_PING_SECONDS, TimeUnit.SECONDS).build()
     private val audio = GeminiAudio(scope)
     private var speaker: MediaPlayer? = null
 
     // The harness session the VM keeps this chat in. Every text session opens it by this id, so one that starts
-    // again (the socket dropped, the app came back) resumes the chat from the VM's snapshot, as the harness documents.
+    // again (the socket dropped, the app came back) resumes the chat from the VM's snapshot and buffered events.
     private var conversation = UUID.randomUUID().toString()
+    private var lastSeq = 0
+    private var inFlight = false
+    private var reconnectNeeded = false
+    private var reconnectAttempts = 0
+    private var reconnectJob: Job? = null
 
     @Volatile
     override var mode: AgentMode? = null
         private set
 
     override fun start(mode: AgentMode, firstMessage: String?) {
+        val preserveInFlight = mode == AgentMode.Text && (inFlight || firstMessage != null)
         stop()
         val gen = generation
         this.mode = mode
+        this.inFlight = preserveInFlight
         update { it.copy(voice = mode == AgentMode.Voice) }
         if (mode == AgentMode.Voice && !hasMicrophone()) {
             fail(gen, RenAgent.NEEDS_MICROPHONE)
@@ -82,14 +93,25 @@ public class StrandsAgent(
         }
         val request = Request.Builder().url(url(mode)).header("Authorization", "Bearer ${settings.geminiToken}").build()
         // OkHttp holds messages sent before the connection opens and sends them once it does.
-        socket = http.newWebSocket(request, listener(gen, mode)).also { live -> firstMessage?.let(live::send) }
+        socket = wsHttp.newWebSocket(request, listener(gen, mode)).also { live -> firstMessage?.let(live::send) }
     }
 
     override fun sendText(text: String): String {
         val id = said(text)
+        inFlight = true
         val live = socket
         if (mode != AgentMode.Text || live == null || !live.send(text)) start(AgentMode.Text, firstMessage = text)
         return id
+    }
+
+    /** Reattaches an active text conversation after Android backgrounding or a transient socket drop. */
+    public fun reconnectIfNeeded() {
+        scope.launch(Dispatchers.Main) {
+            if ((reconnectNeeded || inFlight) && mode == AgentMode.Text && socket == null) {
+                reconnectAttempts = 0
+                start(AgentMode.Text)
+            }
+        }
     }
 
     override fun switchMode(mode: AgentMode) {
@@ -98,6 +120,11 @@ public class StrandsAgent(
 
     override fun stop() {
         generation++
+        reconnectJob?.cancel()
+        reconnectJob = null
+        reconnectNeeded = false
+        reconnectAttempts = 0
+        inFlight = false
         val ending = socket
         socket = null
         audio.stop()
@@ -111,6 +138,9 @@ public class StrandsAgent(
     /** The next session starts a new chat on the VM instead of resuming this one. */
     public fun newConversation() {
         conversation = UUID.randomUUID().toString()
+        lastSeq = 0
+        inFlight = false
+        reconnectNeeded = false
     }
 
     override fun hasMicrophone(): Boolean =
@@ -167,6 +197,7 @@ public class StrandsAgent(
         return SERVICE.toHttpUrl().newBuilder()
             .addPathSegment(if (mode == AgentMode.Voice) "voice" else "text")
             .addQueryParameter("conversation", conversation)
+            .apply { if (mode == AgentMode.Text && lastSeq > 0) addQueryParameter("after", lastSeq.toString()) }
             .addQueryParameter("provider", provider.strands)
             .apply { settings.textModel(provider)?.let { addQueryParameter("model", it) } }
             .addQueryParameter("effort", settings.effort(provider))
@@ -179,13 +210,23 @@ public class StrandsAgent(
 
     private fun listener(gen: Int, mode: AgentMode) = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            if (mode == AgentMode.Voice) onMain(gen) { listen(gen, webSocket) }
+            onMain(gen) {
+                reconnectNeeded = false
+                reconnectAttempts = 0
+                if (mode == AgentMode.Voice) listen(gen, webSocket)
+            }
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
             val event = runCatching { JSONObject(text) }.getOrNull() ?: return
             if (mode == AgentMode.Voice) sound(gen, event)
             onMain(gen) {
+                val seq = event.optInt("seq", 0)
+                if (mode == AgentMode.Text && seq > 0) {
+                    if (seq <= lastSeq) return@onMain
+                    lastSeq = seq
+                }
+                if (event.has("stop_reason") || event.has("error")) inFlight = false
                 if (event.has("speech")) speak(event.optString("speech"))
                 if (event.optString("type") == "bidi_transcript_block" && event.optString("role") == "user") ScreenOperator.resume()
                 update { GeminiEvents.apply(it, event) }
@@ -194,6 +235,10 @@ public class StrandsAgent(
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             onMain(gen) {
+                if (mode == AgentMode.Text && code != NORMAL_CLOSE) {
+                    detachAndReconnect(gen, ENDED_BY_WORKSPACE + reason.ifBlank { "code $code" })
+                    return@onMain
+                }
                 stop()
                 // Anything but a normal close is the workspace ending the conversation on an error.
                 if (code != NORMAL_CLOSE) failed(ENDED_BY_WORKSPACE + reason.ifBlank { "code $code" })
@@ -202,8 +247,34 @@ public class StrandsAgent(
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             onMain(gen) {
+                if (mode == AgentMode.Text) {
+                    detachAndReconnect(gen, COULD_NOT_REACH)
+                    return@onMain
+                }
                 stop()
                 failed(COULD_NOT_REACH)
+            }
+        }
+    }
+
+    /** Detaches a dropped text socket without cancelling the server-owned turn and schedules replay reconnect. */
+    private fun detachAndReconnect(gen: Int, error: String) {
+        if (gen != generation) return
+        socket = null
+        reconnectNeeded = true
+        if (!inFlight) return
+        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+            failed(error)
+            return
+        }
+        val attempt = reconnectAttempts++
+        val delayMs = RECONNECT_BASE_MS * (1L shl attempt.coerceAtMost(3))
+        reconnectJob?.cancel()
+        reconnectJob = scope.launch(Dispatchers.Main) {
+            delay(delayMs)
+            if (gen == generation && mode == AgentMode.Text && socket == null && inFlight) {
+                val request = Request.Builder().url(url(AgentMode.Text)).header("Authorization", "Bearer ${settings.geminiToken}").build()
+                socket = wsHttp.newWebSocket(request, listener(gen, AgentMode.Text))
             }
         }
     }
@@ -280,5 +351,8 @@ public class StrandsAgent(
         private const val NORMAL_CLOSE = 1000
         public const val COULD_NOT_REACH: String = "Couldn't reach the agents on the workspace. Check your connection and try again."
         private const val NORMAL_CLOSURE = 1000
+        private const val WS_PING_SECONDS = 20L
+        private const val RECONNECT_BASE_MS = 1_500L
+        private const val MAX_RECONNECT_ATTEMPTS = 5
     }
 }
