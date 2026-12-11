@@ -1,6 +1,6 @@
 /**
  * The Web panel — "Brief". Results are ranked by provenance instead of a flat list:
- * CONSENSUS first (both the Perplexity Agent API and Brave surfaced it), then Agent
+ * CONSENSUS first (both the search agent and Brave surfaced it), then Agent
  * picks (sources the answer was built from), then the breadth of Brave. Each result
  * is a truncated two-line row. On wide screens a sticky rail summarises the agent's
  * answer (a volt-rule Ren card), its top sources and the provenance legend, so a glance

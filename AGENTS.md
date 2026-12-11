@@ -40,7 +40,7 @@ boundaries or how a feature works, update the reference too. Its sections:
 - **Models are the owner's choice, in the dashboard.** The text agent and the Task agent run `claude-opus-5-5` (owner,
   2026-11-03: the task needs the most capable model). The voice agent is in Realtime mode on Eleven Realtime v1 Max
   (`realtime_model: eleven_realtime_v1_max`), which manages its LLM, so its stored `gpt-6-astra` isn't used (read
-  2026-11-04). Claude Code, on the owner's Claude account, is the main text agent (owner, 2026-11-21). Don't add Claude or
+  2026-11-04). Don't add Claude or
   Anthropic models anywhere else in the product.
 - **No live side effects without the owner's approval:** sends, calls, purchases, Telnyx writes, DNS changes, real
   email. Deploying committed changes to the workspace VM doesn't need a separate OK (owner, 2026-10-31).

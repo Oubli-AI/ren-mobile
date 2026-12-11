@@ -147,8 +147,8 @@ public class Settings(context: Context) {
         set(value) = prefs.edit().putBoolean("voice_model", value).apply()
 
     /**
-     * Who runs Ren's agents: the ElevenLabs agents (the default, owner 2026-12-05), or Claude Code, Antigravity,
-     * Gemini, NVIDIA NIM, Mistral, Telnyx or xAI on the workspace VM.
+     * Who runs Ren's agents: the ElevenLabs agents (the default, owner 2026-12-05), or Gemini, NVIDIA NIM,
+     * Mistral, Telnyx or xAI on the workspace VM.
      */
     public var provider: Provider
         get() = runCatching { Provider.valueOf(prefs.getString("provider", null).orEmpty()) }.getOrDefault(Provider.ElevenLabs)

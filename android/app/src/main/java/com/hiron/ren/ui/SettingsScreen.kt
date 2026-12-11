@@ -57,12 +57,10 @@ import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -95,7 +93,6 @@ import com.hiron.ren.BuildConfig
 import com.hiron.ren.browser.BrowserDns
 import com.hiron.ren.browser.DnsMode
 import com.hiron.ren.browser.SearchEngine
-import com.hiron.ren.core.CliAuthState
 import com.hiron.ren.core.PermAction
 import com.hiron.ren.core.PermissionGroups
 import com.hiron.ren.core.RenRuntime
@@ -107,7 +104,6 @@ import com.hiron.ren.mcp.HubLink
 import com.hiron.ren.mcp.HubService
 import com.hiron.ren.mcp.HubState
 import com.hiron.ren.service.Notifications
-import com.hiron.ren.voice.Provider
 import kotlinx.coroutines.launch
 import mozilla.components.concept.engine.permission.SitePermissions
 import org.json.JSONObject
@@ -412,115 +408,6 @@ private fun Agents(runtime: RenRuntime, refresh: Int) {
     if (provider.strands != null) {
         InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini 4 Live, and reaches the phone's tools through Settings › Remote tools.")
     }
-}
-
-/**
- * One-tap browser sign-in for Claude Code and Antigravity CLI, shown immediately whenever either is chosen as the
- * model provider. Opening the OAuth page in Ren's tab captures the redirect automatically with no copy-paste.
- */
-@Composable
-internal fun CliProviderAuth(runtime: RenRuntime, provider: Provider, auth: CliAuthState) {
-    val p = LocalPalette.current
-    val status = auth.statuses[provider]
-    val checking = provider in auth.checking
-    val starting = auth.starting == provider
-    val completing = auth.completing == provider
-    val pending = auth.pending?.takeIf { it.provider == provider }
-    var pasting by remember(provider) { mutableStateOf(false) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val accountKind = if (provider == Provider.ClaudeCode) "Claude" else "Google"
-        val dotColor = when {
-            status?.signedIn == true -> p.ok
-            completing || starting -> p.accent
-            else -> p.amb
-        }
-        val headline = when {
-            completing -> "Finishing ${provider.label} sign-in…"
-            starting -> "Opening ${provider.label} sign-in…"
-            pending != null -> "Finish signing in to ${provider.label}"
-            status?.signedIn == true -> {
-                if (status.account.isNotBlank()) "Signed in · ${status.account}" else "Signed in"
-            }
-            checking -> "Checking ${provider.label} sign-in…"
-            else -> "Sign in with your $accountKind account"
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SignalDot(dotColor, live = starting || completing)
-            Text(headline, style = Type.caption, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        when {
-            completing || starting -> Unit
-            pending != null -> {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Keycap("Continue sign-in", runtime.cliAuth::resumeInBrowser, Modifier.weight(1f), tone = KeyTone.Accent)
-                        Keycap("Use Chrome", { runtime.browser.signInPage(pending.url, incognito = false) }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Keycap("Paste code", { pasting = true }, Modifier.weight(1f))
-                        Keycap("Cancel", runtime.cliAuth::cancel, Modifier.weight(1f))
-                    }
-                }
-            }
-            status?.signedIn == true -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (status.method == "oauth_token") {
-                        Keycap("Sign in with account", { runtime.cliAuth.signIn(provider) })
-                    } else {
-                        Keycap("Sign out", { runtime.cliAuth.signOut(provider) }, enabled = !checking)
-                    }
-                }
-            }
-            else -> {
-                Keycap(
-                    "Sign in to ${provider.label}",
-                    { runtime.cliAuth.signIn(provider) },
-                    Modifier.fillMaxWidth(),
-                    tone = KeyTone.Accent,
-                )
-            }
-        }
-        auth.error?.let { InfoStrip(it, icon = Icons.Outlined.WarningAmber, tone = Tone.Red) }
-    }
-    if (pasting && pending != null) {
-        CliAuthCodeDialog(provider, onDismiss = { pasting = false }) { value ->
-            pasting = false
-            runtime.cliAuth.complete(value)
-        }
-    }
-}
-
-/** Fallback dialog for pasting a callback URL or authorization code if sign-in was completed in another browser. */
-@Composable
-private fun CliAuthCodeDialog(provider: Provider, onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
-    val p = LocalPalette.current
-    var value by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = p.card,
-        title = { Text("Finish ${provider.label} sign-in", style = Type.heading, color = p.ink) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Paste the code or the full callback URL from the sign-in page.",
-                    style = Type.caption,
-                    color = p.ink2,
-                )
-                RecessedField(value, { value = it }, label = "Code or callback URL")
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { if (value.isNotBlank()) onSubmit(value.trim()) }) {
-                Text("Complete", style = Type.label, color = p.accent)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", style = Type.label, color = p.ink2)
-            }
-        },
-    )
 }
 
 /**

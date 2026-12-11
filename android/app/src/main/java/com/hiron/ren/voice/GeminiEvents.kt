@@ -18,7 +18,7 @@ import java.util.UUID
  * arrive. Text: the model's reasoning as it streams (`reasoning`), the reply as it streams (`data`), each finished message (`message`, a Strands `Message`: the reply's
  * text and tool uses, then the tool results), and how the turn ended (`stop_reason`, with the `handoff_to_user`
  * messages as `interrupts`). Voice: Strands' bidi events, whose transcripts are what the user and Ren said, plus
- * the same tool result `message`. A CLI agent's own tool calls (`native_tool`: Claude Code's or Antigravity's) are steps
+ * the same tool result `message`. A provider's own hosted tool calls (`native_tool`) are steps
  * too. Every step keeps the tool's whole input and output. It makes the same chat changes as [ChatEvents].
  */
 public object GeminiEvents {

@@ -27,7 +27,6 @@ const PROVIDERS = [
   { id: 'telnyx', label: 'Telnyx' },
   { id: 'gemini', label: 'Gemini AI Studio' },
   { id: 'nim', label: 'NVIDIA NIM' },
-  { id: 'perplexity', label: 'Perplexity' },
   { id: 'openai', label: 'OpenAI' },
   { id: 'anthropic', label: 'Anthropic' },
   { id: 'xai', label: 'xAI' },
@@ -221,7 +220,7 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
   const [selectedProvider, setSelectedProvider] = useState<string | null>(null)
   const searchBox = useRef<HTMLInputElement>(null)
   const capabilities = useModelEfforts(value, provider, open && !disabled && Boolean(value && provider) && provider !== ELEVENLABS_PROVIDER)
-  const modelName = value ? provider === 'perplexity' ? value : readableModelName(value) : 'Default model'
+  const modelName = value ? readableModelName(value) : 'Default model'
   const level = effort && (!capabilities.ready || capabilities.efforts.includes(effort)) ? effort : ''
   const summary = [modelName, level && capitalize(level)].filter(Boolean).join(' · ')
   const loading = providersLoading || modelsLoading
@@ -308,7 +307,7 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
               onClick={() => { if (!current) onChange(model.id, section.id, '') }}
               className={cn('flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-surface-100 dark:hover:bg-surface-800', focus,
                 current && 'bg-indigo-50 font-semibold text-indigo-700 hover:bg-indigo-50 dark:bg-indigo-950/40 dark:text-indigo-200 dark:hover:bg-indigo-950/40')}>
-              <span className="min-w-0 flex-1 truncate">{section.id === 'perplexity' ? model.id : readableModelName(model.id)}</span>
+              <span className="min-w-0 flex-1 truncate">{readableModelName(model.id)}</span>
               {current && <CheckIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
             </button>
           })}

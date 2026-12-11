@@ -30,9 +30,6 @@ Sources, per provider (never guessed; anything not covered is "unknown" = text-o
 - **openai**: ``Model`` has only ``id, created, object, owned_by`` and no documented per-id table is wired here:
   unknown. (When known, tool-result images are native: ``function_call_output`` arrays,
   ``strands/models/openai_responses.py:805-817``.)
-- **perplexity**: ``GET /v1/models`` returns ids only and the model docs (https://docs.perplexity.ai/docs/agent-api/models)
-  state no per-model input modalities ("Check model documentation for specific capabilities"); images in
-  ``function_call_output`` are undocumented: unknown.
 
 Catalogues are fetched once per process and provider (a failed fetch is logged and retried on the next call).
 """
@@ -54,7 +51,6 @@ XAI_LANGUAGE_MODELS_URL = "https://api.x.ai/v1/language-models"
 GEMINI_MODEL_DOCS = "https://aistudio.google.com/docs/models/"
 GEMINI_MULTIMODAL_FUNCTION_RESPONSES = "https://aistudio.google.com/docs/function-calling?generate-content=true#multimodal"
 ANTHROPIC_VISION_DOCS = "https://platform.claude.com/docs/en/build-with-claude/vision"
-PERPLEXITY_MODEL_DOCS = "https://docs.perplexity.ai/docs/agent-api/models"
 
 #: Transport for catalogue requests; ``None`` is the network. Tests set an ``httpx.MockTransport``.
 HTTP_TRANSPORT: httpx.BaseTransport | None = None
@@ -224,8 +220,6 @@ def media_capability(provider: str, model_id: str) -> MediaCapability:
         if model_id not in ANTHROPIC_VISION_MODELS:
             return _unknown(provider, model_id, f"not in supportedModels of {ANTHROPIC_VISION_DOCS}")
         return MediaCapability(provider, model_id, frozenset({"image"}), tool_result_images=True, source=ANTHROPIC_VISION_DOCS)
-    if provider == "perplexity":
-        return _unknown(provider, model_id, f"Perplexity documents no per-model input modalities ({PERPLEXITY_MODEL_DOCS})")
     if provider == "openai":
         return _unknown(provider, model_id, "the OpenAI models endpoint exposes no input modalities")
     if provider == "nim":

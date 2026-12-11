@@ -1111,7 +1111,7 @@ export function MessageBubble({ message, status, onUiAction, onSendMessage, supe
     }
     return cards
   }, [message.parts, message.role])
-  // Nested output of a chain tool (`think` for Perplexity, the tool fixer's `repair`) renders as a
+  // Nested output of a chain tool (`think`, the tool fixer's `repair`) renders as a
   // chain-of-thought block; every other part renders flat.
   const items = useMemo(() => groupThinkParts(message.parts.filter((part) => !sent.has(part.key)), status === 'running'), [message.parts, sent, status])
   return <Message from={message.role}>

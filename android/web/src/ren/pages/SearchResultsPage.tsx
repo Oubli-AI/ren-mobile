@@ -2,7 +2,7 @@
  * Search Results Page — "Brief"
  *
  * One query fans out to seven sources (Brave web/news/videos/images/places at maximum
- * counts + the Perplexity Agent API at the chosen depth + a domain-restricted shopping
+ * counts + the search agent at the chosen depth + a domain-restricted shopping
  * agent) and the page assembles itself live around the results:
  *
  * - The Lens Bar: a sticky underline tab row with live counts and per-source status

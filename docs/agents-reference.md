@@ -332,48 +332,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   (`Vault.scrub`, digits found with spaces or dashes too). The tools are on the phone's MCP server, so every
   provider's agents reach them through the hub; `/hub/agents/mcp` serves `vault_*` beside `browser_*`. Nothing is
   synced or backed up (the backup rules exclude every file), so a lost phone loses the vault. Not run live.
-- **Claude Code and Antigravity CLI, the main text agents** (2026-11-21, owner: their CLIs on the server, signed in
-  with his accounts, all native tools kept, each a Strands model passed to `create_harness`, reasoning, tools and output
-  streamed whole to the panel): Settings › Agents › Claude Code and Antigravity. `deploy/vm/gemini/cli_models.py`
-  is a custom model provider per CLI, driving Claude Code through Anthropic's Claude Agent SDK (`claude-agent-sdk`
-  0.2.187, which bundles Claude Code 2.1.330) and Antigravity as an Agent Client Protocol server (`agy acp`), one
-  process per conversation and per subagent. The CLI keeps its own conversation, so the model is stateful
-  (`capabilities.stateful`; Strands sends only the new turn and keeps the CLI's session id in `model_state`, saved with
-  the session); `create_harness` gets `context_manager=None`, which a stateful model requires. The CLI's native tools
-  (Claude Code's Bash, Read, Edit, WebSearch, Agent and the rest; Antigravity's run_command and the rest) run inside the
-  CLI and reach the phone as `{"native_tool": …}` (Strands passes them on as raw `{"event": …}` chunks, as ren's xAI
-  model does xAI's server-side tools); the agent's own tools (the hub's, ren's, the harness's) reach the CLI as one MCP
-  server, `ren`, and a call there ends the model's message with a Strands `toolUse`, so Strands runs it and its result
-  answers the CLI. For Claude Code `ren` is the SDK's in-process server (`create_sdk_mcp_server`); it runs with
-  `permission_mode="bypassPermissions"`, summarized adaptive thinking, partial messages, and the agent's instructions
-  appended to the `claude_code` system prompt preset; models are its aliases, efforts low to max (the SDK's
-  `EffortLevel`); it signs in with `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) in `gemini.env`. For Antigravity
-  `ren` is `cli_bridge.py` (stdio, relaying to the loopback-only `/bridge/<token>`). Antigravity 1.5.13 (the release's `antigravity`
-  binary as `agy`) runs as `agy acp` (ACP v1 over stdio), because its headless `-p` stream-json carries the model's
-  thinking only as `thinking_tokens` (its headless docs; the verbosity setting, `high` showing "every tool call,
-  command, and thought in full", is the terminal view's), while ACP streams the thinking as `agent_thought_chunk`, which
-  the panel shows as the chain of thought, each tool call with its `rawInput` and `rawOutput`, and takes images in a
-  prompt. Each process's session opens in its own folder with `.agents/mcp_config.json` (the `ren` tools loaded
-  as Antigravity loads MCP tools by default, lazily through `call_mcp_tool`, and `timeoutSeconds: -1`), with `--add-dir /config/workspace` and `--dangerously-skip-permissions` ("Auto-approve all
-  tool permission requests"); a later process resumes the conversation (`session/resume`). It has no system prompt
-  flag, so a new conversation's first message starts with the instructions. The model picker lists the values of the
-  model option ACP gives a new session, and the effort (low to max, its `--effort` levels) sets the session's
-  `thought_level` option. It signs in with the owner's
-  Google account (owner's choice, 2026-11-21, after Google's FAQ: wrapping `agy` "is not supported under consumer
-  plans"), kept under `/config/.gemini`. Every step in the panel now opens to the tool's whole input and output, for
-  every Strands provider. Checked offline (2026-11-21): mypy, and both models through `create_harness`, with
-  the SDK's bundled Claude Code against a local stand-in for Anthropic's Messages API and a stand-in `agy` speaking
-  ACP, with native tools streamed, a Strands tool called through `ren`, thinking streamed as reasoning, and a
-  conversation resumed in a new process. Not run live: ACP's config option ids and values
-  are read from the session, since Antigravity's docs name only the pickers (Model; Thinking level Low to Max).
-  **In-app sign-in** (`deploy/vm/gemini/cli_auth.py`, `core/CliAuth.kt`, `Browser.openAuthTab`, Settings › Agents):
-  selecting Claude Code or Antigravity in Settings › Agents immediately shows its sign-in status and a one-tap
-  **Sign in to Claude Code** / **Sign in to Antigravity** button. `/gemini/cli-auth/start` runs the real CLI's OAuth
-  login (`_bundled/claude auth login --claudeai` or `agy acp --login`) on a wide PTY and returns its authorize URL; the
-  phone opens it in a Ren browser tab, automatically intercepts the callback redirect
-  (`platform.claude.com/oauth/code/callback` or `antigravity.google/oauth-callback`), closes the tab, returns to
-  Settings, and completes the exchange via `/gemini/cli-auth/complete` (converting Claude's callback query to
-  `<code>#<state>` and passing Antigravity's callback URL directly), with Use Chrome / Paste code fallback and Sign out.
+- **Claude Code and Antigravity CLI** (2026-11-21 to 2026-12-11): removed at the owner's word on 2026-12-11 ("Get
+  rid of perplexity claude code and antigravity"): their providers, the in-app CLI sign-in and the server's CLI bridge.
 - **Connections** (2026-11-21, owner: Vercel, Netlify, GitHub, GitLab, Supabase and Bitbucket for every agent, with
   sign-in; `core/Connections.kt`, `ui/ConnectionsSettings.kt`, ren's `core/connections.py`): Settings › Connections
   lists the six. Each is the provider's official hosted MCP server: Vercel `https://mcp.vercel.com` (OAuth; Ren
@@ -465,7 +425,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   token from the `RenHost` web message listener, which answers only the app's bundled origin
   (`https://appassets.androidplatform.net`). The backend is ren desktop's own backend on the VM, run as ren
   runs it (`python agent/api/main.py`; `deploy/vm/ren`, image built from `Oubli-AI/ren` at `52b1060` (ren main through PR #61, 2026-11-23, which adds the spreadsheet's other views and its slices, color rules and search, after AppSheet; before it `4841e40`, ren main through PR #60, 2026-11-21, which shows a spreadsheet's rows as an app; before it `50aef8f`, ren main through PR #56, which adds spreadsheets in pages and Squad's DataGrid outcome, the same files as `50b9414`, since PR #57 took three parts out and PR #59 put them back at the owner's word; before it `fa8e405`, ren main through PR #54, which adds Squad's Web App, Website and Mobile App outcomes, built by OpenCode; before it `760df19`, ren main through PR #53: PR #49 serves the user's connected accounts, PR #51 rebuilds the second brain to Anthropic's memory design with dreams approved first, and PR #53 keeps the dreams from before review as applied versions that undo; before it `4d3a4f3`, ren main through PR #50, which prints every Document in Ink & Volt: a cover with the logotype, title and date, Bricolage headings and a footer with page numbers; before it `eeccec3`, ren main through PR #48, 2026-11-20, which renames Deep Research to Squad and has the user pick the outcome, a report or a Slidev deck, before a run; before it `45ca0a5`, ren main through PR #47, which keeps a Deep Research run going when Hugging Face's bucket refuses a save with 429, as both runs on 2026-11-20 died of; before it `ab77c6f`, ren main through PR #46; before that `a6213d7`, ren main through PR #38, and before that `beaa580`, ren main with PRs #16 to #19, #21 to #29, on `2d24e4c`, which holds the pages' commit `0f6fa57`, the web tools (ren PR #11), the Context Agent with OpenCode (ren PR #12), the Search page off Brave (ren PR #13) and Deep Research as the Strands SDK documents it (ren PR #14: plain `Swarm`s and `GraphBuilder` graphs, the outer graph's `stream_async` events); PR #16 makes Mistral every agent's default and takes the harness's EnvironmentContext, which handed the agent ren's checkout path and AGENTS.md, off every user agent, owner 2026-11-17; PR #19 tells every swarm agent when it hands off, as the Strands swarm docs do; PR #22 sends every Mistral model its largest `max_tokens`: 262144 for Mistral Large 4, 131072 for the GLM and DeepSeek models Mistral hosts, the context window for the rest; PR #23 lets only the fact checker open sources and gives each Deep Research agent only the sections of its skill that fit its role; PR #24 gives Deep Research six levels after Perplexity's Agent API presets (fast, low, medium, high, xhigh and ultra, 5–8 up to 30–40 pages), a turn budget per agent with a wrap-up reminder over its last five turns, the Slidev skills on the deck agents, each run's report as a Document under a personal Deep Research page, and Print to PDF, HTML and Word on every Document; PR #27 lists and opens runs saved before the levels, mapping standard, deep and exhaustive to low, medium and ultra; PR #21 takes the overall time cap off the top-level graph, so only each swarm keeps `RON_DEEP_RESEARCH_EXECUTION_TIMEOUT` (3 h)) (scheduled specialist runs on, ren's default, since 2026-11-20), with electron-playwright-mcp (no remote: the VM's `ren/electron-playwright-mcp/` is a copy of its `pyproject.toml`, `README.md` and `src/electron_playwright_mcp` from the owner's checkout at `4612a9b`) and Playwright's Chromium for deep research's PDF, with the toolbox's Node 26.13.0 and pnpm for its Slidev deck, keys in
-  `search.env`, Supabase's, `HF_TOKEN`, `PERPLEXITY_API_KEY` (its tool-repair fixer runs on Perplexity) and ren desktop's own providers (`RON_CHAT_PROVIDERS`, `TELNYX_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `XAI_API_KEY`, 2026-11-16) in `ren.env`, so Deep Research picks ren desktop's default, Telnyx `moonshotai/Kimi-K3.1-Pro` (with only NIM it ran on `minimaxai/minimax-m3.1-flash`, which went silent mid-reply and failed the run); Deep Research's working files are on the `ren_data` volume (`RON_DEEP_RESEARCH_ARTIFACTS_DIR`, since a new container lost a run's report on 2026-11-17); its storage is ren desktop's Hugging Face bucket, see "Context
+  `search.env`, Supabase's, `HF_TOKEN`, and ren desktop's own providers (its tool-repair fixer runs on the session's own provider and model) (`RON_CHAT_PROVIDERS`, `TELNYX_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `XAI_API_KEY`, 2026-11-16) in `ren.env`, so Deep Research picks ren desktop's default, Telnyx `moonshotai/Kimi-K3.1-Pro` (with only NIM it ran on `minimaxai/minimax-m3.1-flash`, which went silent mid-reply and failed the run); Deep Research's working files are on the `ren_data` volume (`RON_DEEP_RESEARCH_ARTIFACTS_DIR`, since a new container lost a run's report on 2026-11-17); its storage is ren desktop's Hugging Face bucket, see "Context
   widget"), at `https://rivet.ron-ai.dev/` behind the same token (Caddy sends every
   path the other services don't take to it, except ren's A2A endpoint). "Add search to Ren context" goes to the signed-in account's Context Agent
   (the mounts point ren's context store at the account, as `ContextBridge` does on the desktop), and "Search deeper"
@@ -725,7 +685,7 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
 - **Transcript:** agent replies are shown without their expressive audio tags (`[warmly]`, `[surprised]`), which the
   voice still performs. `AgentTools.withoutAudioTags` uses the pattern from ElevenLabs' own widget (convai-widget-core
   `stripAudioTags`), so markdown links stay.
-- **Strands providers: Claude Code, Antigravity, Gemini, NVIDIA NIM, Mistral, Telnyx and xAI** (Settings › Agents, beside the ElevenLabs agents, the default since 2026-12-05; see "Claude Code and Antigravity CLI"): Emrys's agents
+- **Strands providers: Gemini, NVIDIA NIM, Mistral, Telnyx and xAI** (Settings › Agents, beside the ElevenLabs agents, the default since 2026-12-05): Emrys's agents
   in Strands on the workspace VM (`deploy/vm/gemini/app.py`, the `gemini` container at `wss://rivet.ron-ai.dev/gemini/`,
   behind Caddy's bearer `EMRYS_GEMINI_TOKEN`). The app's `voice/Assistant.kt` is the seam: `RenRuntime.agent` is
   `RenAgent` or `StrandsAgent`, and the screens use only its six members. Settings › Agents picks the provider, the text
@@ -815,7 +775,7 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
 - **Models are the owner's choice, in the dashboard.** The text agent and the Task agent run `claude-opus-5-5` (owner,
   2026-11-03: the task needs the most capable model). The voice agent is in Realtime mode on Eleven Realtime v1 Max
   (`realtime_model: eleven_realtime_v1_max`), which manages its LLM, so its stored `gpt-6-astra` isn't used (read
-  2026-11-04). Claude Code, on the owner's Claude account, is the main text agent (owner, 2026-11-21). Don't add Claude or
+  2026-11-04). Don't add Claude or
   Anthropic models anywhere else in the product.
 - **No live side effects without the owner's approval:** sends, calls, purchases, Telnyx writes, DNS changes, real
   email. Deploying committed changes to the workspace VM doesn't need a separate OK (owner, 2026-10-31).
@@ -937,7 +897,7 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
    (`emrys-gemini:1.64.0`, `ren-api:8bae607`) and start once their env files are in `/opt/emrys`: `gemini.env`
    (`GOOGLE_API_KEY`, `NVIDIA_NIM_API_KEY`, `MISTRAL_API_KEY`, `TELNYX_API_KEY`, `XAI_API_KEY`; without `TELNYX_MCP_AUTHORIZATION` oubliai-telnyx
    doesn't load there), `search.env` (`BRAVE_SEARCH_API_KEY`, `BRAVE_ANSWERS_API_KEY`, `NVIDIA_NIM_API_KEY`) and
-   `ren.env` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `HF_TOKEN`, `PERPLEXITY_API_KEY`, `RON_CHAT_PROVIDERS` and ren desktop's provider keys).
+   `ren.env` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `HF_TOKEN`, `RON_CHAT_PROVIDERS` and ren desktop's provider keys).
    `EMRYS_GEMINI_TOKEN` is in `computer.env`, and the app's `geminiToken` (in `android/ren.local.properties`) is the
    same token. Live results are under "The Strands agents live" above; Gemini needs a billed key and NIM another
    model than its default. Next:
