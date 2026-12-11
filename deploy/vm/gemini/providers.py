@@ -218,16 +218,22 @@ def reasoning_efforts(provider: ProviderName, model_id: str) -> tuple[str, ...]:
     return gemini_thinking_levels(model_id)
 
 
-def build_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_id: str, reasoning_effort: str | None = None) -> Model:
-    """Construct the SDK model instance for ``provider``.
+def build_model(
+    provider: Literal["nim", "mistral", "telnyx", "xai"],
+    model_id: str,
+    reasoning_effort: str | None = None,
+    *,
+    session_id: str | None = None,
+) -> Model:
+    """Construct the native SDK model instance for ``provider`` over lifespan-pooled clients.
 
-    ``context_window_limit`` is the model's real window from its provider's own metadata (``context_windows``)
-    when the provider publishes one; otherwise the SDK's own resolution applies.
+    ``context_window_limit`` and ``accepted_mime_types`` read only startup-warmed metadata caches
+    (zero synchronous HTTP requests on the hot path).
     """
-    from context_windows import provider_context_window
+    from context_windows import cached_context_window
 
-    model = _provider_model(provider, model_id, reasoning_effort)
-    window = provider_context_window(provider, model_id)
+    model = _provider_model(provider, model_id, reasoning_effort, session_id=session_id)
+    window = cached_context_window(provider, model_id)
     if window:
         model.update_config(context_window_limit=window)
     if provider != "xai" and model.model_info.capabilities.accepted_mime_types is None:
@@ -240,17 +246,33 @@ def build_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_id: 
     return model
 
 
-def _provider_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_id: str, reasoning_effort: str | None) -> Model:
+def _provider_model(
+    provider: Literal["nim", "mistral", "telnyx", "xai"],
+    model_id: str,
+    reasoning_effort: str | None,
+    *,
+    session_id: str | None = None,
+) -> Model:
+    from agent.api.core.provider_clients import (
+        get_mistral_client_args,
+        get_openai_client,
+        get_xai_client,
+    )
+
     if provider == "telnyx":
-        if not provider_api_key("telnyx"):
+        telnyx_key = provider_api_key("telnyx")
+        if not telnyx_key:
             raise ValueError("TELNYX_API_KEY is not configured.")
         if reasoning_effort:
             raise ValueError(f"{model_id} has no documented reasoning_effort values; Telnyx models run on Auto")
         from strands.models.openai import OpenAIModel
 
-        # The SDK's OpenAI chat-completions model against Telnyx Inference's OpenAI-compatible endpoint.
-        return OpenAIModel(client_args={"api_key": provider_api_key("telnyx"), "base_url": TELNYX_BASE_URL},
-                           model_id=model_id, params={"max_completion_tokens": TELNYX_MAX_OUTPUT_TOKENS})
+        # The SDK's OpenAI chat-completions model on the lifespan-pooled AsyncOpenAI client.
+        return OpenAIModel(
+            client=get_openai_client(api_key=telnyx_key, base_url=TELNYX_BASE_URL),
+            model_id=model_id,
+            params={"max_completion_tokens": TELNYX_MAX_OUTPUT_TOKENS},
+        )
 
     if provider == "xai":
         api_key = provider_api_key("xai")
@@ -259,6 +281,8 @@ def _provider_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_
         from strands_xai import xAIModel
 
         cfg: xAIModel.xAIConfig = {"model_id": model_id}
+        if session_id:
+            cfg["params"] = {"conversation_id": session_id}
         if XAI_NATIVE_TOOLS_ENABLED:
             from xai_sdk.tools import code_execution, collections_search, web_search, x_search
 
@@ -280,11 +304,17 @@ def _provider_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_
                     + (f"supported: {', '.join(supported)}" if supported else "this model rejects the parameter")
                 )
             cfg["reasoning_effort"] = reasoning_effort
-        grok: Model = xAIModel(client_args={"api_key": api_key}, **cfg)
+        xai_client = get_xai_client(api_key=api_key)
+        grok: Model = (
+            xAIModel(client=xai_client, **cfg)
+            if xai_client is not None
+            else xAIModel(client_args={"api_key": api_key}, **cfg)
+        )
         return grok
 
     if provider == "nim":
-        if not provider_api_key("nim"):
+        nim_key = provider_api_key("nim")
+        if not nim_key:
             raise ValueError("NVIDIA_NIM_API_KEY is not configured.")
         from strands.models.openai import OpenAIModel
 
@@ -292,9 +322,9 @@ def _provider_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_
         if reasoning_effort and reasoning_effort not in supported:
             raise ValueError(f"{model_id} does not accept reasoning_effort={reasoning_effort!r}; "
                              + (f"supported: {', '.join(supported)}" if supported else "no efforts are documented"))
-        # The SDK's OpenAI chat-completions model against NIM's OpenAI-compatible endpoint.
+        # The SDK's OpenAI chat-completions model on the lifespan-pooled AsyncOpenAI client.
         return OpenAIModel(
-            client_args={"api_key": provider_api_key("nim"), "base_url": NVIDIA_NIM_BASE_URL},
+            client=get_openai_client(api_key=nim_key, base_url=NVIDIA_NIM_BASE_URL),
             model_id=model_id,
             params={"reasoning_effort": reasoning_effort} if reasoning_effort else None,
         )
@@ -302,13 +332,15 @@ def _provider_model(provider: Literal["nim", "mistral", "telnyx", "xai"], model_
     mistral_key = provider_api_key("mistral")
     if not mistral_key:
         raise ValueError("MISTRAL_API_KEY is not configured.")
+    from strands.models import CacheConfig
     from strands.models.mistral import MistralModel
 
     if reasoning_effort:
         raise ValueError(f"{model_id} runs on Auto with native Strands MistralModel")
     return MistralModel(
-        api_key=mistral_key,
+        client_args=get_mistral_client_args(api_key=mistral_key),
         model_id=model_id,
+        cache_config=CacheConfig(),
     )
 
 

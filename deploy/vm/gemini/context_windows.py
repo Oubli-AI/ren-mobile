@@ -30,8 +30,10 @@ leaves the SDK's own resolution in place.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import threading
+import time
 from typing import Any
 
 import httpx
@@ -62,10 +64,13 @@ PERPLEXITY_VENDORS = {"xai": "xai", "mistral": "mistral", "google": "gemini"}
 
 _lock = threading.Lock()
 _catalogues: dict[str, dict[str, int]] = {}
+_warm_inflight: set[str] = set()
+_warm_failed_at: dict[str, float] = {}
+_WARM_COOLDOWN_SECONDS = 60.0
 
 
 def _get(url: str, **kwargs: Any) -> Any:
-    with httpx.Client(transport=HTTP_TRANSPORT, timeout=None) as client:
+    with httpx.Client(transport=HTTP_TRANSPORT, timeout=5.0) as client:
         response = client.get(url, **kwargs)
         response.raise_for_status()
         return response.json()
@@ -128,3 +133,135 @@ def provider_context_window(provider: str, model_id: str) -> int | None:
         logger.warning("provider=<%s>, model_id=<%s>, error=<%s> | context window metadata unavailable; "
                        "the SDK's own resolution applies", provider, model_id, error)
         return None
+
+
+def _schedule_warm(provider: str) -> None:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    now = time.monotonic()
+    with _lock:
+        if provider in _catalogues or provider in _warm_inflight:
+            return
+        if now - _warm_failed_at.get(provider, -_WARM_COOLDOWN_SECONDS) < _WARM_COOLDOWN_SECONDS:
+            return
+        _warm_inflight.add(provider)
+
+    async def _run() -> None:
+        try:
+            await warm_context_windows(providers=(provider,))
+        finally:
+            with _lock:
+                _warm_inflight.discard(provider)
+
+    loop.create_task(_run())
+
+
+def cached_context_window(provider: str, model_id: str) -> int | None:
+    """Non-blocking context window lookup for ``build_model()`` (never blocks the hot path on HTTP)."""
+    if provider == "perplexity":
+        vendor, _, bare = model_id.partition("/")
+        upstream = PERPLEXITY_VENDORS.get(vendor)
+        return cached_context_window(upstream, bare) if upstream and bare else None
+    if provider == "nim":
+        return NIM_CONTEXT_WINDOWS.get(model_id)
+    if HTTP_TRANSPORT is not None:
+        return provider_context_window(provider, model_id)
+    if provider not in ("xai", "mistral", "gemini", "telnyx"):
+        return None
+    with _lock:
+        if provider == "xai":
+            table = _catalogues.get("xai")
+            lookup = model_id.removeprefix("xai/")
+        elif provider in ("mistral", "telnyx"):
+            table = _catalogues.get(provider)
+            lookup = model_id
+        else:
+            table = _catalogues.get("gemini")
+            lookup = model_id.removeprefix("models/")
+            if table is None:
+                per_model = _catalogues.get(f"gemini:{model_id}")
+                if per_model is not None:
+                    return per_model.get(model_id)
+    if table is None:
+        _schedule_warm(provider)
+        return None
+    return table.get(lookup)
+
+
+async def warm_context_windows(*, providers: tuple[str, ...] | None = None) -> None:
+    """Asynchronously populate provider context-window catalogues once at startup using the shared HTTP pool."""
+    from agent.api.core.provider_clients import shared_http_client
+
+    wanted = set(providers) if providers is not None else {"xai", "mistral", "telnyx", "gemini"}
+    specs = (
+        ("xai", "context_length", XAI_MODELS_URL),
+        ("mistral", "max_context_length", MISTRAL_MODELS_URL),
+        ("telnyx", "context_length", TELNYX_MODELS_URL),
+    )
+    client = shared_http_client()
+
+    async def _fetch_one(provider: str, field: str, url: str) -> None:
+        with _lock:
+            if provider in _catalogues:
+                return
+        key = _key(provider)
+        if not key:
+            return
+        try:
+            response = await client.get(url, headers={"Authorization": f"Bearer {key}"}, timeout=5.0)
+            response.raise_for_status()
+            payload = response.json()
+            windows: dict[str, int] = {}
+            for card in payload.get("data", []):
+                window = card.get(field)
+                if isinstance(window, int) and window > 0:
+                    for name in (card.get("id"), *(card.get("aliases") or [])):
+                        if isinstance(name, str):
+                            windows[name] = window
+            with _lock:
+                _catalogues[provider] = windows
+                _warm_failed_at.pop(provider, None)
+        except Exception as error:
+            with _lock:
+                _warm_failed_at[provider] = time.monotonic()
+            logger.debug("provider=<%s>, error=<%s> | startup context-window warm-up skipped", provider, error)
+
+    async def _fetch_gemini() -> None:
+        with _lock:
+            if "gemini" in _catalogues:
+                return
+        key = _key("gemini")
+        if not key:
+            return
+        try:
+            response = await client.get(
+                GEMINI_MODEL_URL.rstrip("/"),
+                params={"pageSize": 200},
+                headers={"x-goog-api-key": key},
+                timeout=5.0,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            windows: dict[str, int] = {}
+            for card in payload.get("models") or []:
+                window = card.get("inputTokenLimit")
+                name = card.get("name")
+                if isinstance(window, int) and window > 0 and isinstance(name, str):
+                    bare = name.removeprefix("models/")
+                    windows[bare] = window
+                    windows[name] = window
+            with _lock:
+                _catalogues["gemini"] = windows
+                _warm_failed_at.pop("gemini", None)
+        except Exception as error:
+            with _lock:
+                _warm_failed_at["gemini"] = time.monotonic()
+            logger.debug("provider=<gemini>, error=<%s> | startup context-window warm-up skipped", error)
+
+    tasks = [_fetch_one(p, f, u) for p, f, u in specs if p in wanted]
+    if "gemini" in wanted:
+        tasks.append(_fetch_gemini())
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)

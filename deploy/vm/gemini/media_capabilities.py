@@ -41,6 +41,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -243,15 +244,90 @@ def media_capability(provider: str, model_id: str) -> MediaCapability:
 _MIME_FAMILIES: dict[str, tuple[str, ...]] = {
     "image": ("image/*",), "audio": ("audio/*",), "video": ("video/*",), "document": ("application/*", "text/*"),
 }
+_warm_inflight: set[str] = set()
+_warm_failed_at: dict[str, float] = {}
+_WARM_COOLDOWN_SECONDS = 60.0
+
+
+def _schedule_warm(provider: str) -> None:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    now = time.monotonic()
+    with _lock:
+        if provider in _catalogues or provider in _warm_inflight:
+            return
+        if now - _warm_failed_at.get(provider, -_WARM_COOLDOWN_SECONDS) < _WARM_COOLDOWN_SECONDS:
+            return
+        _warm_inflight.add(provider)
+
+    async def _run() -> None:
+        try:
+            await warm_media_capabilities(providers=(provider,))
+        finally:
+            with _lock:
+                _warm_inflight.discard(provider)
+
+    loop.create_task(_run())
+
+
+def cached_media_capability(provider: str, model_id: str) -> MediaCapability:
+    """Non-blocking media capability lookup for ``build_model()`` (never blocks the hot path on HTTP)."""
+    if HTTP_TRANSPORT is not None:
+        return media_capability(provider, model_id)
+    if provider in _FETCHERS:
+        url = _FETCHERS[provider][0]
+        with _lock:
+            catalogue = _catalogues.get(provider)
+        if catalogue is None:
+            _schedule_warm(provider)
+            return MediaCapability(provider, model_id, source=f"{url} warming", known=False)
+        if model_id not in catalogue:
+            return _unknown(provider, model_id, f"not listed by {url}")
+        return MediaCapability(provider, model_id, catalogue[model_id], tool_result_images=False, source=url)
+    return media_capability(provider, model_id)
+
+
+async def warm_media_capabilities(*, providers: tuple[str, ...] | None = None) -> None:
+    """Asynchronously populate provider media-capability catalogues once at startup using the shared HTTP pool."""
+    from agent.api.core.provider_clients import shared_http_client
+
+    wanted = [p for p in _FETCHERS if providers is None or p in providers]
+    if not wanted:
+        return
+    client = shared_http_client()
+
+    async def _fetch_one(provider: str) -> None:
+        with _lock:
+            if provider in _catalogues:
+                return
+        key = _api_key(provider)
+        if not key:
+            return
+        url, parse = _FETCHERS[provider]
+        try:
+            response = await client.get(url, headers={"Authorization": f"Bearer {key}"}, timeout=5.0)
+            response.raise_for_status()
+            catalogue = parse(response.json())
+            with _lock:
+                _catalogues[provider] = catalogue
+                _warm_failed_at.pop(provider, None)
+        except Exception as error:
+            with _lock:
+                _warm_failed_at[provider] = time.monotonic()
+            logger.debug("provider=<%s>, error=<%s> | startup media capability warm-up skipped", provider, error)
+
+    await asyncio.gather(*(_fetch_one(p) for p in wanted), return_exceptions=True)
 
 
 def accepted_mime_types(provider: str, model_id: str) -> tuple[str, ...]:
-    """``model_info.capabilities.accepted_mime_types`` from the inputs the provider lists for the model; ``()`` when unknown.
+    """``model_info.capabilities.accepted_mime_types`` from the warmed provider catalogue; ``()`` when unknown.
 
     With it set, Strands sends each media block the model can't read, in a message or a tool result, as a text saying
     it was omitted (``strands/models/_model_proxy.py``; docs: Model providers, "Model info").
     """
-    capability = media_capability(provider, model_id)
+    capability = cached_media_capability(provider, model_id)
     # One list covers messages and tool results, so pictures count only where they reach the model in a tool result.
     kinds = sorted(capability.inputs - (set() if capability.tool_result_images else {"image"}))
     return tuple(mime for kind in kinds for mime in _MIME_FAMILIES.get(kind, ()))
@@ -278,5 +354,6 @@ def has_tool_result_images(messages: Any) -> bool:
                if "toolResult" in block for item in block["toolResult"].get("content", []))
 
 
-__all__ = ["ANTHROPIC_VISION_MODELS", "GEMINI_INPUTS", "NIM_VISION_MODELS", "MediaCapability", "accepted_mime_types", "cached_tool_result_images",
-           "has_tool_result_images", "load_capability", "media_capability"]
+__all__ = ["ANTHROPIC_VISION_MODELS", "GEMINI_INPUTS", "NIM_VISION_MODELS", "MediaCapability", "accepted_mime_types",
+           "cached_media_capability", "cached_tool_result_images", "has_tool_result_images", "load_capability",
+           "media_capability", "warm_media_capabilities"]

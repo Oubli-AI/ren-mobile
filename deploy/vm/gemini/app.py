@@ -53,7 +53,8 @@ import audioop
 import base64
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 from xml.sax.saxutils import quoteattr
@@ -87,6 +88,7 @@ from strands.vended_tools import (
     graph,
     handoff_to_user,
     http_request,
+    make_http_request,
     make_mcp_router,
     make_subagent,
     make_web_fetch,
@@ -107,13 +109,31 @@ from telnyx import AsyncTelnyx
 from agent.api.core import dreaming
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
 from agent.api.core.brave_tools import brave_tools
+from agent.api.core.panel_storage import flush_panel_storage, get_panel_storage
+from agent.api.core.provider_clients import (
+    active_http_client,
+    close_all_clients,
+    close_mcp_clients,
+    get_gemini_client,
+    get_mcp_client,
+    init_provider_clients,
+)
 from agent.api.core.web_tools import hosted_web_clients, web_tools
 
+import context_windows
+import media_capabilities
 import studio
 from cli_auth import router as cli_auth_router
 from cli_models import CliModel, cli_model, cli_models
 from cli_models import router as cli_bridge
-from providers import ProviderName, build_model, list_provider_models, provider_default_model, reasoning_efforts
+from providers import (
+    ProviderName,
+    build_model,
+    list_provider_models,
+    provider_api_key,
+    provider_default_model,
+    reasoning_efforts,
+)
 
 VOICE_AGENT = "agent_2901m620nzwrev2r7ekqpydcxe25"
 TEXT_AGENT = "agent_9601m623qa72ffs9cyy3ezc0p6tb"
@@ -163,13 +183,84 @@ def servers(user_id: str) -> dict[str, MCPServerConfig]:
     return {**SERVERS, "ren-connections": {"url": "http://ren:8765/connections/mcp/", "headers": {"X-Ren-User": user_id}, "prefix": ""}}
 
 
+def pooled_mcp_clients(user_id: str) -> list[MCPClient]:
+    """Lifespan-owned Strands ``MCPClient`` instances for ``servers(user_id)`` (native ToolProvider reuse)."""
+    clients: list[MCPClient] = []
+    for name, config in servers(user_id).items():
+        url = str(config["url"])
+        headers = {key: os.path.expandvars(value) for key, value in config.get("headers", {}).items()}
+        prefix = str(config.get("prefix", ""))
+        key = ("gemini-mcp", name, url, tuple(sorted(headers.items())), prefix)
+        client: MCPClient = get_mcp_client(
+            key,
+            lambda u=url, h=headers, p=prefix: MCPClient(
+                url=u,
+                headers=h or None,
+                prefix=p,
+                continue_on_error=True,
+                auto_reconnect=True,
+            ),
+        )
+        clients.append(client)
+    return clients
+
+
+def _pooled_http_tool() -> object:
+    client = active_http_client()
+    return make_http_request(client=client) if client is not None else http_request
+
+
+#: Strip any forced upfront memory/journal check section from the ElevenLabs prompt copy so
+#: desktop's ``dreaming.MEMORY_PROTOCOL`` (no upfront search_memory/journal calls before answering)
+#: is the single memory instruction for Strands agents.
+_FORCED_MEMORY_SECTION = re.compile(r"\n*#\s*Journal and long-term memory\b.*?(?=\n#\s|\Z)", re.DOTALL | re.IGNORECASE)
+_PROMPT_TEMPLATES: dict[str, str] = {}
+
+
 #: The agents' prompts come from their ElevenLabs agents when ELEVENLABS_API_KEY is set; without it, from
 #: PROMPTS_DIR/<agent id>.md, a copy of each agent's system prompt (owner, 2026-11-20: ElevenLabs is not in use).
 elevenlabs = AsyncElevenLabs(api_key=key) if (key := os.environ.get("ELEVENLABS_API_KEY")) else None
 PROMPTS_DIR = Path(os.environ.get("PROMPTS_DIR", "/opt/gemini/prompts"))
 
 
-app = FastAPI()
+async def _load_prompt_template(agent_id: str) -> str:
+    if agent_id in _PROMPT_TEMPLATES:
+        return _PROMPT_TEMPLATES[agent_id]
+    if elevenlabs is None:
+        raw = (PROMPTS_DIR / f"{agent_id}.md").read_text(encoding="utf-8")
+    else:
+        config = (await elevenlabs.conversational_ai.agents.get(agent_id)).conversation_config.agent
+        if config is None or config.prompt is None or config.prompt.prompt is None:
+            raise RuntimeError(f"{agent_id} has no prompt")
+        raw = config.prompt.prompt
+    cleaned = _FORCED_MEMORY_SECTION.sub("", raw).rstrip()
+    _PROMPT_TEMPLATES[agent_id] = cleaned
+    return cleaned
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    await init_provider_clients()
+    # Hydrate two-tier LocalFileStorage + HF bucket sync at boot so the first turn never blocks on sync_bucket.
+    await asyncio.to_thread(get_panel_storage)
+    warm_tasks = [
+        asyncio.create_task(context_windows.warm_context_windows()),
+        asyncio.create_task(media_capabilities.warm_media_capabilities()),
+        asyncio.create_task(_load_prompt_template(TEXT_AGENT)),
+        asyncio.create_task(_load_prompt_template(VOICE_AGENT)),
+    ]
+    try:
+        yield
+    finally:
+        for task in warm_tasks:
+            if not task.done():
+                task.cancel()
+        await flush_panel_storage()
+        await asyncio.to_thread(close_mcp_clients)
+        await close_all_clients()
+
+
+app = FastAPI(lifespan=_lifespan)
 # Vibe (ren://vibe) is one of the app's bundled pages, which call from that origin with the workspace token.
 app.include_router(cli_bridge)
 app.include_router(cli_auth_router)
@@ -177,14 +268,8 @@ app.add_middleware(CORSMiddleware, allow_origins=[os.environ.get("CORS_ORIGINS",
 
 
 async def instructions(agent_id: str, values: Mapping[str, str]) -> str:
-    """The agent's prompt (from ElevenLabs, or else its copy in PROMPTS_DIR) with its `{{variables}}` filled in."""
-    if elevenlabs is None:
-        prompt = (PROMPTS_DIR / f"{agent_id}.md").read_text(encoding="utf-8")
-    else:
-        config = (await elevenlabs.conversational_ai.agents.get(agent_id)).conversation_config.agent
-        if config is None or config.prompt is None or config.prompt.prompt is None:
-            raise RuntimeError(f"{agent_id} has no prompt")
-        prompt = config.prompt.prompt
+    """The agent's prompt (warmed at startup, forced memory check stripped) with ``{{variables}}`` filled in."""
+    prompt = await _load_prompt_template(agent_id)
     return re.sub(r"\{\{(\w+)\}\}", lambda found: values.get(found.group(1), found.group(0)), prompt)
 
 
@@ -304,17 +389,23 @@ class Call(OutputStream):
             await self.websocket.send_json({"event": "clear"})
 
 
-def text_model(provider: ProviderName, model: str, effort: str) -> Model:
+def text_model(provider: ProviderName, model: str, effort: str, *, session_id: str | None = None) -> Model:
     """The text model the phone chose: native Strands GeminiModel, Claude Code / Antigravity CLI,
-    or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`).
+    or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`) on lifespan-pooled clients.
 
     A level the model doesn't list (one the phone kept from an earlier model) runs on Auto.
     """
     if provider == "gemini":
-        return GeminiModel(model_id=model)
+        api_key = provider_api_key("gemini")
+        return GeminiModel(client=get_gemini_client(api_key=api_key), model_id=model) if api_key else GeminiModel(model_id=model)
     if provider == "claude-code" or provider == "antigravity":
         return cli_model(provider, model, effort if effort in reasoning_efforts(provider, model) else None)
-    return build_model(provider, model, effort if effort in reasoning_efforts(provider, model) else None)
+    return build_model(
+        provider,
+        model,
+        effort if effort in reasoning_efforts(provider, model) else None,
+        session_id=session_id,
+    )
 
 
 def harness_effort(effort: str) -> Effort:
@@ -380,12 +471,7 @@ async def talk(
             system_prompt=system_prompt,
             messages=messages,
             tools=[
-                *(MCPClient(
-                    url=config["url"],
-                    headers={key: os.path.expandvars(value) for key, value in config.get("headers", {}).items()},
-                    prefix=config["prefix"],
-                    continue_on_error=True,
-                ) for config in servers(user_id).values()),
+                *pooled_mcp_clients(user_id),
                 programmatic_tool_caller,
                 shell,
                 read,
@@ -393,7 +479,7 @@ async def talk(
                 edit,
                 make_web_fetch(model=helper),
                 python_repl,
-                http_request,
+                _pooled_http_tool(),
                 notebook,
                 sleep,
                 swarm,
@@ -553,18 +639,33 @@ async def text(
     prompt_text = await instructions(TEXT_AGENT, variables(websocket, text_only=True)) + work_prompt(work) + telnyx_prompt() + dreaming.MEMORY_PROTOCOL
 
     def build() -> tuple[Agent, Model | None]:
-        built = None if provider == "gemini" else text_model(provider, chosen, effort)
+        built = None if provider == "gemini" else text_model(provider, chosen, effort, session_id=conversation)
         agent = create_harness(
             model=f"google/{chosen}" if built is None else built,
             effort=harness_effort(effort) if provider == "gemini" else "auto",
             # A CLI keeps its own conversation (a stateful model), which the Agent refuses a context manager for.
             context_manager=None if isinstance(built, CliModel) else "auto",
             instructions=prompt_text,
-            tools=[python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph, make_mcp_router(servers=servers(user_id)), *brave_tools(), *web_tools(), *hosted_web_clients(), *studio.VibeTools(user_id).tools],
+            tools=[
+                *pooled_mcp_clients(user_id),
+                python_repl,
+                _pooled_http_tool(),
+                notebook,
+                sleep,
+                stop,
+                handoff_to_user,
+                swarm,
+                graph,
+                make_mcp_router(servers=servers(user_id)),
+                *brave_tools(),
+                *web_tools(),
+                *hosted_web_clients(),
+                *studio.VibeTools(user_id).tools,
+            ],
             builtin_tools=GEMINI_BUILTINS if provider == "gemini" else None,
-            mcp_servers=servers(user_id),
             session={"id": conversation, "dir": f"{HOME}/sessions"},
             memory=dreaming.brain_memory(user_id, MEMORY_FOLDER),
+            sort_tools=True,
         )
         if isinstance(agent.model, GeminiModel):
             # Gemini thinks either way but sends its thoughts only when asked to, which the harness doesn't ask.

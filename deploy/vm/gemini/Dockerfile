@@ -12,7 +12,7 @@ ARG REN_COMMIT=9f2473f123c076902398c680a10dcbbd6f1355b8
 RUN git clone --filter=blob:none --no-checkout https://github.com/Oubli-AI/ren.git /opt/ren \
     && git -C /opt/ren sparse-checkout set agent \
     && git -C /opt/ren checkout --detach "$REN_COMMIT" \
-    && uv pip install --python /opt/gemini/bin/python python-dotenv==1.2.1 huggingface_hub==1.20.1
+    && uv pip install --python /opt/gemini/bin/python python-dotenv==1.2.1 huggingface_hub==1.20.1 h2
 # ren's config makes its session folder when it is imported; it goes in the agents' home on the shared volume. The
 # second brain and the journals are in ren's own storage, which compose.yaml sets as the `ren` service's.
 ENV PYTHONPATH=/opt/ren SESSION_STORAGE_DIR=/config/emrys-gemini/ren
