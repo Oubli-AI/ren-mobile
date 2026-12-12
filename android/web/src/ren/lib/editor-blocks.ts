@@ -8,7 +8,7 @@
 /** Uploads are stored inside the page HTML (pages hold at most 2,000,000 characters; 1 MB is ~1.4M base64 characters). */
 export const MAX_INLINE_FILE_BYTES = 1024 * 1024
 
-export type EmbedProvider = 'web' | 'maps' | 'figma' | 'loom' | 'vimeo' | 'drive'
+export type EmbedProvider = 'web' | 'maps' | 'figma' | 'loom' | 'vimeo' | 'drive' | 'codepen' | 'codesandbox' | 'stackblitz' | 'miro' | 'spotify' | 'airtable'
 
 export interface EmbedTarget {
   /** What the iframe loads. Always https. */
@@ -28,6 +28,12 @@ export const EMBED_PROVIDERS: Record<EmbedProvider, { label: string; height: num
   loom: { label: 'Loom', height: 420, placeholder: 'Paste a Loom share link' },
   vimeo: { label: 'Vimeo', height: 400, placeholder: 'Paste a Vimeo video link' },
   drive: { label: 'Google Drive', height: 560, placeholder: 'Paste a Google Docs, Sheets, Slides or Drive file link' },
+  codepen: { label: 'CodePen', height: 460, placeholder: 'Paste a CodePen pen link' },
+  codesandbox: { label: 'CodeSandbox', height: 500, placeholder: 'Paste a CodeSandbox link' },
+  stackblitz: { label: 'StackBlitz', height: 500, placeholder: 'Paste a StackBlitz project link' },
+  miro: { label: 'Miro', height: 480, placeholder: 'Paste a Miro board link' },
+  spotify: { label: 'Spotify', height: 352, placeholder: 'Paste a Spotify track, album, playlist or episode link' },
+  airtable: { label: 'Airtable', height: 520, placeholder: 'Paste an Airtable share link' },
 }
 
 export const EMBED_HEIGHT = { min: 120, max: 1600 }
@@ -149,8 +155,63 @@ export function driveEmbed(input: string): Result<EmbedTarget> {
   return { ok: false, error: 'That is not a Google Drive link.' }
 }
 
+export function codepenEmbed(input: string): Result<EmbedTarget> {
+  const url = parseHttpsUrl(input)
+  if (!url) return { ok: false, error: 'Use an https:// CodePen link.' }
+  if (!url.hostname.toLowerCase().endsWith('codepen.io')) return { ok: false, error: 'That is not a CodePen link.' }
+  const match = url.pathname.match(/^\/([^/]+)\/(?:pen|embed|full)\/([A-Za-z0-9_-]+)/)
+  if (!match) return { ok: false, error: 'Use a CodePen pen link (codepen.io/user/pen/id).' }
+  return { ok: true, value: { src: `https://codepen.io/${match[1]}/embed/${match[2]}?default-tab=result`, url: url.href, provider: 'codepen', title: 'CodePen' } }
+}
+
+export function codesandboxEmbed(input: string): Result<EmbedTarget> {
+  const url = parseHttpsUrl(input)
+  if (!url) return { ok: false, error: 'Use an https:// CodeSandbox link.' }
+  if (!url.hostname.toLowerCase().endsWith('codesandbox.io')) return { ok: false, error: 'That is not a CodeSandbox link.' }
+  const match = url.pathname.match(/^\/(?:s|embed|p\/sandbox)\/([A-Za-z0-9_-]+)/)
+  if (!match) return { ok: false, error: 'Use a CodeSandbox link (codesandbox.io/s/id).' }
+  return { ok: true, value: { src: `https://codesandbox.io/embed/${match[1]}`, url: url.href, provider: 'codesandbox', title: 'CodeSandbox' } }
+}
+
+export function stackblitzEmbed(input: string): Result<EmbedTarget> {
+  const url = parseHttpsUrl(input)
+  if (!url) return { ok: false, error: 'Use an https:// StackBlitz link.' }
+  if (!url.hostname.toLowerCase().endsWith('stackblitz.com')) return { ok: false, error: 'That is not a StackBlitz link.' }
+  const next = new URL(url.href)
+  next.searchParams.set('embed', '1')
+  return { ok: true, value: { src: next.href, url: url.href, provider: 'stackblitz', title: 'StackBlitz' } }
+}
+
+export function miroEmbed(input: string): Result<EmbedTarget> {
+  const url = parseHttpsUrl(input)
+  if (!url) return { ok: false, error: 'Use an https:// Miro link.' }
+  if (!url.hostname.toLowerCase().endsWith('miro.com')) return { ok: false, error: 'That is not a Miro link.' }
+  const match = url.pathname.match(/^\/app\/(?:board|live-embed)\/([^/]+)/)
+  if (!match) return { ok: false, error: 'Use a Miro board link (miro.com/app/board/id).' }
+  return { ok: true, value: { src: `https://miro.com/app/live-embed/${match[1]}/`, url: url.href, provider: 'miro', title: 'Miro' } }
+}
+
+export function spotifyEmbed(input: string): Result<EmbedTarget> {
+  const url = parseHttpsUrl(input)
+  if (!url) return { ok: false, error: 'Use an https:// Spotify link.' }
+  if (!hostIs(url, 'open.spotify.com')) return { ok: false, error: 'That is not a Spotify link.' }
+  const match = url.pathname.match(/^\/(?:embed\/)?(track|album|playlist|episode|show)\/([A-Za-z0-9]+)/)
+  if (!match) return { ok: false, error: 'Use a Spotify track, album, playlist or episode link.' }
+  return { ok: true, value: { src: `https://open.spotify.com/embed/${match[1]}/${match[2]}`, url: url.href, provider: 'spotify', title: 'Spotify' } }
+}
+
+export function airtableEmbed(input: string): Result<EmbedTarget> {
+  const url = parseHttpsUrl(input)
+  if (!url) return { ok: false, error: 'Use an https:// Airtable link.' }
+  if (!url.hostname.toLowerCase().endsWith('airtable.com')) return { ok: false, error: 'That is not an Airtable link.' }
+  const src = url.pathname.startsWith('/embed/') ? url.href : `https://airtable.com/embed${url.pathname}${url.search}`
+  return { ok: true, value: { src, url: url.href, provider: 'airtable', title: 'Airtable' } }
+}
+
 const PROVIDER_NORMALIZERS: Record<Exclude<EmbedProvider, 'web'>, (input: string) => Result<EmbedTarget>> = {
   maps: mapsEmbed, figma: figmaEmbed, loom: loomEmbed, vimeo: vimeoEmbed, drive: driveEmbed,
+  codepen: codepenEmbed, codesandbox: codesandboxEmbed, stackblitz: stackblitzEmbed,
+  miro: miroEmbed, spotify: spotifyEmbed, airtable: airtableEmbed,
 }
 
 /** Which provider a link belongs to, from its host, so a generic embed of a Loom/Figma/… link uses that provider's player. */
@@ -161,6 +222,12 @@ function providerOf(url: URL): Exclude<EmbedProvider, 'web'> | null {
   if (host.endsWith('loom.com')) return 'loom'
   if (host.endsWith('vimeo.com')) return 'vimeo'
   if (host === 'docs.google.com' || host === 'drive.google.com') return 'drive'
+  if (host.endsWith('codepen.io')) return 'codepen'
+  if (host.endsWith('codesandbox.io')) return 'codesandbox'
+  if (host.endsWith('stackblitz.com')) return 'stackblitz'
+  if (host.endsWith('miro.com')) return 'miro'
+  if (host === 'open.spotify.com') return 'spotify'
+  if (host.endsWith('airtable.com')) return 'airtable'
   return null
 }
 
