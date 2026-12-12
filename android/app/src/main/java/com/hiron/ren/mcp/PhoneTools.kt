@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * The phone tools as MCP tools: the same 19 names and inputs [com.hiron.ren.device.DeviceTools] runs ([all]), then
+ * The phone tools as MCP tools: the same 20 names and inputs [com.hiron.ren.device.DeviceTools] runs ([all]), then
  * `request_approval` ([approval]) and the search tools ([searches]), the rest of what the agents call on the phone.
  */
 internal object PhoneTools {
@@ -40,6 +40,11 @@ internal object PhoneTools {
         tool("reminder_create", "Set a reminder.", false, required("text", "at"), "text" to str("What to remind"), "at" to str("When, $ISO")),
         tool("reminders_list", "Pending reminders.", true, none()),
         tool("reminder_cancel", "Cancel a reminder.", false, required("id"), "id" to str("The reminder's id from reminders_list")),
+        tool(
+            "notify_user", "Show the user a notification from Ren now. kind \"crisis\" adds Call 988, Text 988 and Chat buttons.", false,
+            required("title", "text"), "title" to str("A short title"), "text" to str("What Ren has to tell the user"),
+            "kind" to enum("update", "crisis"),
+        ),
         tool("email_draft", "Open a draft in the phone's email app.", false, none(), "to" to str("Recipient"), "subject" to str("Subject"), "body" to str("Body")),
         tool("apps_list", "Installed apps.", true, none(), "query" to str("Only apps matching this text")),
         tool("app_open", "Open an app.", false, required("app"), "app" to str("App name or package")),

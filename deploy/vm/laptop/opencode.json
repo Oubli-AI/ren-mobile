@@ -1,8 +1,23 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "enabled_providers": ["mistral"],
-  "model": "mistral/zai-glm-5-3",
+  "enabled_providers": ["mistral", "nvidia"],
+  "model": "nvidia/thinkingmachines/inkling-2-small",
   "provider": {
+    "nvidia": {
+      "npm": "@ai-sdk/openai-compatible@2.0.96",
+      "name": "NVIDIA NIM",
+      "options": {
+        "baseURL": "https://integrate.api.nvidia.com/v1",
+        "apiKey": "{env:NVIDIA_NIM_API_KEY}"
+      },
+      "models": {
+        "thinkingmachines/inkling-2-small": {
+          "name": "Inkling 2 Small",
+          "modalities": { "input": ["text", "image"] },
+          "options": { "reasoningEffort": "max" }
+        }
+      }
+    },
     "mistral": {
       "npm": "@ai-sdk/mistral@3.0.78",
       "whitelist": ["zai-glm-5-3", "zai-glm-5-3-flash", "deepseek-v4-1-flash-1017"],
