@@ -26,6 +26,7 @@ type Answer =
   | { type: "favorites"; favorites: Favorite[] }
   | { type: "theme"; theme: ThemeName }
   | { type: "oauth-redirect"; url: string }
+  | { type: "contact"; name: string; tel: string }
 
 /**
  * What the app tells the Context widget's page unasked: a page the phone's browser loaded, a search there, a chat
@@ -190,6 +191,9 @@ function answerOf(data: string): Answer | null {
     }
   }
   if (message.type === "oauth-redirect" && "url" in message && typeof message.url === "string") return { type: "oauth-redirect", url: message.url }
+  if (message.type === "contact" && "name" in message && typeof message.name === "string" && "tel" in message && typeof message.tel === "string") {
+    return { type: "contact", name: message.name, tel: message.tel }
+  }
   if (message.type === "theme" && "theme" in message) {
     const theme = THEME_OPTIONS.find((it) => it.id === message.theme)
     if (theme !== undefined) return { type: "theme", theme: theme.id }
@@ -250,6 +254,17 @@ if (host !== undefined) {
       voiceAwake: (on: boolean) => host.postMessage(JSON.stringify({ type: "voice-awake", on })),
       mcpApps: {
         sandboxOrigin: () => Promise.resolve("https://sandbox.androidplatform.net"),
+      },
+    },
+  })
+  // The Contact Picker API's `select` (https://developer.mozilla.org/en-US/docs/Web/API/ContactsManager/select), which
+  // Android's WebView has no picker for (Chromium's `ContactsPicker` opens one only where Chrome set its delegate): the
+  // app opens the phone's own picker and answers with the person picked.
+  Object.defineProperty(navigator, "contacts", {
+    value: {
+      select: async () => {
+        const answer = await ask("contact")
+        return answer?.type === "contact" && answer.name ? [{ name: [answer.name], tel: [answer.tel] }] : []
       },
     },
   })

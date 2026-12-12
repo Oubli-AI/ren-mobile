@@ -3,9 +3,11 @@ package com.hiron.ren.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.MutableContextWrapper
 import android.content.res.Configuration
 import android.net.Uri
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -195,6 +197,7 @@ public fun BrowserScreen(runtime: RenRuntime, waiting: Int, searchRequests: Int 
         if (searchRequests > 0) startEditing()
     }
     Uploads(browser)
+    Contacts(browser)
     BackHandler(fullscreen != null) { browser.exitFullscreen() }
     BackHandler(fullscreen == null && findState.active) { browser.clearFind() }
     BackHandler(fullscreen == null && !findState.active && editing) { editing = false }
@@ -514,6 +517,34 @@ private fun Uploads(browser: Browser) {
             }
         }
         onDispose { browser.fileChooser = null }
+    }
+}
+
+/**
+ * A page's "Pick a contact" opens the phone's contact picker on its phone numbers, which hands over the one picked
+ * without the contacts permission (https://developer.android.com/guide/components/intents-common#PickContactData).
+ */
+@Composable
+private fun Contacts(browser: Browser) {
+    val resolver = LocalContext.current.contentResolver
+    var answer by remember { mutableStateOf<((String, String) -> Unit)?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val picked = result.data?.data?.let { resolver.query(it, arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER), null, null, null) }?.use { row ->
+            if (row.moveToFirst()) row.getString(0).orEmpty() to row.getString(1).orEmpty() else null
+        }
+        answer?.invoke(picked?.first.orEmpty(), picked?.second.orEmpty())
+        answer = null
+    }
+    DisposableEffect(browser) {
+        browser.contactPicker = { reply ->
+            answer?.invoke("", "")
+            answer = reply
+            if (runCatching { picker.launch(Intent(Intent.ACTION_PICK).setType(Phone.CONTENT_TYPE)) }.isFailure) {
+                reply("", "")
+                answer = null
+            }
+        }
+        onDispose { browser.contactPicker = null }
     }
 }
 

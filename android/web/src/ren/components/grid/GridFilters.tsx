@@ -1,29 +1,32 @@
 /**
- * A sheet's slices, color rules and bots, after AppSheet's (slices: https://support.google.com/appsheet/answer/10106592,
+ * A sheet's columns, slices, color rules, bots and buttons, after AppSheet's (slices: https://support.google.com/appsheet/answer/10106592,
  * format rules: https://support.google.com/appsheet/answer/10106703, bots: https://support.google.com/appsheet/answer/11998993):
  * a slice shows only the rows that pass its tests, in every view; a color rule colors the cells of the rows that pass
- * its tests; a bot hands Ren rows to work on (`agent/api/core/grid_bots.py`). A test names a column, a comparison its
- * type allows and a value, which the form takes with the input of the column's type.
+ * its tests; a bot hands Ren rows to work on (`agent/api/core/grid_bots.py`); a button does something with a row at
+ * one tap (`GridAction`). A test names a column, a comparison its type allows and a value, which the form takes with the
+ * input of the column's type.
  */
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ListFilter, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { projectInputClass } from '@/components/projects/ProjectFieldInput'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { WEEKDAYS, cadenceLabel, defaultCadence, type AgentCadence, type ScheduleEvery } from '@/lib/context-api'
 import {
-  BOT_EVENTS, COLUMN_TYPES, RULE_COLORS, fold, temporalText,
-  type BotEvent, type ColumnType, type ConditionOp, type GridBot, type GridColumn, type GridCondition, type GridRule, type GridSheet,
-  type GridSlice, type RuleColor,
+  BOT_EVENTS, COLUMN_TYPES, RULE_COLORS, fold, isChoice, isYesNo, temporalText,
+  type BotEvent, type ColumnType, type ConditionOp, type GridAction, type GridBot, type GridColumn, type GridCondition, type GridField, type GridRule,
+  type GridSheet, type GridSlice, type RuleColor,
 } from '@/lib/grid'
 import { cn } from '@/lib/utils'
-import { BAR, CARD, ICON, STEP, TONES } from './GridViews'
+import { BAR, CARD, Chip, ICON, STEP, TONES } from './GridViews'
 
 /** A column's type, in words. */
 const TYPES: Record<ColumnType, string> = {
-  text: 'Text', longtext: 'Long text', number: 'Number', price: 'Price', percent: 'Percent', date: 'Date', datetime: 'Date and time', time: 'Time',
-  yesno: 'Yes or no', enum: 'Choice', email: 'Email', phone: 'Phone', url: 'Link', image: 'Picture', address: 'Address', latlong: 'Map point',
+  text: 'Text', longtext: 'Long text', number: 'Number', price: 'Price', percent: 'Percent', rating: 'Rating', duration: 'Duration', date: 'Date',
+  datetime: 'Date and time', time: 'Time', yesno: 'Yes or no', flag: 'Flag', enum: 'Choice', status: 'Status light', tags: 'Tags', color: 'Color',
+  email: 'Email', phone: 'Phone', person: 'Person', url: 'Link', image: 'Picture', address: 'Address', latlong: 'Map point', ref: 'Link to',
+  autoid: 'ID, numbered for you', created: 'Added on', createdby: 'Added by', changed: 'Changed on', changedby: 'Changed by',
 }
 const NUMBERS: readonly ColumnType[] = ['number', 'price', 'percent']
 const DATES: readonly ColumnType[] = ['date', 'datetime']
@@ -81,21 +84,39 @@ function botLine(bot: GridBot): string {
   return `${when} · ${bot.slice ? `Slice ${bot.slice}` : 'Every row'}`
 }
 
-/** A sheet's columns, each with its type to pick, and its slices, color rules and bots, each with Edit and Delete, and a way to add one of each. */
-export function SheetFilters({ sheet, columns, onSlice, onRule, onBot, onChange }: {
+/** What a button does, in words. */
+function actionLine(action: GridAction): string {
+  return [
+    ...Object.entries(action.set ?? {}).map(([column, value]) => `Sets ${column} to ${shownValue(undefined, value ?? '') || 'nothing'}`),
+    ...(action.to ? [`${action.move ? 'Moves' : 'Copies'} the row to ${action.to}`] : []), ...(action.link ? ['Opens a link'] : []), ...(action.ask ? ['Asks Ren'] : []),
+  ].join(' · ')
+}
+
+/**
+ * A sheet's columns, each with its type to pick and when a form asks for it, and its slices, color rules, bots and
+ * buttons, each with Edit and Delete, and a way to add one of each.
+ */
+export function SheetFilters({ sheet, columns, sheets, onSlice, onRule, onBot, onAction, onField, onChange }: {
   sheet: GridSheet
   columns: readonly GridColumn[]
+  /** The spreadsheet's other sheets, by name: a column can link to one. */
+  sheets: readonly string[]
   /** Open the form on a slice, or on a new one (null). */
   onSlice: (index: number | null) => void
   /** Open the form on a color rule, or on a new one (null). */
   onRule: (index: number | null) => void
   /** Open the form on a bot, or on a new one (null). */
   onBot: (index: number | null) => void
+  /** Open the form on a button, or on a new one (null). */
+  onAction: (index: number | null) => void
+  /** Open the form on when a column is asked for. */
+  onField: (index: number) => void
   onChange: (sheet: GridSheet) => void
 }) {
   const slices = sheet.slices ?? []
   const rules = sheet.rules ?? []
   const bots = sheet.bots ?? []
+  const actions = sheet.actions ?? []
   const item = (key: number, label: string, title: ReactNode, line: string, onEdit: () => void, onDelete: () => void) => (
     <li key={key} className={cn(CARD, 'flex items-center gap-1 py-2 pl-3 pr-1')}>
       <span className="min-w-0 flex-1">
@@ -107,10 +128,10 @@ export function SheetFilters({ sheet, columns, onSlice, onRule, onBot, onChange 
     </li>
   )
 
-  return <div role="dialog" aria-modal="true" aria-label="Columns, slices, color rules and bots" className={STEP}>
+  return <div role="dialog" aria-modal="true" aria-label="Columns, slices, color rules, bots and buttons" className={STEP}>
     <div className={BAR}>
       <button type="button" aria-label="Back" className={ICON} onClick={() => window.history.back()}><ArrowLeft /></button>
-      <p className="min-w-0 flex-1 truncate text-sm font-semibold">Columns, slices, color rules and bots</p>
+      <p className="min-w-0 flex-1 truncate text-sm font-semibold">Columns, slices, color rules, bots and buttons</p>
     </div>
     <div className="mx-auto min-h-0 w-full max-w-2xl flex-1 space-y-6 overflow-y-auto p-4">
       <label className={cn(CARD, 'flex items-center gap-3 py-2.5 pl-3 pr-3')}>
@@ -127,19 +148,35 @@ export function SheetFilters({ sheet, columns, onSlice, onRule, onBot, onChange 
         <h3 className="text-[13px] font-semibold">Columns</h3>
         <p className="text-[12.5px] text-muted-foreground">What each column holds. It decides how a cell shows, what a tap on it starts and which views the sheet gets.</p>
         <ul className="space-y-2">
-          {columns.map((column) => (
-            <li key={column.name} className={cn(CARD, 'flex items-center gap-3 py-1.5 pl-3 pr-1.5')}>
+          {columns.map((column, index) => {
+            const field = sheet.fields?.[column.name]
+            return <li key={column.name} className={cn(CARD, 'flex items-center gap-1 py-1.5 pl-3 pr-1')}>
               <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{column.name}</span>
-              <select aria-label={`Type of ${column.name}`} className={cn(projectInputClass, 'w-40')} value={column.type}
+              {/* A link names its sheet after the type: "ref Clients". */}
+              <select aria-label={`Type of ${column.name}`} className={cn(projectInputClass, 'w-44')} value={field?.sheet ? `ref ${field.sheet}` : column.type}
                 onChange={(event) => {
-                  const type = COLUMN_TYPES.find((each) => each === event.target.value)
-                  if (type) onChange({ ...sheet, fields: { ...sheet.fields, [column.name]: { type } } })
+                  const [picked, ...to] = event.target.value.split(' ')
+                  const type = COLUMN_TYPES.find((each) => each === picked)
+                  if (type) onChange({ ...sheet, fields: { ...sheet.fields, [column.name]: { type, ...(to.length > 0 ? { sheet: to.join(' ') } : {}), ...(field?.when ? { when: field.when } : {}) } } })
                 }}>
-                {COLUMN_TYPES.map((type) => <option key={type} value={type}>{TYPES[type]}</option>)}
+                {COLUMN_TYPES.flatMap((type) => (type === 'ref'
+                  ? sheets.map((name) => <option key={`ref ${name}`} value={`ref ${name}`}>{TYPES.ref} {name}</option>)
+                  : [<option key={type} value={type}>{TYPES[type]}</option>]))}
               </select>
+              <button type="button" aria-label={`When the form asks for ${column.name}`} title="When the form asks for it"
+                className={cn(ICON, field?.when && 'text-blurple-600 dark:text-blurple-400')} onClick={() => onField(index)}><ListFilter /></button>
             </li>
-          ))}
+          })}
         </ul>
+      </section>
+      <section className="space-y-2">
+        <h3 className="text-[13px] font-semibold">Buttons</h3>
+        <p className="text-[12.5px] text-muted-foreground">A button does something with a row at one tap: on the row, or on every row you pick.</p>
+        <ul className="space-y-2">
+          {actions.map((action, index) => item(index, `the button ${action.name}`, action.name, actionLine(action), () => onAction(index),
+            () => onChange({ ...sheet, actions: actions.filter((_, i) => i !== index) })))}
+        </ul>
+        <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 rounded-full" onClick={() => onAction(null)}><Plus />New button</Button>
       </section>
       <section className="space-y-2">
         <h3 className="text-[13px] font-semibold">Slices</h3>
@@ -187,10 +224,10 @@ function TestValue({ id, column, value, onChange }: {
   onChange: (value: GridCondition['value']) => void
 }) {
   const type = column?.type
-  if (type === 'enum' || type === 'yesno') {
-    const options: [string, string][] = type === 'yesno' ? [['true', 'Yes'], ['false', 'No']] : (column?.options ?? []).map((option) => [option, option])
+  if (type !== undefined && (isChoice(type) || isYesNo(type))) {
+    const options: [string, string][] = isYesNo(type) ? [['true', 'Yes'], ['false', 'No']] : (column?.options ?? []).map((option) => [option, option])
     return <select id={id} aria-label="Value" className={projectInputClass} value={value === undefined ? '' : String(value)}
-      onChange={(event) => onChange(event.target.value === '' ? undefined : type === 'yesno' ? event.target.value === 'true' : event.target.value)}>
+      onChange={(event) => onChange(event.target.value === '' ? undefined : isYesNo(type) ? event.target.value === 'true' : event.target.value)}>
       <option value="">Pick one</option>
       {options.map(([option, label]) => <option key={option} value={option}>{label}</option>)}
     </select>
@@ -205,14 +242,16 @@ function TestValue({ id, column, value, onChange }: {
     }} />
 }
 
-/** Tests a row must all pass: each a column, a comparison and a value. */
-function Tests({ columns, where, onChange }: { columns: readonly GridColumn[]; where: readonly GridCondition[]; onChange: (where: GridCondition[]) => void }) {
+/** Tests a row must all pass: each a column, a comparison and a value. With `sets`, the cells a button sets instead: each a column and a value. */
+function Tests({ columns, where, sets, onChange }: {
+  columns: readonly GridColumn[]; where: readonly GridCondition[]; sets?: true; onChange: (where: GridCondition[]) => void
+}) {
   const id = useId()
   const set = (index: number, test: GridCondition) => onChange(where.map((each, i) => (i === index ? test : each)))
   const first = columns[0]?.name ?? ''
 
   return <fieldset className="space-y-2">
-    <legend className="mb-1 text-[12px] font-medium text-muted-foreground">Rows where</legend>
+    <legend className="mb-1 text-[12px] font-medium text-muted-foreground">{sets ? 'Set' : 'Rows where'}</legend>
     {where.map((test, index) => {
       const column = columnOf(columns, test.column)
       const allowed = comparisons(column?.type)
@@ -226,13 +265,13 @@ function Tests({ columns, where, onChange }: { columns: readonly GridColumn[]; w
           <button type="button" aria-label="Remove this test" className={ICON} onClick={() => onChange(where.filter((_, i) => i !== index))}><X /></button>
         </div>
         <div className="flex gap-2">
-          <select aria-label="Comparison" className={projectInputClass} value={test.op}
+          {!sets && <select aria-label="Comparison" className={projectInputClass} value={test.op}
             onChange={(event) => {
               const op = allowed.find(([each]) => each === event.target.value)?.[0]
               if (op) set(index, TAKES_NO_VALUE.includes(op) ? { column: test.column, op } : { ...test, op })
             }}>
             {allowed.map(([op, said]) => <option key={op} value={op}>{said}</option>)}
-          </select>
+          </select>}
           {!TAKES_NO_VALUE.includes(test.op) && (
             <TestValue id={`${id}-${index}`} column={column} value={test.value}
               onChange={(value) => set(index, value === undefined ? { column: test.column, op: test.op } : { ...test, value })} />
@@ -241,7 +280,7 @@ function Tests({ columns, where, onChange }: { columns: readonly GridColumn[]; w
       </div>
     })}
     <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 rounded-full" onClick={() => onChange([...where, { column: first, op: '=' }])}>
-      <Plus />{where.length === 0 ? 'Add a test' : 'And'}
+      <Plus />{where.length > 0 ? 'And' : sets ? 'Set a cell' : 'Add a test'}
     </Button>
   </fieldset>
 }
@@ -313,15 +352,6 @@ export function RuleForm({ columns, rules, index, onSave }: {
     onSave({ where, columns: formatted, color, ...(bold ? { bold: true } : {}) })
   }
   const toggle = (name: string) => setFormatted((all) => (all.includes(name) ? all.filter((each) => each !== name) : [...all, name]))
-  const chip = (pressed: boolean, label: string, onClick: () => void) => (
-    <button key={label} type="button" aria-pressed={pressed} onClick={onClick}
-      className={cn('h-8 rounded-full border px-3 text-[12.5px] font-medium transition-colors duration-150',
-        pressed
-          ? 'border-blurple-600 bg-blurple-600 text-white dark:border-blurple-400 dark:bg-blurple-400 dark:text-ink'
-          : 'border-surface-200 hover:border-surface-300 dark:border-surface-800 dark:hover:border-surface-700')}>
-      {label}
-    </button>
-  )
 
   return <Form title={editing ? 'Edit color rule' : 'New color rule'} error={error} onSave={save}>
     <Tests columns={columns} where={where} onChange={setWhere} />
@@ -343,8 +373,8 @@ export function RuleForm({ columns, rules, index, onSave }: {
     <div>
       <p className="mb-1 text-[12px] font-medium text-muted-foreground">Columns it colors</p>
       <div className="flex flex-wrap gap-1.5">
-        {chip(formatted.length === 0, 'Every column', () => setFormatted([]))}
-        {columns.map((column) => chip(formatted.includes(column.name), column.name, () => toggle(column.name)))}
+        <Chip pressed={formatted.length === 0} label="Every column" onClick={() => setFormatted([])} />
+        {columns.map((column) => <Chip key={column.name} pressed={formatted.includes(column.name)} label={column.name} onClick={() => toggle(column.name)} />)}
       </div>
     </div>
   </Form>
@@ -420,6 +450,89 @@ export function BotForm({ slices, bots, index, onSave }: {
       <label htmlFor={`${id}-ask`} className={label}>What Ren does with them</label>
       <Textarea id={`${id}-ask`} rows={4} maxLength={2000} value={ask} placeholder="Find tickets for each new plan, with prices and links."
         onChange={(event) => setAsk(event.target.value)} />
+    </div>
+  </Form>
+}
+
+/** When a form asks for a column: on rows that pass every test, or always with none. */
+export function FieldForm({ columns, fields, index, onSave }: {
+  columns: readonly GridColumn[]
+  fields: Readonly<Record<string, GridField>>
+  /** The column, by its place. */
+  index: number
+  onSave: (fields: Record<string, GridField>) => void
+}) {
+  const name = columns[index]?.name ?? ''
+  const { when, ...field } = fields[name] ?? {}
+  const [where, setWhere] = useState<GridCondition[]>(when ?? [])
+  const [error, setError] = useState('')
+  const save = () => {
+    if (where.some(missing)) return setError('Give every test a value.')
+    const { [name]: _, ...rest } = fields
+    const kept = { ...field, ...(where.length > 0 ? { when: where } : {}) }
+    onSave(Object.keys(kept).length > 0 ? { ...rest, [name]: kept } : rest)
+  }
+
+  return <Form title={`When the form asks for ${name}`} error={error} onSave={save}>
+    <p className="text-[12.5px] text-muted-foreground">The form asks for {name} only while what is entered passes every test. With no test, it always asks.</p>
+    <Tests columns={columns} where={where} onChange={setWhere} />
+  </Form>
+}
+
+/** A button: its name and what one tap does with a row. */
+export function ActionForm({ columns, sheets, actions, index, onSave }: {
+  columns: readonly GridColumn[]
+  /** The spreadsheet's other sheets, by name. */
+  sheets: readonly string[]
+  actions: readonly GridAction[]
+  /** The button being changed, or null for a new one. */
+  index: number | null
+  onSave: (action: GridAction) => void
+}) {
+  const id = useId()
+  const editing = index === null ? undefined : actions[index]
+  const [name, setName] = useState(editing?.name ?? '')
+  const [set, setSet] = useState<GridCondition[]>(Object.entries(editing?.set ?? {}).map(([column, value]) => ({ column, op: '=', ...(value === null ? {} : { value }) })))
+  const [to, setTo] = useState(editing?.to ?? '')
+  const [move, setMove] = useState(editing?.move ?? false)
+  const [link, setLink] = useState(editing?.link ?? '')
+  const [ask, setAsk] = useState(editing?.ask ?? '')
+  const [error, setError] = useState('')
+  const save = () => {
+    const named = name.trim().slice(0, 60).trim()
+    if (!named) return setError('Give the button a name.')
+    if (set.length === 0 && !to && !link.trim() && !ask.trim()) return setError('Say what the button does.')
+    onSave({
+      name: named, ...(set.length > 0 ? { set: Object.fromEntries(set.map((each) => [each.column, each.value ?? null])) } : {}),
+      ...(to ? { to, ...(move ? { move: true as const } : {}) } : {}), ...(link.trim() ? { link: link.trim() } : {}), ...(ask.trim() ? { ask: ask.trim().slice(0, 2000) } : {}),
+    })
+  }
+  const label = 'mb-1 block text-[12px] font-medium text-muted-foreground'
+
+  return <Form title={editing ? 'Edit button' : 'New button'} error={error} onSave={save}>
+    <div>
+      <label htmlFor={`${id}-name`} className={label}>Name</label>
+      <input id={`${id}-name`} className={projectInputClass} value={name} maxLength={60} placeholder="Mark done" onChange={(event) => setName(event.target.value)} />
+    </div>
+    <Tests sets columns={columns} where={set} onChange={setSet} />
+    {(sheets.length > 0 || to) && <div className="space-y-2">
+      <label htmlFor={`${id}-to`} className={label}>Copy the row to</label>
+      <select id={`${id}-to`} className={projectInputClass} value={to} onChange={(event) => setTo(event.target.value)}>
+        <option value="">No other sheet</option>
+        {to && !sheets.includes(to) && <option value={to}>{to} (not in this spreadsheet)</option>}
+        {sheets.map((each) => <option key={each} value={each}>{each}</option>)}
+      </select>
+      {to && <label className="flex items-center justify-between gap-3 text-[14px]">And take it out of this sheet<Switch checked={move} onCheckedChange={setMove} /></label>}
+    </div>}
+    <div>
+      <label htmlFor={`${id}-link`} className={label}>Open a link</label>
+      <input id={`${id}-link`} className={projectInputClass} value={link} placeholder="mailto:{Email}?subject=Hello {Name}" onChange={(event) => setLink(event.target.value)} />
+      <p className="mt-1 text-[12px] text-muted-foreground">A column's name in braces stands for the row's cell. A link that starts with mailto: or sms: opens a message ready to send.</p>
+    </div>
+    <div>
+      <label htmlFor={`${id}-ask`} className={label}>Ask Ren</label>
+      <Textarea id={`${id}-ask`} rows={3} maxLength={2000} value={ask} placeholder="Find the best price for {Name}." onChange={(event) => setAsk(event.target.value)} />
+      <p className="mt-1 text-[12px] text-muted-foreground">Ren gets this with the row, in the agent panel.</p>
     </div>
   </Form>
 }
