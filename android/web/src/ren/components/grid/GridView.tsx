@@ -9,9 +9,11 @@ import type { IWorkbookData } from '@univerjs/core'
 import { Download, Loader2, Maximize2, Sheet } from 'lucide-react'
 import { BlockHeader } from '@/components/board/task-detail/editor/extensions/blocks/ui'
 import { Button } from '@/components/ui/button'
-import { gridColumns, gridDisplay, gridWorkbook, readGrid, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
+import { useAgentUi } from '@/context/AgentUiContext'
+import { gridColumns, gridDisplay, gridWorkbook, isYesNo, readGrid, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
 import { documentErrorMessage, exportGrid, saveExported, saveFile } from '@/lib/project-documents'
 import { cn } from '@/lib/utils'
+import { usePanelAgentStore } from '@/stores/panelAgentStore'
 import { getProjectsState, projectsRequestFor } from '@/stores/projectsStore'
 import type { GridEngine, GridReading } from './engine'
 import { GridRows, SheetTabs, type GridRowsValue } from './GridRows'
@@ -85,7 +87,7 @@ export function GridView({ value, editable, onChange, children }: {
   const sheet = sheets[Math.min(tab, sheets.length - 1)]
   const rows = sheet?.rows ?? []
   const written = current.grid.sheets[Math.min(tab, sheets.length - 1)]
-  const columns = written ? gridColumns(written) : []
+  const columns = written ? gridColumns(written, undefined, current.grid.sheets) : []
   const shown = rows.slice(0, PREVIEW_ROWS)
   const more = rows.length - PREVIEW_ROWS
   // A header sits with its column's first cell.
@@ -118,7 +120,7 @@ export function GridView({ value, editable, onChange, children }: {
                         ? 'bg-surface-50 py-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:bg-surface-850 dark:text-ink-inverse-muted'
                         : 'min-h-9 py-2 text-ink-secondary dark:text-ink-inverse-secondary', r > 0 && c === 0 && 'font-medium text-ink dark:text-ink-inverse')}>
                     {/* A formula shows its result as the spreadsheet calculated it; a cell as written shows by its column's type. */}
-                    {r === 0 || !columns[c] ? cell : <Cell column={columns[c]} text={cell} value={columns[c].type === 'yesno' ? cell === 'TRUE' : written?.rows[r]?.[c]} />}
+                    {r === 0 || !columns[c] ? cell : <Cell column={columns[c]} text={cell} value={isYesNo(columns[c].type) ? cell === 'TRUE' : written?.rows[r]?.[c]} />}
                   </div>
                 ))}
               </div>
@@ -151,7 +153,8 @@ export function GridView({ value, editable, onChange, children }: {
  * over the sheet, or the sheet. Done and Back both close it; an editable one then answers what it holds, the title it
  * was given and what its sheets keep beside their cells. It is out of the window's drag strip (`no-drag`): Electron's
  * draggable areas ignore all pointer events, and `no-drag` turns them back on
- * (https://www.electronjs.org/docs/latest/tutorial/custom-window-interactions).
+ * (https://www.electronjs.org/docs/latest/tutorial/custom-window-interactions). It leaves the agent panel its width
+ * while the panel is open, so Ren shows beside the row it was asked about.
  */
 function OpenGrid({ value, editable, onClose }: {
   value: GridValue
@@ -173,15 +176,21 @@ function OpenGrid({ value, editable, onClose }: {
   const rows = shown !== 'sheet'
   const tabs: readonly View[] = [...views, 'sheet']
   const leave = useRef<() => boolean>(() => false)
-  // What each sheet keeps beside its cells, which the spreadsheet doesn't hold: its fields, slices, color rules, bots and lock.
+  // What each sheet keeps beside its cells, which the spreadsheet doesn't hold: its fields, slices, color rules, bots, buttons and lock.
   const parts = useRef(value.grid)
+  const { isPanelOpen } = useAgentUi()
+  const panelWidth = usePanelAgentStore((state) => state.panelWidth)
 
   useEffect(() => {
     let closed = false
     import('./engine').then(({ openGrid }) => {
       if (closed || !host.current) return
       const opened = openGrid(host.current, value.workbook ?? gridWorkbook(value.grid, value.display), editable)
-      value.grid.sheets.forEach((sheet, index) => { if (sheet.locked) void opened.lock(index, true) })
+      value.grid.sheets.forEach((sheet, index) => {
+        // A workbook made from the grid has none of what the spreadsheet gives a column by its type; one kept has.
+        if (editable && !value.workbook) gridColumns(sheet, undefined, value.grid.sheets).forEach((column, c) => opened.field(index, c, column.type, column.options))
+        if (sheet.locked) void opened.lock(index, true)
+      })
       engine.current = opened
       setReady(true)
     }).catch(() => setError('The spreadsheet could not open.'))
@@ -203,7 +212,7 @@ function OpenGrid({ value, editable, onClose }: {
     const next = { grid: withParts(grid, parts.current), values, display, active: reading.active }
     const sheet = next.grid.sheets[next.active]
     setHeld(next)
-    setViews(sheet ? rowViews(gridColumns(sheet, next.values[next.active])) : ['cards'])
+    setViews(sheet ? rowViews(gridColumns(sheet, next.values[next.active], next.grid.sheets)) : ['cards'])
   }
   useEffect(() => {
     if (!ready || !rows) return setHeld(null)
@@ -259,7 +268,7 @@ function OpenGrid({ value, editable, onClose }: {
   // Univer floats its cards (a comment, a note, a dropdown) in a layer of its own that it adds to the end of the page
   // (`portalContainer` in its workbench), stacked from 90 up; that layer goes above this one.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title}
+    <div role="dialog" aria-modal="true" aria-label={title} style={{ right: isPanelOpen ? panelWidth : 0 }}
       className="no-drag fixed inset-0 z-[1000] flex flex-col bg-surface-0 font-sans text-ink dark:bg-surface-900 dark:text-ink-inverse [&~div[dir]]:relative [&~div[dir]]:z-[1001]">
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-surface-200 px-2 dark:border-surface-800">
         {editable
@@ -304,16 +313,21 @@ function OpenGrid({ value, editable, onClose }: {
                   engine.current?.show(sheet)
                   read().catch(() => setError('The spreadsheet could not be read.'))
                 }}
-                onWrite={async (row, cells, fill) => {
-                  await engine.current?.write(held.active, row, cells, fill)
+                onWrite={async (row, cells, fill, sheet = held.active) => {
+                  await engine.current?.write(sheet, row, cells, fill)
                   await read()
                 }}
                 onSheet={(sheet) => {
                   const grid = { ...held.grid, sheets: held.grid.sheets.map((each, index) => (index === held.active ? sheet : each)) }
+                  const before = held.grid.sheets[held.active]
+                  const was = before ? gridColumns(before, held.values[held.active], held.grid.sheets) : []
+                  const columns = gridColumns(sheet, held.values[held.active], grid.sheets)
                   parts.current = grid
+                  // The spreadsheet gives a column whose type changed what goes with its new one, before a lock forbids it.
+                  columns.forEach((column, c) => { if (column.type !== was[c]?.type) engine.current?.field(held.active, c, column.type, column.options) })
                   void engine.current?.lock(held.active, !!sheet.locked)
                   setHeld({ ...held, grid })
-                  setViews(rowViews(gridColumns(sheet, held.values[held.active])))
+                  setViews(rowViews(columns))
                 }} />
             )}
           </div>

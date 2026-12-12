@@ -232,7 +232,15 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   notes and the crosshair; a finger gets the interface Univer ships for touch, a mouse its desktop one, and notes
   ship the one interface); Done or Back closes it, and a page that can be edited keeps what it holds. The sliders key
   also holds a type for each column and "Lock this sheet"; the rows show key numbers above them, a picture as a
-  card's cover and each cell by its type (ren PR #107, 2026-12-12; see ren's reference for how). Charts, pivot
+  card's cover and each cell by its type (ren PR #107, 2026-12-12; see ren's reference for how). A column also
+  takes a field type (rating, duration, tags, status light, person, a link to another sheet's rows and the ones a
+  sheet fills by itself), a sheet its own buttons on a row, and a row Ask Ren and Make an issue (ren PR #108,
+  2026-12-12). A person field's **Pick a contact** is the Contact Picker API's `navigator.contacts.select`, which
+  Android's WebView has no picker for (Chromium's `ContactsPicker` opens one only where Chrome set its delegate), so
+  `src/host.ts` defines it for the app's pages: the page asks over `RenHost` (`contact`), `BrowserScreen.kt` opens
+  Android's picker on phone numbers (`ACTION_PICK` with `Phone.CONTENT_TYPE`, which needs no contacts permission)
+  and answers with the name and number; **Use my location** is the page's `navigator.geolocation`, asked through
+  the browser's own location prompt. Neither was run on a phone or emulator. Charts, pivot
   tables and Excel import are in Univer's paid packages (https://docs.univer.ai/server/license.md) and are not here.
   Agents read and write a spreadsheet as one ```` ```grid ```` fence of JSON (a title and sheets, each a name, rows
   and column formats; a formula is text starting with `=`). The open spreadsheet downloads the sheet in view as CSV,

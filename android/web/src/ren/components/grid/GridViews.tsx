@@ -7,14 +7,17 @@
 import { useState, type ReactNode } from 'react'
 import { Bar, BarChart, LabelList, XAxis, YAxis } from 'recharts'
 import {
-  CalendarDays, ChartColumn, ChevronLeft, ChevronRight, Circle, CircleCheck, ImageOff, Images, LayoutDashboard, LayoutList, Map as MapIcon,
-  MapPin, type LucideIcon,
+  CalendarDays, ChartColumn, ChevronLeft, ChevronRight, Circle, CircleCheck, Flag, ImageOff, Images, LayoutDashboard, LayoutList, Map as MapIcon,
+  MapPin, Star, type LucideIcon,
 } from 'lucide-react'
 import { EMBED_ALLOW, EMBED_SANDBOX } from '@/components/board/task-detail/editor/extensions/blocks/EmbedBlock'
 import { ChartCard } from '@/components/projects/dashboard/ChartFrame'
 import { AXIS, VIZ_VARS, formatNumber, plural } from '@/components/projects/dashboard/viz'
 import { mapsEmbed } from '@/lib/editor-blocks'
-import { cellDay, type CellTone, type GridCell, type GridColumn, type GridStat, type RowView, type RuleColor } from '@/lib/grid'
+import {
+  RULE_COLORS, cellDay, durationText, fold, isChoice, personOf, tagsOf,
+  type CellTone, type GridCell, type GridColumn, type GridStat, type RowView, type RuleColor,
+} from '@/lib/grid'
 import { cn } from '@/lib/utils'
 
 /** The rows of the sheet in view, as a view draws them. */
@@ -73,16 +76,49 @@ const CHIPS = [
   'bg-pink-100 text-pink-700 dark:bg-pink-400/15 dark:text-pink-300', 'bg-teal-100 text-teal-700 dark:bg-teal-400/15 dark:text-teal-300',
 ]
 
-/** A cell as its column's type shows it: a choice as a chip, yes or no as a tick, a share as a bar, a picture small, the rest as its text. */
+const OFF = 'text-ink-ghost dark:text-surface-600'
+export const STARS = [1, 2, 3, 4, 5]
+
+/**
+ * A cell as its column's type shows it: a choice or a tag as a chip, a status as a light, yes or no as a tick, a flag,
+ * a rating as stars, a share as a bar, a color as a swatch, a person by name, a picture small, the rest as its text.
+ */
 export function Cell({ column, text, value }: { column: GridColumn; text: string; value: GridCell | undefined }) {
   if (!text) return null
+  const chip = (choice: string) => (
+    <span key={choice} className={cn('inline-block max-w-full truncate rounded-full px-2 py-px text-[12px] font-medium', CHIPS.at(column.options.indexOf(choice) % CHIPS.length))}>{choice}</span>
+  )
   switch (column.type) {
     case 'enum':
-      return <span className={cn('inline-block max-w-full truncate rounded-full px-2 py-px text-[12px] font-medium', CHIPS.at(column.options.indexOf(text) % CHIPS.length))}>{text}</span>
+      return chip(text)
+    case 'tags':
+      return <span className="inline-flex max-w-full flex-wrap gap-1">{tagsOf(text).map(chip)}</span>
+    case 'status': {
+      // A status that names a color shows in it, as Smartsheet's red, yellow and green lights do; another takes its place's.
+      const color = RULE_COLORS.find((each) => each === fold(text)) ?? RULE_COLORS.at(column.options.indexOf(text) % RULE_COLORS.length)
+      return <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn('size-2.5 shrink-0 rounded-full bg-current', color && TONES[color])} />{text}</span>
+    }
     case 'yesno':
       return value === true
         ? <CircleCheck aria-label="Yes" className="inline size-[18px] text-green-600 dark:text-green-400" />
-        : <Circle aria-label="No" className="inline size-[18px] text-ink-ghost dark:text-surface-600" />
+        : <Circle aria-label="No" className={cn('inline size-[18px]', OFF)} />
+    case 'flag':
+      return <Flag aria-label={value === true ? 'Flagged' : 'Not flagged'} className={cn('inline size-[18px]', value === true ? 'fill-red-500 text-red-500' : OFF)} />
+    case 'rating':
+      return <span role="img" aria-label={`${text} of 5`} className="inline-flex gap-0.5">
+        {STARS.map((star) => <Star key={star} className={cn('size-4', Number(value) >= star ? 'fill-amber-400 text-amber-400' : OFF)} />)}
+      </span>
+    case 'duration':
+      return typeof value === 'number' ? durationText(value) : text
+    case 'color':
+      return <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-4 shrink-0 rounded-full border border-surface-200 dark:border-surface-700" style={{ background: text }} />{text}</span>
+    case 'person': {
+      const { name } = personOf(text)
+      return <span className="inline-flex max-w-full items-center gap-1.5">
+        <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blurple-100 text-[10px] font-bold text-blurple-700 dark:bg-blurple-400/15 dark:text-blurple-300">{name.charAt(0).toUpperCase()}</span>
+        <span className="truncate">{name}</span>
+      </span>
+    }
     case 'percent':
       return <span className="inline-flex items-center gap-2 tabular-nums">
         {typeof value === 'number' && <span aria-hidden className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-200 dark:bg-surface-700">
@@ -97,11 +133,23 @@ export function Cell({ column, text, value }: { column: GridColumn; text: string
   }
 }
 
-/** A row as a card: its picture as a cover, what it is known by (in `tone`, from a color rule) and a few of its cells. A tap opens it. */
-export function RowCard({ title, tone, picture, lines, onOpen }: {
-  title: string; tone?: string | undefined; picture?: string | undefined; lines: readonly ReactNode[]; onOpen: () => void
+/** A choice that is on or off. */
+export function Chip({ pressed, label, onClick }: { pressed: boolean; label: string; onClick: () => void }) {
+  return <button type="button" aria-pressed={pressed} onClick={onClick}
+    className={cn('h-8 rounded-full border px-3 text-[12.5px] font-medium transition-colors duration-150',
+      pressed
+        ? 'border-blurple-600 bg-blurple-600 text-white dark:border-blurple-400 dark:bg-blurple-400 dark:text-ink'
+        : 'border-surface-200 hover:border-surface-300 dark:border-surface-800 dark:hover:border-surface-700')}>
+    {label}
+  </button>
+}
+
+/** A row as a card: its picture as a cover, what it is known by (in `tone`, from a color rule) and a few of its cells. A tap opens it, or picks it while rows are being picked (`picked`). */
+export function RowCard({ title, tone, picture, lines, picked, onOpen }: {
+  title: string; tone?: string | undefined; picture?: string | undefined; lines: readonly ReactNode[]; picked?: boolean | undefined; onOpen: () => void
 }) {
-  return <button type="button" onClick={onOpen} className={cn(CARD, 'block w-full overflow-hidden text-left')}>
+  return <button type="button" aria-pressed={picked} onClick={onOpen}
+    className={cn(CARD, 'block w-full overflow-hidden text-left', picked && 'border-blurple-600 ring-2 ring-blurple-600 hover:border-blurple-600 dark:border-blurple-400 dark:ring-blurple-400 dark:hover:border-blurple-400')}>
     {picture && <img src={picture} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />}
     <span className="block space-y-1 p-3.5">
       <span className={cn(TITLE, 'mb-1.5', tone)}>{title}</span>
@@ -261,7 +309,7 @@ function tied(bars: { label: string; value: number }[], noun: string): string | 
 export function Charts({ sheet }: { sheet: SheetRows }) {
   const label = sheet.columns[sheet.label]?.name ?? ''
   const charts = sheet.columns.flatMap((column, c) => {
-    if (column.type === 'enum') {
+    if (isChoice(column.type)) {
       const bars = column.options.map((option) => {
         const count = sheet.rows.filter((r) => sheet.value(r, c) === option).length
         return { label: option, value: count, shown: formatNumber(count) }

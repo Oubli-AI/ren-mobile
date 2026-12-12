@@ -275,6 +275,9 @@ public class Browser internal constructor(
     /** Shows the system's file picker for a page's upload field; set by the activity while it is on screen. */
     public var fileChooser: ((ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean)? = null
 
+    /** Opens the phone's contact picker for one of Ren's pages and answers with the name and number picked, empty when none was. */
+    public var contactPicker: ((answer: (name: String, number: String) -> Unit) -> Unit)? = null
+
     /** Access-ordered live WebViews so oldest background views evict first above [MAX_LIVE_WEBVIEWS]. */
     private val views: LinkedHashMap<String, TabWebView> = LinkedHashMap(16, 0.75f, true)
     private val defaultUserAgents: HashMap<String, String> = HashMap()
@@ -1162,7 +1165,7 @@ public class Browser internal constructor(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             // Ren's pages ask for the workspace token their requests carry, the theme and the favorites, give back the
             // favorites Discover changed, say which ren account they are signed in to and hand over a file they made,
-            // as a data URL with its name, say when they show a full-screen dialog, ask for the screen (`getDisplayMedia`) and run the ElevenLabs agents' browser tools; Vibe asks whose library it shows and sets Ren's voice. No other origin
+            // as a data URL with its name, say when they show a full-screen dialog, ask for a contact (`navigator.contacts`), ask for the screen (`getDisplayMedia`) and run the ElevenLabs agents' browser tools; Vibe asks whose library it shows and sets Ren's voice. No other origin
             // reaches this listener.
             WebViewCompat.addWebMessageListener(webView, "RenHost", setOf("https://$ORIGIN_HOST")) { _, message, _, isMainFrame, reply ->
                 val asked = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -1191,6 +1194,9 @@ public class Browser internal constructor(
                         "ren-voice" -> asked.optJSONObject("voice")?.let(RenVoice::of)?.let { browserSettings?.renVoice = it }
                         "download" -> savePageFile(asked.optString("name"), asked.optString("url"))
                         "modal" -> _modal.update { if (asked.optBoolean("open")) it + id else it - id }
+                        "contact" -> (contactPicker ?: { it("", "") }).invoke { name, number ->
+                            reply.postMessage(JSONObject().put("type", "contact").put("name", name).put("tel", number).toString())
+                        }
                         "voice-awake" -> _voice.update { if (asked.optBoolean("on")) it + id else it - id }
                         "screen-start", "screen-stop" -> context.ren.screen.asked(asked, reply)
                         // ren's pages' ElevenLabs agents use the phone's browser, as the app's own do.

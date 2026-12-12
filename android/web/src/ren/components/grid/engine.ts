@@ -80,6 +80,7 @@ import '@univerjs/sheets-formula/facade'
 import '@univerjs/sheets-numfmt/facade'
 import '@univerjs/sheets-filter/facade'
 import '@univerjs/sheets-sort/facade'
+import '@univerjs/sheets-data-validation/facade'
 
 import '@univerjs/design/lib/index.css'
 import '@univerjs/ui/lib/index.css'
@@ -101,7 +102,7 @@ import '@univerjs/sheets-thread-comment-ui/lib/index.css'
 import '@univerjs/sheets-note-ui/lib/index.css'
 import '@univerjs/sheets-crosshair-highlight/lib/index.css'
 
-import type { GridCell, SheetReading } from '@/lib/grid'
+import { isChoice, type ColumnType, type GridCell, type SheetReading } from '@/lib/grid'
 
 /** Univer's palette with ren's volt (`blurple` in tailwind.config.ts) as its brand scale. */
 const THEME = {
@@ -153,9 +154,16 @@ export interface GridEngine {
   /** Lock the sheet at `sheet` so nothing in it can be changed, or unlock it. */
   lock: (sheet: number, locked: boolean) => Promise<void>
   /**
-   * Change the row at `row` of the sheet at `sheet`: `cells` go over it, where a cell left undefined keeps what it
-   * holds. With `fill` the row above is filled down into it first, as dragging that row's corner does, so a new row
-   * has the formulas and the formats of the rows above. null removes the row.
+   * Give the cells under the header of the column at `column` what Univer has for its type: a dropdown of `options`
+   * for a choice and a ref, one that takes several for tags, and Excel's "[h]:mm" for a duration; nothing for another.
+   * (Its checkbox keeps 1 and 0, not the true and false a yes or no holds: `transformCheckboxValue` in its source.)
+   */
+  field: (sheet: number, column: number, type: ColumnType, options: readonly string[]) => void
+  /**
+   * Change the row at `row` of the sheet at `sheet`, or add one under its last where `row` is past it: `cells` go over
+   * it, where a cell left undefined keeps what it holds. With `fill` the row above, where it is a row of data, is
+   * filled down into it first, as dragging that row's corner does, so a new row has the formulas and the formats of
+   * the rows above. null removes the row.
    */
   write: (sheet: number, row: number, cells: readonly (GridCell | undefined)[] | null, fill?: boolean) => Promise<void>
   dispose: () => void
@@ -228,16 +236,26 @@ export function openGrid(container: HTMLElement, workbook: Partial<IWorkbookData
       if (!permission.isProtected()) await permission.protect()
       await permission.setReadOnly()
     },
-    write: async (index, row, cells, fill = false) => {
+    field: (index, column, type, options) => {
+      const sheet = opened.getSheets()[index]
+      if (!sheet) return
+      const range = sheet.getRange(1, column, sheet.getMaxRows() - 1, 1)
+      // Univer's data validation (https://docs.univer.ai/guides/sheets/features/data-validation).
+      range.setDataValidation((isChoice(type) || type === 'tags' || type === 'ref') && options.length > 0
+        ? api.newDataValidation().requireValueInList([...options], type === 'tags').build() : null)
+      if (type === 'duration') range.setNumberFormat('[h]:mm')
+    },
+    write: async (index, at, cells, fill = false) => {
       await rendered
       const sheet = opened.getSheets()[index]
       if (!sheet) return
+      const row = Math.min(at, sheet.getLastRow() + 1)
       if (!cells) {
         sheet.deleteRow(row)
         return
       }
       if (row >= sheet.getMaxRows()) sheet.insertRowAfter(sheet.getMaxRows() - 1)
-      if (fill) {
+      if (fill && row > 1) {
         const width = sheet.getLastColumn() + 1
         await sheet.getRange(row - 1, 0, 1, width).autoFill(sheet.getRange(row - 1, 0, 2, width), AUTO_FILL_APPLY_TYPE.COPY)
       }
