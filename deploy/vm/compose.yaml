@@ -134,7 +134,7 @@ services:
   # Projects, Documents, Calendar, Vibe and Build, at https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:1b4e7a3
+    image: ren-api:7fe9661
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
