@@ -32,6 +32,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- The voice agent over another app (long-press Home): the microphone while no activity of Ren's is in front (TalkService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Active text agent turns while another app is in front (ChatService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <!-- Settings › What Ren can use › Keep Ren running: Android's "let app always run in background?" dialog. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
@@ -237,6 +239,11 @@
             android:name=".voice.TalkService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <service
+            android:name=".voice.ChatService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
 
         <!-- Other apps bind recognizers without a permission of their own to hold, so this one cannot ask for one. -->
         <service

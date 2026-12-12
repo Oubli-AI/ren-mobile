@@ -390,9 +390,10 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   same `BrowserTools` the native client tools use (`RenRuntime.browserTools`) and answers through `Vault.scrub`.
 - **Ren drives the browser in view**: while a turn uses a `browser_*` tool, the agent panel takes the lower half of
   the screen, so the page Ren works on stays visible above it, as ren desktop's panel sits beside its browser.
-- **Reasoning**: the VM's `/gemini/text` sends Strands' `reasoningText` stream events as `{"reasoning": …}`, and
-  asks Gemini for its thoughts (`include_thoughts`), which the harness doesn't; the panel adds them to the turn's
-  chain of thought (`GeminiEvents`), as it does the ElevenLabs text agent's `agent_reasoning_response_part`.
+- **Reasoning**: the VM's `/gemini/text` streams `PanelRuntimeManager` v1 SSE envelopes (`reasoning_delta`, `text_delta`,
+  `tool_input`, `tool_result`, `run_finished`) and asks Gemini for its thoughts (`include_thoughts`), which the harness
+  doesn't; the panel adds them to the turn's chain of thought (`GeminiEvents`), as it does the ElevenLabs text agent's
+  `agent_reasoning_response_part`.
 - **One phone on the hub**: two devices can attach as `phone` (the owner's phone and a test emulator). The newest
   is used, and when it goes the hub falls back to the one still open. On 2026-11-13 the emulator's link made the
   agents read the emulator's 21 apps instead of the owner's phone; keep Remote tools off on test devices while the
@@ -716,10 +717,14 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     per-model reasoning table. The default is ren's `grok-4.5` (`XAI_MODEL`), the catalogue is xai-sdk's
     `models.list_language_models()`, and the key is `XAI_API_KEY` in `gemini.env`. Every Strands provider, xAI and
     Gemini included, has ren's seven `brave_*` tools, as ren desktop gives them to all its providers (`build_core_tools`).
-  - Text (`/gemini/text`): the Strands harness, `create_harness(model="google/<text model>", effort=…)` for Gemini, with
-    every built-in on (shell, read, write, edit, web_fetch, Google Search, programmatic_tool_caller, subagent, todos,
-    sessions) plus python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph and
-    mcp_router. Gemini's default text model is gemini-3.5-flash-lite (owner, 2026-11-20; `GEMINI_MODEL` overrides it).
+  - Text (`POST /gemini/text`, `GET /gemini/text/{conversation}/events`, `GET /gemini/text/{conversation}`,
+    `POST /gemini/text/{conversation}/cancel`): ren desktop's `PanelRuntimeManager` over `create_harness` and Strands'
+    native `SnapshotSessionManager`, with every built-in on (shell, read, write, edit, web_fetch, Google Search,
+    programmatic_tool_caller, subagent, todos, sessions) plus python_repl, http_request, notebook, sleep, stop,
+    handoff_to_user, swarm, graph and mcp_router. The phone streams via Ktor's native W3C SSE client (`Last-Event-ID`
+    reconnection + snapshot hydration) while `ChatService` (`foregroundServiceType="remoteMessaging"`) holds active turns
+    when leaving the app. Gemini's default text model is gemini-3.5-flash-lite (owner, 2026-11-20; `GEMINI_MODEL`
+    overrides it).
   - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on Gemini 4 Live (`gemini-4-live`, owner
     2026-12-05) at thinking level High through the model's documented `params` (`VOICE_THINKING`; its tools default to
     `NON_BLOCKING`, which thinking needs, https://aistudio.google.com/docs/live-api/tools), voice Algieba, the same

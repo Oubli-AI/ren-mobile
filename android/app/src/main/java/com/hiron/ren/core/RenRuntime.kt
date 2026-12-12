@@ -33,6 +33,7 @@ import com.hiron.ren.ui.ImageLoader
 import com.hiron.ren.ui.Plain
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.Assistant
+import com.hiron.ren.voice.ChatService
 import com.hiron.ren.voice.MatrixShow
 import com.hiron.ren.voice.RenAgent
 import com.hiron.ren.voice.Provider
@@ -194,6 +195,13 @@ public class RenRuntime(private val app: Context) {
             combine(state.map { it.voice }, browser.voice.map { it.isNotEmpty() }) { native, page -> native || page }
                 .distinctUntilChanged()
                 .collect { if (it) TalkService.start(app) else TalkService.stop(app) }
+        }
+        // Active text turns hold a remoteMessaging foreground service so Android keeps the SSE stream alive when the
+        // user leaves the app or turns off the screen.
+        scope.launch {
+            state.map { !it.voice && (it.activity == Activity.Thinking || it.activity == Activity.Searching || it.activity == Activity.Working || it.activity == Activity.Waiting) }
+                .distinctUntilChanged()
+                .collect { if (it) ChatService.start(app) else ChatService.stop(app) }
         }
         RenNotificationListener.posted = contextWidget::notification
         contextWidget.asked = ::opened

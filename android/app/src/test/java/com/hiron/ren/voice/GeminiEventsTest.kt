@@ -146,4 +146,54 @@ class GeminiEventsTest {
         )
         assertEquals(ToolStep("t1", "run_command", "native", ToolState.Done, input = "{\"CommandLine\": \"echo hi\"}", output = "hi"), state.messages.single().parts.single())
     }
+
+    @Test
+    fun panelRuntimeSseEventsStreamReasoningToolsRespawnAndInterrupts() {
+        val state = replay(
+            """{"version": 1, "sequence": 1, "type": "run_started", "node_path": []}""",
+            """{"version": 1, "sequence": 2, "type": "reasoning_delta", "node_path": [], "data": "Checking battery."}""",
+            """{"version": 1, "sequence": 3, "type": "text_delta", "node_path": [], "data": "Partial from failed attempt"}""",
+            """{"version": 1, "sequence": 4, "type": "retry", "node_path": [], "silent": true}""",
+            """{"version": 1, "sequence": 5, "type": "tool_input", "node_path": [], "id": "t1", "name": "device_status", "input": {}}""",
+            """{"version": 1, "sequence": 6, "type": "tool_result", "node_path": [], "id": "t1", "name": "device_status", "status": "success", "content": [{"text": "80%"}]}""",
+            """{"version": 1, "sequence": 7, "type": "text_delta", "node_path": [], "data": "Battery is 80%."}""",
+            """{"version": 1, "sequence": 8, "type": "run_finished", "node_path": [], "status": "completed", "result": {"message": {"role": "assistant", "content": [{"text": "Battery is 80%."}]}}, "interrupts": []}""",
+        )
+        val turn = state.messages.single()
+        assertEquals("Checking battery.", turn.reasoning?.text)
+        val (step, reply) = turn.parts
+        step as ToolStep
+        assertEquals("device_status", step.name)
+        assertEquals("client", step.type)
+        assertEquals(ToolState.Done, step.state)
+        assertEquals("80%", step.output)
+        assertEquals("Battery is 80%.", (reply as Reply).text)
+        assertFalse(reply.streaming)
+        assertEquals(Activity.Done, state.activity)
+    }
+
+    @Test
+    fun panelRuntimeSnapshotHydratesCompletedTurnAfterDisconnect() {
+        val snapshot = JSONObject(
+            """{
+                "status": "completed",
+                "active": false,
+                "sequence": 12,
+                "messages": [
+                    {"role": "user", "content": [{"text": "Check battery"}]},
+                    {"role": "assistant", "content": [{"reasoningContent": {"reasoningText": {"text": "Using device_status"}}}, {"toolUse": {"toolUseId": "t1", "name": "device_status", "input": {}}}]},
+                    {"role": "user", "content": [{"toolResult": {"toolUseId": "t1", "status": "success", "content": [{"text": "92%"}]}}]},
+                    {"role": "assistant", "content": [{"text": "Battery is at 92%."}]}
+                ]
+            }""",
+        )
+        val state = GeminiEvents.applySnapshot(RenState(), snapshot)
+        val turn = state.messages.single()
+        assertEquals("Using device_status", turn.reasoning?.text)
+        val (step, reply) = turn.parts
+        assertEquals(ToolState.Done, (step as ToolStep).state)
+        assertEquals("92%", step.output)
+        assertEquals("Battery is at 92%.", (reply as Reply).text)
+        assertEquals(Activity.Done, state.activity)
+    }
 }

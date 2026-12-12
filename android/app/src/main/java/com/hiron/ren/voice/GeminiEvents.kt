@@ -33,6 +33,7 @@ public object GeminiEvents {
 
     /** [state] after [event]; events the chat doesn't show leave it unchanged. */
     public fun apply(state: RenState, event: JSONObject, now: Long = System.currentTimeMillis()): RenState = when {
+        event.optInt("version", 0) == 1 && event.has("type") -> panel(state, event, now)
         event.has("type") -> bidi(state, event)
         event.has("reasoning") -> thought(state, event.optString("reasoning"), now)
         event.has("data") -> streamed(settled(state, now), event.optString("data"))
@@ -41,6 +42,139 @@ public object GeminiEvents {
         event.has("stop_reason") -> ended(settled(state, now), event.optJSONArray("interrupts"))
         event.has("error") -> state.copy(lastError = TURN_FAILED + event.optString("error"), activity = Activity.Failed)
         else -> state
+    }
+
+    /** Hydrates the latest assistant turn from a `PanelRuntimeManager` snapshot when SSE missed events. */
+    public fun applySnapshot(state: RenState, snapshot: JSONObject, now: Long = System.currentTimeMillis()): RenState {
+        val status = snapshot.optString("status")
+        val messages = snapshot.optJSONArray("messages")
+        var updated = settled(state, now)
+        if (messages != null) {
+            val all = (0 until messages.length()).mapNotNull(messages::optJSONObject)
+            val lastUserIdx = all.indexOfLast { msg ->
+                if (msg.optString("role") != "user") return@indexOfLast false
+                val content = msg.optJSONArray("content") ?: return@indexOfLast false
+                (0 until content.length()).mapNotNull(content::optJSONObject).none { it.has("toolResult") }
+            }
+            val tail = if (lastUserIdx >= 0) all.drop(lastUserIdx + 1) else all
+            if (tail.isNotEmpty()) {
+                updated = RenStore.turn(updated) { it.copy(parts = emptyList(), reasoning = null) }
+                for (msg in tail) {
+                    val content = msg.optJSONArray("content") ?: continue
+                    val blocks = (0 until content.length()).mapNotNull(content::optJSONObject)
+                    if (msg.optString("role") == "assistant") {
+                        val reasoningText = blocks.mapNotNull { it.optJSONObject("reasoningContent")?.optJSONObject("reasoningText")?.optString("text") }
+                            .filter(String::isNotBlank)
+                            .joinToString("\n\n")
+                        if (reasoningText.isNotEmpty()) {
+                            updated = RenStore.turn(updated) { m ->
+                                val prev = m.reasoning?.text.orEmpty()
+                                val combined = if (prev.isBlank()) reasoningText else "$prev\n\n$reasoningText"
+                                m.copy(reasoning = Reasoning(combined, spentMs = m.reasoning?.spentMs ?: 0L))
+                            }
+                        }
+                    }
+                    updated = message(updated, msg)
+                }
+            }
+        }
+        return when (status) {
+            "completed", "cancelled" -> closeStreamingReply(updated).copy(activity = Activity.Done)
+            "interrupted" -> ended(closeStreamingReply(updated), extractInterruptReasons(snapshot.optJSONArray("interrupts")))
+            "error", "failed" -> {
+                val err = snapshot.opt("error")?.toString().orEmpty().ifBlank { "Run failed" }
+                closeStreamingReply(updated).copy(lastError = TURN_FAILED + err, activity = Activity.Failed)
+            }
+            else -> updated
+        }
+    }
+
+    /** Applies a `PanelRuntimeManager` v1 SSE envelope (`agent/api/core/panel_runtime.py`). */
+    private fun panel(state: RenState, event: JSONObject, now: Long): RenState {
+        val nested = (event.optJSONArray("node_path")?.length() ?: 0) > 0
+        if (nested) return state
+        return when (event.optString("type")) {
+            "run_started" -> state.copy(activity = Activity.Thinking, lastError = null)
+            "reasoning_delta" -> thought(state, event.optString("data"), now)
+            "text_delta" -> streamed(settled(state, now), event.optString("data"))
+            "tool_input" -> {
+                val closed = closeStreamingReply(settled(state, now))
+                val use = JSONObject()
+                    .put("toolUseId", event.optString("id"))
+                    .put("name", event.optString("name"))
+                    .put("input", event.opt("input") ?: JSONObject())
+                used(closed, use)
+            }
+            "tool_result" -> {
+                val res = JSONObject()
+                    .put("toolUseId", event.optString("id"))
+                    .put("status", event.optString("status", "success"))
+                    .put("content", event.optJSONArray("content") ?: JSONArray())
+                result(settled(state, now), res)
+            }
+            "retry" -> if (event.optBoolean("silent", false)) discardStreamingReply(state) else state
+            "error" -> {
+                val err = event.opt("error")?.toString().orEmpty().ifBlank { "Run failed" }
+                closeStreamingReply(settled(state, now)).copy(lastError = TURN_FAILED + err, activity = Activity.Failed)
+            }
+            "run_finished" -> {
+                val closed = closeStreamingReply(settled(state, now))
+                val status = event.optString("status")
+                if (status == "error" || status == "failed") {
+                    val err = event.opt("error")?.toString().orEmpty().ifBlank { "Run failed" }
+                    return closed.copy(lastError = TURN_FAILED + err, activity = Activity.Failed)
+                }
+                val withFallbackText = ensureResultText(closed, event.optJSONObject("result"))
+                val interrupts = event.optJSONArray("interrupts") ?: event.optJSONObject("result")?.optJSONArray("interrupts")
+                ended(withFallbackText, extractInterruptReasons(interrupts))
+            }
+            else -> state
+        }
+    }
+
+    private fun closeStreamingReply(state: RenState): RenState = RenStore.turn(state) { m ->
+        val last = m.parts.lastOrNull()
+        if (last is Reply && last.streaming) {
+            m.copy(parts = m.parts.dropLast(1) + ChatEvents.reply(last.id, last.raw, streaming = false))
+        } else {
+            m
+        }
+    }
+
+    private fun discardStreamingReply(state: RenState): RenState = RenStore.turn(state) { m ->
+        val last = m.parts.lastOrNull()
+        if (last is Reply && last.streaming) m.copy(parts = m.parts.dropLast(1)) else m
+    }
+
+    private fun ensureResultText(state: RenState, result: JSONObject?): RenState {
+        val msg = result?.optJSONObject("message") ?: return state
+        val content = msg.optJSONArray("content") ?: return state
+        val text = (0 until content.length()).mapNotNull(content::optJSONObject)
+            .filter { it.has("text") }
+            .joinToString("") { it.optString("text") }
+            .trim()
+        if (text.isEmpty()) return state
+        val last = state.messages.lastOrNull()?.takeIf { !it.fromUser }
+        if (last?.parts?.any { it is Reply && it.raw.trim() == text } == true) return state
+        return RenStore.turn(state) { m ->
+            if (m.parts.lastOrNull() is Reply) m
+            else m.copy(parts = m.parts + ChatEvents.reply("reply:" + UUID.randomUUID().toString().take(12), text, streaming = false))
+        }
+    }
+
+    private fun extractInterruptReasons(interrupts: JSONArray?): JSONArray? {
+        if (interrupts == null || interrupts.length() == 0) return null
+        val out = JSONArray()
+        for (i in 0 until interrupts.length()) {
+            val item = interrupts.opt(i)
+            val reason = when (item) {
+                is JSONObject -> item.opt("reason")?.toString().orEmpty()
+                is String -> item
+                else -> ""
+            }
+            if (reason.isNotBlank()) out.put(reason)
+        }
+        return out
     }
 
     private fun bidi(state: RenState, event: JSONObject): RenState {

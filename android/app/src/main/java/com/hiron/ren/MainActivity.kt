@@ -171,7 +171,7 @@ public class MainActivity : FragmentActivity() {
         ren.browser.visible(true)
         ren.sitePermissions.requestOsPermissions = ::requestWebPermissions
         ren.contextWidget.resumed()
-        ren.strands.reconnectIfNeeded()
+        ren.strands.syncIfActive()
         HubService.start(this)
     }
 

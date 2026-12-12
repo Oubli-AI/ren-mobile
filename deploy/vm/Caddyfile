@@ -24,16 +24,22 @@
 			query token={$EMRYS_GEMINI_TOKEN}
 		}
 		handle @token {
-			reverse_proxy gemini:8100
+			reverse_proxy gemini:8100 {
+				flush_interval -1
+			}
 		}
 		handle @call {
 			reverse_proxy gemini:8100
 		}
 		handle @page {
-			reverse_proxy gemini:8100
+			reverse_proxy gemini:8100 {
+				flush_interval -1
+			}
 		}
 		handle @cookie {
-			reverse_proxy gemini:8100
+			reverse_proxy gemini:8100 {
+				flush_interval -1
+			}
 		}
 		handle @preflight {
 			reverse_proxy gemini:8100

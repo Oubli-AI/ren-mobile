@@ -38,7 +38,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -239,8 +238,6 @@ _MIME_FAMILIES: dict[str, tuple[str, ...]] = {
     "image": ("image/*",), "audio": ("audio/*",), "video": ("video/*",), "document": ("application/*", "text/*"),
 }
 _warm_inflight: set[str] = set()
-_warm_failed_at: dict[str, float] = {}
-_WARM_COOLDOWN_SECONDS = 60.0
 
 
 def _schedule_warm(provider: str) -> None:
@@ -248,11 +245,8 @@ def _schedule_warm(provider: str) -> None:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         return
-    now = time.monotonic()
     with _lock:
         if provider in _catalogues or provider in _warm_inflight:
-            return
-        if now - _warm_failed_at.get(provider, -_WARM_COOLDOWN_SECONDS) < _WARM_COOLDOWN_SECONDS:
             return
         _warm_inflight.add(provider)
 
@@ -301,15 +295,12 @@ async def warm_media_capabilities(*, providers: tuple[str, ...] | None = None) -
             return
         url, parse = _FETCHERS[provider]
         try:
-            response = await client.get(url, headers={"Authorization": f"Bearer {key}"}, timeout=5.0)
+            response = await client.get(url, headers={"Authorization": f"Bearer {key}"})
             response.raise_for_status()
             catalogue = parse(response.json())
             with _lock:
                 _catalogues[provider] = catalogue
-                _warm_failed_at.pop(provider, None)
         except Exception as error:
-            with _lock:
-                _warm_failed_at[provider] = time.monotonic()
             logger.debug("provider=<%s>, error=<%s> | startup media capability warm-up skipped", provider, error)
 
     await asyncio.gather(*(_fetch_one(p) for p in wanted), return_exceptions=True)
