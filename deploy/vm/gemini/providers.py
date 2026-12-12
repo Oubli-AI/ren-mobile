@@ -205,7 +205,7 @@ def build_model(
     *,
     session_id: str | None = None,
 ) -> Model:
-    """Construct the native SDK model instance for ``provider`` over lifespan-pooled clients.
+    """Construct the native SDK model instance for ``provider``; it makes its own SDK client from client_args.
 
     ``context_window_limit`` and ``accepted_mime_types`` read only startup-warmed metadata caches
     (zero synchronous HTTP requests on the hot path).
@@ -233,11 +233,7 @@ def _provider_model(
     *,
     session_id: str | None = None,
 ) -> Model:
-    from agent.api.core.provider_clients import (
-        get_mistral_client_args,
-        get_openai_client,
-        get_xai_client,
-    )
+    from agent.api.core.provider_clients import get_mistral_client_args
 
     if provider == "telnyx":
         telnyx_key = provider_api_key("telnyx")
@@ -247,9 +243,9 @@ def _provider_model(
             raise ValueError(f"{model_id} has no documented reasoning_effort values; Telnyx models run on Auto")
         from strands.models.openai import OpenAIModel
 
-        # The SDK's OpenAI chat-completions model on the lifespan-pooled AsyncOpenAI client.
+        # The SDK's OpenAI chat-completions model; it makes its own client from client_args (Strands' default).
         return OpenAIModel(
-            client=get_openai_client(api_key=telnyx_key, base_url=TELNYX_BASE_URL),
+            client_args={"api_key": telnyx_key, "base_url": TELNYX_BASE_URL},
             model_id=model_id,
             params={"max_completion_tokens": TELNYX_MAX_OUTPUT_TOKENS},
         )
@@ -264,18 +260,20 @@ def _provider_model(
         if session_id:
             cfg["params"] = {"conversation_id": session_id}
         if XAI_NATIVE_TOOLS_ENABLED:
-            from xai_sdk.tools import code_execution, collections_search, web_search, x_search
+            from xai_sdk.tools import code_execution, collections_search, image_generation, web_search, x_search
 
             xai_tools = [
                 web_search(enable_image_understanding=True, enable_image_search=True),
                 x_search(enable_image_understanding=True, enable_video_understanding=True),
                 code_execution(),
+                image_generation(),
             ]
             if XAI_COLLECTION_IDS:
                 xai_tools.append(collections_search(collection_ids=XAI_COLLECTION_IDS))
             cfg["xai_tools"] = xai_tools
-            # https://docs.x.ai/developers/tools/citations ; strands_xai 0.6.1 `include` (L173/L402).
-            cfg["include"] = ["inline_citations", "web_search_call_output", "x_search_call_output"]
+            # https://docs.x.ai/developers/tools/citations ; strands_xai 0.6.1 `include` (L173/L402). verbose_streaming
+            # streams each server-side tool call as it is made (https://docs.x.ai/developers/tools/web-search).
+            cfg["include"] = ["inline_citations", "web_search_call_output", "x_search_call_output", "verbose_streaming"]
         if reasoning_effort:
             supported = xai_reasoning_efforts(model_id)
             if reasoning_effort not in supported:
@@ -284,12 +282,7 @@ def _provider_model(
                     + (f"supported: {', '.join(supported)}" if supported else "this model rejects the parameter")
                 )
             cfg["reasoning_effort"] = reasoning_effort
-        xai_client = get_xai_client(api_key=api_key)
-        grok: Model = (
-            xAIModel(client=xai_client, **cfg)
-            if xai_client is not None
-            else xAIModel(client_args={"api_key": api_key}, **cfg)
-        )
+        grok: Model = xAIModel(client_args={"api_key": api_key}, **cfg)
         return grok
 
     if provider == "nim":
@@ -302,9 +295,9 @@ def _provider_model(
         if reasoning_effort and reasoning_effort not in supported:
             raise ValueError(f"{model_id} does not accept reasoning_effort={reasoning_effort!r}; "
                              + (f"supported: {', '.join(supported)}" if supported else "no efforts are documented"))
-        # The SDK's OpenAI chat-completions model on the lifespan-pooled AsyncOpenAI client.
+        # The SDK's OpenAI chat-completions model; it makes its own client from client_args (Strands' default).
         return OpenAIModel(
-            client=get_openai_client(api_key=nim_key, base_url=NVIDIA_NIM_BASE_URL),
+            client_args={"api_key": nim_key, "base_url": NVIDIA_NIM_BASE_URL, "max_retries": 0},
             model_id=model_id,
             params={"reasoning_effort": reasoning_effort} if reasoning_effort else None,
         )

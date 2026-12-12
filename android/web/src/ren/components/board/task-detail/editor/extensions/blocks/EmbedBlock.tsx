@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
-import { Check, ExternalLink, Figma, Film, Globe, HardDrive, MapPin, Pencil, Trash2, Video } from 'lucide-react'
+import { Check, Code2, ExternalLink, Figma, Film, Globe, HardDrive, LayoutGrid, MapPin, Music, Pencil, Table, Trash2, Video, Zap } from 'lucide-react'
 import { EMBED_PROVIDERS, clampHeight, normalizeEmbed, safeEmbedSrc, type EmbedProvider, type EmbedTarget } from '@/lib/editor-blocks'
 import { placeBlock } from './commands'
 import { BlockFrame, BlockHeader, FieldError, IconButton, useResizableHeight } from './ui'
@@ -22,7 +22,10 @@ export const EMBED_ALLOW = 'fullscreen; picture-in-picture; encrypted-media; aut
 
 const PROVIDERS = Object.keys(EMBED_PROVIDERS) as EmbedProvider[]
 const provider = (value: unknown): EmbedProvider => (PROVIDERS.includes(value as EmbedProvider) ? value as EmbedProvider : 'web')
-const ICONS: Record<EmbedProvider, typeof Globe> = { web: Globe, maps: MapPin, figma: Figma, loom: Video, vimeo: Film, drive: HardDrive }
+const ICONS: Record<EmbedProvider, typeof Globe> = {
+  web: Globe, maps: MapPin, figma: Figma, loom: Video, vimeo: Film, drive: HardDrive,
+  codepen: Code2, codesandbox: Code2, stackblitz: Zap, miro: LayoutGrid, spotify: Music, airtable: Table,
+}
 
 /**
  * NOT NATIVE (Tiptap has no generic iframe node): any https page in a sandboxed iframe — Google Maps,

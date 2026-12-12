@@ -10,7 +10,7 @@ import { MessageResponse } from "@/components/ai-elements/response"
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@/components/ai-elements/tool"
 import { SentAttachments } from "@/components/agent-panel/PromptAttachments"
 import { cn } from "@/utils/cn"
-import { type Message as ChatMessage, type Reasoning, type Step, splitAttachments, tell, useChat } from "./model"
+import { type ChainPart, type Message as ChatMessage, type Reasoning, type Step, splitAttachments, tell, useChat } from "./model"
 
 export function PanelChat() {
   const chat = useChat()
@@ -52,6 +52,8 @@ function Bubble({ message }: { message: ChatMessage }) {
                 <div className="my-2" key={part.id}>
                   <MessageResponse>{part.text}</MessageResponse>
                 </div>
+              ) : part.type === "chain" ? (
+                <ChainCard key={part.id} chain={part} />
               ) : part.kind === "tool" ? (
                 <ToolCard key={part.id} step={part} />
               ) : (
@@ -146,6 +148,33 @@ function parsed(input: string): unknown {
   } catch {
     return input
   }
+}
+
+/** A model call's server-side tool calls (name, arguments) and the sources it cited, as AI Elements' Chain of Thought. */
+function ChainCard({ chain }: { chain: ChainPart }) {
+  return (
+    <ChainOfThought className="my-3 space-y-2 text-xs">
+      <ChainOfThoughtHeader />
+      <ChainOfThoughtContent>
+        {chain.serverToolCalls.map((call) => (
+          <ChainOfThoughtStep key={call.id} label={call.name} description={call.arguments} status="complete" />
+        ))}
+        {chain.citations.length > 0 && (
+          <ChainOfThoughtStep label={`Sources (${chain.citations.length})`} status="complete">
+            <ChainOfThoughtSearchResults>
+              {chain.citations.map((citation) => (
+                <ChainOfThoughtSearchResult key={citation.url}>
+                  <a href={citation.url} className="hover:underline">
+                    {citation.title ?? citation.url}
+                  </a>
+                </ChainOfThoughtSearchResult>
+              ))}
+            </ChainOfThoughtSearchResults>
+          </ChainOfThoughtStep>
+        )}
+      </ChainOfThoughtContent>
+    </ChainOfThought>
+  )
 }
 
 /** A search, as ren's `SearchNativeCard`: what it searched for, the sources it found, and its pictures. */

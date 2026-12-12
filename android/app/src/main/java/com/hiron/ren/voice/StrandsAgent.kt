@@ -10,14 +10,26 @@ import com.hiron.ren.BuildConfig
 import com.hiron.ren.core.Activity
 import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
-import com.hiron.ren.core.RenVoice
 import com.hiron.ren.core.RenStore
+import com.hiron.ren.core.RenVoice
 import com.hiron.ren.core.Settings
 import com.hiron.ren.device.ScreenOperator
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.sse.SSE
+import io.ktor.client.plugins.sse.SSEClientException
+import io.ktor.client.plugins.sse.sse
+import io.ktor.client.request.header
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.contentType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -34,7 +46,6 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 /** One model in a provider's live catalogue on the workspace VM. */
 public data class TextModel(val id: String, val ownedBy: String)
@@ -44,10 +55,12 @@ public data class Catalogue(val models: List<TextModel>, val default: String)
 
 /**
  * Ren's Strands agents on the workspace VM (`deploy/vm/gemini/app.py`), with the text model on Gemini, NVIDIA NIM,
- * Mistral or Telnyx: a text session is the Strands harness, a voice session a BidiAgent on Gemini Live with this phone's
- * microphone and speaker ([GeminiAudio]). Each opens a WebSocket with the user's id, their `perm_*` grants, the
- * provider, text model and reasoning level, and the agents reach the phone tools, `request_approval` and the searches
- * through the phone's MCP server. The chat is built from Strands' events ([GeminiEvents]).
+ * Mistral, Telnyx or xAI:
+ * - Text runs on ren desktop's `PanelRuntimeManager` over Strands' native `SnapshotSessionManager`, streamed through
+ *   Ktor's W3C SSE client (`POST /gemini/text`, `GET /gemini/text/{id}/events` with `Last-Event-ID`, and
+ *   `GET /gemini/text/{id}` snapshot hydration), while [ChatService] holds the active turn in the background.
+ * - Voice runs a `BidiAgent` on Gemini Live over `/gemini/voice` with this phone's microphone and speaker
+ *   ([GeminiAudio]).
  *
  * The user's id is the signed-in ren account's ([account]), so the agents journal into and search the same second
  * brain as ren's pages and the Context widget; signed out, it is this install's id.
@@ -63,53 +76,67 @@ public class StrandsAgent(
     // Main thread only. Every start and stop moves [generation] on, so a stale callback can tell.
     private var generation = 0
     private var socket: WebSocket? = null
-    private val wsHttp: OkHttpClient = http.newBuilder().pingInterval(WS_PING_SECONDS, TimeUnit.SECONDS).build()
+    private var textJob: Job? = null
     private val audio = GeminiAudio(scope)
     private var speaker: MediaPlayer? = null
 
-    // The harness session the VM keeps this chat in. Every text session opens it by this id, so one that starts
-    // again (the socket dropped, the app came back) resumes the chat from the VM's snapshot and buffered events.
+    // Ktor's native SSE clients: POST starts never auto-replay; GET /events uses W3C Last-Event-ID reconnection.
+    private val startSse = HttpClient(CIO) { install(SSE) }
+    private val resumeSse = HttpClient(CIO) {
+        install(SSE) {
+            maxReconnectionAttempts = Int.MAX_VALUE
+        }
+    }
+
     private var conversation = UUID.randomUUID().toString()
-    private var lastSeq = 0
+    private var conversationConfig: String? = null
+    private var lastEventId = 0L
     private var inFlight = false
-    private var reconnectNeeded = false
-    private var reconnectAttempts = 0
-    private var reconnectJob: Job? = null
 
     @Volatile
     override var mode: AgentMode? = null
         private set
 
     override fun start(mode: AgentMode, firstMessage: String?) {
-        val preserveInFlight = mode == AgentMode.Text && (inFlight || firstMessage != null)
         stop()
         val gen = generation
         this.mode = mode
-        this.inFlight = preserveInFlight
         update { it.copy(voice = mode == AgentMode.Voice) }
-        if (mode == AgentMode.Voice && !hasMicrophone()) {
+        if (mode == AgentMode.Text) {
+            if (firstMessage != null) launchTextTurn(gen, firstMessage)
+            return
+        }
+        if (!hasMicrophone()) {
             fail(gen, RenAgent.NEEDS_MICROPHONE)
             return
         }
-        val request = Request.Builder().url(url(mode)).header("Authorization", "Bearer ${settings.geminiToken}").build()
-        // OkHttp holds messages sent before the connection opens and sends them once it does.
-        socket = wsHttp.newWebSocket(request, listener(gen, mode)).also { live -> firstMessage?.let(live::send) }
+        val request = Request.Builder().url(voiceUrl()).header("Authorization", "Bearer ${settings.geminiToken}").build()
+        socket = http.newWebSocket(request, voiceListener(gen))
     }
 
     override fun sendText(text: String): String {
         val id = said(text)
+        if (mode == AgentMode.Voice) stop()
+        val configKey = currentConfigKey()
+        if (!inFlight && conversationConfig != null && conversationConfig != configKey) {
+            conversation = UUID.randomUUID().toString()
+            lastEventId = 0L
+        }
+        conversationConfig = configKey
+        mode = AgentMode.Text
         inFlight = true
-        val live = socket
-        if (mode != AgentMode.Text || live == null || !live.send(text)) start(AgentMode.Text, firstMessage = text)
+        launchTextTurn(generation, text)
         return id
     }
 
-    /** Reattaches an active text conversation after Android backgrounding or a transient socket drop. */
-    public fun reconnectIfNeeded() {
+    /** Reattaches an in-flight text turn via W3C `Last-Event-ID` or hydrates from the native snapshot on resume. */
+    public fun syncIfActive() {
         scope.launch(Dispatchers.Main) {
-            if ((reconnectNeeded || inFlight) && mode == AgentMode.Text && socket == null) {
-                reconnectAttempts = 0
-                start(AgentMode.Text)
+            if (mode == AgentMode.Text && inFlight && textJob?.isActive != true) {
+                val gen = generation
+                val conv = conversation
+                val uid = currentUserId()
+                textJob = scope.launch(Dispatchers.IO) { followOrHydrate(gen, conv, uid) }
             }
         }
     }
@@ -119,11 +146,11 @@ public class StrandsAgent(
     }
 
     override fun stop() {
+        val cancelConv = if (mode == AgentMode.Text && inFlight) conversation else null
+        val cancelUid = if (cancelConv != null) currentUserId() else null
         generation++
-        reconnectJob?.cancel()
-        reconnectJob = null
-        reconnectNeeded = false
-        reconnectAttempts = 0
+        textJob?.cancel()
+        textJob = null
         inFlight = false
         val ending = socket
         socket = null
@@ -131,16 +158,24 @@ public class StrandsAgent(
         speaker?.release()
         speaker = null
         mode = null
-        ending?.close(NORMAL_CLOSURE, null)
-        update { it.copy(activity = if (it.activity == Activity.Listening) Activity.Idle else it.activity, voice = false) }
+        val _ = ending?.close(NORMAL_CLOSURE, null)
+        update {
+            it.copy(
+                activity = if (it.activity == Activity.Listening || cancelConv != null) Activity.Idle else it.activity,
+                voice = false,
+            )
+        }
+        if (cancelConv != null && cancelUid != null) {
+            scope.launch(Dispatchers.IO) { val _ = runCatching { cancelRun(cancelConv, cancelUid) } }
+        }
     }
 
     /** The next session starts a new chat on the VM instead of resuming this one. */
     public fun newConversation() {
         conversation = UUID.randomUUID().toString()
-        lastSeq = 0
+        conversationConfig = null
+        lastEventId = 0L
         inFlight = false
-        reconnectNeeded = false
     }
 
     override fun hasMicrophone(): Boolean =
@@ -172,16 +207,211 @@ public class StrandsAgent(
         val choice = JSONObject()
             .put("provider", provider.strands ?: "elevenlabs")
             .put("effort", settings.effort(provider))
-            .put("user_id", account().ifEmpty { settings.userId })
-            .apply { settings.textModel(provider)?.let { put("model", it) } }
-            .apply { settings.renVoice?.takeIf { it.live }?.let { put("voice", it.id) } }
+            .put("user_id", currentUserId())
+            .apply { settings.textModel(provider)?.let { val _ = put("model", it) } }
+            .apply { settings.renVoice?.takeIf { it.live }?.let { val _ = put("voice", it.id) } }
         val request = Request.Builder().url(SERVICE.toHttpUrl().newBuilder().addPathSegment("answering").build())
             .header("Authorization", "Bearer ${settings.geminiToken}")
-            .put(choice.toString().toRequestBody("application/json".toMediaType()))
+            .put(choice.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("The workspace answered ${response.code}")
         }
+    }
+
+    private fun launchTextTurn(gen: Int, text: String) {
+        val conv = conversation
+        val uid = currentUserId()
+        val provider = settings.provider
+        val payload = JSONObject()
+            .put("conversation", conv)
+            .put("user_id", uid)
+            .put("message", text)
+            .put("provider", provider.strands ?: "gemini")
+            .put("effort", settings.effort(provider))
+            .apply { settings.textModel(provider)?.let { val _ = put("model", it) } }
+            .apply { settings.workFolder?.let { val _ = put("work", it) } }
+            .put("permissions", JSONObject(settings.permissionVariables()))
+
+        textJob?.cancel()
+        textJob = scope.launch(Dispatchers.IO) {
+            var finished = false
+            var reachedServer = false
+            try {
+                startSse.sse(
+                    urlString = "$SERVICE/text",
+                    request = {
+                        method = HttpMethod.Post
+                        header(HttpHeaders.Authorization, "Bearer ${settings.geminiToken}")
+                        contentType(ContentType.Application.Json)
+                        setBody(payload.toString())
+                    },
+                ) {
+                    reachedServer = true
+                    incoming.collect { sseEvent ->
+                        sseEvent.id?.toLongOrNull()?.let { if (it > lastEventId) lastEventId = it }
+                        val raw = sseEvent.data ?: return@collect
+                        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return@collect
+                        if (handlePanelEvent(gen, json)) finished = true
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: SSEClientException) {
+                val status = e.response?.status?.value
+                if (status != null && status in 400..499 && status != 409) {
+                    onMain(gen) {
+                        inFlight = false
+                        failed(ENDED_BY_WORKSPACE + "HTTP $status")
+                    }
+                    return@launch
+                }
+            } catch (_: Exception) {
+                // Transient transport drop: follow via W3C Last-Event-ID or hydrate from snapshot below.
+            }
+            if (!finished && isActive) {
+                if (reachedServer) {
+                    followOrHydrate(gen, conv, uid)
+                } else {
+                    val hydrated = runCatching { syncSnapshot(gen, conv, uid) }.getOrNull()
+                    if (hydrated == null) {
+                        onMain(gen) {
+                            inFlight = false
+                            failed(COULD_NOT_REACH)
+                        }
+                    } else if (hydrated) {
+                        followOrHydrate(gen, conv, uid)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Follows an in-flight run over W3C SSE (`Last-Event-ID`), falling back to native snapshot hydration on gap or end. */
+    private suspend fun followOrHydrate(gen: Int, conv: String, uid: String) {
+        while (scope.isActive) {
+            var finished = false
+            var replayOverflow = false
+            val eventsUrl = SERVICE.toHttpUrl().newBuilder()
+                .addPathSegment("text")
+                .addPathSegment(conv)
+                .addPathSegment("events")
+                .addQueryParameter("user_id", uid)
+                .build()
+                .toString()
+            try {
+                resumeSse.sse(
+                    urlString = eventsUrl,
+                    request = {
+                        header(HttpHeaders.Authorization, "Bearer ${settings.geminiToken}")
+                        if (lastEventId > 0L) header("Last-Event-ID", lastEventId.toString())
+                    },
+                ) {
+                    incoming.collect { sseEvent ->
+                        sseEvent.id?.toLongOrNull()?.let { if (it > lastEventId) lastEventId = it }
+                        val raw = sseEvent.data ?: return@collect
+                        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return@collect
+                        if (handlePanelEvent(gen, json)) finished = true
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: SSEClientException) {
+                val status = e.response?.status?.value
+                if (status == 410) {
+                    replayOverflow = true
+                } else if (status == 404) {
+                    onMain(gen) { inFlight = false }
+                    return
+                }
+            } catch (_: Exception) {
+                // Network drop while backgrounded or switching radios: check snapshot once back.
+                return
+            }
+            if (finished) return
+            val stillActive = runCatching { syncSnapshot(gen, conv, uid) }.getOrNull() ?: return
+            if (!stillActive) return
+            if (!replayOverflow && !scope.isActive) return
+        }
+    }
+
+    /** Hydrates the turn from `GET /gemini/text/{conversation}`; returns true if the server run is still active. */
+    private suspend fun syncSnapshot(gen: Int, conv: String, uid: String): Boolean {
+        val url = SERVICE.toHttpUrl().newBuilder()
+            .addPathSegment("text")
+            .addPathSegment(conv)
+            .addQueryParameter("user_id", uid)
+            .build()
+        val snapshot = get(url)
+        val seq = snapshot.optLong("sequence", 0L)
+        if (seq > lastEventId) lastEventId = seq
+        val active = snapshot.optBoolean("active", false)
+        onMain(gen) {
+            if (!active) inFlight = false
+            update { GeminiEvents.applySnapshot(it, snapshot) }
+        }
+        if (!active && snapshot.optString("status") == "completed") {
+            maybeSpeak(gen, extractReplyText(snapshot.optJSONObject("result")))
+        }
+        return active
+    }
+
+    private fun handlePanelEvent(gen: Int, event: JSONObject): Boolean {
+        val type = event.optString("type")
+        val seq = event.optLong("sequence", 0L)
+        if (seq > lastEventId) lastEventId = seq
+        val terminal = type == "run_finished"
+        onMain(gen) {
+            if (terminal) inFlight = false
+            update { GeminiEvents.apply(it, event) }
+        }
+        if (terminal && event.optString("status") == "completed") {
+            val reply = extractReplyText(event.optJSONObject("result"))
+            if (reply.isNotBlank()) scope.launch(Dispatchers.IO) { maybeSpeak(gen, reply) }
+        }
+        return terminal
+    }
+
+    private fun extractReplyText(result: JSONObject?): String {
+        val content = result?.optJSONObject("message")?.optJSONArray("content") ?: return ""
+        return (0 until content.length()).mapNotNull(content::optJSONObject)
+            .filter { it.has("text") }
+            .joinToString("") { it.optString("text") }
+            .trim()
+    }
+
+    private suspend fun maybeSpeak(gen: Int, reply: String) {
+        val chosen = voice(AgentMode.Text) ?: return
+        if (reply.isBlank()) return
+        val body = JSONObject()
+            .put("voice_provider", chosen.provider)
+            .put("voice", chosen.id)
+            .put("text", reply)
+        val request = Request.Builder()
+            .url(SERVICE.toHttpUrl().newBuilder().addPathSegment("vibe").addPathSegment("speak").build())
+            .header("Authorization", "Bearer ${settings.geminiToken}")
+            .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        val bytes = runCatching {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) null else response.body?.bytes()
+            }
+        }.getOrNull() ?: return
+        onMain(gen) { playAudio(bytes) }
+    }
+
+    private fun cancelRun(conv: String, uid: String) {
+        val url = SERVICE.toHttpUrl().newBuilder()
+            .addPathSegment("text")
+            .addPathSegment(conv)
+            .addPathSegment("cancel")
+            .addQueryParameter("user_id", uid)
+            .build()
+        val request = Request.Builder().url(url)
+            .header("Authorization", "Bearer ${settings.geminiToken}")
+            .post("".toRequestBody(null))
+            .build()
+        http.newCall(request).execute().close()
     }
 
     private suspend fun get(url: HttpUrl): JSONObject = withContext(Dispatchers.IO) {
@@ -192,42 +422,43 @@ public class StrandsAgent(
         }
     }
 
-    private fun url(mode: AgentMode): HttpUrl {
+    private fun currentUserId(): String = account().ifEmpty { settings.userId }
+
+    private fun currentConfigKey(): String {
+        val provider = settings.provider
+        return listOf(
+            provider.strands.orEmpty(),
+            settings.textModel(provider).orEmpty(),
+            settings.effort(provider),
+            settings.workFolder.orEmpty(),
+        ).joinToString("|")
+    }
+
+    private fun voiceUrl(): HttpUrl {
         val provider = settings.provider
         return SERVICE.toHttpUrl().newBuilder()
-            .addPathSegment(if (mode == AgentMode.Voice) "voice" else "text")
+            .addPathSegment("voice")
             .addQueryParameter("conversation", conversation)
-            .apply { if (mode == AgentMode.Text && lastSeq > 0) addQueryParameter("after", lastSeq.toString()) }
             .addQueryParameter("provider", provider.strands)
-            .apply { settings.textModel(provider)?.let { addQueryParameter("model", it) } }
+            .apply { settings.textModel(provider)?.let { val _ = addQueryParameter("model", it) } }
             .addQueryParameter("effort", settings.effort(provider))
-            .addQueryParameter("user_id", account().ifEmpty { settings.userId })
-            .apply { settings.workFolder?.let { addQueryParameter("work", it) } }
-            .apply { voice(mode)?.let { addQueryParameter("voice", it.id).addQueryParameter("voice_provider", it.provider) } }
-            .apply { settings.permissionVariables().forEach { (name, value) -> addQueryParameter(name, value) } }
+            .addQueryParameter("user_id", currentUserId())
+            .apply { settings.workFolder?.let { val _ = addQueryParameter("work", it) } }
+            .apply { voice(AgentMode.Voice)?.let { val _ = addQueryParameter("voice", it.id).addQueryParameter("voice_provider", it.provider) } }
+            .apply { settings.permissionVariables().forEach { (name, value) -> val _ = addQueryParameter(name, value) } }
             .build()
     }
 
-    private fun listener(gen: Int, mode: AgentMode) = object : WebSocketListener() {
+    private fun voiceListener(gen: Int) = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            onMain(gen) {
-                reconnectNeeded = false
-                reconnectAttempts = 0
-                if (mode == AgentMode.Voice) listen(gen, webSocket)
-            }
+            onMain(gen) { listen(gen, webSocket) }
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
             val event = runCatching { JSONObject(text) }.getOrNull() ?: return
-            if (mode == AgentMode.Voice) sound(gen, event)
+            sound(gen, event)
             onMain(gen) {
-                val seq = event.optInt("seq", 0)
-                if (mode == AgentMode.Text && seq > 0) {
-                    if (seq <= lastSeq) return@onMain
-                    lastSeq = seq
-                }
-                if (event.has("stop_reason") || event.has("error")) inFlight = false
-                if (event.has("speech")) speak(event.optString("speech"))
+                if (event.has("speech")) playAudio(Base64.decode(event.optString("speech"), Base64.DEFAULT))
                 if (event.optString("type") == "bidi_transcript_block" && event.optString("role") == "user") ScreenOperator.resume()
                 update { GeminiEvents.apply(it, event) }
             }
@@ -235,60 +466,29 @@ public class StrandsAgent(
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             onMain(gen) {
-                if (mode == AgentMode.Text && code != NORMAL_CLOSE) {
-                    detachAndReconnect(gen, ENDED_BY_WORKSPACE + reason.ifBlank { "code $code" })
-                    return@onMain
-                }
                 stop()
-                // Anything but a normal close is the workspace ending the conversation on an error.
                 if (code != NORMAL_CLOSE) failed(ENDED_BY_WORKSPACE + reason.ifBlank { "code $code" })
             }
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             onMain(gen) {
-                if (mode == AgentMode.Text) {
-                    detachAndReconnect(gen, COULD_NOT_REACH)
-                    return@onMain
-                }
                 stop()
                 failed(COULD_NOT_REACH)
             }
         }
     }
 
-    /** Detaches a dropped text socket without cancelling the server-owned turn and schedules replay reconnect. */
-    private fun detachAndReconnect(gen: Int, error: String) {
-        if (gen != generation) return
-        socket = null
-        reconnectNeeded = true
-        if (!inFlight) return
-        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-            failed(error)
-            return
-        }
-        val attempt = reconnectAttempts++
-        val delayMs = RECONNECT_BASE_MS * (1L shl attempt.coerceAtMost(3))
-        reconnectJob?.cancel()
-        reconnectJob = scope.launch(Dispatchers.Main) {
-            delay(delayMs)
-            if (gen == generation && mode == AgentMode.Text && socket == null && inFlight) {
-                val request = Request.Builder().url(url(AgentMode.Text)).header("Authorization", "Bearer ${settings.geminiToken}").build()
-                socket = wsHttp.newWebSocket(request, listener(gen, AgentMode.Text))
-            }
-        }
-    }
-
     /**
      * Ren's voice from Vibe: Gemini Live talks in it when it can; otherwise the VM reads each typed reply in it
-     * (`speech` events), since Live speaks only Google's studio voices.
+     * (`POST /gemini/vibe/speak`), since Live speaks only Google's studio voices.
      */
     private fun voice(mode: AgentMode): RenVoice? = settings.renVoice?.takeIf { it.live == (mode == AgentMode.Voice) }
 
     /** Plays a typed reply the VM read aloud in Ren's voice. */
-    private fun speak(speech: String) {
+    private fun playAudio(bytes: ByteArray) {
         val file = File(context.cacheDir, "ren-voice")
-        file.writeBytes(Base64.decode(speech, Base64.DEFAULT))
+        file.writeBytes(bytes)
         speaker?.release()
         speaker = MediaPlayer().apply {
             setDataSource(file.path)
@@ -304,7 +504,7 @@ public class StrandsAgent(
             stop()
             return
         }
-        audio.start(send = { webSocket.send(it.toByteString()) })
+        audio.start(send = { val _ = webSocket.send(it.toByteString()) })
         update { it.copy(activity = Activity.Listening) }
     }
 
@@ -351,8 +551,6 @@ public class StrandsAgent(
         private const val NORMAL_CLOSE = 1000
         public const val COULD_NOT_REACH: String = "Couldn't reach the agents on the workspace. Check your connection and try again."
         private const val NORMAL_CLOSURE = 1000
-        private const val WS_PING_SECONDS = 20L
-        private const val RECONNECT_BASE_MS = 1_500L
-        private const val MAX_RECONNECT_ATTEMPTS = 5
+        private val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }
 }

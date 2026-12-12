@@ -14,7 +14,7 @@ import { MessageResponse } from '@/components/ai-elements/response'
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import { detectPreviewUrl, fileFromToolCall, filesFromListDir, getToolView, toolOutputText } from '@/components/ai-elements/ide-tool-mapping'
-import { displayValue, groupThinkParts, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
+import { displayValue, FIXER_AGENT, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
 import { UiView } from './UiView'
@@ -116,7 +116,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
   const liveHandOff = useRef<(() => Promise<boolean>) | null>(null)
   const registerHandOff = useCallback((handOff: (() => Promise<boolean>) | null) => { liveHandOff.current = handOff }, [])
   const [modeNotice, setModeNotice] = useState('')
-  const { panelWidth, setPanelWidth, setPanelMode, requestedAgent, requestAgent, requestedThread, requestThread, requestedSend, requestSend } = usePanelAgentStore()
+  const { panelWidth, setPanelWidth, setPanelMode, requestedAgent, requestAgent, requestedThread, requestThread, requestedSend, requestSend, requestedModel, requestModel } = usePanelAgentStore()
   const user = useAuthStore((state) => state.user?.id || 'default')
   const draftKey = articleDraftKey(user, destination)
   const draft = useArticleDraftStore((state) => state.drafts[draftKey] || EMPTY_ARTICLE_DRAFT)
@@ -312,6 +312,12 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
     attachments.addGiven(consumeAgentPanelAttachments())
     if (!voice) focusComposer(inputRef.current)
   }, [destination, voice, agentPanelQueuedAttachments, consumeAgentPanelAttachments, attachments])
+  // The model picked in the shortcut's prompt window: set once the requested agent's new chat has started.
+  useEffect(() => {
+    if (destination !== 'panel' || !requestedModel || requestedAgent || chat.connection === 'loading') return
+    requestModel(null)
+    setSelection(requestedModel)
+  }, [destination, requestedModel, requestModel, requestedAgent, chat.connection])
   // External prompts go to the VISIBLE mode only. While Live is shown they are
   // handed to VoiceAgent (below); the hidden Chat session never receives them.
   // A prompt waits until the cards queued with it are in the composer, so they go with it.
@@ -319,10 +325,10 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
     if (voice || destination !== 'panel' || unavailable || chat.connection !== 'connected' || !agentPanelQueuedPrompts.length) return
     if (agentPanelQueuedAttachments.length) return
     // A requested agent starts its own new chat first; the prompt then goes to that conversation.
-    if (draft.articles.length || requestedAgent) return
+    if (draft.articles.length || requestedAgent || requestedModel) return
     const prompt = consumeAgentPanelPrompt()
     if (prompt) dispatchExternal(prompt)
-  }, [voice, destination, draft.articles.length, agentPanelQueuedPrompts, agentPanelQueuedAttachments.length, consumeAgentPanelPrompt, dispatchExternal, unavailable, chat.connection, requestedAgent])
+  }, [voice, destination, draft.articles.length, agentPanelQueuedPrompts, agentPanelQueuedAttachments.length, consumeAgentPanelPrompt, dispatchExternal, unavailable, chat.connection, requestedAgent, requestedModel])
   useEffect(() => {
     if (voice || destination !== 'panel' || unavailable || chat.connection !== 'connected' || !askRonPendingPrompt) return
     if (draft.articles.length || agentPanelQueuedAttachments.length) return
@@ -1018,7 +1024,10 @@ export interface PanelSteeringValue {
   steer: (agent: string, message: string) => Promise<boolean>
   /** Why the last message was refused, where the page has no error line of its own. */
   error?: string | undefined
+  /** Chains still working after their run ended: the tool fixer's `repair:<rev>`. */
+  live?: ReadonlySet<string> | undefined
 }
+const NO_LIVE: ReadonlySet<string> = new Set()
 const PanelSteeringContext = createContext<PanelSteeringValue | null>(null)
 
 /** The running agents `SteerTarget` can message, for a page that isn't a panel chat (Squad's run page). */
@@ -1030,10 +1039,13 @@ export function SteeringProvider({ value, children }: { value: PanelSteeringValu
 export function PanelSteering({ chat, children }: { chat: PanelChat; children: ReactNode }) {
   const message = chat.status === 'running'
     ? chat.messages.find((item) => item.role === 'assistant' && item.runId === chat.runId) : undefined
-  const running = useMemo(() => runningAgents(message), [message])
+  const fixing = chat.repair?.state === 'investigating' ? chat.repair : undefined
+  const running = useMemo(() => [...runningAgents(message),
+    ...(fixing ? [{ agent: FIXER_AGENT, label: 'the tool fixer', detail: fixing.tool, count: 1 }] : [])], [message, fixing])
+  const live = useMemo(() => fixing ? new Set([repairChainId(fixing.rev)]) : NO_LIVE, [fixing])
   const { steering, runId, controlBusy, steerAgent } = chat
-  const value = useMemo(() => ({ running, busy: controlBusy, steer: steerAgent,
-    records: (steering ?? []).filter((item) => item.runId === runId) }), [running, controlBusy, steerAgent, steering, runId])
+  const value = useMemo(() => ({ running, busy: controlBusy, steer: steerAgent, live,
+    records: (steering ?? []).filter((item) => item.runId === runId) }), [running, controlBusy, steerAgent, steering, runId, live])
   return <PanelSteeringContext.Provider value={value}>{children}</PanelSteeringContext.Provider>
 }
 
@@ -1113,13 +1125,14 @@ export function MessageBubble({ message, status, onUiAction, onSendMessage, supe
   }, [message.parts, message.role])
   // Nested output of a chain tool (`think`, the tool fixer's `repair`) renders as a
   // chain-of-thought block; every other part renders flat.
-  const items = useMemo(() => groupThinkParts(message.parts.filter((part) => !sent.has(part.key)), status === 'running'), [message.parts, sent, status])
+  const live = useContext(PanelSteeringContext)?.live ?? NO_LIVE
+  const items = useMemo(() => groupThinkParts(message.parts.filter((part) => !sent.has(part.key)), status === 'running', live), [message.parts, sent, status, live])
   return <Message from={message.role}>
     {sent.size > 0 && <SentAttachments attachments={[...sent.values()]} />}
     {items.length > 0 && <MessageContent variant={message.role === 'assistant' ? 'flat' : 'contained'} className={cn('min-w-0 w-full', message.role === 'user' && 'group-[.is-user]:bg-surface-100 group-[.is-user]:text-ink dark:group-[.is-user]:bg-surface-800 dark:group-[.is-user]:text-ink-inverse')}>
       {items.map((item) => item.kind === 'think'
-        ? item.tool.name === SUBAGENT
-          ? <SteerTarget key={item.tool.key} agent={SUBAGENT}><ThinkChain tool={item.tool} steps={item.steps} running={status === 'running'} /></SteerTarget>
+        ? item.tool.name === SUBAGENT || item.tool.name === 'repair'
+          ? <SteerTarget key={item.tool.key} agent={item.tool.name === 'repair' ? FIXER_AGENT : SUBAGENT}><ThinkChain tool={item.tool} steps={item.steps} running={status === 'running' || live.has(item.tool.id)} /></SteerTarget>
           : <ThinkChain key={item.tool.key} tool={item.tool} steps={item.steps} running={status === 'running'} />
         : <PartView key={item.part.key} part={item.part} allParts={message.parts} isUser={message.role === 'user'} status={status} onUiAction={onUiAction} onSendMessage={onSendMessage} superseded={superseded.has(item.part.key)} />)}
     </MessageContent>}
@@ -1137,6 +1150,13 @@ const CHAIN_LABELS: Record<string, { streaming: string; title: string; input: st
   use_skill: { streaming: 'Running skill…', title: 'Skill', input: 'Task', output: 'Result' },
 }
 
+/** A tool result as plain lines: its text, its values as `key: value` lines, and a count of pictures. */
+function plainResult(output: unknown): string {
+  const display = toolResultDisplay(output)
+  const images = display.images.length ? [display.images.length === 1 ? '1 image' : `${display.images.length} images`] : []
+  return plainText([display.text, ...display.values, ...display.documents.map((document) => `Document: ${document.name}`), ...images])
+}
+
 /** Interleaved reasoning + tool use from a chain tool's child agent, rendered with AI Elements components. */
 function ThinkChain({ tool, steps, running }: { tool: ToolPart; steps: ThinkStep[]; running: boolean }) {
   const labels = CHAIN_LABELS[tool.name] ?? DEFAULT_CHAIN_LABEL
@@ -1147,7 +1167,11 @@ function ThinkChain({ tool, steps, running }: { tool: ToolPart; steps: ThinkStep
       ? input?.tool
       : input?.thought ?? input?.task ?? input?.prompt ?? input?.request,
   )
-  const conclusion = tool.finished ? displayValue(Array.isArray(tool.output) ? (tool.output as { text?: unknown }[]).map((b) => b.text ?? '').join('') : tool.output) : ''
+  const fixer = tool.name === 'repair'
+  // The fixer's result is its report (`{json: {summary, status, ...}}`): its summary is the conclusion, never JSON.
+  const conclusion = !tool.finished ? '' : fixer
+    ? plainText(toolResultDisplay(tool.output).values.map((value) => (value as { summary?: unknown } | null)?.summary ?? value))
+    : displayValue(Array.isArray(tool.output) ? (tool.output as { text?: unknown }[]).map((b) => b.text ?? '').join('') : tool.output)
   const failed = tool.status === 'error' || tool.status === 'failed'
   return <ChainOfThought className="my-3 space-y-2 text-xs" defaultOpen={streaming} isStreaming={streaming}>
     <ChainOfThoughtHeader>{streaming ? labels.streaming : failed ? `${labels.title} · failed` : labels.title}</ChainOfThoughtHeader>
@@ -1165,15 +1189,20 @@ function ThinkChain({ tool, steps, running }: { tool: ToolPart; steps: ThinkStep
             >
               <Tool>
                 <ToolHeader type="dynamic-tool" toolName={step.tool.name} state={stepState} />
-                <ToolContent>
-                  <ToolInput input={step.tool.input} />
-                  {step.tool.finished && (
-                    <ToolOutput
-                      output={stepFailed ? null : (step.tool.output ?? '(empty result)')}
-                      errorText={stepFailed ? (displayValue(step.tool.output) || 'Tool failed') : undefined}
-                    />
-                  )}
-                </ToolContent>
+                {fixer
+                  ? <ToolContent className="space-y-2 p-3 text-xs">
+                    {plainText(step.tool.input) && <p className="whitespace-pre-wrap break-words font-mono text-ink-muted dark:text-ink-inverse-muted">{plainText(step.tool.input)}</p>}
+                    {step.tool.finished && <p className={cn('whitespace-pre-wrap break-words font-mono', stepFailed && 'text-red-700 dark:text-red-300')}>{plainResult(step.tool.output) || (stepFailed ? 'Tool failed' : '(empty result)')}</p>}
+                  </ToolContent>
+                  : <ToolContent>
+                    <ToolInput input={step.tool.input} />
+                    {step.tool.finished && (
+                      <ToolOutput
+                        output={stepFailed ? null : (step.tool.output ?? '(empty result)')}
+                        errorText={stepFailed ? (displayValue(step.tool.output) || 'Tool failed') : undefined}
+                      />
+                    )}
+                  </ToolContent>}
               </Tool>
             </ChainOfThoughtStep>
           )
@@ -1241,6 +1270,22 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
       return null
     }
     return <NativeToolCard part={part} path={path} streaming={streaming} />
+  }
+  if (part.kind === 'chain_of_thought') {
+    const streaming = status === 'running'
+    return <ChainOfThought className="my-3 space-y-2 text-xs" defaultOpen={streaming} isStreaming={streaming}>
+      <ChainOfThoughtHeader />
+      <ChainOfThoughtContent>
+        {part.serverToolCalls.map((call) => <ChainOfThoughtStep key={call.id} label={call.name} description={call.arguments} status="complete" />)}
+        {part.citations.length > 0 && <ChainOfThoughtStep label={`Sources (${part.citations.length})`} status="complete">
+          <ChainOfThoughtSearchResults>
+            {part.citations.map((citation) => <ChainOfThoughtSearchResult key={citation.location.web.url}>
+              <a href={citation.location.web.url} target="_blank" rel="noreferrer" className="hover:underline">{citation.title ?? citation.location.web.url}</a>
+            </ChainOfThoughtSearchResult>)}
+          </ChainOfThoughtSearchResults>
+        </ChainOfThoughtStep>}
+      </ChainOfThoughtContent>
+    </ChainOfThought>
   }
   if (part.kind === 'retry') return <div className="my-3 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20 p-2 text-xs"><p className="font-medium">{part.text}</p></div>
   if (part.discarded) return <details className="my-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><summary className="cursor-pointer">Discarded attempt · {part.kind === 'reasoning' ? 'reasoning' : 'draft'}</summary><pre className="mt-2 whitespace-pre-wrap break-words opacity-60">{part.text}</pre></details>

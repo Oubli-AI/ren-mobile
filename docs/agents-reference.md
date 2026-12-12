@@ -227,9 +227,30 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Google Sheets"; ren PR #56): a spreadsheet is a block in a page (the "/" menu's Spreadsheet), so Documents, issue
   descriptions and Squad's DataGrid outcome are one piece of code: ren's `GridBlock.tsx`, `components/grid/GridView.tsx`
   and `engine.ts`, unmodified in `src/ren`. A page shows the sheet's first 9 rows and **Open spreadsheet**, which lays
-  Univer's sheets over the whole page (1.5.2, Apache-2.0, 29 `@univerjs/*` packages pinned exactly, with the plugins
-  Univer ships for phones: formulas, number formats, filter, sort, conditional formatting, data validation, find and
-  replace, tables and links); Done or Back closes it, and a page that can be edited keeps what it holds. Charts, pivot
+  Univer's sheets over the whole page (1.5.2, Apache-2.0, 41 `@univerjs/*` packages pinned exactly: formulas, number
+  formats, filter, sort, conditional formatting, data validation, find and replace, tables, links, pictures, comments,
+  notes and the crosshair; a finger gets the interface Univer ships for touch, a mouse its desktop one, and notes
+  ship the one interface); Done or Back closes it, and a page that can be edited keeps what it holds. The sliders key
+  also holds a type for each column and "Lock this sheet"; the rows show key numbers above them, a picture as a
+  card's cover and each cell by its type (ren PR #107, 2026-12-12; see ren's reference for how). A column also
+  takes a field type (rating, duration, tags, status light, person, a link to another sheet's rows and the ones a
+  sheet fills by itself), a sheet its own buttons on a row, and a row Ask Ren and Make an issue (ren PR #108,
+  2026-12-12). A person field's **Pick a contact** is the Contact Picker API's `navigator.contacts.select`, which
+  Android's WebView has no picker for (Chromium's `ContactsPicker` opens one only where Chrome set its delegate), so
+  `src/host.ts` defines it for the app's pages: the page asks over `RenHost` (`contact`), `BrowserScreen.kt` opens
+  Android's picker on phone numbers (`ACTION_PICK` with `Phone.CONTENT_TYPE`, which needs no contacts permission)
+  and answers with the name and number; **Use my location** is the page's `navigator.geolocation`, asked through
+  the browser's own location prompt. Neither was run on a phone or emulator. A sheet also gets a Board (drag a card
+  to another choice), a Timeline (bars with dependencies that push the rows after them, the finish chain in red), a
+  Workload by person and week, rows tucked under a parent row, groups with totals, charts built with three selects,
+  and reports over every sheet (ren PR #109, 2026-12-12); dragging a board card by touch in the WebView is
+  unverified. An editable open spreadsheet has one line to ask Ren in (ren PR #110, 2026-12-12): the ask goes to
+  ren's `/chat` with the spreadsheet attached, a spreadsheet in the answer opens in its place at once with Undo, and
+  a photo or a text file can go with the ask (the WebView's file chooser, `Browser.kt`). No model has answered it
+  yet, and it was not run on a phone or emulator. A sheet with no rows offers six ready sheets and a CSV file to bring
+  in, and an open row has "Make a document" and "Add to calendar" (ren PR #111, 2026-12-12): the CSV comes through the
+  WebView's file chooser and the calendar event is an `.ics` the browser saves as it saves the CSV download
+  (`Browser.kt`); whether a calendar app then opens it on the phone is unverified. Charts, pivot
   tables and Excel import are in Univer's paid packages (https://docs.univer.ai/server/license.md) and are not here.
   Agents read and write a spreadsheet as one ```` ```grid ```` fence of JSON (a title and sheets, each a name, rows
   and column formats; a formula is text starting with `=`). The open spreadsheet downloads the sheet in view as CSV,
@@ -390,9 +411,10 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   same `BrowserTools` the native client tools use (`RenRuntime.browserTools`) and answers through `Vault.scrub`.
 - **Ren drives the browser in view**: while a turn uses a `browser_*` tool, the agent panel takes the lower half of
   the screen, so the page Ren works on stays visible above it, as ren desktop's panel sits beside its browser.
-- **Reasoning**: the VM's `/gemini/text` sends Strands' `reasoningText` stream events as `{"reasoning": …}`, and
-  asks Gemini for its thoughts (`include_thoughts`), which the harness doesn't; the panel adds them to the turn's
-  chain of thought (`GeminiEvents`), as it does the ElevenLabs text agent's `agent_reasoning_response_part`.
+- **Reasoning**: the VM's `/gemini/text` streams `PanelRuntimeManager` v1 SSE envelopes (`reasoning_delta`, `text_delta`,
+  `tool_input`, `tool_result`, `run_finished`) and asks Gemini for its thoughts (`include_thoughts`), which the harness
+  doesn't; the panel adds them to the turn's chain of thought (`GeminiEvents`), as it does the ElevenLabs text agent's
+  `agent_reasoning_response_part`.
 - **One phone on the hub**: two devices can attach as `phone` (the owner's phone and a test emulator). The newest
   is used, and when it goes the hub falls back to the one still open. On 2026-11-13 the emulator's link made the
   agents read the emulator's 21 apps instead of the owner's phone; keep Remote tools off on test devices while the
@@ -716,10 +738,14 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     per-model reasoning table. The default is ren's `grok-4.5` (`XAI_MODEL`), the catalogue is xai-sdk's
     `models.list_language_models()`, and the key is `XAI_API_KEY` in `gemini.env`. Every Strands provider, xAI and
     Gemini included, has ren's seven `brave_*` tools, as ren desktop gives them to all its providers (`build_core_tools`).
-  - Text (`/gemini/text`): the Strands harness, `create_harness(model="google/<text model>", effort=…)` for Gemini, with
-    every built-in on (shell, read, write, edit, web_fetch, Google Search, programmatic_tool_caller, subagent, todos,
-    sessions) plus python_repl, http_request, notebook, sleep, stop, handoff_to_user, swarm, graph and
-    mcp_router. Gemini's default text model is gemini-3.5-flash-lite (owner, 2026-11-20; `GEMINI_MODEL` overrides it).
+  - Text (`POST /gemini/text`, `GET /gemini/text/{conversation}/events`, `GET /gemini/text/{conversation}`,
+    `POST /gemini/text/{conversation}/cancel`): ren desktop's `PanelRuntimeManager` over `create_harness` and Strands'
+    native `SnapshotSessionManager`, with every built-in on (shell, read, write, edit, web_fetch, Google Search,
+    programmatic_tool_caller, subagent, todos, sessions) plus python_repl, http_request, notebook, sleep, stop,
+    handoff_to_user, swarm, graph and mcp_router. The phone streams via Ktor's native W3C SSE client (`Last-Event-ID`
+    reconnection + snapshot hydration) while `ChatService` (`foregroundServiceType="remoteMessaging"`) holds active turns
+    when leaving the app. Gemini's default text model is gemini-3.5-flash-lite (owner, 2026-11-20; `GEMINI_MODEL`
+    overrides it).
   - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on Gemini 4 Live (`gemini-4-live`, owner
     2026-12-05) at thinking level High through the model's documented `params` (`VOICE_THINKING`; its tools default to
     `NON_BLOCKING`, which thinking needs, https://aistudio.google.com/docs/live-api/tools), voice Algieba, the same
@@ -873,6 +899,29 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   The app no longer ends a voice conversation when it leaves the screen. A voice conversation in ren's pages (ren PR
   #78's `window.electron.voiceAwake`, which keeps a computer awake on the desktop) tells the app over `RenHost`
   (`voice-awake`): it holds the same service, and its tab keeps running while the app is out of view.
+- **"Hey Ren"** (owner, 2026-12-12: "Hey Ren" opens the agent, for every user; `voice/HeyRen.kt`, `TalkService`,
+  `ui/HeyRenSetup.kt`): Android keeps its platform hotword (`createAlwaysOnHotwordDetector`) to preinstalled apps
+  (`MANAGE_HOTWORD_DETECTION`, AOSP `core/res/AndroidManifest.xml`), so Ren listens with sherpa-onnx 2.0.4 (k2-fsa,
+  Apache-2.0): its open-vocabulary keyword spotter (the 3.3M gigaspeech zipformer, keyword `▁HE Y ▁RE N` from
+  `sherpa-onnx-cli text2token`), Silero VAD to cut out the stretch of speech the phrase was in, and a speaker
+  embedding (NeMo SpeakerNet) checked against the user's voice at 0.5, the threshold sherpa-onnx's own
+  speaker-identification app starts at. Its Kotlin classes come from sherpa-onnx's GitHub release (not on Maven
+  Central): Gradle's `sherpaDownload` fetches the AAR, checks its SHA-256 and takes its `classes.jar`; R8 keeps the
+  used classes' members and names for the JNI. Its native libraries (`src/main/jniLibs/arm64-v8a`, 4.3 MB in the APK
+  where the release's were 9.8 MB) are built by `tools/sherpa/build.sh`: ONNX Runtime 1.28.2 with only the operators
+  in `tools/sherpa/ops.config` (from the three models and their optimized forms) and sherpa-onnx's JNI library with
+  only the keyword spotter, VAD and speaker classes exported. A new model needs its operators added to `ops.config`
+  and a rebuild. Release builds leave out kotlin-reflect, which only Ktor's server (the hub test) uses. The three models download once from sherpa-onnx's releases (hash-checked)
+  into `files/hey-ren` the first time "Teach Ren your voice" runs; nothing the microphone hears leaves the phone.
+  Settings › Agents and the phone setup's last step have the switch and Retrain. Teaching: "Hey Ren" five times
+  (GE2E, arXiv 1710.10467, enrolls with 4.5 to 7.3 utterances on average) and a sentence read aloud; every stretch
+  of speech becomes an embedding in `voice.json`. `RenRuntime.mic` is Talk during any voice conversation, Listen while
+  "Hey Ren" is on, taught, the microphone allowed and Ren the default assistant, else Off; `TalkService` holds the
+  microphone for both (notification "Listening for “Hey Ren”" with Turn off), pauses listening for a conversation and
+  for teaching, and on a match calls `VoiceInteractionService.showSession`, which opens the overlay and its live voice
+  agent as long-press Home does. Android's while-in-use exemption covers the app that provides the
+  `VoiceInteractionService`; whether Android lets the service start from the background right after a reboot is
+  unverified (the background-start exemptions don't name it), so the app starts it again whenever it comes to the front.
 - **Notifications** (`service/Notifications.kt`): approvals ("Emrys needs your OK: …", cleared when the app comes to
   the front) and reminders.
 - **Device access**: SMS, contacts, calendar, call log, notification listener (reply in any app), call screening (logs

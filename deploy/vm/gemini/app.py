@@ -6,10 +6,11 @@ plain native Strands SDK model (`providers.py`).
 `GET /gemini/models` and `GET /gemini/efforts` list each provider's live models and each model's reasoning levels.
 Voice is always Gemini Live; its helpers run on the chosen text model.
 
-Text: the phone opens `/gemini/text` with the conversation's id, the provider, text model and effort, `user_id` and the
-eight `perm_*` as query parameters, then sends each message as text. Every message runs the harness's `stream_async`; the phone gets the
-model's reasoning as it streams (`{"reasoning": …}`, Gemini's thoughts included), the text as it streams (`{"data": …}`), each finished message (`{"message": …}`), and how the turn ended (`{"stop_reason": …,
-"interrupts": […]}`). The reply after a `handoff_to_user` goes back as its `interruptResponse`.
+Text: the phone posts to `/gemini/text` (managed by ren desktop's `PanelRuntimeManager` over Strands' native
+`SnapshotSessionManager`) and consumes standard W3C Server-Sent Events (`text_delta`, `reasoning_delta`,
+`tool_input`, `tool_result`, `interrupt`, `run_finished`). Disconnecting never cancels the running agent: the
+phone reattaches via `GET /gemini/text/{conversation}/events` with `Last-Event-ID`, or hydrates from
+`GET /gemini/text/{conversation}`. A reply after `handoff_to_user` resumes the parked interrupt natively.
 
 Voice: the phone opens `/gemini/voice` with the same parameters and streams its microphone as 16 kHz PCM frames; it
 gets Strands' bidi events as they are (`bidi_audio_delta` at 24 kHz, transcripts, `bidi_barge_in`, tool uses). The
@@ -28,8 +29,7 @@ coding agent works in a terminal. Every agent has those tools whenever the compu
 them.
 
 Ren's voice, chosen in Vibe: Live talks in it (`voice`) when it is one of Google's studio voices; any other (a designed
-Gemini voice, an ElevenLabs voice) reads each typed reply aloud (`voice` and `voice_provider` on `/gemini/text`, sent as
-`{"speech": <base64>, "mime": …}` after the turn), since Live speaks only the studio voices.
+Gemini voice, an ElevenLabs voice) reads each typed reply aloud via `POST /gemini/vibe/speak`, since Live speaks only the studio voices.
 
 Vibe: `/gemini/vibe/*` is Vibe's studio (`studio.py`) for the app's Vibe page: the user's library, what to make in it,
 the voices, and Lyria RealTime on ren's own music session. Both agents have the same studio as tools.
@@ -39,28 +39,27 @@ second brain, write the folder `phone` with Anthropic's memory tool, search it b
 is the signed-in ren account's (the install's when signed out) and the storage is the `ren` service's bucket, so the
 brain is the one ren's pages and the Context widget use, and ren's API is the one dreamer: it files this service's
 journal too, and nothing reaches the brain until the user approves the dream. The text agent's turns are journaled and
-the brain's index is injected before each turn, as the SDK does both; the voice agent, a `BidiAgent`, has the index in
+the best-matching brain pages come with each turn, as the SDK does both; the voice agent, a `BidiAgent`, has the index in
 its prompt and the same tools.
 """
 
 import asyncio
 import audioop
 import base64
+import hashlib
 import os
 import re
-import time
-from collections import deque
-from collections.abc import AsyncIterator, Callable, Mapping
-from contextlib import asynccontextmanager, suppress
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from xml.sax.saxutils import quoteattr
 
 import uvicorn
 from elevenlabs import AsyncElevenLabs
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 from strands import Agent, tool
@@ -71,14 +70,12 @@ from strands.bidi.types.io import InputStream, OutputStream
 from strands.bidi.types.agent import BidiAgentInput
 from strands.bidi.types.events import BidiAudioDeltaEvent, BidiBargeInEvent, BidiOutputEvent
 from strands.bidi.types.media import AudioDelta
-from strands.interrupt import Interrupt
 from strands.models import Model
 from strands.models.gemini import GeminiModel
 from strands.multiagent.spec import Fixed
+from strands.storage import LocalFileStorage
 from strands.tools.mcp import MCPClient, MCPServerConfig
-from strands.types.agent import AgentInput
 from strands.types.content import Messages
-from strands.types.interrupt import InterruptResponse, InterruptResponseContent
 from strands.types.tools import ToolContext
 from strands.vended_tools import (
     edit,
@@ -105,12 +102,12 @@ from telnyx import AsyncTelnyx
 from agent.api.core import dreaming
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
 from agent.api.core.brave_tools import brave_tools
+from agent.api.core.panel_runtime import PanelRuntimeManager, ReplayOverflow, RuntimeConflict, SessionRun
 from agent.api.core.panel_storage import flush_panel_storage, get_panel_storage, start_background_hydration
 from agent.api.core.provider_clients import (
     active_http_client,
     close_all_clients,
     close_mcp_clients,
-    get_gemini_client,
     get_mcp_client,
     init_provider_clients,
 )
@@ -203,47 +200,84 @@ def _pooled_http_tool() -> object:
     return make_http_request(client=client) if client is not None else http_request
 
 
-#: Strip any forced upfront memory/journal check section from the ElevenLabs prompt copy so
-#: desktop's ``dreaming.MEMORY_PROTOCOL`` (no upfront search_memory/journal calls before answering)
-#: is the single memory instruction for Strands agents.
-_FORCED_MEMORY_SECTION = re.compile(r"\n*#\s*Journal and long-term memory\b.*?(?=\n#\s|\Z)", re.DOTALL | re.IGNORECASE)
-_PROMPT_TEMPLATES: dict[str, str] = {}
-
-
 #: The agents' prompts come from their ElevenLabs agents when ELEVENLABS_API_KEY is set; without it, from
 #: PROMPTS_DIR/<agent id>.md, a copy of each agent's system prompt (owner, 2026-11-20: ElevenLabs is not in use).
 elevenlabs = AsyncElevenLabs(api_key=key) if (key := os.environ.get("ELEVENLABS_API_KEY")) else None
 PROMPTS_DIR = Path(os.environ.get("PROMPTS_DIR", "/opt/gemini/prompts"))
 
 
-async def _load_prompt_template(agent_id: str) -> str:
-    if agent_id in _PROMPT_TEMPLATES:
-        return _PROMPT_TEMPLATES[agent_id]
-    if elevenlabs is None:
-        raw = (PROMPTS_DIR / f"{agent_id}.md").read_text(encoding="utf-8")
-    else:
-        config = (await elevenlabs.conversational_ai.agents.get(agent_id)).conversation_config.agent
-        if config is None or config.prompt is None or config.prompt.prompt is None:
-            raise RuntimeError(f"{agent_id} has no prompt")
-        raw = config.prompt.prompt
-    cleaned = _FORCED_MEMORY_SECTION.sub("", raw).rstrip()
-    _PROMPT_TEMPLATES[agent_id] = cleaned
-    return cleaned
+def _text_session_storage(user_id: str) -> LocalFileStorage:
+    return LocalFileStorage(f"{HOME}/sessions/{hashlib.sha256(user_id.encode('utf-8')).hexdigest()}")
+
+
+async def _build_text_agent(
+    *,
+    user_id: str,
+    session_id: str,
+    selection: dict[str, Any],
+    options: dict[str, Any],
+    runtime_options: dict[str, Any],
+) -> Agent:
+    provider: ProviderName = selection["provider"]
+    chosen = selection.get("model") or provider_default_model(provider)
+    effort = str(selection.get("effort") or "auto")
+    work = selection.get("work")
+    raw_vars = selection.get("variables") or {}
+    prompt_vars = {str(k): str(v) for k, v in raw_vars.items()}
+    prompt_text = (
+        await instructions(TEXT_AGENT, prompt_vars)
+        + work_prompt(work)
+        + telnyx_prompt()
+        + dreaming.MEMORY_PROTOCOL
+    )
+
+    def build() -> Agent:
+        built = text_model(provider, chosen, effort, session_id=session_id)
+        return create_harness(
+            model=built,
+            effort="auto",
+            caching=False,
+            context_manager="auto",
+            instructions=prompt_text,
+            tools=[
+                *pooled_mcp_clients(user_id),
+                python_repl,
+                _pooled_http_tool(),
+                notebook,
+                sleep,
+                stop,
+                handoff_to_user,
+                swarm,
+                graph,
+                make_mcp_router(servers=servers(user_id)),
+                *brave_tools(),
+                *web_tools(),
+                *hosted_web_clients(),
+                *studio.VibeTools(user_id).tools,
+            ],
+            builtin_tools={"web_search": False},
+            memory=dreaming.brain_memory(user_id, MEMORY_FOLDER),
+            sort_tools=True,
+            **runtime_options,
+        )
+
+    return await asyncio.to_thread(build)
 
 
 @asynccontextmanager
-async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def _lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     await init_provider_clients()
-    # Validate HF bucket credentials at boot without blocking port 8100; hydrate panel/* in the background.
+    # Validate HF bucket credentials at boot without blocking port 8100; hydrate panel/ in the background.
     await asyncio.to_thread(get_panel_storage, hydrate=False)
     hydrate_task = start_background_hydration()
+    fastapi_app.state.text_runtime = PanelRuntimeManager(
+        factory=_build_text_agent,
+        storage_factory=_text_session_storage,
+    )
     warm_tasks = [
         *([] if hydrate_task is None else [hydrate_task]),
         asyncio.create_task(context_windows.warm_context_windows()),
         asyncio.create_task(media_capabilities.warm_media_capabilities()),
-        asyncio.create_task(_load_prompt_template(TEXT_AGENT)),
-        asyncio.create_task(_load_prompt_template(VOICE_AGENT)),
-        asyncio.create_task(_reap_idle_text_sessions()),
     ]
     try:
         yield
@@ -251,7 +285,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         for task in warm_tasks:
             if not task.done():
                 task.cancel()
-        await _close_all_text_sessions()
+        await fastapi_app.state.text_runtime.shutdown()
         await flush_panel_storage()
         await asyncio.to_thread(close_mcp_clients)
         await close_all_clients()
@@ -263,8 +297,14 @@ app.add_middleware(CORSMiddleware, allow_origins=[os.environ.get("CORS_ORIGINS",
 
 
 async def instructions(agent_id: str, values: Mapping[str, str]) -> str:
-    """The agent's prompt (warmed at startup, forced memory check stripped) with ``{{variables}}`` filled in."""
-    prompt = await _load_prompt_template(agent_id)
+    """The agent's prompt with ``{{variables}}`` filled in."""
+    if elevenlabs is None:
+        prompt = (PROMPTS_DIR / f"{agent_id}.md").read_text(encoding="utf-8")
+    else:
+        config = (await elevenlabs.conversational_ai.agents.get(agent_id)).conversation_config.agent
+        if config is None or config.prompt is None or config.prompt.prompt is None:
+            raise RuntimeError(f"{agent_id} has no prompt")
+        prompt = config.prompt.prompt
     return re.sub(r"\{\{(\w+)\}\}", lambda found: values.get(found.group(1), found.group(0)), prompt)
 
 
@@ -392,7 +432,7 @@ def text_model(
     session_id: str | None = None,
     web_search: bool = True,
 ) -> Model:
-    """The text model the phone chose: native Strands GeminiModel, or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`) on lifespan-pooled clients.
+    """The text model the phone chose: native Strands GeminiModel, or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`), each making its own SDK client from client_args.
 
     A level the model doesn't list (one the phone kept from an earlier model) runs on Auto.
     """
@@ -408,7 +448,7 @@ def text_model(
         if web_search and GEMINI_BUILTINS.get("web_search"):
             extra["gemini_tools"] = [genai_types.Tool(google_search=genai_types.GoogleSearch())]
         if api_key:
-            return GeminiModel(client=get_gemini_client(api_key=api_key), model_id=model, **extra)  # type: ignore[arg-type]
+            return GeminiModel(client_args={"api_key": api_key}, model_id=model, **extra)  # type: ignore[arg-type]
         return GeminiModel(model_id=model, **extra)  # type: ignore[arg-type]
     return build_model(
         provider,
@@ -622,280 +662,150 @@ async def call(websocket: WebSocket) -> None:
                extra_prompt="\n".join(extra_parts))
 
 
-_IDLE_TEXT_SESSION_TTL = 1800.0
-_TEXT_EVENT_BUFFER_MAX = 4096
+def _text_runtime(request: Request) -> PanelRuntimeManager:
+    runtime: PanelRuntimeManager | None = getattr(request.app.state, "text_runtime", None)
+    if runtime is None:
+        runtime = PanelRuntimeManager(factory=_build_text_agent, storage_factory=_text_session_storage)
+        request.app.state.text_runtime = runtime
+    return runtime
 
 
-async def _retire_text_agent(agent: Agent, built: Model | None) -> None:
-    with suppress(Exception):
-        await agent.shutdown_async()
-    with suppress(Exception):
-        await asyncio.to_thread(agent.cleanup)
+def _runtime_http_error(error: Exception) -> HTTPException:
+    if isinstance(error, KeyError):
+        return HTTPException(404, "Unknown conversation")
+    if isinstance(error, ReplayOverflow):
+        return HTTPException(410, str(error))
+    if isinstance(error, RuntimeConflict):
+        return HTTPException(409, str(error))
+    return HTTPException(400, str(error))
 
 
-class _TextSession:
-    """Server-owned text conversation detached from any single WebSocket connection.
+def _sse_response(session: SessionRun, after: int, run_id: str | None) -> StreamingResponse:
+    session.validate_cursor(after)
+    return StreamingResponse(
+        session.sse(after=after, run_id=run_id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
-    Leaving the phone app or dropping the WebSocket detaches only the subscriber queue:
-    the running Strands ``agent.stream_async`` task keeps executing to completion, buffers
-    sequenced events, and replays everything missed when the client reconnects with ``after``.
-    """
 
-    def __init__(
-        self,
-        key: tuple[str, str],
-        config_key: tuple[object, ...],
-        builder: Callable[[], tuple[Agent, Model]],
-        agent: Agent,
-        built: Model,
-        *,
-        voice: str | None,
-        voice_provider: studio.Provider,
-    ) -> None:
-        self.key = key
-        self.config_key = config_key
-        self._builder = builder
-        self.agent = agent
-        self.built = built
-        self.voice = voice
-        self.voice_provider = voice_provider
-        self.pending: list[Interrupt] = []
-        self.seq = 0
-        self.events: deque[tuple[int, dict[str, object]]] = deque(maxlen=_TEXT_EVENT_BUFFER_MAX)
-        self.subscribers: set[asyncio.Queue[tuple[int, dict[str, object]] | None]] = set()
-        self._queued: deque[str] = deque()
-        self.run_task: asyncio.Task[None] | None = None
-        self.last_active = time.monotonic()
-        self.closed = False
+class TextRequest(BaseModel):
+    """A text turn sent by the phone to `/gemini/text`."""
 
-    @property
-    def running(self) -> bool:
-        return self.run_task is not None and not self.run_task.done()
+    conversation: str
+    user_id: str
+    message: str
+    provider: ProviderName = "gemini"
+    model: str | None = None
+    effort: str = "auto"
+    work: str | None = None
+    permissions: dict[str, str] = Field(default_factory=dict)
 
-    def _emit(self, payload: dict[str, object]) -> None:
-        self.seq += 1
-        self.last_active = time.monotonic()
-        event = {"seq": self.seq, **payload}
-        item = (self.seq, event)
-        self.events.append(item)
-        for queue in tuple(self.subscribers):
-            queue.put_nowait(item)
 
-    def attach(self, after: int = 0) -> tuple[list[dict[str, object]], asyncio.Queue[tuple[int, dict[str, object]] | None]]:
-        self.last_active = time.monotonic()
-        missed = [event for seq, event in self.events if seq > after]
-        queue: asyncio.Queue[tuple[int, dict[str, object]] | None] = asyncio.Queue()
-        self.subscribers.add(queue)
-        return missed, queue
-
-    def detach(self, queue: asyncio.Queue[tuple[int, dict[str, object]] | None]) -> None:
-        self.subscribers.discard(queue)
-        self.last_active = time.monotonic()
-
-    def submit(self, said: str) -> None:
-        self.last_active = time.monotonic()
-        self._queued.append(said)
-        if not self.running:
-            self.run_task = asyncio.create_task(self._drain(), name=f"gemini-text-{self.key[1]}")
-
-    async def _drain(self) -> None:
-        while self._queued and not self.closed:
-            said = self._queued.popleft()
-            prompt: AgentInput = (
-                [InterruptResponseContent(interruptResponse=InterruptResponse(interruptId=interrupt.id, response=said)) for interrupt in self.pending]
-                if self.pending
-                else said
+@app.post("/gemini/text")
+async def text_start(body: TextRequest, request: Request) -> StreamingResponse:
+    """Start or continue a server-owned text turn and stream W3C Server-Sent Events."""
+    runtime = _text_runtime(request)
+    try:
+        existing = await runtime.get(body.user_id, body.conversation)
+        chosen = body.model or provider_default_model(body.provider)
+        prompt_vars = {
+            "system__channel": "unknown",
+            "system__is_text_only": "true",
+            "user_id": body.user_id,
+            **{name: body.permissions.get(name, "prompt") for name in PERMISSIONS},
+        }
+        selection: dict[str, Any] | None = (
+            None
+            if existing is not None and existing.run_id is not None
+            else {
+                "provider": body.provider,
+                "model": chosen,
+                "effort": body.effort,
+                "work": body.work,
+                "variables": prompt_vars,
+            }
+        )
+        if existing is not None and existing.active:
+            cursor = existing.sequence
+            await runtime.steer(body.user_id, body.conversation, body.message)
+            return _sse_response(existing, cursor, existing.run_id)
+        if existing is not None and existing.status == "interrupted" and existing.interrupts:
+            interrupt_responses = [
+                {"interruptResponse": {"interruptId": item["id"], "response": body.message}}
+                for item in existing.interrupts
+            ]
+            session = await runtime.start(
+                body.user_id,
+                body.conversation,
+                action="interrupt",
+                interrupt_responses=interrupt_responses,
+                selection=selection,
             )
-            while not self.closed:
-                try:
-                    async for event in self.agent.stream_async(prompt):
-                        if "reasoningText" in event:
-                            self._emit({"reasoning": event["reasoningText"]})
-                        elif "data" in event:
-                            self._emit({"data": event["data"]})
-                        elif "message" in event:
-                            self._emit({"message": to_jsonable_python(event["message"], bytes_mode="base64")})
-                        elif "result" in event:
-                            self.pending = list(event["result"].interrupts or [])
-                            self._emit(
-                                {"stop_reason": event["result"].stop_reason, "interrupts": [str(interrupt.reason) for interrupt in self.pending]}
-                            )
-                            reply = str(event["result"]).strip()
-                            if self.voice and reply:
-                                # Ren's voice is one the user chose in Vibe that Gemini Live can't speak: the reply is read in it.
-                                spoken, mime = await studio.speech(self.voice_provider, reply, self.voice)
-                                self._emit({"speech": base64.b64encode(spoken).decode("ascii"), "mime": mime})
-                    break
-                except asyncio.CancelledError:
-                    raise
-                except Exception:
-                    if self.closed:
-                        break
-                    # Strands' retry strategy retries throttling only. A fresh agent on the same session id rehydrates
-                    # the conversation the failed turn saved (the harness's sessions), and [] continues it, every
-                    # time, until the turn finishes.
-                    await _retire_text_agent(self.agent, self.built)
-                    self.agent, self.built = await asyncio.to_thread(self._builder)
-                    prompt = []
-
-    async def close(self) -> None:
-        if self.closed:
-            return
-        self.closed = True
-        if self.run_task is not None and not self.run_task.done():
-            self.run_task.cancel()
-            with suppress(BaseException):
-                await self.run_task
-        for queue in tuple(self.subscribers):
-            queue.put_nowait(None)
-        self.subscribers.clear()
-        await _retire_text_agent(self.agent, self.built)
+        else:
+            session = await runtime.start(
+                body.user_id,
+                body.conversation,
+                body.message,
+                selection=selection,
+            )
+        return _sse_response(session, session.replay_after, session.run_id)
+    except (RuntimeConflict, ReplayOverflow, KeyError, ValueError) as error:
+        raise _runtime_http_error(error) from error
 
 
-_TEXT_SESSIONS: dict[tuple[str, str], _TextSession] = {}
-_TEXT_SESSION_LOCKS: dict[tuple[str, str], asyncio.Lock] = {}
+@app.get("/gemini/text/{conversation}")
+async def text_snapshot(conversation: str, user_id: str, request: Request) -> dict[str, Any]:
+    """Canonical session snapshot from Strands' native SnapshotSessionManager."""
+    try:
+        return await _text_runtime(request).snapshot(user_id, conversation)
+    except (RuntimeConflict, ReplayOverflow, KeyError, ValueError) as error:
+        raise _runtime_http_error(error) from error
 
 
-async def _reap_idle_text_sessions() -> None:
-    while True:
-        await asyncio.sleep(60.0)
-        now = time.monotonic()
-        stale = [
-            key
-            for key, session in list(_TEXT_SESSIONS.items())
-            if not session.running and not session.subscribers and (now - session.last_active) > _IDLE_TEXT_SESSION_TTL
-        ]
-        for key in stale:
-            lock = _TEXT_SESSION_LOCKS.get(key)
-            if lock is None:
-                continue
-            async with lock:
-                session = _TEXT_SESSIONS.get(key)
-                if session is not None and not session.running and not session.subscribers and (time.monotonic() - session.last_active) > _IDLE_TEXT_SESSION_TTL:
-                    _TEXT_SESSIONS.pop(key, None)
-                    await session.close()
-
-
-async def _close_all_text_sessions() -> None:
-    sessions = list(_TEXT_SESSIONS.values())
-    _TEXT_SESSIONS.clear()
-    await asyncio.gather(*(session.close() for session in sessions), return_exceptions=True)
-
-
-@app.websocket("/gemini/text")
-async def text(
-    websocket: WebSocket,
+@app.get("/gemini/text/{conversation}/events")
+async def text_events(
     conversation: str,
     user_id: str,
-    provider: ProviderName = "gemini",
-    model: str | None = None,
-    effort: str = "auto",
-    work: str | None = None,
-    voice: str | None = None,
-    voice_provider: studio.Provider = "gemini",
-    after: int = 0,
-) -> None:
-    await websocket.accept()
-    chosen = model or provider_default_model(provider)
-    prompt_text = await instructions(TEXT_AGENT, variables(websocket, text_only=True)) + work_prompt(work) + telnyx_prompt() + dreaming.MEMORY_PROTOCOL
-    session_key = (user_id, conversation)
-    config_key = (provider, chosen, effort, work)
-
-    def build() -> tuple[Agent, Model]:
-        built = text_model(provider, chosen, effort, session_id=conversation)
-        agent = create_harness(
-            model=built,
-            effort="auto",
-            caching=False,
-            context_manager="auto",
-            instructions=prompt_text,
-            tools=[
-                *pooled_mcp_clients(user_id),
-                python_repl,
-                _pooled_http_tool(),
-                notebook,
-                sleep,
-                stop,
-                handoff_to_user,
-                swarm,
-                graph,
-                make_mcp_router(servers=servers(user_id)),
-                *brave_tools(),
-                *web_tools(),
-                *hosted_web_clients(),
-                *studio.VibeTools(user_id).tools,
-            ],
-            builtin_tools={"web_search": False},
-            session={"id": conversation, "dir": f"{HOME}/sessions"},
-            memory=dreaming.brain_memory(user_id, MEMORY_FOLDER),
-            sort_tools=True,
-        )
-        return agent, built
-
-    lock = _TEXT_SESSION_LOCKS.setdefault(session_key, asyncio.Lock())
-    async with lock:
-        session = _TEXT_SESSIONS.get(session_key)
-        if session is not None and session.config_key != config_key and not session.running:
-            _TEXT_SESSIONS.pop(session_key, None)
-            await session.close()
-            session = None
-        if session is None:
-            agent, built = await asyncio.to_thread(build)
-            session = _TextSession(
-                session_key,
-                config_key,
-                build,
-                agent,
-                built,
-                voice=voice,
-                voice_provider=voice_provider,
-            )
-            _TEXT_SESSIONS[session_key] = session
-        else:
-            session.voice = voice
-            session.voice_provider = voice_provider
-
-    missed, queue = session.attach(after=after)
-    last_sent = after
+    request: Request,
+    after: int | None = None,
+    last_event_id: str | None = Header(default=None),
+) -> StreamingResponse:
+    """Replay and follow a running text turn via standard W3C Last-Event-ID."""
     try:
-        for event in missed:
-            ev_seq = int(event.get("seq", 0))  # type: ignore[arg-type]
-            if ev_seq > last_sent:
-                last_sent = ev_seq
-                await websocket.send_json(event)
+        session = await _text_runtime(request).get(user_id, conversation)
+        if session is None:
+            raise KeyError(conversation)
+        cursor = after if after is not None else int(last_event_id or 0)
+        return _sse_response(session, cursor, session.run_id)
+    except (RuntimeConflict, ReplayOverflow, KeyError, ValueError) as error:
+        raise _runtime_http_error(error) from error
 
-        async def _sender() -> None:
-            nonlocal last_sent
-            while True:
-                item = await queue.get()
-                if item is None:
-                    return
-                ev_seq, event = item
-                if ev_seq <= last_sent:
-                    continue
-                last_sent = ev_seq
-                await websocket.send_json(event)
 
-        async def _receiver() -> None:
-            while True:
-                said = await websocket.receive_text()
-                session.submit(said)
+@app.post("/gemini/text/{conversation}/cancel")
+async def text_cancel(conversation: str, user_id: str, request: Request) -> dict[str, Any]:
+    """Cancel an active text turn cleanly."""
+    try:
+        return await _text_runtime(request).cancel(user_id, conversation)
+    except (RuntimeConflict, KeyError, ValueError) as error:
+        raise _runtime_http_error(error) from error
 
-        sender_task = asyncio.create_task(_sender())
-        receiver_task = asyncio.create_task(_receiver())
-        done, pending_tasks = await asyncio.wait({sender_task, receiver_task}, return_when=asyncio.FIRST_COMPLETED)
-        for task in pending_tasks:
-            task.cancel()
-        await asyncio.gather(*pending_tasks, return_exceptions=True)
-        for task in done:
-            exc = task.exception()
-            if exc is not None and not isinstance(exc, WebSocketDisconnect):
-                raise exc
-    except WebSocketDisconnect:
-        pass
-    finally:
-        # Detach only this socket: any active agent turn continues running to completion and buffers events for reconnect.
-        session.detach(queue)
+
+class SpeakRequest(BaseModel):
+    """Read a finished text reply aloud in the Vibe voice the user chose."""
+
+    voice_provider: studio.Provider = "gemini"
+    voice: str
+    text: str
+
+
+@app.post("/gemini/vibe/speak")
+async def vibe_speak(body: SpeakRequest) -> Response:
+    try:
+        spoken, mime = await studio.speech(body.voice_provider, body.text, body.voice)
+        return Response(content=spoken, media_type=mime)
+    except Exception as error:
+        raise HTTPException(502, f"{type(error).__name__}: {error}") from error
 
 
 class Make(BaseModel):

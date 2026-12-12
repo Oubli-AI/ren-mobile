@@ -1,5 +1,7 @@
+import { useState } from 'react'
+import { X } from 'lucide-react'
 import type { RepairInvestigation } from '@/lib/panel-stream'
-import { displayValue } from '@/lib/panel-stream'
+import { plainText } from '@/lib/panel-stream'
 import { Alert, AlertActions, AlertBody, AlertDescription, AlertTitle } from '@catalyst/alert'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@catalyst/table'
 
@@ -14,7 +16,7 @@ export interface RepairPanelProps {
   onCancel: () => void
   onRollback: () => void
   onDismiss: () => void
-  /** Native surface only: focus the shell and open the full review in the Agent Panel. */
+  /** Native surface only: focus the shell and open the fix for review in the Agent Panel. */
   onOpen?: () => void
   /** Native surface: an inline card (no dialog portal), diff and table collapsed behind "Open in Ron". */
   compact?: boolean
@@ -55,7 +57,7 @@ function Demonstrations({ repair }: { repair: RepairInvestigation }) {
     <TableBody>
       {repair.demonstrations.map((demo, index) => <TableRow key={index}>
         <TableCell>{demo.kind}</TableCell>
-        <TableCell className="max-w-xs truncate" title={displayValue(demo.input)}>{displayValue(demo.input).slice(0, 80)}</TableCell>
+        <TableCell className="max-w-xs truncate" title={plainText(demo.input)}>{plainText(demo.input).slice(0, 80)}</TableCell>
         <TableCell className={demo.status === 'passed' ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}>{demo.status}</TableCell>
         <TableCell>{demo.dry_run ? 'yes' : 'no'}</TableCell>
         <TableCell>{demo.source ?? ''}</TableCell>
@@ -87,31 +89,41 @@ function Actions({ repair, busy, onApprove, onDecline, onCancel, onRollback, onD
  */
 export function RepairPanel(props: RepairPanelProps) {
   const { repair, compact, onOpen, onDecline, onDismiss } = props
+  // X hides the card for this revision; the fixer keeps working and a later state shows again.
+  const [hidden, setHidden] = useState('')
+  if (hidden === `${repair.rev}:${repair.state}`) return null
+  const close = <button type="button" aria-label="Hide" className="-m-1 shrink-0 rounded-md p-1 text-ink-muted hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-800 dark:hover:text-ink-inverse"
+    onClick={() => setHidden(`${repair.rev}:${repair.state}`)}><X className="h-3.5 w-3.5" aria-hidden /></button>
   if (compact) {
     return <div role={repair.state === 'approval' ? 'alertdialog' : 'status'} aria-live="polite" data-tool-repair data-state={repair.state} data-status={repair.status} className="p-3 text-xs">
       <div className="flex items-start gap-2">
-        {repair.state === 'investigating' && <span className="mt-1 inline-block h-2 w-2 animate-pulse rounded-full bg-indigo-500" aria-hidden />}
-        <div className="min-w-0 flex-1">
+        {repair.state === 'investigating' && <span className="mt-1 inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-indigo-500" aria-hidden />}
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <p className="font-semibold leading-snug">{repairHeadline(repair)}</p>
           <p className="mt-1 text-ink-muted dark:text-ink-inverse-muted leading-snug line-clamp-4">{description(repair)}</p>
           {repair.state === 'approval' && <p className="mt-1 text-[11px] text-ink-muted dark:text-ink-inverse-muted">{repair.demonstrations.filter((d) => d.status === 'passed').length}/{repair.demonstrations.length} demonstrations passed{repair.diff ? ' · diff available' : ''}</p>}
         </div>
+        {close}
       </div>
       <div className="mt-2 flex flex-wrap justify-end gap-2">
-        {onOpen && <button type="button" className={smallButton} onClick={onOpen}>Open in Ren</button>}
+        {onOpen && repair.state === 'approval' && <button type="button" className={smallButton} onClick={onOpen}>Review fix</button>}
         <Actions {...props} />
       </div>
     </div>
   }
   if (repair.state === 'investigating') {
-    return <div role="status" data-tool-repair-investigating className="mx-4 mb-3 flex items-center gap-3 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/30 p-3 text-xs">
-      <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-indigo-500" aria-hidden />
-      <span className="flex-1">{repairHeadline(repair)}. {description(repair)}</span>
-      <Actions {...props} />
+    return <div role="status" data-tool-repair-investigating className="mx-4 mb-3 flex items-start gap-3 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/30 p-3 text-xs">
+      <span className="mt-1 inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-indigo-500" aria-hidden />
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <p className="font-semibold leading-snug">{repairHeadline(repair)}</p>
+        <p className="mt-1 leading-snug text-ink-muted dark:text-ink-inverse-muted">{description(repair)}</p>
+        <div className="mt-2 flex justify-end"><Actions {...props} /></div>
+      </div>
+      {close}
     </div>
   }
   return <Alert open onClose={repair.state === 'approval' ? onDecline : onDismiss} size="2xl" data-tool-repair data-state={repair.state} data-status={repair.status}>
-    <AlertTitle>{`${repairHeadline(repair)} (revision ${repair.rev})`}</AlertTitle>
+    <div className="flex items-start gap-2"><AlertTitle className="min-w-0 flex-1 [overflow-wrap:anywhere]">{repairHeadline(repair)}</AlertTitle>{close}</div>
     <AlertDescription>{description(repair)}</AlertDescription>
     <AlertBody>
       {repair.diff && <pre className="mb-3 max-h-48 overflow-auto rounded-lg bg-surface-100 dark:bg-surface-800 p-2 text-[11px] leading-snug" data-repair-diff>{repair.diff}</pre>}

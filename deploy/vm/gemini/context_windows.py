@@ -30,7 +30,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-import time
 from typing import Any
 
 import httpx
@@ -59,12 +58,10 @@ HTTP_TRANSPORT: httpx.BaseTransport | None = None
 _lock = threading.Lock()
 _catalogues: dict[str, dict[str, int]] = {}
 _warm_inflight: set[str] = set()
-_warm_failed_at: dict[str, float] = {}
-_WARM_COOLDOWN_SECONDS = 60.0
 
 
 def _get(url: str, **kwargs: Any) -> Any:
-    with httpx.Client(transport=HTTP_TRANSPORT, timeout=5.0) as client:
+    with httpx.Client(transport=HTTP_TRANSPORT) as client:
         response = client.get(url, **kwargs)
         response.raise_for_status()
         return response.json()
@@ -130,11 +127,8 @@ def _schedule_warm(provider: str) -> None:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         return
-    now = time.monotonic()
     with _lock:
         if provider in _catalogues or provider in _warm_inflight:
-            return
-        if now - _warm_failed_at.get(provider, -_WARM_COOLDOWN_SECONDS) < _WARM_COOLDOWN_SECONDS:
             return
         _warm_inflight.add(provider)
 
@@ -196,7 +190,7 @@ async def warm_context_windows(*, providers: tuple[str, ...] | None = None) -> N
         if not key:
             return
         try:
-            response = await client.get(url, headers={"Authorization": f"Bearer {key}"}, timeout=5.0)
+            response = await client.get(url, headers={"Authorization": f"Bearer {key}"})
             response.raise_for_status()
             payload = response.json()
             windows: dict[str, int] = {}
@@ -208,10 +202,7 @@ async def warm_context_windows(*, providers: tuple[str, ...] | None = None) -> N
                             windows[name] = window
             with _lock:
                 _catalogues[provider] = windows
-                _warm_failed_at.pop(provider, None)
         except Exception as error:
-            with _lock:
-                _warm_failed_at[provider] = time.monotonic()
             logger.debug("provider=<%s>, error=<%s> | startup context-window warm-up skipped", provider, error)
 
     async def _fetch_gemini() -> None:
@@ -226,7 +217,6 @@ async def warm_context_windows(*, providers: tuple[str, ...] | None = None) -> N
                 GEMINI_MODEL_URL.rstrip("/"),
                 params={"pageSize": 200},
                 headers={"x-goog-api-key": key},
-                timeout=5.0,
             )
             response.raise_for_status()
             payload = response.json()
@@ -240,10 +230,7 @@ async def warm_context_windows(*, providers: tuple[str, ...] | None = None) -> N
                     windows[name] = window
             with _lock:
                 _catalogues["gemini"] = windows
-                _warm_failed_at.pop("gemini", None)
         except Exception as error:
-            with _lock:
-                _warm_failed_at["gemini"] = time.monotonic()
             logger.debug("provider=<gemini>, error=<%s> | startup context-window warm-up skipped", error)
 
     tasks = [_fetch_one(p, f, u) for p, f, u in specs if p in wanted]

@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode 
 import { Node, mergeAttributes } from '@tiptap/core'
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
-import { Clapperboard, ExternalLink, Figma, FileText, Film, Globe, HardDrive, Loader2, MapPin, Music, Plus, Trash2, Upload, Video, Workflow, Youtube, X } from 'lucide-react'
+import { Clapperboard, Code2, ExternalLink, Figma, FileText, Film, Globe, HardDrive, LayoutGrid, Loader2, MapPin, Music, Plus, Table, Trash2, Upload, Video, Workflow, Youtube, X, Zap } from 'lucide-react'
 import { EMBED_PROVIDERS, pdfSource, safeEmbedSrc } from '@/lib/editor-blocks'
 import { EMBEDS_FENCE, TAB_KINDS, embedTabsMarkdown, tabNode, tabSummary, tabsFromFence, youtubeEmbedUrl, type DocNode, type TabKind } from '@/lib/document-ron'
 import { starterWorkflow } from '@/lib/workflow'
@@ -22,11 +22,14 @@ declare module '@tiptap/core' {
 
 const ICONS: Record<TabKind, typeof Globe> = {
   web: Globe, maps: MapPin, figma: Figma, loom: Video, vimeo: Film, drive: HardDrive,
+  codepen: Code2, codesandbox: Code2, stackblitz: Zap, miro: LayoutGrid, spotify: Music, airtable: Table,
   youtube: Youtube, video: Clapperboard, audio: Music, pdf: FileText, workflow: Workflow,
 }
 const PLACEHOLDERS: Record<Exclude<TabKind, 'workflow'>, string> = {
   web: EMBED_PROVIDERS.web.placeholder, maps: EMBED_PROVIDERS.maps.placeholder, figma: EMBED_PROVIDERS.figma.placeholder,
   loom: EMBED_PROVIDERS.loom.placeholder, vimeo: EMBED_PROVIDERS.vimeo.placeholder, drive: EMBED_PROVIDERS.drive.placeholder,
+  codepen: EMBED_PROVIDERS.codepen.placeholder, codesandbox: EMBED_PROVIDERS.codesandbox.placeholder, stackblitz: EMBED_PROVIDERS.stackblitz.placeholder,
+  miro: EMBED_PROVIDERS.miro.placeholder, spotify: EMBED_PROVIDERS.spotify.placeholder, airtable: EMBED_PROVIDERS.airtable.placeholder,
   youtube: 'https://www.youtube.com/watch?v=…',
   video: 'https://example.com/clip.mp4',
   audio: 'https://example.com/episode.mp3',

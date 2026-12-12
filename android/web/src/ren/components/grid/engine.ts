@@ -1,10 +1,12 @@
 /**
- * The spreadsheet engine: Univer's open source sheets (Apache-2.0) with its touch interface, loaded only when a grid
- * opens (this module is a lazy chunk). The plugins are the ones the open source packages ship for phones
- * (https://docs.univer.ai/guides/sheets/getting-started/installation.md, "Mobile support"): formulas, number
- * formats, filter, sort, conditional formatting, data validation, find and replace, tables and links. Charts, pivot
- * tables and Excel import and export are in Univer's paid packages (https://docs.univer.ai/server/license.md), so
- * they are not here: a grid's Excel file is written by Ren's backend.
+ * The spreadsheet engine: Univer's open source sheets (Apache-2.0), loaded only when a grid opens (this module is a
+ * lazy chunk). Univer ships each interface twice, for a mouse and for touch, and the mode is chosen before the editor
+ * is made (https://docs.univer.ai/guides/sheets/getting-started/installation.md, "Mobile support"): a phone gets the
+ * touch one, a computer the desktop one with its toolbar, formula bar and menus. The plugins are the free ones:
+ * formulas, number formats, filter, sort, conditional formatting, data validation, find and replace, tables, links,
+ * pictures, comments, notes and the crosshair. Charts, pivot tables and Excel import and export are in Univer's paid
+ * packages (https://docs.univer.ai/server/license.md), so they are not here: a grid's Excel file is written by Ren's
+ * backend.
  */
 import { CellValueType, LocaleType, mergeLocales, Univer, UniverInstanceType, type IWorkbookData } from '@univerjs/core'
 import { FUniver } from '@univerjs/core/facade'
@@ -12,43 +14,61 @@ import { UniverDataValidationPlugin } from '@univerjs/data-validation'
 import DataValidationEnUS from '@univerjs/data-validation/locale/en-US'
 import DesignEnUS from '@univerjs/design/locale/en-US'
 import { UniverDocsPlugin } from '@univerjs/docs'
-import { UniverDocsMobileUIPlugin } from '@univerjs/docs-ui'
+import { UniverDocsDrawingPlugin } from '@univerjs/docs-drawing'
+import { UniverDocsMobileUIPlugin, UniverDocsUIPlugin } from '@univerjs/docs-ui'
 import DocsUIEnUS from '@univerjs/docs-ui/locale/en-US'
+import { UniverDrawingPlugin } from '@univerjs/drawing'
+import { UniverDrawingMobileUIPlugin, UniverDrawingUIPlugin } from '@univerjs/drawing-ui'
+import DrawingUIEnUS from '@univerjs/drawing-ui/locale/en-US'
 import { UniverFormulaEnginePlugin } from '@univerjs/engine-formula'
 import { UniverRenderEnginePlugin } from '@univerjs/engine-render'
-import { UniverFindReplaceMobileUIPlugin } from '@univerjs/find-replace'
+import { UniverFindReplaceMobileUIPlugin, UniverFindReplacePlugin } from '@univerjs/find-replace'
 import FindReplaceEnUS from '@univerjs/find-replace/locale/en-US'
 import { AUTO_FILL_APPLY_TYPE, UniverSheetsPlugin } from '@univerjs/sheets'
 import { UniverSheetsConditionalFormattingPlugin } from '@univerjs/sheets-conditional-formatting'
-import { UniverSheetsConditionalFormattingMobileUIPlugin } from '@univerjs/sheets-conditional-formatting-ui'
+import { UniverSheetsConditionalFormattingMobileUIPlugin, UniverSheetsConditionalFormattingUIPlugin } from '@univerjs/sheets-conditional-formatting-ui'
 import SheetsConditionalFormattingUIEnUS from '@univerjs/sheets-conditional-formatting-ui/locale/en-US'
+import { UniverSheetsCrosshairHighlightMobileUIPlugin, UniverSheetsCrosshairHighlightPlugin } from '@univerjs/sheets-crosshair-highlight'
+import SheetsCrosshairHighlightEnUS from '@univerjs/sheets-crosshair-highlight/locale/en-US'
 import { UniverSheetsDataValidationPlugin } from '@univerjs/sheets-data-validation'
-import { UniverSheetsDataValidationMobileUIPlugin } from '@univerjs/sheets-data-validation-ui'
+import { UniverSheetsDataValidationMobileUIPlugin, UniverSheetsDataValidationUIPlugin } from '@univerjs/sheets-data-validation-ui'
 import SheetsDataValidationUIEnUS from '@univerjs/sheets-data-validation-ui/locale/en-US'
+import { UniverSheetsDrawingPlugin } from '@univerjs/sheets-drawing'
+import { UniverSheetsDrawingMobileUIPlugin, UniverSheetsDrawingUIPlugin } from '@univerjs/sheets-drawing-ui'
+import SheetsDrawingUIEnUS from '@univerjs/sheets-drawing-ui/locale/en-US'
 import { UniverSheetsFilterPlugin } from '@univerjs/sheets-filter'
-import { UniverSheetsFilterMobileUIPlugin } from '@univerjs/sheets-filter-ui'
+import { UniverSheetsFilterMobileUIPlugin, UniverSheetsFilterUIPlugin } from '@univerjs/sheets-filter-ui'
 import SheetsFilterUIEnUS from '@univerjs/sheets-filter-ui/locale/en-US'
-import { UniverSheetsFindReplaceMobileUIPlugin } from '@univerjs/sheets-find-replace'
+import { UniverSheetsFindReplaceMobileUIPlugin, UniverSheetsFindReplacePlugin } from '@univerjs/sheets-find-replace'
 import { UniverSheetsFormulaPlugin } from '@univerjs/sheets-formula'
-import { UniverSheetsFormulaMobileUIPlugin } from '@univerjs/sheets-formula-ui'
+import { UniverSheetsFormulaMobileUIPlugin, UniverSheetsFormulaUIPlugin } from '@univerjs/sheets-formula-ui'
 import SheetsFormulaUIEnUS from '@univerjs/sheets-formula-ui/locale/en-US'
 import { UniverSheetsHyperLinkPlugin } from '@univerjs/sheets-hyper-link'
-import { UniverSheetsHyperLinkMobileUIPlugin } from '@univerjs/sheets-hyper-link-ui'
+import { UniverSheetsHyperLinkMobileUIPlugin, UniverSheetsHyperLinkUIPlugin } from '@univerjs/sheets-hyper-link-ui'
 import SheetsHyperLinkUIEnUS from '@univerjs/sheets-hyper-link-ui/locale/en-US'
+import { UniverSheetsNotePlugin } from '@univerjs/sheets-note'
+import { UniverSheetsNoteUIPlugin } from '@univerjs/sheets-note-ui'
+import SheetsNoteUIEnUS from '@univerjs/sheets-note-ui/locale/en-US'
 import { UniverSheetsNumfmtPlugin } from '@univerjs/sheets-numfmt'
-import { UniverSheetsNumfmtMobileUIPlugin } from '@univerjs/sheets-numfmt-ui'
+import { UniverSheetsNumfmtMobileUIPlugin, UniverSheetsNumfmtUIPlugin } from '@univerjs/sheets-numfmt-ui'
 import SheetsNumfmtUIEnUS from '@univerjs/sheets-numfmt-ui/locale/en-US'
 import { UniverSheetsSortPlugin } from '@univerjs/sheets-sort'
-import { UniverSheetsSortMobileUIPlugin } from '@univerjs/sheets-sort-ui'
+import { UniverSheetsSortMobileUIPlugin, UniverSheetsSortUIPlugin } from '@univerjs/sheets-sort-ui'
 import SheetsSortUIEnUS from '@univerjs/sheets-sort-ui/locale/en-US'
 import { UniverSheetsTablePlugin } from '@univerjs/sheets-table'
-import { UniverSheetsTableMobileUIPlugin } from '@univerjs/sheets-table-ui'
+import { UniverSheetsTableMobileUIPlugin, UniverSheetsTableUIPlugin } from '@univerjs/sheets-table-ui'
 import SheetsTableUIEnUS from '@univerjs/sheets-table-ui/locale/en-US'
-import { UniverSheetsMobileUIPlugin } from '@univerjs/sheets-ui'
+import { UniverSheetsThreadCommentPlugin } from '@univerjs/sheets-thread-comment'
+import { UniverSheetsThreadCommentMobileUIPlugin, UniverSheetsThreadCommentUIPlugin } from '@univerjs/sheets-thread-comment-ui'
+import SheetsThreadCommentUIEnUS from '@univerjs/sheets-thread-comment-ui/locale/en-US'
+import { UniverSheetsMobileUIPlugin, UniverSheetsUIPlugin } from '@univerjs/sheets-ui'
 import SheetsUIEnUS from '@univerjs/sheets-ui/locale/en-US'
 import SheetsEnUS from '@univerjs/sheets/locale/en-US'
 import { defaultTheme } from '@univerjs/themes'
-import { UniverMobileUIPlugin } from '@univerjs/ui'
+import { UniverThreadCommentPlugin } from '@univerjs/thread-comment'
+import { UniverThreadCommentMobileUIPlugin, UniverThreadCommentUIPlugin } from '@univerjs/thread-comment-ui'
+import ThreadCommentUIEnUS from '@univerjs/thread-comment-ui/locale/en-US'
+import { UniverMobileUIPlugin, UniverUIPlugin } from '@univerjs/ui'
 import UIEnUS from '@univerjs/ui/locale/en-US'
 
 import '@univerjs/engine-formula/facade'
@@ -60,6 +80,7 @@ import '@univerjs/sheets-formula/facade'
 import '@univerjs/sheets-numfmt/facade'
 import '@univerjs/sheets-filter/facade'
 import '@univerjs/sheets-sort/facade'
+import '@univerjs/sheets-data-validation/facade'
 
 import '@univerjs/design/lib/index.css'
 import '@univerjs/ui/lib/index.css'
@@ -74,8 +95,14 @@ import '@univerjs/sheets-data-validation-ui/lib/index.css'
 import '@univerjs/find-replace/lib/index.css'
 import '@univerjs/sheets-table-ui/lib/index.css'
 import '@univerjs/sheets-hyper-link-ui/lib/index.css'
+import '@univerjs/drawing-ui/lib/index.css'
+import '@univerjs/sheets-drawing-ui/lib/index.css'
+import '@univerjs/thread-comment-ui/lib/index.css'
+import '@univerjs/sheets-thread-comment-ui/lib/index.css'
+import '@univerjs/sheets-note-ui/lib/index.css'
+import '@univerjs/sheets-crosshair-highlight/lib/index.css'
 
-import type { GridCell, SheetReading } from '@/lib/grid'
+import { isChoice, isOwnRow, type ColumnType, type GridCell, type SheetReading } from '@/lib/grid'
 
 /** Univer's palette with ren's volt (`blurple` in tailwind.config.ts) as its brand scale. */
 const THEME = {
@@ -90,8 +117,32 @@ const THEME = {
 const LOCALES = mergeLocales(
   DesignEnUS, UIEnUS, DocsUIEnUS, SheetsEnUS, SheetsUIEnUS, SheetsFormulaUIEnUS, SheetsNumfmtUIEnUS,
   SheetsFilterUIEnUS, SheetsSortUIEnUS, SheetsConditionalFormattingUIEnUS, DataValidationEnUS,
-  SheetsDataValidationUIEnUS, FindReplaceEnUS, SheetsTableUIEnUS, SheetsHyperLinkUIEnUS,
+  SheetsDataValidationUIEnUS, FindReplaceEnUS, SheetsTableUIEnUS, SheetsHyperLinkUIEnUS, DrawingUIEnUS,
+  SheetsDrawingUIEnUS, ThreadCommentUIEnUS, SheetsThreadCommentUIEnUS, SheetsNoteUIEnUS, SheetsCrosshairHighlightEnUS,
 )
+
+/** What a spreadsheet is made of, apart from its interface. */
+const MODELS = [
+  UniverRenderEnginePlugin, UniverFormulaEnginePlugin, UniverDocsPlugin, UniverSheetsPlugin, UniverSheetsFormulaPlugin,
+  UniverSheetsNumfmtPlugin, UniverSheetsFilterPlugin, UniverSheetsSortPlugin, UniverSheetsConditionalFormattingPlugin,
+  UniverDataValidationPlugin, UniverSheetsDataValidationPlugin, UniverSheetsTablePlugin, UniverSheetsHyperLinkPlugin,
+  UniverDrawingPlugin, UniverDocsDrawingPlugin, UniverSheetsDrawingPlugin, UniverThreadCommentPlugin,
+  UniverSheetsThreadCommentPlugin, UniverSheetsNotePlugin,
+]
+
+/** Each part of the interface as Univer ships it for a mouse and for touch ("Plugin mapping" in its installation doc); notes have the one. */
+const INTERFACES = [
+  [UniverDocsUIPlugin, UniverDocsMobileUIPlugin], [UniverSheetsUIPlugin, UniverSheetsMobileUIPlugin],
+  [UniverSheetsFormulaUIPlugin, UniverSheetsFormulaMobileUIPlugin], [UniverSheetsNumfmtUIPlugin, UniverSheetsNumfmtMobileUIPlugin],
+  [UniverSheetsFilterUIPlugin, UniverSheetsFilterMobileUIPlugin], [UniverSheetsSortUIPlugin, UniverSheetsSortMobileUIPlugin],
+  [UniverSheetsConditionalFormattingUIPlugin, UniverSheetsConditionalFormattingMobileUIPlugin],
+  [UniverSheetsDataValidationUIPlugin, UniverSheetsDataValidationMobileUIPlugin], [UniverFindReplacePlugin, UniverFindReplaceMobileUIPlugin],
+  [UniverSheetsFindReplacePlugin, UniverSheetsFindReplaceMobileUIPlugin], [UniverSheetsTableUIPlugin, UniverSheetsTableMobileUIPlugin],
+  [UniverSheetsHyperLinkUIPlugin, UniverSheetsHyperLinkMobileUIPlugin], [UniverDrawingUIPlugin, UniverDrawingMobileUIPlugin],
+  [UniverSheetsDrawingUIPlugin, UniverSheetsDrawingMobileUIPlugin], [UniverThreadCommentUIPlugin, UniverThreadCommentMobileUIPlugin],
+  [UniverSheetsThreadCommentUIPlugin, UniverSheetsThreadCommentMobileUIPlugin], [UniverSheetsNoteUIPlugin, UniverSheetsNoteUIPlugin],
+  [UniverSheetsCrosshairHighlightPlugin, UniverSheetsCrosshairHighlightMobileUIPlugin],
+] as const
 
 /** What an open spreadsheet holds, once its formulas have calculated: its workbook, each sheet read back, and the sheet in view. */
 export interface GridReading { workbook: IWorkbookData; sheets: SheetReading[]; active: number }
@@ -100,10 +151,19 @@ export interface GridEngine {
   read: () => Promise<GridReading>
   /** Bring the sheet at `sheet` into view. */
   show: (sheet: number) => void
+  /** Lock the sheet at `sheet` so nothing in it can be changed, or unlock it. */
+  lock: (sheet: number, locked: boolean) => Promise<void>
   /**
-   * Change the row at `row` of the sheet at `sheet`: `cells` go over it, where a cell left undefined keeps what it
-   * holds. With `fill` the row above is filled down into it first, as dragging that row's corner does, so a new row
-   * has the formulas and the formats of the rows above. null removes the row.
+   * Give the cells under the header of the column at `column` what Univer has for its type: a dropdown of `options`
+   * for a choice and a ref, one that takes several for tags, and Excel's "[h]:mm" for a duration; nothing for another.
+   * (Its checkbox keeps 1 and 0, not the true and false a yes or no holds: `transformCheckboxValue` in its source.)
+   */
+  field: (sheet: number, column: number, type: ColumnType, options: readonly string[]) => void
+  /**
+   * Change the row at `row` of the sheet at `sheet`, or add one under its last where `row` is past it: `cells` go over
+   * it, where a cell left undefined keeps what it holds. With `fill` the row above, where it is a row of data, is
+   * filled down into it first, as dragging that row's corner does, so a new row has the formulas and the formats of
+   * the rows above. null removes the row.
    */
   write: (sheet: number, row: number, cells: readonly (GridCell | undefined)[] | null, fill?: boolean) => Promise<void>
   dispose: () => void
@@ -117,32 +177,11 @@ export function openGrid(container: HTMLElement, workbook: Partial<IWorkbookData
     locale: LocaleType.EN_US,
     locales: { [LocaleType.EN_US]: LOCALES },
   })
-  univer.registerPlugin(UniverRenderEnginePlugin)
-  univer.registerPlugin(UniverFormulaEnginePlugin)
-  univer.registerPlugin(UniverMobileUIPlugin, { container })
-  univer.registerPlugin(UniverDocsPlugin)
-  univer.registerPlugin(UniverDocsMobileUIPlugin)
-  univer.registerPlugin(UniverSheetsPlugin)
-  univer.registerPlugin(UniverSheetsMobileUIPlugin)
-  univer.registerPlugin(UniverSheetsFormulaPlugin)
-  univer.registerPlugin(UniverSheetsFormulaMobileUIPlugin)
-  univer.registerPlugin(UniverSheetsNumfmtPlugin)
-  univer.registerPlugin(UniverSheetsNumfmtMobileUIPlugin)
-  univer.registerPlugin(UniverSheetsFilterPlugin)
-  univer.registerPlugin(UniverSheetsFilterMobileUIPlugin)
-  univer.registerPlugin(UniverSheetsSortPlugin)
-  univer.registerPlugin(UniverSheetsSortMobileUIPlugin)
-  univer.registerPlugin(UniverSheetsConditionalFormattingPlugin)
-  univer.registerPlugin(UniverSheetsConditionalFormattingMobileUIPlugin)
-  univer.registerPlugin(UniverDataValidationPlugin)
-  univer.registerPlugin(UniverSheetsDataValidationPlugin)
-  univer.registerPlugin(UniverSheetsDataValidationMobileUIPlugin)
-  univer.registerPlugin(UniverFindReplaceMobileUIPlugin)
-  univer.registerPlugin(UniverSheetsFindReplaceMobileUIPlugin)
-  univer.registerPlugin(UniverSheetsTablePlugin)
-  univer.registerPlugin(UniverSheetsTableMobileUIPlugin)
-  univer.registerPlugin(UniverSheetsHyperLinkPlugin)
-  univer.registerPlugin(UniverSheetsHyperLinkMobileUIPlugin)
+  // A finger is a coarse pointer (https://developer.mozilla.org/en-US/docs/Web/CSS/@media/pointer).
+  const touch = window.matchMedia('(pointer: coarse)').matches ? 1 : 0
+  MODELS.forEach((plugin) => univer.registerPlugin(plugin))
+  univer.registerPlugin(touch ? UniverMobileUIPlugin : UniverUIPlugin, { container })
+  INTERFACES.forEach((pair) => univer.registerPlugin(pair[touch]))
   univer.createUnit(UniverInstanceType.UNIVER_SHEET, workbook)
   const api = FUniver.newAPI(univer)
   const opened = api.getActiveWorkbook()
@@ -189,16 +228,34 @@ export function openGrid(container: HTMLElement, workbook: Partial<IWorkbookData
       const sheet = opened.getSheets()[index]
       if (sheet) opened.setActiveSheet(sheet)
     },
-    write: async (index, row, cells, fill = false) => {
+    lock: async (index, locked) => {
+      const permission = opened.getSheets()[index]?.getWorksheetPermission()
+      if (!permission) return
+      if (!locked) return void await permission.unprotect()
+      // A workbook opened again still holds its protection, but not what the protection forbids.
+      if (!permission.isProtected()) await permission.protect()
+      await permission.setReadOnly()
+    },
+    field: (index, column, type, options) => {
+      const sheet = opened.getSheets()[index]
+      if (!sheet) return
+      const range = sheet.getRange(1, column, sheet.getMaxRows() - 1, 1)
+      // Univer's data validation (https://docs.univer.ai/guides/sheets/features/data-validation).
+      range.setDataValidation((isChoice(type) || type === 'tags' || type === 'ref' || isOwnRow(type)) && options.length > 0
+        ? api.newDataValidation().requireValueInList([...options], type === 'tags').build() : null)
+      if (type === 'duration') range.setNumberFormat('[h]:mm')
+    },
+    write: async (index, at, cells, fill = false) => {
       await rendered
       const sheet = opened.getSheets()[index]
       if (!sheet) return
+      const row = Math.min(at, sheet.getLastRow() + 1)
       if (!cells) {
         sheet.deleteRow(row)
         return
       }
       if (row >= sheet.getMaxRows()) sheet.insertRowAfter(sheet.getMaxRows() - 1)
-      if (fill) {
+      if (fill && row > 1) {
         const width = sheet.getLastColumn() + 1
         await sheet.getRange(row - 1, 0, 1, width).autoFill(sheet.getRange(row - 1, 0, 2, width), AUTO_FILL_APPLY_TYPE.COPY)
       }
