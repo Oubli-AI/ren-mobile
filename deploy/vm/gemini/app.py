@@ -108,7 +108,6 @@ from agent.api.core.provider_clients import (
     active_http_client,
     close_all_clients,
     close_mcp_clients,
-    get_gemini_client,
     get_mcp_client,
     init_provider_clients,
 )
@@ -433,7 +432,7 @@ def text_model(
     session_id: str | None = None,
     web_search: bool = True,
 ) -> Model:
-    """The text model the phone chose: native Strands GeminiModel, or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`) on lifespan-pooled clients.
+    """The text model the phone chose: native Strands GeminiModel, or native Strands NIM, Mistral, Telnyx and xAI models (`providers.py`), each making its own SDK client from client_args.
 
     A level the model doesn't list (one the phone kept from an earlier model) runs on Auto.
     """
@@ -449,7 +448,7 @@ def text_model(
         if web_search and GEMINI_BUILTINS.get("web_search"):
             extra["gemini_tools"] = [genai_types.Tool(google_search=genai_types.GoogleSearch())]
         if api_key:
-            return GeminiModel(client=get_gemini_client(api_key=api_key), model_id=model, **extra)  # type: ignore[arg-type]
+            return GeminiModel(client_args={"api_key": api_key}, model_id=model, **extra)  # type: ignore[arg-type]
         return GeminiModel(model_id=model, **extra)  # type: ignore[arg-type]
     return build_model(
         provider,
