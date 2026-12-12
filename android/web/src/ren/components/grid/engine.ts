@@ -102,7 +102,7 @@ import '@univerjs/sheets-thread-comment-ui/lib/index.css'
 import '@univerjs/sheets-note-ui/lib/index.css'
 import '@univerjs/sheets-crosshair-highlight/lib/index.css'
 
-import { isChoice, type ColumnType, type GridCell, type SheetReading } from '@/lib/grid'
+import { isChoice, isOwnRow, type ColumnType, type GridCell, type SheetReading } from '@/lib/grid'
 
 /** Univer's palette with ren's volt (`blurple` in tailwind.config.ts) as its brand scale. */
 const THEME = {
@@ -241,7 +241,7 @@ export function openGrid(container: HTMLElement, workbook: Partial<IWorkbookData
       if (!sheet) return
       const range = sheet.getRange(1, column, sheet.getMaxRows() - 1, 1)
       // Univer's data validation (https://docs.univer.ai/guides/sheets/features/data-validation).
-      range.setDataValidation((isChoice(type) || type === 'tags' || type === 'ref') && options.length > 0
+      range.setDataValidation((isChoice(type) || type === 'tags' || type === 'ref' || isOwnRow(type)) && options.length > 0
         ? api.newDataValidation().requireValueInList([...options], type === 'tags').build() : null)
       if (type === 'duration') range.setNumberFormat('[h]:mm')
     },

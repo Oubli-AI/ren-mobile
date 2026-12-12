@@ -240,7 +240,11 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   `src/host.ts` defines it for the app's pages: the page asks over `RenHost` (`contact`), `BrowserScreen.kt` opens
   Android's picker on phone numbers (`ACTION_PICK` with `Phone.CONTENT_TYPE`, which needs no contacts permission)
   and answers with the name and number; **Use my location** is the page's `navigator.geolocation`, asked through
-  the browser's own location prompt. Neither was run on a phone or emulator. Charts, pivot
+  the browser's own location prompt. Neither was run on a phone or emulator. A sheet also gets a Board (drag a card
+  to another choice), a Timeline (bars with dependencies that push the rows after them, the finish chain in red), a
+  Workload by person and week, rows tucked under a parent row, groups with totals, charts built with three selects,
+  and reports over every sheet (ren PR #109, 2026-12-12); dragging a board card by touch in the WebView is
+  unverified. Charts, pivot
   tables and Excel import are in Univer's paid packages (https://docs.univer.ai/server/license.md) and are not here.
   Agents read and write a spreadsheet as one ```` ```grid ```` fence of JSON (a title and sheets, each a name, rows
   and column formats; a formula is text starting with `=`). The open spreadsheet downloads the sheet in view as CSV,

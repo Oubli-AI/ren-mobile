@@ -7,9 +7,9 @@
  * buttons (`GridAction`), Ask Ren, which opens Ren with the row attached, and Make an issue; the same buttons work on
  * every row picked at once.
  */
-import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import {
-  ArrowLeft, ChevronLeft, ChevronRight, Contact, Copy, ExternalLink, ListChecks, Loader2, LocateFixed, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Search,
+  ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Contact, Copy, ExternalLink, ListChecks, Loader2, LocateFixed, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Search,
   SlidersHorizontal, Sparkles, Star, Trash2, X, Zap,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,16 +18,20 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useAgentUi } from '@/context/AgentUiContext'
 import {
-  durationDays, durationText, fold, gridColumns, isFormula, isYesNo, labelColumn, nextId, personOf, rowMatches, rowTones, rowViews, sheetStats, tagsOf,
-  temporalSerial, temporalText,
-  type CellTone, type ColumnType, type Grid, type GridAction, type GridCell, type GridColumn, type GridDisplaySheet, type GridField, type GridSheet, type RowView,
+  dayNumber, durationDays, durationText, fold, gridColumns, isChoice, isDay, isFormula, isYesNo, labelColumn, movedDay, nextId, personOf, pushed, rowMatches,
+  rowTones, rowViews, sheetStats, tagsOf, temporalSerial, temporalText,
+  type CellTone, type ColumnType, type Grid, type GridAction, type GridCell, type GridChart, type GridColumn, type GridDisplaySheet, type GridField,
+  type GridSheet, type RowView,
 } from '@/lib/grid'
 import type { PromptAttachment } from '@/lib/prompt-attachments'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/authStore'
 import { useProjectsStore } from '@/stores/projectsStore'
 import { ActionForm, BotForm, FieldForm, RuleForm, SheetFilters, SliceForm } from './GridFilters'
-import { BAR, Calendar, Cell, Charts, Chip, Gallery, ICON, Places, ROW_VIEWS, RowCard, STARS, STEP, Stats, toneClass, type SheetRows } from './GridViews'
+import {
+  BAR, Board, Calendar, Cell, Charts, Chip, Gallery, GroupHead, ICON, Places, ROW_VIEWS, RowCard, STARS, STEP, Stats, Timeline, Workload, toneClass,
+  type RowGroup, type SheetRows,
+} from './GridViews'
 
 declare global {
   /** The Contact Picker API (https://developer.mozilla.org/en-US/docs/Web/API/Contact_Picker_API), where a phone has it. */
@@ -62,6 +66,7 @@ const INPUT: Partial<Record<ColumnType, string>> = {
 /** The columns the form fills in itself: on a new row only, or on every save. */
 const AUTO: Partial<Record<ColumnType, 'new' | 'save'>> = { autoid: 'new', created: 'new', createdby: 'new', changed: 'save', changedby: 'save' }
 const PILL = 'h-8 shrink-0 gap-1.5 rounded-full'
+const CARDS = 'grid auto-rows-min gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
 
 /** What a tap on a cell starts, by its column's type. */
 function actions(type: ColumnType, text: string): { label: string; href: string; icon: ReactNode; tab?: true }[] {
@@ -145,6 +150,11 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
   const [picked, setPicked] = useState<string | null>(null)
   const slice = slices.find((each) => each.name === picked)
   const [search, setSearch] = useState<string | null>(null)
+  // The column picked here to group the rows by, which a sheet that can be changed keeps (`group`), and the groups folded away.
+  const [grouped, setGrouped] = useState<{ sheet: string; by: string } | null>(null)
+  const [folded, setFolded] = useState<readonly string[]>([])
+  // A row a report found, to open once its sheet is the one in view.
+  const [wanted, setWanted] = useState<{ sheet: number; row: number } | null>(null)
 
   // A row and the form are steps in the tab's history, as the open spreadsheet is, so Back leaves them first.
   const [steps, setSteps] = useState<Step[]>([])
@@ -185,6 +195,52 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
   const sheetRows: SheetRows = { columns, label, rows, value: (r, c) => results?.[r]?.[c], text, title, tone, open: show }
   const today = new Date().toLocaleDateString('en-CA')
   const stats = sheet ? sheetStats(sheet, columns, rows, sheetRows.value, today) : []
+  useEffect(() => {
+    if (wanted?.sheet !== value.active) return
+    setWanted(null)
+    enter({ kind: 'row', row: wanted.row })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opened once the row's sheet is in view
+  }, [wanted, value.active])
+
+  // The rows in groups by a column's cells, after Smartsheet's grouping (https://help.smartsheet.com/articles/2482080-group-and-summarize-data-in-reports).
+  // A board is always by a column of choices, each with a group even when empty: the one picked, or the sheet's first.
+  const choices = columns.filter((column) => isChoice(column.type))
+  const chosen = grouped?.sheet === sheet?.name ? grouped?.by : sheet?.group
+  const by = columns.findIndex((column) => column.name === (view === 'board' && !choices.some((choice) => choice.name === chosen) ? choices[0]?.name : chosen))
+  const groups: RowGroup[] = by < 0 || !sheet ? [] : [...new Set([...(view === 'board' ? columns[by]?.options ?? [] : []), ...rows.map((r) => text(r, by))])].map((key) => {
+    const theirs = rows.filter((r) => text(r, by) === key)
+    return { key, name: columns[by]?.type === 'person' ? personOf(key).name : key, rows: theirs, stats: sheetStats(sheet, columns, theirs, sheetRows.value, today) }
+  })
+  const group = (name: string) => {
+    setGrouped({ sheet: sheet?.name ?? '', by: name })
+    if (!open || !sheet) return
+    const { group: _, ...rest } = sheet
+    onSheet(name ? { ...rest, group: name } : rest)
+  }
+  const build = (charts: GridChart[]) => {
+    if (!sheet) return
+    const { charts: _, ...rest } = sheet
+    onSheet(charts.length > 0 ? { ...rest, charts } : rest)
+  }
+  // The rows tucked under another (its name in their parent cell), after Smartsheet's hierarchy
+  // (https://help.smartsheet.com/articles/504734-hierarchy-indenting-outdenting-rows); rows that name each other in a ring stay level.
+  const parent = columns.findIndex((column) => column.type === 'parent')
+  const named = new Map(parent < 0 ? [] : rows.map((r) => [title(r), r]))
+  const above = (r: number) => [named.get(text(r, parent))].find((over) => over !== r)
+  const ringed = (r: number) => {
+    let over = above(r)
+    for (const _ of rows) {
+      if (over === undefined || over === r) break
+      over = above(over)
+    }
+    return over !== undefined
+  }
+  const under = new Map<number, number[]>()
+  const level = rows.filter((r) => {
+    const over = ringed(r) ? undefined : above(r)
+    if (over !== undefined) under.set(over, [...(under.get(over) ?? []), r])
+    return over === undefined
+  })
 
   /** A row as Ren and an issue read it: a line per cell. */
   const lines = (r: number) => columns.flatMap((column, c) => (text(r, c) ? [`${column.name}: ${text(r, c)}`] : [])).join('\n')
@@ -238,14 +294,14 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
   }
   /** The rows of other sheets that name this one in a ref, sheet by sheet, with their key numbers. */
   const linked = (r: number) => value.grid.sheets.flatMap((other, s) => Object.entries(other.fields ?? {}).flatMap(([name, field]) => {
-    if (field.type !== 'ref' || field.sheet !== sheet?.name) return []
+    if (!(field.type === 'ref' ? field.sheet === sheet?.name : (field.type === 'parent' || field.type === 'after') && other === sheet)) return []
     const theirs = gridColumns(other, value.values[s])
     const at = theirs.findIndex((column) => column.name === name)
     const cells = value.display[s]?.rows ?? []
     const found = cells.flatMap((row, index) => (index > 0 && row[at] === title(r) ? [index] : []))
     return found.length === 0 ? [] : [
       <section key={`${s} ${name}`} className="border-b border-surface-200 px-4 py-3 dark:border-surface-800">
-        <h3 className="mb-2 text-[12px] leading-5 text-muted-foreground">{other.name} · {found.length}</h3>
+        <h3 className="mb-2 text-[12px] leading-5 text-muted-foreground">{field.type === 'parent' ? 'Under this row' : field.type === 'after' ? 'Starts after this row' : other.name} · {found.length}</h3>
         <Stats stats={sheetStats(other, theirs, found, (row, c) => value.values[s]?.[row]?.[c], today)} />
         <ul className="space-y-1 text-[14px] leading-5">{found.map((index) => <li key={index} className="truncate">{cells[index]?.[labelColumn(theirs)]}</li>)}</ul>
       </section>,
@@ -254,24 +310,71 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
   // A row turns to the one before or after it among those the view shows.
   const order = (row: number) => (rows.includes(row) ? rows : all)
 
+  /** Move a row on the timeline by whole days; the rows that start after it make room (`pushed`). A formula keeps its cell. */
+  const move = (r: number, days: number) => {
+    const [from = -1, to = -1] = columns.flatMap((column, c) => (isDay(column.type) ? [c] : []))
+    const after = columns.findIndex((column) => column.type === 'after')
+    const tasks = all.flatMap((row) => {
+      const was = dayNumber(results?.[row]?.[from])
+      const start = (was ?? 0) + (row === r ? days : 0)
+      return was === null ? [] : [{ row, was, name: title(row), start, end: start + Math.max(0, (dayNumber(results?.[row]?.[to]) ?? was) - was), after: after < 0 ? '' : text(row, after) }]
+    })
+    pushed(tasks).filter((task) => task.start !== task.was).reduce((done, task) => done.then(() => onWrite(task.row, columns.map((_, c) => (
+      (c === from || c === to) && !isFormula(written[task.row]?.[c]) ? movedDay(results?.[task.row]?.[c], task.start - task.was) : undefined
+    )))), Promise.resolve()).catch(failed)
+  }
+  const line = (column: GridColumn, shown: string, held: GridCell | undefined, tint?: string) => (
+    <><span className="shrink-0 text-muted-foreground">{column.name}</span><span className={cn('min-w-0 truncate', tint)}><Cell column={column} text={shown} value={held} /></span></>
+  )
+  const card = (r: number) => (
+    <RowCard title={title(r)} tone={tone(r, label)} picture={image < 0 ? undefined : text(r, image)} picked={picking?.includes(r)} onOpen={() => show(r)}
+      lines={summary.flatMap((c) => {
+        const column = columns[c]
+        return column && c !== by && text(r, c) ? [line(column, text(r, c), results?.[r]?.[c], tone(r, c))] : []
+      })} />
+  )
+  /** A group's line, which a tap folds away and brings back. */
+  const head = (key: string, each: Omit<RowGroup, 'key'>) => (
+    <button type="button" aria-expanded={!folded.includes(key)} className="block w-full text-left"
+      onClick={() => setFolded(folded.includes(key) ? folded.filter((one) => one !== key) : [...folded, key])}>
+      <GroupHead group={each}><ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-150', folded.includes(key) && '-rotate-90')} /></GroupHead>
+    </button>
+  )
+  /** Rows as cards, each with the rows under it tucked beneath and added up. */
+  const outline = (list: readonly number[]): ReactNode => <ul aria-label={sheet?.name} className={CARDS}>
+    {list.map((r) => {
+      const theirs = under.get(r)
+      return <li key={r} className={cn(theirs && 'col-span-full')}>
+        {theirs && sheet ? <>
+          <div className="sm:max-w-sm">{card(r)}</div>
+          <div className="ml-3 mt-2 space-y-2 border-l border-surface-200 pl-3 dark:border-surface-800">
+            {head(`under ${r}`, { name: `Under ${title(r)}`, rows: theirs, stats: sheetStats(sheet, columns, theirs, sheetRows.value, today) })}
+            {!folded.includes(`under ${r}`) && outline(theirs)}
+          </div>
+        </> : card(r)}
+      </li>
+    })}
+  </ul>
+
   const body = (each: RowView): ReactNode => {
     switch (each) {
       case 'cards':
-        return <ul aria-label={sheet?.name} className="grid auto-rows-min gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {sheetRows.rows.map((r) => (
-            <li key={r}>
-              <RowCard title={title(r)} tone={tone(r, label)} picture={image < 0 ? undefined : text(r, image)} picked={picking?.includes(r)} onOpen={() => show(r)}
-                lines={summary.flatMap((c) => {
-                  const column = columns[c]
-                  return column && text(r, c)
-                    ? [<><span className="shrink-0 text-muted-foreground">{column.name}</span><span className={cn('min-w-0 truncate', tone(r, c))}><Cell column={column} text={text(r, c)} value={results?.[r]?.[c]} /></span></>]
-                    : []
-                })} />
-            </li>
+        return by < 0 ? outline(level) : <div className="space-y-4">
+          {groups.map((one) => (
+            <section key={one.key} className="space-y-2">
+              {head(`group ${one.key}`, one)}
+              {!folded.includes(`group ${one.key}`) && <ul aria-label={one.key || 'None'} className={CARDS}>{one.rows.map((r) => <li key={r}>{card(r)}</li>)}</ul>}
+            </section>
           ))}
-        </ul>
+        </div>
+      case 'board':
+        return <Board groups={groups} card={card} onMove={open ? (r, to) => { onWrite(r, columns.map((_, c) => (c === by ? to || null : undefined))).catch(failed) } : undefined} />
+      case 'timeline':
+        return <Timeline sheet={sheetRows} onMove={open ? move : undefined} />
+      case 'workload':
+        return <Workload sheet={sheetRows} />
       case 'chart':
-        return <Charts sheet={sheetRows} />
+        return <Charts sheet={sheetRows} built={sheet?.charts} onBuilt={open ? build : undefined} />
       case 'calendar':
         return <Calendar sheet={sheetRows} />
       case 'map':
@@ -280,7 +383,7 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
         return <Gallery sheet={sheetRows} />
       case 'dashboard':
         return <div className="space-y-6">
-          {rowViews(columns).filter((part) => part !== 'cards' && part !== 'dashboard').map((part) => (
+          {rowViews(columns).filter((part) => part !== 'cards' && part !== 'board' && part !== 'dashboard').map((part) => (
             <section key={part} aria-label={ROW_VIEWS[part].label} className="space-y-2">
               <h3 className="px-1 text-[12px] font-semibold text-muted-foreground">{ROW_VIEWS[part].label}</h3>
               {body(part)}
@@ -308,6 +411,13 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
         ? <p className="min-w-0 flex-1 truncate text-[12.5px] text-muted-foreground">{rows.length === count ? '' : `${rows.length} of `}{count} {count === 1 ? 'row' : 'rows'}</p>
         : <input autoFocus aria-label="Search rows" placeholder="Search rows" value={search} onChange={(event) => setSearch(event.target.value)}
             className="h-8 min-w-0 flex-1 rounded-full bg-surface-100 px-3 text-[13px] outline-none dark:bg-surface-800" />}
+      {search === null && count > 0 && (view === 'cards' || view === 'board') && (
+        <select aria-label="Group rows by" value={columns[by]?.name ?? ''} onChange={(event) => group(event.target.value)}
+          className="h-8 max-w-32 shrink-0 truncate rounded-full bg-transparent px-1 text-[12.5px] font-medium text-ink-secondary outline-none dark:text-ink-inverse-secondary">
+          {view === 'cards' && <option value="">No groups</option>}
+          {(view === 'board' ? choices : columns).map((column) => <option key={column.name} value={column.name}>By {column.name}</option>)}
+        </select>
+      )}
       {count > 0 && (
         <button type="button" aria-label={search === null ? 'Search rows' : 'Close the search'} className={ICON} onClick={() => setSearch(search === null ? '' : null)}>
           {search === null ? <Search /> : <X />}
@@ -325,7 +435,27 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
       <SheetTabs label="Slices" names={['All', ...slices.map((each) => each.name)]} active={slice ? slices.indexOf(slice) + 1 : 0}
         onShow={(index) => setPicked(slices[index - 1]?.name ?? null)} />
     )}
-    {rows.length > 0
+    {slice?.all
+      // A slice of every sheet is a report: each sheet's rows that pass its tests, under the sheet's name.
+      ? <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        {value.grid.sheets.map((other, s) => {
+          const theirs = gridColumns(other, value.values[s], value.grid.sheets)
+          const known = labelColumn(theirs)
+          const cells = value.display[s]?.rows ?? []
+          const held = (r: number, c: number) => value.values[s]?.[r]?.[c]
+          const found = cells.flatMap((row, r) => (r > 0 && rowMatches(slice.where, theirs, (c) => held(r, c), (c) => row[c] ?? '') ? [r] : []))
+          return found.length > 0 && <section key={other.name} className="space-y-2">
+            <GroupHead group={{ name: other.name, rows: found, stats: sheetStats(other, theirs, found, held, today) }} />
+            <ul aria-label={other.name} className={CARDS}>
+              {found.map((r) => <li key={r}>
+                <RowCard title={cells[r]?.[known] || `Row ${r}`} onOpen={() => { setWanted({ sheet: s, row: r }); if (s !== value.active) onShow(s) }}
+                  lines={theirs.flatMap((column, c) => (c !== known && cells[r]?.[c] ? [line(column, cells[r]?.[c] ?? '', held(r, c))] : [])).slice(0, 3)} />
+              </li>)}
+            </ul>
+          </section>
+        })}
+      </div>
+      : rows.length > 0
       ? <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">{stats.length > 0 && <Stats stats={stats} />}{body(view)}</div>
       : <p className="min-h-0 flex-1 px-4 py-10 text-center text-[13px] text-muted-foreground">
         {count > 0 ? 'No rows match.' : columns.length > 0 ? 'This sheet has no rows yet.' : 'This sheet is empty.'}
