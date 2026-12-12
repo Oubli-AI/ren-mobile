@@ -344,7 +344,7 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
   const outline = (list: readonly number[]): ReactNode => <ul aria-label={sheet?.name} className={CARDS}>
     {list.map((r) => {
       const theirs = under.get(r)
-      return <li key={r} className={cn(theirs && 'col-span-full')}>
+      return <li key={r} className={cn('min-w-0', theirs && 'col-span-full')}>
         {theirs && sheet ? <>
           <div className="sm:max-w-sm">{card(r)}</div>
           <div className="ml-3 mt-2 space-y-2 border-l border-surface-200 pl-3 dark:border-surface-800">

@@ -244,7 +244,10 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   to another choice), a Timeline (bars with dependencies that push the rows after them, the finish chain in red), a
   Workload by person and week, rows tucked under a parent row, groups with totals, charts built with three selects,
   and reports over every sheet (ren PR #109, 2026-12-12); dragging a board card by touch in the WebView is
-  unverified. Charts, pivot
+  unverified. An editable open spreadsheet has one line to ask Ren in (ren PR #110, 2026-12-12): the ask goes to
+  ren's `/chat` with the spreadsheet attached, a spreadsheet in the answer opens in its place at once with Undo, and
+  a photo or a text file can go with the ask (the WebView's file chooser, `Browser.kt`). No model has answered it
+  yet, and it was not run on a phone or emulator. Charts, pivot
   tables and Excel import are in Univer's paid packages (https://docs.univer.ai/server/license.md) and are not here.
   Agents read and write a spreadsheet as one ```` ```grid ```` fence of JSON (a title and sheets, each a name, rows
   and column formats; a formula is text starting with `=`). The open spreadsheet downloads the sheet in view as CSV,

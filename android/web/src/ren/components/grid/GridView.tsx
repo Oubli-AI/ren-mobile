@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { usePanelAgentStore } from '@/stores/panelAgentStore'
 import { getProjectsState, projectsRequestFor } from '@/stores/projectsStore'
 import type { GridEngine, GridReading } from './engine'
+import { GridRen } from './GridRen'
 import { GridRows, SheetTabs, type GridRowsValue } from './GridRows'
 import { Cell, ROW_VIEWS } from './GridViews'
 
@@ -154,7 +155,8 @@ export function GridView({ value, editable, onChange, children }: {
  * was given and what its sheets keep beside their cells. It is out of the window's drag strip (`no-drag`): Electron's
  * draggable areas ignore all pointer events, and `no-drag` turns them back on
  * (https://www.electronjs.org/docs/latest/tutorial/custom-window-interactions). It leaves the agent panel its width
- * while the panel is open, so Ren shows beside the row it was asked about.
+ * while the panel is open, so Ren shows beside the row it was asked about. Ren is asked from a line under the title
+ * (`GridRen`), and a spreadsheet it answers with opens in this one's place.
  */
 function OpenGrid({ value, editable, onClose }: {
   value: GridValue
@@ -163,6 +165,8 @@ function OpenGrid({ value, editable, onClose }: {
 }) {
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<GridEngine | null>(null)
+  // What is open: the page's spreadsheet, then each one Ren answered with or Undo put back.
+  const [source, setSource] = useState(value)
   const [title, setTitle] = useState(value.grid.title)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState<'csv' | 'xlsx' | 'closing' | null>(null)
@@ -185,10 +189,10 @@ function OpenGrid({ value, editable, onClose }: {
     let closed = false
     import('./engine').then(({ openGrid }) => {
       if (closed || !host.current) return
-      const opened = openGrid(host.current, value.workbook ?? gridWorkbook(value.grid, value.display), editable)
-      value.grid.sheets.forEach((sheet, index) => {
+      const opened = openGrid(host.current, source.workbook ?? gridWorkbook(source.grid, source.display), editable)
+      source.grid.sheets.forEach((sheet, index) => {
         // A workbook made from the grid has none of what the spreadsheet gives a column by its type; one kept has.
-        if (editable && !value.workbook) gridColumns(sheet, undefined, value.grid.sheets).forEach((column, c) => opened.field(index, c, column.type, column.options))
+        if (editable && !source.workbook) gridColumns(sheet, undefined, source.grid.sheets).forEach((column, c) => opened.field(index, c, column.type, column.options))
         if (sheet.locked) void opened.lock(index, true)
       })
       engine.current = opened
@@ -201,8 +205,8 @@ function OpenGrid({ value, editable, onClose }: {
       // Univer unmounts a React root of its own, which React refuses while it is rendering this one.
       if (opened) queueMicrotask(() => opened.dispose())
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- opened once, on what the grid held then
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opened on what the grid held then
+  }, [source])
 
   // The rows show what the spreadsheet holds: read as they come into view, and after each row they write.
   const read = async () => {
@@ -219,6 +223,14 @@ function OpenGrid({ value, editable, onClose }: {
     read().catch(() => setError('The spreadsheet could not be read.'))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read when the rows come into view
   }, [ready, rows])
+
+  /** The spreadsheet as it is now and its sheet in view, for Ren to read and for Undo to put back. */
+  const now = async () => {
+    const reading = await engine.current?.read()
+    if (!reading) return null
+    const { grid, display } = readGrid(title, reading.sheets)
+    return { grid: withParts(grid, parts.current), display, workbook: reading.workbook, active: reading.active }
+  }
 
   const close = useRef(onClose)
   close.current = onClose
@@ -287,6 +299,14 @@ function OpenGrid({ value, editable, onClose }: {
           {busy === 'closing' ? <Loader2 className="animate-spin" /> : null}{editable ? 'Done' : 'Close'}
         </Button>
       </div>
+      {editable && (
+        <GridRen read={now} onGrid={(next) => {
+          parts.current = next.grid
+          setTitle(next.grid.title)
+          setReady(false)
+          setSource(next)
+        }} />
+      )}
       {/* The views: along the bottom of a phone, under the title on a wider screen. */}
       <div role="tablist" aria-label="Views" className="order-last flex h-12 shrink-0 overflow-x-auto border-t border-surface-200 scrollbar-none dark:border-surface-800 sm:order-none sm:h-11 sm:items-center sm:gap-1 sm:border-b sm:border-t-0 sm:px-2">
         {tabs.map((id) => {
