@@ -58,7 +58,22 @@ export interface NativePart {
   /** Raw event payloads, in arrival order (one per merged reasoning step). */
   steps: Record<string, unknown>[]
 }
-export type PanelPart = ToolPart | NativePart | {
+/** Strands' `Citation` with a web location, as it streams (`CitationStreamEvent`, strands types/citations.py `WebLocation`). */
+export interface StrandsCitation { title?: string | undefined; location: { web: { url: string; domain?: string | undefined } } }
+/** One of a provider's own server-side tool calls, from the model call's Strands metadata (strands_xai `serverToolCalls`). */
+export interface ServerToolCall { id: string; name: string; arguments: string }
+/**
+ * A model call's `citation` events and the `serverToolCalls` of its `metadata` event, as they arrive, for
+ * AI Elements' Chain of Thought: calls deduplicated by their `id`, citations by their web URL.
+ */
+export interface ChainOfThoughtPart {
+  kind: 'chain_of_thought'
+  key: string
+  path: unknown[]
+  citations: StrandsCitation[]
+  serverToolCalls: ServerToolCall[]
+}
+export type PanelPart = ToolPart | NativePart | ChainOfThoughtPart | {
   kind: 'text' | 'reasoning' | 'activity' | 'retry'
   key: string
   path: unknown[]
@@ -129,7 +144,7 @@ export function runningAgents(message: PanelMessage | undefined): RunningAgent[]
   }
   const nodes = new Map<string, number>()
   for (const part of message.parts) {
-    if (part.kind === 'tool' || part.kind === 'native' || !part.node) continue
+    if (part.kind === 'tool' || part.kind === 'native' || part.kind === 'chain_of_thought' || !part.node) continue
     nodes.set(part.node.id, (nodes.get(part.node.id) ?? 0) + (part.node.phase === 'start' ? 1 : -1))
   }
   for (const [id, count] of nodes) if (count > 0 && id !== SUBAGENT) agents.push({ agent: id, label: id, detail: '', count })
@@ -388,6 +403,25 @@ export function failureText(error: unknown): string {
 function failureDetails(error: unknown, text: string): string | undefined {
   const raw = displayValue(error).trim()
   return raw && raw !== text ? raw : undefined
+}
+
+/** `serverToolCalls` entries with their three string fields (strands_xai xAIModel: id, name, arguments). */
+function serverToolCallsFrom(value: unknown): ServerToolCall[] {
+  if (!Array.isArray(value)) return []
+  return value.map(record).flatMap((call) => typeof call["id"] === 'string' && typeof call["name"] === 'string' && typeof call["arguments"] === 'string'
+    ? [{ id: call["id"], name: call["name"], arguments: call["arguments"] }]
+    : [])
+}
+
+/** A Strands citation that points at the web: its `title` and `location.web` (`url`, `domain`). */
+function citationFrom(value: unknown): StrandsCitation | null {
+  const citation = record(value)
+  const web = record(record(citation["location"])["web"])
+  if (typeof web["url"] !== 'string') return null
+  return {
+    title: typeof citation["title"] === 'string' ? citation["title"] : undefined,
+    location: { web: { url: web["url"], domain: typeof web["domain"] === 'string' ? web["domain"] : undefined } },
+  }
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -774,6 +808,7 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
   const renderTypes = ['text_delta', 'reasoning_delta', 'tool_input', 'tool_progress', 'tool_result', 'native_tool',
     'retry', 'node_event', 'background_event', 'steering_accepted', 'steering_applied', 'steering_expired', 'tool_repair_proposed', 'tool_repair_investigating', 'tool_repair_approval', 'tool_repair_ready']
   if (!root && event.type === 'interrupt') renderTypes.push('interrupt')
+  if (event.type === 'citation' || (event.type === 'metadata' && serverToolCallsFrom(record(event["metadata"])["serverToolCalls"]).length > 0)) renderTypes.push(event.type)
   if (!renderTypes.includes(event.type) && !(event.type === 'error' && !root)) return next
   const messages = [...next.messages]
   let index = messages.findIndex((message) => message.role === 'assistant' && message.runId === event.run_id)
@@ -937,6 +972,22 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
       if (position >= 0) parts[position] = native
       else parts.push(native)
     }
+  } else if (event.type === 'citation' || event.type === 'metadata') {
+    const citation = event.type === 'citation' ? citationFrom(event["citation"]) : null
+    const calls = event.type === 'metadata' ? serverToolCallsFrom(record(event["metadata"])["serverToolCalls"]) : []
+    const last = parts[parts.length - 1]
+    const current: ChainOfThoughtPart = last?.kind === 'chain_of_thought' && JSON.stringify(last.path) === pathKey
+      ? last
+      : { kind: 'chain_of_thought', key, path: event.node_path, citations: [], serverToolCalls: [] }
+    const updated: ChainOfThoughtPart = {
+      ...current,
+      citations: citation && !current.citations.some((known) => known.location.web.url === citation.location.web.url)
+        ? [...current.citations, citation]
+        : current.citations,
+      serverToolCalls: [...current.serverToolCalls.filter((known) => !calls.some((call) => call.id === known.id)), ...calls],
+    }
+    if (current === last) parts[parts.length - 1] = updated
+    else parts.push(updated)
   } else if (event.type === 'text_delta' || event.type === 'reasoning_delta') {
     if (typeof event["data"] !== 'string') throw new Error(`${event.type} is missing text data`)
     const kind = event.type === 'text_delta' ? 'text' : 'reasoning'
@@ -1133,7 +1184,7 @@ export function reconcilePanelSession(previous: PanelState, canonical: PanelStat
   const used = new Set<PanelMessage>()
   const signature = (message: PanelMessage) => JSON.stringify([message.role,
     message.parts.filter((part) => part.path.length === 0 && part.kind === 'text' && !part.discarded)
-      .map((part) => part.kind !== 'tool' && part.kind !== 'native' ? part.text : '').join(''),
+      .map((part) => part.kind !== 'tool' && part.kind !== 'native' && part.kind !== 'chain_of_thought' ? part.text : '').join(''),
     message.parts.filter((part) => part.kind === 'tool' && part.path.length === 0).map((part) => part.kind === 'tool' ? part.id : '')])
   const messages = canonical.messages.map((message) => {
     // PRE-RUN hydration must rebuild the current run from its cursor, never
@@ -1187,16 +1238,16 @@ export function reconcilePanelSession(previous: PanelState, canonical: PanelStat
     // Exact root text/tool matches can keep the original interleaving in full.
     const parts = exact ? old.parts.map(enrichTool) : [
       ...message.parts.map(enrichTool),
-      // Server-side tool cards (native) are live-only: the canonical snapshot never
-      // carries them, so every one the stream produced is kept.
-      ...old.parts.filter((part) => part.path.length || part.kind === 'native' || (part.kind !== 'tool' &&
+      // Server-side tool cards (native) and Chain of Thought sources and server-side tool calls are live-only:
+      // the canonical snapshot never carries them, so every one the stream produced is kept.
+      ...old.parts.filter((part) => part.path.length || part.kind === 'native' || part.kind === 'chain_of_thought' || (part.kind !== 'tool' &&
         (part.discarded || part.kind === 'activity' || part.kind === 'retry' || part.kind === 'reasoning') &&
-        !message.parts.some((saved) => saved.kind !== 'tool' && saved.kind !== 'native' && saved.kind === part.kind && saved.text === part.text))),
+        !message.parts.some((saved) => saved.kind !== 'tool' && saved.kind !== 'native' && saved.kind !== 'chain_of_thought' && saved.kind === part.kind && saved.text === part.text))),
     ]
     // Native structured output/reasoning may not have appeared in delta events.
     for (const part of message.parts) {
-      if (part.kind === 'tool' || part.kind === 'text' || part.kind === 'native') continue
-      if (!parts.some((item) => item.kind !== 'tool' && item.kind !== 'native' && item.kind === part.kind && item.text === part.text)) parts.push(part)
+      if (part.kind === 'tool' || part.kind === 'text' || part.kind === 'native' || part.kind === 'chain_of_thought') continue
+      if (!parts.some((item) => item.kind !== 'tool' && item.kind !== 'native' && item.kind !== 'chain_of_thought' && item.kind === part.kind && item.text === part.text)) parts.push(part)
     }
     return { ...message, id: old.id, runId: message.runId ?? old.runId, parts }
   })

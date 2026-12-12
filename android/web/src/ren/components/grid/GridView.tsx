@@ -144,7 +144,9 @@ export function GridView({ value, editable, onChange, children }: {
 /**
  * The spreadsheet over the whole screen, under Univer's own menus (its z-indexes start at 1001): its rows as cards
  * over the sheet, or the sheet. Done and Back both close it; an editable one then answers what it holds, the title it
- * was given and its sheets' slices and color rules.
+ * was given and its sheets' slices and color rules. It is out of the window's drag strip (`no-drag`): Electron's
+ * draggable areas ignore all pointer events, and `no-drag` turns them back on
+ * (https://www.electronjs.org/docs/latest/tutorial/custom-window-interactions).
  */
 function OpenGrid({ value, editable, onClose }: {
   value: GridValue
@@ -249,7 +251,7 @@ function OpenGrid({ value, editable, onClose }: {
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={title}
-      className="fixed inset-0 z-[1000] flex flex-col bg-surface-0 font-sans text-ink dark:bg-surface-900 dark:text-ink-inverse">
+      className="no-drag fixed inset-0 z-[1000] flex flex-col bg-surface-0 font-sans text-ink dark:bg-surface-900 dark:text-ink-inverse">
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-surface-200 px-2 dark:border-surface-800">
         {editable
           ? <input aria-label="Spreadsheet title" value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)}
