@@ -7,6 +7,7 @@ import android.content.Intent
 import android.app.role.RoleManager
 import android.os.Build
 import android.provider.Settings as AndroidSettings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -332,8 +333,17 @@ internal fun Context.openNotificationAccess() {
         } catch (_: ActivityNotFoundException) {
         }
     }
+    openSettingsPage(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+}
+
+/**
+ * Opens one of Android's settings pages. Android's docs for these pages say a phone may not have one ("a matching Activity
+ * may not exist, so ensure you safeguard against this"), so a missing page says so instead of crashing Ren.
+ */
+internal fun Context.openSettingsPage(intent: Intent) {
     try {
-        startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        startActivity(intent)
     } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, "This phone doesn't have that settings page.", Toast.LENGTH_LONG).show()
     }
 }

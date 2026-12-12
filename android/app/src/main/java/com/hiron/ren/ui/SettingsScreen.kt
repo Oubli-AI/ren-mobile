@@ -552,7 +552,7 @@ private fun Permissions(context: Context, refresh: Int, onChanged: () -> Unit) {
         Row(Modifier.padding(horizontal = RowInset, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (missing.isNotEmpty()) Keycap("Allow all", { request.launch(missing.toTypedArray()) }, Modifier.weight(1f), tone = KeyTone.Accent)
             Keycap("Open Ren's app info", {
-                context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                context.openSettingsPage(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             }, Modifier.weight(1f))
         }
     }
@@ -577,7 +577,7 @@ internal fun RuntimeAccessRows(context: Context, refresh: Int, onChanged: () -> 
     }
     val usage = remember(refresh) { AppUsage(context).allowed() }
     PermissionRow(Access(Icons.Outlined.QueryStats, "App usage", "Which apps you use, for your ren context"), usage) {
-        context.startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
+        context.openSettingsPage(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
     }
     val roles = context.getSystemService(RoleManager::class.java)
     val screening = remember(refresh) { roles?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true }
@@ -605,35 +605,39 @@ internal fun DefaultRoleRows(context: Context, refresh: Int, onChanged: () -> Un
     }
     val assistant = remember(refresh) { roles?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true }
     PermissionRow(Access(Icons.Outlined.RecordVoiceOver, "Default assistant", "Long-press Home or Power to talk to Ren"), assistant) {
-        context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        context.openSettingsPage(Intent(AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
     }
 }
 
 /**
- * What Ren needs to read the screen and the notifications, in the order Android lets them be turned on: restricted
- * settings first (Android 13 and later, for an app installed outside an app store, both switches below stay greyed out
- * until it is allowed), then Notification access and the App operator, each with whether it is connected.
+ * What Ren needs to read the screen and the notifications, in the order Android lets them be turned on. For an app
+ * installed from a downloaded file (Android 13 and later), Android greys out Ren's switches and shows "Restricted setting"
+ * when one is tapped; only after that does Ren's app info offer ⋮ › Allow restricted settings (Android's
+ * EnhancedConfirmationManager). So the App operator comes first, then restricted settings, which also unlock texts and
+ * app usage, then Notification access.
  */
 @Composable
 internal fun ScreenAccessRows(context: Context, refresh: Int) {
     val listener = remember(refresh) { notificationAccess(context) || RenNotificationListener.connected }
     val operator by ScreenOperator.state.collectAsStateWithLifecycle()
-    if (Build.VERSION.SDK_INT >= 33 && !(listener && operator)) {
-        PermissionRow(Access(Icons.Outlined.Lock, "Restricted settings", "First, in Ren's app info: ⋮ › Allow restricted settings"), false) {
-            context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+    val texts = remember(refresh) { PermissionGroups.ALL.first { it.name == "Texts" }.permissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED } }
+    val usage = remember(refresh) { AppUsage(context).allowed() }
+    PermissionRow(Access(Icons.Outlined.TouchApp, "App operator", "Let Ren read the screen and tap and type in other apps: Accessibility › Installed apps › Ren app operator. If Android says Restricted setting, tap OK and do the next step"), operator) {
+        context.openSettingsPage(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+    if (Build.VERSION.SDK_INT >= 33 && !(listener && operator && texts && usage)) {
+        PermissionRow(Access(Icons.Outlined.Lock, "Restricted settings", "After Android says Restricted setting: Ren's app info › ⋮ › Allow restricted settings, then turn the App operator on"), false) {
+            context.openSettingsPage(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
         }
     }
     PermissionRow(Access(Icons.Outlined.NotificationsActive, "Notification access", "Read and reply to messages in any app"), listener) {
         context.openNotificationAccess()
     }
-    PermissionRow(Access(Icons.Outlined.TouchApp, "App operator", "Let Ren read the screen and tap and type in other apps: Accessibility › Ren app operator"), operator) {
-        context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
-    }
     // Android's own "let app always run in background?" dialog (battery Unrestricted), so the battery saver doesn't stop
     // Ren, which takes the App operator down with it.
     val unrestricted = remember(refresh) { context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true }
     PermissionRow(Access(Icons.Outlined.BatteryChargingFull, "Keep Ren running", "So the battery saver doesn't stop Ren and turn the App operator off"), unrestricted) {
-        context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null)))
+        context.openSettingsPage(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null)))
     }
 }
 
