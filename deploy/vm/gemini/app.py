@@ -39,7 +39,7 @@ second brain, write the folder `phone` with Anthropic's memory tool, search it b
 is the signed-in ren account's (the install's when signed out) and the storage is the `ren` service's bucket, so the
 brain is the one ren's pages and the Context widget use, and ren's API is the one dreamer: it files this service's
 journal too, and nothing reaches the brain until the user approves the dream. The text agent's turns are journaled and
-the brain's index is injected before each turn, as the SDK does both; the voice agent, a `BidiAgent`, has the index in
+the best-matching brain pages come with each turn, as the SDK does both; the voice agent, a `BidiAgent`, has the index in
 its prompt and the same tools.
 """
 
