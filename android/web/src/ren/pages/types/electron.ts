@@ -5,6 +5,7 @@
 
 import type { InterestAction, InterestMenuPayload } from '@/lib/interest-menu'
 import type { SplitDropZone, SplitPaneSlot, SplitState } from '@/lib/tab-split'
+import type { QuickAgentRequest } from '@/lib/quick-agent'
 
 // ============================================
 // Browser API Types
@@ -120,6 +121,14 @@ export interface ElectronWindow {
 
     // Deep Links
     onDeepLink: (callback: (url: string) => void) => () => void
+
+    // The shortcut's prompt window (Option+Space) and the main window's Agent Panel that answers it
+    quickAgent?: {
+      send: (request: QuickAgentRequest) => Promise<void>
+      hide: () => void
+      onShown: (callback: () => void) => () => void
+      onSend: (callback: (request: unknown) => void) => () => void
+    }
 
     // Supabase OAuth (loopback redirect; the provider page opens as a Ron tab)
     auth: {

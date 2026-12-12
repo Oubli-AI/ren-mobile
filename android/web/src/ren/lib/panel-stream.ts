@@ -380,6 +380,20 @@ export function displayValue(value: unknown): string {
   return JSON.stringify(value, null, 2)
 }
 
+/** Any value as plain lines people read (no JSON): text blocks as their text, objects as `key: value` lines. */
+export function plainText(value: unknown, indent = ''): string {
+  if (value === undefined || value === null) return ''
+  if (typeof value === 'string') return indent ? value.replace(/\n/g, `\n${indent}`) : value
+  if (typeof value !== 'object') return String(value)
+  if (Array.isArray(value)) return value.map((item) => plainText(item, indent)).filter(Boolean).join(`\n${indent}`)
+  const entry = record(value)
+  if (typeof entry["text"] === 'string' && Object.keys(entry).length === 1) return plainText(entry["text"], indent)
+  if ('json' in entry && Object.keys(entry).length === 1) return plainText(entry["json"], indent)
+  return Object.entries(entry).filter(([, item]) => item !== undefined && item !== null && item !== '').map(([key, item]) =>
+    item !== null && typeof item === 'object' ? `${key}:\n${indent}  ${plainText(item, `${indent}  `)}` : `${key}: ${plainText(item, indent)}`,
+  ).join(`\n${indent}`)
+}
+
 /** A gRPC status error's own sentence inside its repr (`… details = "Your team … spending limit." …`). */
 const GRPC_DETAILS = /\bdetails = "((?:[^"\\]|\\.)*)"/
 
@@ -1300,37 +1314,56 @@ export function isChainTool(part: PanelPart): part is ToolPart {
   return true
 }
 
+/** The tool fixer, by the name a message to it is addressed to (`user_steering.FIXER_NAME`). */
+export const FIXER_AGENT = 'Ren Tool Fixer'
+
+/** The fixer's chain id (`repair:<revision>`), the first node_path entry of every event its run streams. */
+export const repairChainId = (rev: string): string => `repair:${rev}`
+
+function chainSteps(nested: PanelPart[], running: boolean, finished: boolean): ThinkStep[] {
+  const steps: ThinkStep[] = []
+  for (const child of nested) {
+    if (child.kind === 'tool') {
+      steps.push({ kind: 'tool', key: child.key, tool: child, active: !child.finished && running && !finished })
+    } else if ((child.kind === 'text' || child.kind === 'reasoning') && !child.discarded) {
+      const last = steps[steps.length - 1]
+      if (last && last.kind === child.kind) last.text += child.text
+      else steps.push({ kind: child.kind, key: child.key, text: child.text, active: false })
+    }
+  }
+  const lastStep = steps[steps.length - 1]
+  if (!finished && running && lastStep) lastStep.active = true
+  return steps
+}
+
 /**
  * Group a message's flat parts for rendering. Nested events emitted by a chain
  * tool's child agent (node_path[0] === that tool's id) become chain-of-thought
- * steps inside the chain block and are removed from the flat list. Nested parts
- * under any other tool, and root reasoning, are left untouched.
+ * steps inside the chain block and are removed from the flat list; consecutive
+ * pieces of the same kind join into one step. The fixer's events keep their own
+ * card even when the event that opened it is gone (replay history rolled past it,
+ * or the panel was restored from a snapshot). `live` names chains still working
+ * after their run ended (the fixer's `repair:<rev>`). Nested parts under any other tool,
+ * and root reasoning, are left untouched.
  */
-export function groupThinkParts(parts: PanelPart[], running: boolean): RenderItem[] {
+export function groupThinkParts(parts: PanelPart[], running: boolean, live: ReadonlySet<string> = new Set()): RenderItem[] {
   const thinkIds = new Set(parts.filter(isChainTool).map((p) => p.id))
+  const opened = new Set<string>()
   const items: RenderItem[] = []
+  const nestedUnder = (id: string) => parts.filter((p) => p.path.length >= 1 && String(p.path[0]) === id)
   for (const part of parts) {
     const parentId = part.path.length ? String(part.path[0]) : undefined
-    if (parentId !== undefined && thinkIds.has(parentId)) continue // consumed by its chain block
+    if (parentId !== undefined && !thinkIds.has(parentId) && parentId.startsWith('repair:') && !opened.has(parentId)) {
+      opened.add(parentId)
+      const working = running || live.has(parentId)
+      const tool: ToolPart = { kind: 'tool', key: `${parentId}-card`, id: parentId, name: 'repair', path: [], input: {}, progress: [], finished: !working }
+      items.push({ kind: 'think', tool, steps: chainSteps(nestedUnder(parentId), working, tool.finished) })
+      continue
+    }
+    if (parentId !== undefined && (thinkIds.has(parentId) || opened.has(parentId))) continue // consumed by its chain block
     if (part.kind === 'tool' && part.name === JOURNAL_TOOL) continue
     if (isChainTool(part)) {
-      const nested = parts.filter((p) => p.path.length >= 1 && String(p.path[0]) === part.id)
-      const steps: ThinkStep[] = []
-      for (const child of nested) {
-        if (child.kind === 'tool') {
-          steps.push({ kind: 'tool', key: child.key, tool: child, active: !child.finished && running && !part.finished })
-        } else if (child.kind === 'text' || child.kind === 'reasoning') {
-          const last = steps[steps.length - 1]
-          if (last && last.kind === child.kind && child.kind !== 'reasoning' && !child.discarded) {
-            last.text += child.text
-          } else if (!child.discarded) {
-            steps.push({ kind: child.kind, key: child.key, text: child.text, active: false })
-          }
-        }
-      }
-      const lastStep = steps[steps.length - 1]
-      if (!part.finished && running && lastStep) lastStep.active = true
-      items.push({ kind: 'think', tool: part, steps })
+      items.push({ kind: 'think', tool: part, steps: chainSteps(nestedUnder(part.id), running || live.has(part.id), part.finished) })
       continue
     }
     items.push({ kind: 'part', part })

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { AgentDestination, ArticleAttachment } from '@/lib/articles'
 import type { AgentChoice } from '@/lib/panel-agents'
+import type { AgentModelSelection } from '@/components/agent-panel/ModelSelector'
 
 export type PanelMode = 'narrow' | 'wide' | 'fullscreen'
 
@@ -38,6 +39,9 @@ interface PanelAgentState {
   requestThread: (sessionId: string | null) => void
   requestedSend: PanelSendRequest | null
   requestSend: (request: PanelSendRequest | null) => void
+  /** The model another surface (the shortcut's prompt window) picked for the panel's next chat. */
+  requestedModel: AgentModelSelection | null
+  requestModel: (selection: AgentModelSelection | null) => void
 }
 
 export const usePanelAgentStore = create<PanelAgentState>((set) => ({
@@ -53,4 +57,6 @@ export const usePanelAgentStore = create<PanelAgentState>((set) => ({
   requestThread: (requestedThread) => set({ requestedThread }),
   requestedSend: null,
   requestSend: (requestedSend) => set({ requestedSend }),
+  requestedModel: null,
+  requestModel: (requestedModel) => set({ requestedModel }),
 }))
