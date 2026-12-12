@@ -57,6 +57,22 @@ public data class ToolStep(
     val output: String? = null,
 ) : ChatPart
 
+/** One of a provider's own server-side tool calls, from a model call's Strands metadata (strands_xai `serverToolCalls`). */
+public data class ServerToolCall(val id: String, val name: String, val arguments: String)
+
+/** A Strands citation that points at the web: its `title` and `location.web.url`. */
+public data class WebCitation(val title: String?, val url: String)
+
+/**
+ * A model call's Strands `citation` events and the `serverToolCalls` of its `metadata` event, for AI Elements' Chain of
+ * Thought: calls deduplicated by their `id`, citations by their URL.
+ */
+public data class ChainOfThought(
+    override val id: String,
+    val serverToolCalls: List<ServerToolCall>,
+    val citations: List<WebCitation>,
+) : ChatPart
+
 /** Reasoning text and how long it took: [spentMs] for the closed segments, [openedAt] while one streams. */
 public data class Reasoning(val text: String, val spentMs: Long = 0, val openedAt: Long? = null) {
     val streaming: Boolean get() = openedAt != null
