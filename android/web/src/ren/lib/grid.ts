@@ -30,8 +30,13 @@ export type BotEvent = 'added' | 'changed' | 'added or changed'
  * them on a schedule (AppSheet's bot: https://support.google.com/appsheet/answer/11998993; `agent/api/core/grid_bots.py`).
  */
 export interface GridBot { name: string; ask: string; on?: BotEvent; schedule?: AgentCadence; slice?: string }
+/** What a person chose for the column with that header: its type, where Ren's reading of its cells isn't the one wanted. */
+export interface GridField { type: ColumnType }
 export interface GridSheet {
-  name: string; rows: GridCell[][]; formats?: Record<string, string>; slices?: GridSlice[]; rules?: GridRule[]; bots?: GridBot[]
+  name: string; rows: GridCell[][]; formats?: Record<string, string>; fields?: Record<string, GridField>
+  slices?: GridSlice[]; rules?: GridRule[]; bots?: GridBot[]
+  /** Set by a person so the sheet can't be changed by mistake. */
+  locked?: true
 }
 export interface Grid { title: string; sheets: GridSheet[] }
 
@@ -53,7 +58,7 @@ export interface SheetReading { name: string; formulas: string[][]; values: unkn
 export const GRID_FENCE = 'grid'
 
 /** How agents are told to write a spreadsheet (`GRID_MARKDOWN` on the server, word for word). */
-export const GRID_RULE = 'A spreadsheet is one ```grid fence holding JSON: {"title": ..., "sheets": [{"name": ..., "rows": [[...], ...], "formats": {"B": "#,##0"}}]}. The first row of a sheet is its header; a cell is a number, true or false, text, or a formula as text starting with "=" in A1 notation ("=SUM(B2:B9)", "=Sheet2!B4*0.2"); "formats" is optional and gives a column\'s Excel number format by its letter. "slices" is optional and names parts of the rows, each the rows that pass every test: [{"name": "Shows", "where": [{"column": "Kind", "op": "=", "value": "Show"}]}]; "rules" is optional and colors the cells of "columns" (every column when empty) in a row that passes every test: [{"where": [{"column": "Cost", "op": ">", "value": 50}], "columns": ["Cost"], "color": "red", "bold": true}]; "op" is =, !=, >, >=, <, <=, contains, empty or filled, a date is written "2026-11-21", and "color" is red, yellow, green, blue, purple or gray. "bots" is optional and is set by the person in the spreadsheet: keep it as it is. Use it for data to sort, filter and calculate with; a small table of text stays a Markdown table.'
+export const GRID_RULE = 'A spreadsheet is one ```grid fence holding JSON: {"title": ..., "sheets": [{"name": ..., "rows": [[...], ...], "formats": {"B": "#,##0"}}]}. The first row of a sheet is its header; a cell is a number, true or false, text, or a formula as text starting with "=" in A1 notation ("=SUM(B2:B9)", "=Sheet2!B4*0.2"); "formats" is optional and gives a column\'s Excel number format by its letter. "fields" is optional and sets a column\'s type by its header, where its cells alone don\'t say it: {"Stage": {"type": "enum"}}; a type is text, longtext, number, price, percent, date, datetime, time, yesno, enum, email, phone, url, image, address or latlong. "slices" is optional and names parts of the rows, each the rows that pass every test: [{"name": "Shows", "where": [{"column": "Kind", "op": "=", "value": "Show"}]}]; "rules" is optional and colors the cells of "columns" (every column when empty) in a row that passes every test: [{"where": [{"column": "Cost", "op": ">", "value": 50}], "columns": ["Cost"], "color": "red", "bold": true}]; "op" is =, !=, >, >=, <, <=, contains, empty or filled, a date is written "2026-11-21", and "color" is red, yellow, green, blue, purple or gray. "bots" and "locked" are optional and are set by the person in the spreadsheet: keep them as they are. Use it for data to sort, filter and calculate with; a small table of text stays a Markdown table.'
 
 /** Spare rows and columns below and beside the data, so there is room to add to a sheet. */
 const SPARE_ROWS = 50
@@ -127,8 +132,12 @@ function bots(value: unknown): GridBot[] {
   })
 }
 
-/** A sheet's slices with a name of their own, its rules and its bots, from JSON anyone wrote. */
-function sheetParts(sheet: Record<string, unknown>): Pick<GridSheet, 'slices' | 'rules' | 'bots'> {
+/** A sheet's fields, its slices with a name of their own, its rules, its bots and its lock, from JSON anyone wrote. */
+function sheetParts(sheet: Record<string, unknown>): Omit<GridSheet, 'name' | 'rows' | 'formats'> {
+  const fields = Object.fromEntries(Object.entries(isRecord(sheet["fields"]) ? sheet["fields"] : {}).flatMap(([name, field]): [string, GridField][] => {
+    const type = isRecord(field) ? COLUMN_TYPES.find((each) => each === field["type"]) : undefined
+    return type ? [[name, { type }]] : []
+  }))
   const taken = new Set<string>()
   const slices = (Array.isArray(sheet["slices"]) ? sheet["slices"] : []).flatMap((slice): GridSlice[] => {
     const name = isRecord(slice) ? (names([slice["name"]])[0] ?? '').slice(0, 60).trim() : ''
@@ -141,7 +150,10 @@ function sheetParts(sheet: Record<string, unknown>): Pick<GridSheet, 'slices' | 
       ? [{ where: conditions(rule["where"]), columns: names(rule["columns"]), color: rule["color"], ...(rule["bold"] === true ? { bold: true } : {}) }]
       : []))
   const kept = bots(sheet["bots"])
-  return { ...(slices.length > 0 ? { slices } : {}), ...(rules.length > 0 ? { rules } : {}), ...(kept.length > 0 ? { bots: kept } : {}) }
+  return {
+    ...(Object.keys(fields).length > 0 ? { fields } : {}), ...(slices.length > 0 ? { slices } : {}), ...(rules.length > 0 ? { rules } : {}),
+    ...(kept.length > 0 ? { bots: kept } : {}), ...(sheet["locked"] === true ? { locked: true } : {}),
+  }
 }
 
 /**
@@ -182,12 +194,9 @@ export function gridFromJson(json: string): Grid | null {
 /** A grid as its ```grid fence: a row a line, so a sheet reads as a table. */
 export function gridMarkdown(grid: Grid): string {
   const sheets = grid.sheets.map((sheet) => {
-    const rows = sheet.rows.map((row) => `      ${JSON.stringify(row)}`).join(',\n')
-    const formats = sheet.formats ? `, "formats": ${JSON.stringify(sheet.formats)}` : ''
-    const slices = sheet.slices ? `, "slices": ${JSON.stringify(sheet.slices)}` : ''
-    const rules = sheet.rules ? `, "rules": ${JSON.stringify(sheet.rules)}` : ''
-    const bots = sheet.bots ? `, "bots": ${JSON.stringify(sheet.bots)}` : ''
-    return `    {"name": ${JSON.stringify(sheet.name)}${formats}${slices}${rules}${bots}, "rows": [\n${rows}\n    ]}`
+    const { name, rows, ...parts } = sheet
+    const kept = Object.entries(parts).map(([part, value]) => `, "${part}": ${JSON.stringify(value)}`).join('')
+    return `    {"name": ${JSON.stringify(name)}${kept}, "rows": [\n${rows.map((row) => `      ${JSON.stringify(row)}`).join(',\n')}\n    ]}`
   }).join(',\n')
   return `\`\`\`${GRID_FENCE}\n{"title": ${JSON.stringify(grid.title)}, "sheets": [\n${sheets}\n]}\n\`\`\``
 }
@@ -198,12 +207,12 @@ export function starterGrid(): Grid {
 }
 
 /**
- * The workbook a grid opens as: each sheet's cells, its header row bold and frozen, a column's number format on its
- * data cells and each column as wide as its longest text: what its cells show (`display`) once a spreadsheet has
- * calculated them, what they hold before.
+ * The workbook a grid opens as: each sheet's cells in the app's type on roomy rows with quiet lines, its header row
+ * bold, tinted and frozen, a column's number format on its data cells and each column as wide as its longest text:
+ * what its cells show (`display`) once a spreadsheet has calculated them, what they hold before.
  */
 export function gridWorkbook(grid: Grid, display?: readonly GridDisplaySheet[] | null): Partial<IWorkbookData> {
-  const styles: NonNullable<IWorkbookData['styles']> = { header: { bl: 1 } }
+  const styles: NonNullable<IWorkbookData['styles']> = { header: { bl: 1, bg: { rgb: '#F3F3F7' } } }
   const sheets: Record<string, Partial<IWorksheetData>> = {}
   const sheetOrder = grid.sheets.map((sheet, index) => {
     const id = `sheet-${index + 1}`
@@ -229,7 +238,10 @@ export function gridWorkbook(grid: Grid, display?: readonly GridDisplaySheet[] |
       columnCount: columns + SPARE_COLUMNS,
       cellData,
       freeze: { xSplit: 0, ySplit: 1, startRow: 1, startColumn: -1 },
-      columnData: Object.fromEntries(widths.map((length, c) => [c, { w: Math.min(MAX_COLUMN_WIDTH, Math.max(72, length * 8 + 24)) }])),
+      defaultRowHeight: 30,
+      defaultStyle: { ff: 'Inter Variable', fs: 10, vt: 2 },
+      gridlinesColor: '#E6E7ED',
+      columnData: Object.fromEntries(widths.map((length, c) => [c, { w: Math.min(MAX_COLUMN_WIDTH, Math.max(88, length * 8 + 32)) }])),
     }
     return id
   })
@@ -266,13 +278,13 @@ export function readGrid(title: string, sheets: readonly SheetReading[]): { grid
   return { grid: { title: titled(title), sheets: read.map((item) => item.sheet) }, values: read.map((item) => item.values), display: read.map((item) => item.display) }
 }
 
-/** `grid` with the slices, rules and bots each of its sheets, found by its name, has in `from`: a spreadsheet reads back only cells. */
+/** `grid` with what each of its sheets, found by its name, keeps beside its cells in `from` (fields, slices, rules, bots, its lock): a spreadsheet reads back only cells. */
 export function withParts(grid: Grid, from: Grid): Grid {
   return {
     ...grid,
     sheets: grid.sheets.map((sheet) => {
-      const kept = from.sheets.find((each) => each.name === sheet.name)
-      return { ...sheet, ...(kept?.slices ? { slices: kept.slices } : {}), ...(kept?.rules ? { rules: kept.rules } : {}), ...(kept?.bots ? { bots: kept.bots } : {}) }
+      const { name, rows, formats, ...parts } = from.sheets.find((each) => each.name === sheet.name) ?? sheet
+      return { ...parts, ...sheet }
     }),
   }
 }
@@ -311,9 +323,10 @@ export function gridDisplay(grid: Grid): GridDisplaySheet[] {
  * What a column holds, after AppSheet's column types (https://support.google.com/appsheet/answer/10106435). It decides
  * how a row's card and detail show a cell, what a tap on it does and which input a form gives it.
  */
-export type ColumnType =
-  | 'text' | 'longtext' | 'number' | 'price' | 'percent' | 'date' | 'datetime' | 'time' | 'yesno' | 'enum'
-  | 'email' | 'phone' | 'url' | 'image' | 'address' | 'latlong'
+export const COLUMN_TYPES = [
+  'text', 'longtext', 'number', 'price', 'percent', 'date', 'datetime', 'time', 'yesno', 'enum', 'email', 'phone', 'url', 'image', 'address', 'latlong',
+] as const
+export type ColumnType = typeof COLUMN_TYPES[number]
 
 /** A sheet's column: its header, its type, and an enum's values in the order they first appear. */
 export interface GridColumn { name: string; type: ColumnType; options: string[] }
@@ -346,7 +359,8 @@ function numberType(format: string | undefined): ColumnType {
 /**
  * A sheet's columns, typed from its header and its cells the way AppSheet reads a sheet: `values` gives each cell's
  * value where a spreadsheet has calculated the sheet (a formula's result), and a column of numbers is typed by its
- * number format. A column named for an address is one, as in AppSheet.
+ * number format. A column named for an address is one, as in AppSheet. The type a person chose for a column
+ * (`fields`) comes first.
  */
 export function gridColumns(sheet: GridSheet, values?: readonly (readonly GridCell[])[]): GridColumn[] {
   const [header = [], ...rows] = sheet.rows
@@ -357,7 +371,7 @@ export function gridColumns(sheet: GridSheet, values?: readonly (readonly GridCe
     const texts = held.filter((value) => typeof value === 'string')
     const distinct = [...new Set(texts)]
     const all = (type: string) => held.length > 0 && held.every((value) => typeof value === type)
-    const type: ColumnType = all('boolean') ? 'yesno'
+    const type: ColumnType = sheet.fields?.[name]?.type ?? (all('boolean') ? 'yesno'
       : all('number') ? numberType(sheet.formats?.[columnLetter(c)])
       : !all('string') ? 'text'
       : TEXT_TYPES.find(([, pattern]) => texts.every((value) => pattern.test(value)))?.[0]
@@ -365,7 +379,7 @@ export function gridColumns(sheet: GridSheet, values?: readonly (readonly GridCe
           : texts.some((value) => value.length > 120 || value.includes('\n')) ? 'longtext'
           // A few values that repeat are choices.
           : distinct.length < texts.length && distinct.length <= Math.max(2, texts.length / 2) ? 'enum'
-          : 'text')
+          : 'text'))
     return { name, type, options: type === 'enum' ? distinct : [] }
   })
 }
@@ -443,6 +457,35 @@ export function rowMatches(
       case '<=': return order <= 0
     }
   })
+}
+
+/** One of a sheet's key numbers. */
+export interface GridStat { label: string; value: string }
+
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+
+/**
+ * A sheet's key numbers over `rows`, after Smartsheet's sheet summary (https://help.smartsheet.com/articles/2478871-sheet-summary):
+ * the total of each column of numbers and amounts, the average of each share, how many rows have each yes or no, and,
+ * where rows can be done, how many aren't and are past the sheet's first date (`today` as "2026-11-21").
+ */
+export function sheetStats(sheet: GridSheet, columns: readonly GridColumn[], rows: readonly number[], value: (row: number, column: number) => GridCell | undefined, today: string): GridStat[] {
+  const done = columns.findIndex((column) => column.type === 'yesno')
+  const due = columns.findIndex((column) => column.type === 'date' || column.type === 'datetime')
+  const stats = columns.flatMap((column, c): GridStat[] => {
+    const held = rows.map((r) => value(r, c))
+    const numbers = held.filter((each) => typeof each === 'number')
+    const sum = numbers.reduce((total, each) => total + each, 0)
+    if (column.type === 'yesno') return [{ label: column.name, value: `${held.filter((each) => each === true).length} of ${rows.length}` }]
+    if (numbers.length === 0) return []
+    if (column.type === 'percent') return [{ label: `Average ${column.name}`, value: `${Math.round((sum / numbers.length) * 100)}%` }]
+    if (column.type !== 'number' && column.type !== 'price') return []
+    const currency = column.type === 'price' ? /[$€£¥]/.exec(sheet.formats?.[columnLetter(c)] ?? '')?.[0] ?? '' : ''
+    return [{ label: `Total ${column.name}`, value: `${currency}${compact.format(sum)}` }]
+  })
+  if (done < 0 || due < 0) return stats
+  const overdue = rows.filter((r) => value(r, done) !== true && (cellDay(value(r, due)) ?? today) < today).length
+  return [...stats, { label: 'Overdue', value: String(overdue) }]
 }
 
 /** How a rule shows a cell. */

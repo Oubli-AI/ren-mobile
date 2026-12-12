@@ -7,14 +7,14 @@
 import { useState, type ReactNode } from 'react'
 import { Bar, BarChart, LabelList, XAxis, YAxis } from 'recharts'
 import {
-  CalendarDays, ChartColumn, ChevronLeft, ChevronRight, ImageOff, Images, LayoutDashboard, LayoutList, Map as MapIcon, MapPin,
-  type LucideIcon,
+  CalendarDays, ChartColumn, ChevronLeft, ChevronRight, Circle, CircleCheck, ImageOff, Images, LayoutDashboard, LayoutList, Map as MapIcon,
+  MapPin, type LucideIcon,
 } from 'lucide-react'
 import { EMBED_ALLOW, EMBED_SANDBOX } from '@/components/board/task-detail/editor/extensions/blocks/EmbedBlock'
 import { ChartCard } from '@/components/projects/dashboard/ChartFrame'
 import { AXIS, VIZ_VARS, formatNumber, plural } from '@/components/projects/dashboard/viz'
 import { mapsEmbed } from '@/lib/editor-blocks'
-import { cellDay, type CellTone, type GridCell, type GridColumn, type RowView, type RuleColor } from '@/lib/grid'
+import { cellDay, type CellTone, type GridCell, type GridColumn, type GridStat, type RowView, type RuleColor } from '@/lib/grid'
 import { cn } from '@/lib/utils'
 
 /** The rows of the sheet in view, as a view draws them. */
@@ -61,23 +61,65 @@ export const toneClass = (tone: CellTone | null): string | undefined => (tone ? 
 /** A step over the open spreadsheet (a row, a form) and its bar. */
 export const STEP = 'fixed inset-0 z-10 flex flex-col bg-surface-0 font-sans text-ink dark:bg-surface-900 dark:text-ink-inverse'
 export const BAR = 'flex h-12 shrink-0 items-center gap-1 border-b border-surface-200 px-2 dark:border-surface-800'
-export const CARD = 'rounded-xl border border-surface-200 bg-surface-0 transition-colors duration-150 hover:border-surface-300 dark:border-surface-800 dark:bg-surface-900 dark:hover:border-surface-700'
+export const CARD = 'rounded-2xl border border-surface-200 bg-surface-0 transition duration-150 hover:border-surface-300 hover:shadow-soft dark:border-surface-800 dark:bg-surface-850 dark:hover:border-surface-700 dark:hover:shadow-none'
 export const ICON = 'flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-150 hover:bg-surface-100 hover:text-ink disabled:pointer-events-none disabled:opacity-40 dark:text-ink-inverse-secondary dark:hover:bg-surface-850 dark:hover:text-ink-inverse [&_svg]:size-4'
-const LINE = 'block truncate text-[12.5px] leading-5 text-ink-secondary dark:text-ink-inverse-secondary'
-const TITLE = 'block truncate text-[14px] font-semibold text-ink dark:text-ink-inverse'
+const LINE = 'flex items-center justify-between gap-3 truncate text-[12.5px] leading-5 text-ink-secondary dark:text-ink-inverse-secondary'
+const TITLE = 'block truncate text-[15px] font-semibold tracking-tight text-ink dark:text-ink-inverse'
 
-/** A row as a card: its picture, what it is known by (in `tone`, from a color rule) and a few of its cells. A tap opens it. */
+/** A choice's chip, colored by the choice's place among its column's. */
+const CHIPS = [
+  'bg-blurple-100 text-blurple-700 dark:bg-blurple-400/15 dark:text-blurple-300', 'bg-green-100 text-green-700 dark:bg-green-400/15 dark:text-green-300',
+  'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300', 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300',
+  'bg-pink-100 text-pink-700 dark:bg-pink-400/15 dark:text-pink-300', 'bg-teal-100 text-teal-700 dark:bg-teal-400/15 dark:text-teal-300',
+]
+
+/** A cell as its column's type shows it: a choice as a chip, yes or no as a tick, a share as a bar, a picture small, the rest as its text. */
+export function Cell({ column, text, value }: { column: GridColumn; text: string; value: GridCell | undefined }) {
+  if (!text) return null
+  switch (column.type) {
+    case 'enum':
+      return <span className={cn('inline-block max-w-full truncate rounded-full px-2 py-px text-[12px] font-medium', CHIPS.at(column.options.indexOf(text) % CHIPS.length))}>{text}</span>
+    case 'yesno':
+      return value === true
+        ? <CircleCheck aria-label="Yes" className="inline size-[18px] text-green-600 dark:text-green-400" />
+        : <Circle aria-label="No" className="inline size-[18px] text-ink-ghost dark:text-surface-600" />
+    case 'percent':
+      return <span className="inline-flex items-center gap-2 tabular-nums">
+        {typeof value === 'number' && <span aria-hidden className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-200 dark:bg-surface-700">
+          <span className="block h-full rounded-full bg-blurple-600 dark:bg-blurple-400" style={{ width: `${Math.min(1, Math.max(0, value)) * 100}%` }} />
+        </span>}
+        {text}
+      </span>
+    case 'image':
+      return <img src={text} alt="" loading="lazy" className="inline size-7 rounded-md object-cover" />
+    default:
+      return text
+  }
+}
+
+/** A row as a card: its picture as a cover, what it is known by (in `tone`, from a color rule) and a few of its cells. A tap opens it. */
 export function RowCard({ title, tone, picture, lines, onOpen }: {
   title: string; tone?: string | undefined; picture?: string | undefined; lines: readonly ReactNode[]; onOpen: () => void
 }) {
-  return <button type="button" onClick={onOpen} className={cn(CARD, 'flex w-full items-center gap-3 p-3 text-left')}>
-    {picture && <img src={picture} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg object-cover" />}
-    <span className="min-w-0 flex-1">
-      <span className={cn(TITLE, tone)}>{title}</span>
+  return <button type="button" onClick={onOpen} className={cn(CARD, 'block w-full overflow-hidden text-left')}>
+    {picture && <img src={picture} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />}
+    <span className="block space-y-1 p-3.5">
+      <span className={cn(TITLE, 'mb-1.5', tone)}>{title}</span>
       {lines.map((line, index) => <span key={index} className={LINE}>{line}</span>)}
     </span>
-    <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
   </button>
+}
+
+/** A sheet's key numbers (`sheetStats`), side by side. */
+export function Stats({ stats }: { stats: readonly GridStat[] }) {
+  return <dl className="mb-3 flex gap-2 overflow-x-auto scrollbar-none">
+    {stats.map((stat) => (
+      <div key={stat.label} className={cn(CARD, 'min-w-32 flex-1 px-3.5 py-2.5')}>
+        <dt className="whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{stat.label}</dt>
+        <dd className="font-display text-2xl font-bold tabular-nums tracking-tight">{stat.value}</dd>
+      </div>
+    ))}
+  </dl>
 }
 
 /** The rows as their pictures, from the sheet's first column of images. */
