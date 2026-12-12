@@ -11,9 +11,13 @@ import com.hiron.ren.browser.PhoneChat
 import com.hiron.ren.browser.PhoneReport
 import com.hiron.ren.browser.PhoneAction
 import com.hiron.ren.browser.SitePermissionsManager
+import android.Manifest
 import android.app.Application
+import android.app.role.RoleManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.hiron.ren.BuildConfig
 import com.hiron.ren.device.AppUsage
 import com.hiron.ren.device.DeviceTools
@@ -34,6 +38,7 @@ import com.hiron.ren.ui.Plain
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.Assistant
 import com.hiron.ren.voice.ChatService
+import com.hiron.ren.voice.HeyRen
 import com.hiron.ren.voice.MatrixShow
 import com.hiron.ren.voice.RenAgent
 import com.hiron.ren.voice.Provider
@@ -46,11 +51,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.components.lib.publicsuffixlist.PublicSuffixList
@@ -103,6 +110,12 @@ public class RenRuntime(private val app: Context) {
             val appeared = value && !shown
             shown = value
             if (appeared) Notifications.clearApprovals(app, state.value.approvals.map { it.id })
+            if (appeared) {
+                // Ren may have become the assistant, or got the microphone, while away.
+                checks.value++
+                // Android may refuse the microphone service from the background (after a reboot); the app in front may start it.
+                if (mic.value != Mic.Off && !TalkService.running) TalkService.start(app)
+            }
         }
 
     public val reminders: Reminders = Reminders(app, ReminderStore(File(app.filesDir, ReminderStoreFile)))
@@ -120,7 +133,46 @@ public class RenRuntime(private val app: Context) {
         !settings.isShieldsEnabledFor(host)
     }
 
-    private val http: OkHttpClient = OkHttpClient.Builder().dns(browserDns).build()
+    internal val http: OkHttpClient = OkHttpClient.Builder().dns(browserDns).build()
+
+    /** "Hey Ren": its models and the voice the user taught it ([HeyRen]). */
+    internal val heyRen: HeyRen = HeyRen(File(app.filesDir, "hey-ren"))
+    private val listening = MutableStateFlow(settings.heyRen)
+    private val checks = MutableStateFlow(0)
+
+    /** What the microphone is held for: nothing, listening for "Hey Ren", or a voice conversation. */
+    public enum class Mic { Off, Listen, Talk }
+
+    /**
+     * Every voice conversation, the app's (on any provider) or one in ren's pages, holds the microphone in [TalkService],
+     * so it carries on with the screen off or another app in front, as Android's while-in-use rule for audio capture
+     * requires; between conversations it listens for "Hey Ren" while that is on, Ren is the phone's assistant and the
+     * microphone is allowed.
+     */
+    public val mic: StateFlow<Mic> by lazy {
+        combine(state.map { it.voice }, browser.voice.map { it.isNotEmpty() }, listening, checks) { native, page, hey, _ ->
+            when {
+                native || page -> Mic.Talk
+                hey && heyRen.ready && heyRen.taught && canListen() -> Mic.Listen
+                else -> Mic.Off
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, Mic.Off)
+    }
+
+    private fun canListen(): Boolean =
+        ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+            app.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+
+    /** Stops listening for "Hey Ren" while Teach Ren your voice uses the microphone. */
+    internal fun pauseHeyRen(paused: Boolean) {
+        listening.value = !paused && settings.heyRen
+    }
+
+    /** Turns "Hey Ren" on or off; on takes effect once its models are on the phone and it knows the user's voice. */
+    public fun heyRen(on: Boolean) {
+        settings.heyRen = on
+        listening.value = on
+    }
 
     /** Brave Search for the agents' search tools, with the keys in Settings. */
     public val search: BraveSearch = BraveSearch(http, settings::braveSearchKey, settings::braveAnswersKey)
@@ -188,13 +240,8 @@ public class RenRuntime(private val app: Context) {
                 found?.let { applications.install(it) }?.let { Toast.makeText(app, it, Toast.LENGTH_LONG).show() }
             }
         }
-        // Every voice conversation, the app's (on any provider) or one in ren's pages, holds the microphone in a
-        // foreground service of type microphone, so it carries on with the screen off or another app in front, as
-        // Android's while-in-use rule for audio capture requires.
         scope.launch {
-            combine(state.map { it.voice }, browser.voice.map { it.isNotEmpty() }) { native, page -> native || page }
-                .distinctUntilChanged()
-                .collect { if (it) TalkService.start(app) else TalkService.stop(app) }
+            mic.map { it != Mic.Off }.distinctUntilChanged().collect { if (it) TalkService.start(app) else TalkService.stop(app) }
         }
         // Active text turns hold a remoteMessaging foreground service so Android keeps the SSE stream alive when the
         // user leaves the app or turns off the screen.

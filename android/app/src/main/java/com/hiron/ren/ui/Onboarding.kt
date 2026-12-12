@@ -271,6 +271,7 @@ private fun DefaultsStep(runtime: RenRuntime, onFinish: () -> Unit) {
                 voice = it
                 settings.voiceModel = it
             }
+            HeyRenRows(runtime, refresh)
         }
     }
 }

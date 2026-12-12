@@ -878,6 +878,29 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   The app no longer ends a voice conversation when it leaves the screen. A voice conversation in ren's pages (ren PR
   #78's `window.electron.voiceAwake`, which keeps a computer awake on the desktop) tells the app over `RenHost`
   (`voice-awake`): it holds the same service, and its tab keeps running while the app is out of view.
+- **"Hey Ren"** (owner, 2026-12-12: "Hey Ren" opens the agent, for every user; `voice/HeyRen.kt`, `TalkService`,
+  `ui/HeyRenSetup.kt`): Android keeps its platform hotword (`createAlwaysOnHotwordDetector`) to preinstalled apps
+  (`MANAGE_HOTWORD_DETECTION`, AOSP `core/res/AndroidManifest.xml`), so Ren listens with sherpa-onnx 2.0.4 (k2-fsa,
+  Apache-2.0): its open-vocabulary keyword spotter (the 3.3M gigaspeech zipformer, keyword `▁HE Y ▁RE N` from
+  `sherpa-onnx-cli text2token`), Silero VAD to cut out the stretch of speech the phrase was in, and a speaker
+  embedding (NeMo SpeakerNet) checked against the user's voice at 0.5, the threshold sherpa-onnx's own
+  speaker-identification app starts at. Its Kotlin classes come from sherpa-onnx's GitHub release (not on Maven
+  Central): Gradle's `sherpaDownload` fetches the AAR, checks its SHA-256 and takes its `classes.jar`; R8 keeps the
+  used classes' members and names for the JNI. Its native libraries (`src/main/jniLibs/arm64-v8a`, 4.3 MB in the APK
+  where the release's were 9.8 MB) are built by `tools/sherpa/build.sh`: ONNX Runtime 1.28.2 with only the operators
+  in `tools/sherpa/ops.config` (from the three models and their optimized forms) and sherpa-onnx's JNI library with
+  only the keyword spotter, VAD and speaker classes exported. A new model needs its operators added to `ops.config`
+  and a rebuild. Release builds leave out kotlin-reflect, which only Ktor's server (the hub test) uses. The three models download once from sherpa-onnx's releases (hash-checked)
+  into `files/hey-ren` the first time "Teach Ren your voice" runs; nothing the microphone hears leaves the phone.
+  Settings › Agents and the phone setup's last step have the switch and Retrain. Teaching: "Hey Ren" five times
+  (GE2E, arXiv 1710.10467, enrolls with 4.5 to 7.3 utterances on average) and a sentence read aloud; every stretch
+  of speech becomes an embedding in `voice.json`. `RenRuntime.mic` is Talk during any voice conversation, Listen while
+  "Hey Ren" is on, taught, the microphone allowed and Ren the default assistant, else Off; `TalkService` holds the
+  microphone for both (notification "Listening for “Hey Ren”" with Turn off), pauses listening for a conversation and
+  for teaching, and on a match calls `VoiceInteractionService.showSession`, which opens the overlay and its live voice
+  agent as long-press Home does. Android's while-in-use exemption covers the app that provides the
+  `VoiceInteractionService`; whether Android lets the service start from the background right after a reboot is
+  unverified (the background-start exemptions don't name it), so the app starts it again whenever it comes to the front.
 - **Notifications** (`service/Notifications.kt`): approvals ("Emrys needs your OK: …", cleared when the app comes to
   the front) and reminders.
 - **Device access**: SMS, contacts, calendar, call log, notification listener (reply in any app), call screening (logs

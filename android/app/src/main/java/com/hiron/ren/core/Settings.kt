@@ -146,6 +146,11 @@ public class Settings(context: Context) {
         get() = prefs.getBoolean("voice_model", true)
         set(value) = prefs.edit().putBoolean("voice_model", value).apply()
 
+    /** "Hey Ren" opens Ren hands-free (Settings › Agents and the phone's setup). */
+    public var heyRen: Boolean
+        get() = prefs.getBoolean("hey_ren", false)
+        set(value) = prefs.edit().putBoolean("hey_ren", value).apply()
+
     /**
      * Who runs Ren's agents: the ElevenLabs agents (the default, owner 2026-12-05), or Gemini, NVIDIA NIM,
      * Mistral, Telnyx or xAI on the workspace VM.

@@ -392,7 +392,7 @@ private fun permissionStatusLabel(name: String, status: SitePermissions.Status):
 @Composable
 private fun gutter(): Dp = if (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 360.dp) 16.dp else 20.dp
 
-/** Who runs the agents, the text model and its reasoning, and the talk key. */
+/** Who runs the agents, the text model and its reasoning, the talk key and "Hey Ren". */
 @Composable
 private fun Agents(runtime: RenRuntime, refresh: Int) {
     val s = runtime.settings
@@ -405,6 +405,7 @@ private fun Agents(runtime: RenRuntime, refresh: Int) {
             s.voiceModel = it
         }
     }
+    RenCard(padding = PaddingValues(0.dp)) { HeyRenRows(runtime, refresh) }
     if (provider.strands != null) {
         InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini 4 Live, and reaches the phone's tools through Settings › Remote tools.")
     }
