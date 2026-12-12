@@ -2,7 +2,7 @@
 
 Every provider constructs the plain native upstream Strands SDK model directly:
 - NIM / Telnyx -> ``strands.models.openai.OpenAIModel``
-- Mistral -> ``strands.models.mistral.MistralModel``
+- Mistral -> ``strands.models.openai_responses.OpenAIResponsesModel`` on Mistral's Responses API
 - xAI -> ``strands_xai.xAIModel``
 - Gemini -> ``strands.models.gemini.GeminiModel`` (or the harness's ``google/<id>``)
 """
@@ -120,6 +120,7 @@ GEMINI_FALLBACK_MODELS = (
 
 #: Documented Mistral example id used when live listing is unavailable.
 MISTRAL_FALLBACK_MODELS = ("mistral-large-latest",)
+MISTRAL_BASE_URL = "https://api.mistral.ai/v1"
 
 
 def provider_api_key(provider: str) -> str | None:
@@ -167,7 +168,7 @@ def _efforts_by_family(table: dict[str, tuple[str, ...]], model_id: str) -> tupl
 
 
 def mistral_reasoning_efforts(model_id: str) -> tuple[str, ...]:
-    """Native Strands ``MistralModel`` does not expose a ``reasoning_effort`` config knob; run on Auto."""
+    """No ``reasoning.effort`` is configured for Mistral; run on Auto."""
     del model_id
     return ()
 
@@ -233,8 +234,6 @@ def _provider_model(
     *,
     session_id: str | None = None,
 ) -> Model:
-    from agent.api.core.provider_clients import get_mistral_client_args
-
     if provider == "telnyx":
         telnyx_key = provider_api_key("telnyx")
         if not telnyx_key:
@@ -305,15 +304,15 @@ def _provider_model(
     mistral_key = provider_api_key("mistral")
     if not mistral_key:
         raise ValueError("MISTRAL_API_KEY is not configured.")
-    from strands.models import CacheConfig
-    from strands.models.mistral import MistralModel
+    from strands.models.openai_responses import OpenAIResponsesModel
 
     if reasoning_effort:
-        raise ValueError(f"{model_id} runs on Auto with native Strands MistralModel")
-    return MistralModel(
-        client_args=get_mistral_client_args(api_key=mistral_key),
+        raise ValueError(f"{model_id} runs on Auto on Mistral")
+    # Mistral's OpenAI-compatible Responses API (POST https://api.mistral.ai/v1/responses, public preview).
+    return OpenAIResponsesModel(
+        client_args={"api_key": mistral_key, "base_url": MISTRAL_BASE_URL},
         model_id=model_id,
-        cache_config=CacheConfig(),
+        stateful=False,
     )
 
 
