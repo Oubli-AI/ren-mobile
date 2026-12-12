@@ -37,7 +37,7 @@ export function normalizeFavoriteUrl(input: string): string | null {
 export function faviconFor(url: string): string {
   try {
     const parsed = new URL(url)
-    if (!parsed.hostname) return ''
+    if (!parsed.hostname || !parsed.protocol.startsWith('http')) return ''
     return `https://www.google.com/s2/favicons?domain=${parsed.hostname}&sz=64`
   } catch {
     return ''

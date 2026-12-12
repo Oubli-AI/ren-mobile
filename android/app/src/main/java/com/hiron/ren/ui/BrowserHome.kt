@@ -340,8 +340,13 @@ private fun AppLinks(list: List<RenApplication>, applications: Applications, onG
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(Modifier.size(48.dp).clip(CircleShape).background(p.card), contentAlignment = Alignment.Center) {
-                    if (app.android) Icon(Icons.Outlined.Android, contentDescription = null, tint = p.accent, modifier = Modifier.size(24.dp))
-                    else SiteIcon(app.location, 28.dp, app.icon)
+                    when {
+                        app.android -> Icon(Icons.Outlined.Android, contentDescription = null, tint = p.accent, modifier = Modifier.size(24.dp))
+                        // A pinned spreadsheet, at its page in Documents.
+                        app.location.startsWith(Destination.Documents.address) ->
+                            Icon(Icons.Outlined.Description, contentDescription = null, tint = p.accent, modifier = Modifier.size(24.dp))
+                        else -> SiteIcon(app.location, 28.dp, app.icon)
+                    }
                 }
                 Text(app.name, style = Type.caption, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

@@ -16,7 +16,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
-/** An app OpenCode built for the ren account: a web app at its https [location], or an Android app whose APK ren serves. */
+/** An app OpenCode built for the ren account: a web app at its https [location], or an Android app whose APK ren serves; or a spreadsheet the account pinned, at its page's address. */
 public data class RenApplication(val id: String, val name: String, val android: Boolean, val location: String, val icon: String)
 
 /**
@@ -90,7 +90,7 @@ public class Applications(private val context: Context, private val http: OkHttp
                 val item = items.optJSONObject(index) ?: return@mapNotNull null
                 val kind = item.optString("kind")
                 if (kind != "web" && kind != "android") return@mapNotNull null
-                RenApplication(item.optString("id"), item.optString("name"), kind == "android", item.optString("location"), item.optString("icon"))
+                RenApplication(item.optString("id"), item.optString("name"), kind == "android", Addresses.page(item.optString("location")), item.optString("icon"))
                     .takeIf { it.id.isNotBlank() && it.name.isNotBlank() }
             }
         }

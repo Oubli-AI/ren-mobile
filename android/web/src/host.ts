@@ -8,7 +8,7 @@
  * favorite links, which the app keeps for its home page and Discover alike.
  */
 import { API_BASE_URL } from "@/lib/api-base"
-import type { PhoneAction, PhoneActivity, PhoneApp, PhoneCall, PhoneNotification, PhoneSms } from "@/lib/context-api"
+import { APPLICATIONS_CHANGED, type PhoneAction, type PhoneActivity, type PhoneApp, type PhoneCall, type PhoneNotification, type PhoneSms } from "@/lib/context-api"
 import type { ContextAddPayload } from "@/pages/types/electron"
 import type { PromptAttachment } from "@/lib/prompt-attachments"
 import { THEME_OPTIONS, type ThemeName } from "@/lib/theme"
@@ -442,6 +442,14 @@ export function openOAuth(url: string) {
 export function askRen(text: string, attachments: PromptAttachment[]) {
   host?.postMessage(JSON.stringify({ type: "ask", text, attachments }))
 }
+
+// A spreadsheet pinned in the page (`pinPage`) goes on the phone's home screen too: the app asks the launcher.
+window.addEventListener(APPLICATIONS_CHANGED, (event) => {
+  const pin: unknown = event instanceof CustomEvent ? event.detail : null
+  if (typeof pin === "object" && pin !== null && "name" in pin && typeof pin.name === "string" && "location" in pin && typeof pin.location === "string") {
+    tell("pin", { name: pin.name, location: pin.location })
+  }
+})
 
 /** Gives the app the favorite links as the page left them. */
 export function saveFavorites(list: Favorite[]) {

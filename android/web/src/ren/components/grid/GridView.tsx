@@ -6,16 +6,21 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { IWorkbookData } from '@univerjs/core'
-import { Download, Loader2, Maximize2, Sheet } from 'lucide-react'
+import { Download, Loader2, Maximize2, Pin, Sheet } from 'lucide-react'
 import { BlockHeader } from '@/components/board/task-detail/editor/extensions/blocks/ui'
 import { Button } from '@/components/ui/button'
 import { useAgentUi } from '@/context/AgentUiContext'
+import { API_BASE_URL } from '@/lib/api-base'
+import { pinPage, pinned } from '@/lib/context-api'
 import { changedWorkbook, gridColumns, gridDisplay, gridWorkbook, isYesNo, normalizeGrid, readGrid, recordChanges, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
-import { documentErrorMessage, exportGrid, saveExported, saveFile } from '@/lib/project-documents'
+import { pageFromSource } from '@/lib/issue-attachments'
+import { documentErrorMessage, exportGrid, parseDocumentsLibraryUrl, saveExported, saveFile } from '@/lib/project-documents'
+import { isGuestUserId } from '@/lib/sign-in'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/authStore'
 import { usePanelAgentStore } from '@/stores/panelAgentStore'
 import { getProjectsState, projectsRequestFor } from '@/stores/projectsStore'
+import { useTabStore } from '@/stores/tabStore'
 import type { GridEngine, GridReading } from './engine'
 import { GridRen, type OpenValue } from './GridRen'
 import { GridRows, SheetTabs, type GridRowsValue } from './GridRows'
@@ -100,6 +105,13 @@ export function GridView({ value, editable, onChange, children }: {
     window.history.pushState(null, '')
     setOpen(true)
   }
+  // A pinned spreadsheet, opened from Applications, opens at once.
+  useEffect(() => {
+    const tabs = useTabStore.getState()
+    if (!pinned.page || pinned.page !== tabs.tabs.find((each) => each.id === tabs.activeTabId)?.url) return
+    pinned.page = ''
+    show()
+  }, [])
 
   return <>
     <BlockHeader icon={<Sheet className="size-4" />} title={current.grid.title}
@@ -186,6 +198,13 @@ function OpenGrid({ value, editable, onClose }: {
   const parts = useRef(value.grid)
   const { isPanelOpen } = useAgentUi()
   const panelWidth = usePanelAgentStore((state) => state.panelWidth)
+  // A signed-in account pins the spreadsheet of the page its tab names.
+  const userId = useAuthStore((state) => state.isAuthenticated ? state.user?.id ?? '' : '')
+  const page = useTabStore((state) => {
+    const url = state.tabs.find((each) => each.id === state.activeTabId)?.url ?? ''
+    return parseDocumentsLibraryUrl(url)?.documentId ?? pageFromSource(url)?.documentId ?? null
+  })
+  const [kept, setKept] = useState(false)
 
   useEffect(() => {
     let closed = false
@@ -299,6 +318,14 @@ function OpenGrid({ value, editable, onClose }: {
               className="min-w-0 flex-1 truncate rounded-md bg-transparent px-1.5 py-1 font-display text-lg font-bold tracking-tight outline-none focus:bg-surface-100 dark:focus:bg-surface-800" />
           : <p className="min-w-0 flex-1 truncate px-1.5 font-display text-lg font-bold tracking-tight">{title}</p>}
         {error && <p role="alert" className="min-w-0 truncate text-[12px] text-red-600 dark:text-red-400">{error}</p>}
+        {page && !isGuestUserId(userId) && (
+          <Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 rounded-full px-2.5" disabled={kept}
+            title="Keep this spreadsheet under Applications, to open like an app"
+            onClick={() => pinPage(API_BASE_URL, userId, title.trim() || 'Spreadsheet', page).then(() => setKept(true),
+              (cause) => setError(documentErrorMessage(cause, 'The spreadsheet could not be pinned.')))}>
+            <Pin />{kept ? 'Pinned' : 'Pin'}
+          </Button>
+        )}
         {(['csv', 'xlsx'] as const).map((format) => (
           <Button key={format} type="button" size="sm" variant="ghost" className="h-8 gap-1.5 rounded-full px-2.5"
             disabled={!ready || busy !== null} onClick={() => void download(format)}

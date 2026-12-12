@@ -1,13 +1,14 @@
 /**
  * Applications — the web apps OpenCode built for the signed-in account (the Context Agent's `register_application`,
- * `GET /context/applications`), as icons: the app's own icon (its `icon.png`, else its site's favicon, else its
- * initial), its name under it. A click opens the app in a new tab. Android apps install from Ren on the phone, whose
- * home lists them. Hidden for guests and while there is no web app.
+ * `GET /context/applications`) and the spreadsheets the account pinned (`pinPage`), as icons: the app's own icon (its
+ * `icon.png`, else its site's favicon, else its initial), its name under it. A click opens the app in a new tab; a
+ * pinned spreadsheet opens at once on its page. Android apps install from Ren on the phone, whose home lists them.
+ * Hidden for guests and while there is no web app.
  */
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { API_BASE_URL } from '@/lib/api-base'
-import { APPLICATIONS_CHANGED, type Application } from '@/lib/context-api'
+import { APPLICATIONS_CHANGED, pinned, type Application } from '@/lib/context-api'
 import { isGuestUserId } from '@/lib/sign-in'
 import { useAuthStore } from '@/stores/authStore'
 import { faviconFor } from '@/stores/favoritesStore'
@@ -78,7 +79,7 @@ export function ApplicationsSection({ label }: { label: React.ReactNode }) {
           <li key={application.id} className="group relative">
             <button
               type="button"
-              onClick={() => useTabStore.getState().createTab(application.location)}
+              onClick={() => { pinned.page = application.location; useTabStore.getState().createTab(application.location) }}
               title={application.description ? `${application.name}\n${application.description}` : application.name}
               className="flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-2 transition-colors duration-150 ease-out hover:bg-ink/[0.06] focus-visible:ring-offset-0 dark:hover:bg-ink-inverse/[0.07]"
             >
