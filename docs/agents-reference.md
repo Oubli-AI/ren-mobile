@@ -884,9 +884,13 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   Apache-2.0): its open-vocabulary keyword spotter (the 3.3M gigaspeech zipformer, keyword `▁HE Y ▁RE N` from
   `sherpa-onnx-cli text2token`), Silero VAD to cut out the stretch of speech the phrase was in, and a speaker
   embedding (NeMo SpeakerNet) checked against the user's voice at 0.5, the threshold sherpa-onnx's own
-  speaker-identification app starts at. The library comes from sherpa-onnx's GitHub release (not on Maven Central):
-  Gradle's `sherpaDownload` fetches the AAR that links ONNX Runtime statically and checks its SHA-256; R8 keeps
-  `com.k2fsa.sherpa.onnx.**` for its JNI. The three models download once from sherpa-onnx's releases (hash-checked)
+  speaker-identification app starts at. Its Kotlin classes come from sherpa-onnx's GitHub release (not on Maven
+  Central): Gradle's `sherpaDownload` fetches the AAR, checks its SHA-256 and takes its `classes.jar`; R8 keeps the
+  used classes' members and names for the JNI. Its native libraries (`src/main/jniLibs/arm64-v8a`, 4.3 MB in the APK
+  where the release's were 9.8 MB) are built by `tools/sherpa/build.sh`: ONNX Runtime 1.28.2 with only the operators
+  in `tools/sherpa/ops.config` (from the three models and their optimized forms) and sherpa-onnx's JNI library with
+  only the keyword spotter, VAD and speaker classes exported. A new model needs its operators added to `ops.config`
+  and a rebuild. Release builds leave out kotlin-reflect, which only Ktor's server (the hub test) uses. The three models download once from sherpa-onnx's releases (hash-checked)
   into `files/hey-ren` the first time "Teach Ren your voice" runs; nothing the microphone hears leaves the phone.
   Settings › Agents and the phone setup's last step have the switch and Retrain. Teaching: "Hey Ren" five times
   (GE2E, arXiv 1710.10467, enrolls with 4.5 to 7.3 utterances on average) and a sentence read aloud; every stretch
