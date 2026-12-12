@@ -250,7 +250,9 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   yet, and it was not run on a phone or emulator. A sheet with no rows offers six ready sheets and a CSV file to bring
   in, and an open row has "Make a document" and "Add to calendar" (ren PR #111, 2026-12-12): the CSV comes through the
   WebView's file chooser and the calendar event is an `.ics` the browser saves as it saves the CSV download
-  (`Browser.kt`); whether a calendar app then opens it on the phone is unverified. Charts, pivot
+  (`Browser.kt`); whether a calendar app then opens it on the phone is unverified. An open row shows what a changed cell held before,
+  who changed it and when (ren PR #112, 2026-12-12; kept in the page's workbook, written when the spreadsheet closes).
+  Charts, pivot
   tables and Excel import are in Univer's paid packages (https://docs.univer.ai/server/license.md) and are not here.
   Agents read and write a spreadsheet as one ```` ```grid ```` fence of JSON (a title and sheets, each a name, rows
   and column formats; a formula is text starting with `=`). The open spreadsheet downloads the sheet in view as CSV,

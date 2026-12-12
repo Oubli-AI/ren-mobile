@@ -403,6 +403,49 @@ export function changedWorkbook(next: Grid, was: Grid, workbook: IWorkbookData):
   return { ...workbook, name: next.title, styles: { ...workbook.styles, ...fresh.styles }, sheetOrder, sheets }
 }
 
+/** A change to a cell, kept with the cell in the spreadsheet (Univer's own `ICellData.custom`): what it held before, who changed it and when. */
+export interface CellChange { was: GridCell; by: string; at: string }
+
+const sheetCells = (workbook: IWorkbookData | null, sheet: string) => Object.values(workbook?.sheets ?? {}).find((each) => each.name === sheet)?.cellData
+
+/** The changes kept with the cell at `row` and `column` of the sheet named `sheet`, the last one first. */
+export function cellChanges(workbook: IWorkbookData | null, sheet: string, row: number, column: number): CellChange[] {
+  const held: unknown = sheetCells(workbook, sheet)?.[row]?.[column]?.custom?.['changes']
+  return Array.isArray(held) ? held.filter((each): each is CellChange => isRecord(each) && typeof each['by'] === 'string' && typeof each['at'] === 'string' && cell(each['was']) === (each['was'] ?? null)) : []
+}
+
+/**
+ * Keep in `workbook`, a spreadsheet as it closes holding `now`, the change of every cell that holds other than it did
+ * when it opened (`opened`), ahead of the changes the cell had then. A row is known by its label and a column by its
+ * header, wherever they have moved to; a row whose label is new, or is another row's too, starts without changes.
+ */
+export function recordChanges(workbook: IWorkbookData, opened: GridValue, now: Grid, by: string, at: string): IWorkbookData {
+  const once = (sheet: GridSheet) => {
+    const label = labelColumn(gridColumns(sheet))
+    const found = new Map<GridCell, number>()
+    sheet.rows.forEach((row, r) => { if (r > 0 && (row[label] ?? null) !== null) found.set(row[label] ?? null, found.has(row[label] ?? null) ? -1 : r) })
+    return found
+  }
+  for (const sheet of now.sheets) {
+    const before = opened.grid.sheets.find((each) => each.name === sheet.name)
+    const cells = sheetCells(workbook, sheet.name)
+    if (!before || !cells) continue
+    const was = once(before)
+    for (const [label, r] of once(sheet)) {
+      const from = was.get(label) ?? -1
+      if (r > 0 && from > 0) sheet.rows[0]?.forEach((header, c) => {
+        const column = header === null ? -1 : before.rows[0]?.indexOf(header) ?? -1
+        if (column < 0) return
+        const earlier = cellChanges(opened.workbook, sheet.name, from, column)
+        const held = before.rows[from]?.[column] ?? null
+        const changes = held === (sheet.rows[r]?.[c] ?? null) ? earlier : [{ was: held, by, at }, ...earlier]
+        if (changes.length > 0) (cells[r] ??= {})[c] = { ...cells[r]?.[c], custom: { ...cells[r]?.[c]?.custom, changes } }
+      })
+    }
+  }
+  return workbook
+}
+
 /**
  * What the spreadsheet read back, cut to the cells in use: the grid agents read (a formula where a cell has one, a
  * column's number format where its cells share one), each cell's value by sheet, row and cell (a formula's result,
