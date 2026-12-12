@@ -745,14 +745,18 @@ public class Browser internal constructor(
         val parsed = Uri.parse(tab.url)
         val scheme = parsed.scheme?.lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return false
+        return pinShortcut(tab.label.ifBlank { tab.url }, tab.url, tab.favicon)
+    }
+
+    /** Asks the launcher to put [url] on the phone's home screen as [label]; false when the launcher can't. */
+    private fun pinShortcut(label: String, url: String, favicon: Bitmap? = null): Boolean {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) return false
-        val label = tab.label.ifBlank { tab.url }
-        val icon = tab.favicon?.let(IconCompat::createWithBitmap)
+        val icon = favicon?.let(IconCompat::createWithBitmap)
             ?: IconCompat.createWithResource(context, R.mipmap.ic_launcher)
         val launchIntent = Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
-            .setData(parsed)
-        val shortcutId = "web-${tab.url.hashCode().toUInt().toString(16)}"
+            .setData(Uri.parse(url))
+        val shortcutId = "web-${url.hashCode().toUInt().toString(16)}"
         val info = ShortcutInfoCompat.Builder(context, shortcutId)
             .setShortLabel(label.take(SHORT_LABEL_MAX))
             .setLongLabel(label.take(LONG_LABEL_MAX))
@@ -1185,6 +1189,10 @@ public class Browser internal constructor(
                         "oauth" -> signInPage(asked.optString("url"), incognito = isIncognito(id))
                         "favorites" -> asked.optJSONArray("favorites")?.let { favorites.replace(Favorites.parse(it)) }
                             ?: reply.postMessage(JSONObject().put("type", "favorites").put("favorites", JSONArray(Favorites.json(favorites.list.value))).toString())
+                        // A spreadsheet pinned in a page goes on the phone's home screen too.
+                        "pin" -> Addresses.page(asked.optString("location")).takeIf { it.startsWith("${Destination.Documents.address}#") }?.let {
+                            val _ = pinShortcut(asked.optString("name"), it)
+                        }
                         "account" -> accountReported(RenAccount.parse(asked))
                         "welcome-done" -> welcomed()
                         "vibe" -> reply.postMessage(

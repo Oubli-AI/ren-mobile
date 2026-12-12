@@ -220,8 +220,9 @@ public class MainActivity : FragmentActivity() {
                 val _ = ren.ask(it.prompt)
                 homeRequests++
             }
-            // A web link from another app, with Ren as the browser: it opens in a new tab, in front.
-            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "http" || it.scheme == "https" }?.let {
+            // A web link from another app, with Ren as the browser, or a pinned spreadsheet from the home screen: it
+            // opens in a new tab, in front.
+            Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "http" || it.scheme == "https" || it.scheme == "ren" }?.let {
                 val _ = ren.browser.open(it.toString())
                 linkRequests++
             }

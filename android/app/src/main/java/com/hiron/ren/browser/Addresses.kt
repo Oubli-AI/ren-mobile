@@ -76,6 +76,11 @@ public object Addresses {
     /** The first run's page: ren desktop's opening, then Create account, then the interview. */
     public const val WELCOME: String = "ren://welcome"
     private const val SEARCH = "ren://search"
+    private const val DESKTOP_PAGE = "ron://documents/"
+
+    /** The phone's address (`ren://documents#<page>`) for ren desktop's address of a page (`ron://documents/<page>`), which a pinned spreadsheet is listed by; any other address as it is. */
+    public fun page(url: String): String =
+        if (url.startsWith(DESKTOP_PAGE)) "${Destination.Documents.address}#${url.removePrefix(DESKTOP_PAGE)}" else url
     private const val IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)"
 
     private val HAS_SCHEME = Regex("^[a-z][a-z\\d+.-]*://", RegexOption.IGNORE_CASE)

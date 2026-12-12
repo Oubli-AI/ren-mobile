@@ -26,6 +26,13 @@ class ApplicationsTest {
     }
 
     @Test
+    fun aPinnedSpreadsheetIsListedAtItsPageOnThePhone() {
+        val list = Applications.parse("""{"applications":[{"id":"app-4","name":"Budget","kind":"web","location":"ron://documents/3b1e"}]}""")
+        assertEquals(listOf("ren://documents#3b1e"), list.map { it.location })
+        assertEquals("https://appassets.androidplatform.net/assets/ren/web/destinations/index.html?tab=documents#3b1e", Browser.internal(list.first().location))
+    }
+
+    @Test
     fun onlyAnAppsApkOnRenNamesAnAppToInstall() {
         val apps = "${Applications.API}/context/applications"
         assertEquals("app-1a2b3c4d5e", Applications.apkId(Uri.parse("$apps/app-1a2b3c4d5e/apk?user_id=u1")))

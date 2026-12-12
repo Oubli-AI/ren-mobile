@@ -252,6 +252,13 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   WebView's file chooser and the calendar event is an `.ics` the browser saves as it saves the CSV download
   (`Browser.kt`); whether a calendar app then opens it on the phone is unverified. An open row shows what a changed cell held before,
   who changed it and when (ren PR #112, 2026-12-12; kept in the page's workbook, written when the spreadsheet closes).
+  An open spreadsheet's Pin lists it under the account's Applications (ren PR #113, 2026-12-12): Home shows it there
+  (`Applications.parse` gives it the phone's address, `ren://documents#<page>`, by `Addresses.page`), the page asks the
+  app for a home screen shortcut to that address (`host.ts` hears the pin and tells `pin`; `Browser.pinShortcut`, which
+  `MainActivity` opens), and Documents opens on that page with its spreadsheet open (`destinations/main.tsx` marks
+  `pinned.page`). The launcher asks before it adds a shortcut
+  (https://developer.android.com/develop/ui/views/launch/shortcuts/creating-shortcuts#pinned). None of the native part
+  was run on a phone or emulator.
   Charts, pivot
   tables and Excel import are in Univer's paid packages (https://docs.univer.ai/server/license.md) and are not here.
   Agents read and write a spreadsheet as one ```` ```grid ```` fence of JSON (a title and sheets, each a name, rows
