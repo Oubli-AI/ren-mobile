@@ -1,21 +1,31 @@
 package com.hiron.ren.voice
 
+import android.Manifest
+import android.app.Notification
 import android.app.PendingIntent
-import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Bundle
-import android.os.IBinder
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.lifecycleScope
 import com.hiron.ren.R
+import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.core.ren
 import com.hiron.ren.service.Notifications
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Ren as the phone's digital assistant. Android binds it while Ren holds the assistant role, and long-press
@@ -26,11 +36,26 @@ public class RenVoiceService : VoiceInteractionService() {
         super.onReady()
         // The overlay never reads the screen, so Android need not capture its text or a screenshot for Ren.
         setDisabledShowContext(VoiceInteractionSession.SHOW_WITH_ASSIST or VoiceInteractionSession.SHOW_WITH_SCREENSHOT)
+        active = this
+    }
+
+    override fun onShutdown() {
+        if (active === this) active = null
+        super.onShutdown()
     }
 
     public companion object {
         /** Opens the app to ask for the microphone the overlay listens with. */
         public const val ACTION_ALLOW_MIC: String = "com.hiron.ren.action.ALLOW_MIC"
+
+        /** The service Android has bound while Ren is the phone's assistant. */
+        @Volatile
+        private var active: RenVoiceService? = null
+
+        /** Opens the overlay as long-press Home does (`VoiceInteractionService.showSession`), while Ren is the assistant. */
+        internal fun show() {
+            active?.showSession(Bundle(), 0)
+        }
     }
 }
 
@@ -40,40 +65,97 @@ public class RenSessionService : VoiceInteractionSessionService() {
 }
 
 /**
- * Holds the microphone for as long as a voice conversation is on (`RenRuntime` starts and stops it), so the
- * conversation carries on with the screen off, the overlay closed or another app in front. Android lets an app capture
- * audio in the background only from a foreground service of type microphone, created while the app is visible or by
- * the app that provides the `VoiceInteractionService`. Its notification's End ends the conversation.
+ * Holds the microphone for as long as a voice conversation is on, or while Ren listens for "Hey Ren" ([RenRuntime.mic]
+ * starts and stops it), so the conversation carries on with the screen off, the overlay closed or another app in front.
+ * Android lets an app capture audio in the background only from a foreground service of type microphone, created while
+ * the app is visible or by the app that provides the `VoiceInteractionService`. Listening pauses for a conversation,
+ * which uses the microphone itself, and comes back after; "Hey Ren" opens the overlay as long-press Home does. Its
+ * notification's End ends the conversation, and Turn off stops "Hey Ren".
  */
-public class TalkService : Service() {
-    override fun onBind(intent: Intent?): IBinder? = null
+public class TalkService : LifecycleService() {
+    private var following = false
+
+    override fun onCreate() {
+        super.onCreate()
+        running = true
+    }
+
+    override fun onDestroy() {
+        running = false
+        super.onDestroy()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_END) {
-            ren.agent.stop()
+        super.onStartCommand(intent, flags, startId)
+        when (intent?.action) {
+            ACTION_END -> {
+                ren.agent.stop()
+                return START_NOT_STICKY
+            }
+            ACTION_HEY_REN_OFF -> {
+                ren.heyRen(false)
+                return START_NOT_STICKY
+            }
+        }
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(ren.mic.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } catch (e: SecurityException) {
             stopSelf()
             return START_NOT_STICKY
         }
-        val end = PendingIntent.getService(this, 0, Intent(this, TalkService::class.java).setAction(ACTION_END), PendingIntent.FLAG_IMMUTABLE)
-        val notification = NotificationCompat.Builder(this, Notifications.SERVER)
-            .setSmallIcon(R.drawable.ic_ren)
-            .setColor(getColor(R.color.ren_accent))
-            .setContentTitle("Talking with Ren")
-            .setOngoing(true)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(0, "End", end)
-            .build()
-        try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } catch (e: SecurityException) {
-            stopSelf()
+        if (!following) {
+            following = true
+            lifecycleScope.launch {
+                ren.mic.collectLatest { mic ->
+                    if (mic == RenRuntime.Mic.Off) return@collectLatest
+                    NotificationManagerCompat.from(this@TalkService).let { manager ->
+                        if (manager.areNotificationsEnabled()) manager.notify(NOTIFICATION_ID, notification(mic))
+                    }
+                    if (mic == RenRuntime.Mic.Listen) listen()
+                }
+            }
         }
         return START_NOT_STICKY
+    }
+
+    /** Listens for "Hey Ren" until the microphone is wanted for something else. */
+    private suspend fun listen() {
+        val heyRen = ren.heyRen
+        if (!heyRen.ready || !heyRen.taught) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        val voice = heyRen.voice()
+        withContext(Dispatchers.IO) {
+            heyRen.ear().use { ear ->
+                ear.listen(active = { isActive }, onSpeech = {}) { phrase ->
+                    if (ear.matches(voice, ear.embedding(phrase))) RenVoiceService.show()
+                }
+            }
+        }
+    }
+
+    private fun notification(mic: RenRuntime.Mic): Notification {
+        val builder = NotificationCompat.Builder(this, Notifications.SERVER)
+            .setSmallIcon(R.drawable.ic_ren)
+            .setColor(getColor(R.color.ren_accent))
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        return if (mic == RenRuntime.Mic.Listen) {
+            val off = PendingIntent.getService(this, 1, Intent(this, TalkService::class.java).setAction(ACTION_HEY_REN_OFF), PendingIntent.FLAG_IMMUTABLE)
+            builder.setContentTitle("Listening for “Hey Ren”").addAction(0, "Turn off", off).build()
+        } else {
+            val end = PendingIntent.getService(this, 0, Intent(this, TalkService::class.java).setAction(ACTION_END), PendingIntent.FLAG_IMMUTABLE)
+            builder.setContentTitle("Talking with Ren").addAction(0, "End", end).build()
+        }
     }
 
     public companion object {
         private const val NOTIFICATION_ID = 994
         private const val ACTION_END = "com.hiron.ren.action.END_TALK"
+        private const val ACTION_HEY_REN_OFF = "com.hiron.ren.action.HEY_REN_OFF"
+
+        @Volatile
+        internal var running: Boolean = false
+            private set
 
         /** Starts holding the microphone, unless Android refuses Ren a foreground service right now. */
         public fun start(context: Context) {

@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.Properties
 
@@ -23,8 +25,8 @@ android {
         targetSdk = 36
         // Phones only: the ElevenLabs SDK's WebRTC library is ~12 MB per ABI, and the x86/armv7 copies were 34 MB.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 56
-        versionName = "0.5.43"
+        versionCode = 57
+        versionName = "0.5.44"
         // Ready-to-use defaults from ren.local.properties (never committed), or else from the build machine's
         // environment (REN_ANSWERING_NUMBER and the rest, a cloud environment's secrets); they stay editable in Settings.
         val local = Properties().apply {
@@ -138,6 +140,31 @@ val webBuild = tasks.register<Exec>("webBuild") {
 }
 tasks.named("preBuild") { dependsOn(webBuild) }
 
+// sherpa-onnx (k2-fsa, Apache-2.0) hears "Hey Ren" and checks the voice on the phone. Its Android library is published
+// only on the project's GitHub releases, not on Maven Central, so the build fetches that release once and checks its
+// SHA-256 before using it. The build that links ONNX Runtime into sherpa-onnx's own library is the smaller one.
+val sherpaVersion = "2.0.4"
+val sherpaSha256 = "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087"
+val sherpaUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-static-link-onnxruntime-$sherpaVersion.aar"
+val sherpaAar: File = layout.buildDirectory.file("sherpa/sherpa-onnx-$sherpaVersion.aar").get().asFile
+val sherpaDownload = tasks.register("sherpaDownload") {
+    // Plain values, so the configuration cache can keep the action without the build script.
+    val url = sherpaUrl
+    val sha256 = sherpaSha256
+    val aar = sherpaAar
+    inputs.property("sha256", sha256)
+    outputs.file(aar)
+    doLast {
+        aar.parentFile.mkdirs()
+        URI(url).toURL().openStream().use { input -> aar.outputStream().use { input.copyTo(it) } }
+        val digest = MessageDigest.getInstance("SHA-256").digest(aar.readBytes()).joinToString("") { "%02x".format(it) }
+        if (digest != sha256) {
+            aar.delete()
+            throw GradleException("$url didn't match its SHA-256 ($digest)")
+        }
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -164,6 +191,8 @@ dependencies {
     implementation(libs.mozilla.publicsuffixlist)
     implementation(libs.mozilla.sitepermissions)
     implementation(libs.mozilla.concept.engine)
+    implementation(files(sherpaAar).builtBy(sherpaDownload))
+    implementation(libs.commons.compress)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

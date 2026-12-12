@@ -23,3 +23,7 @@
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep class mozilla.components.feature.sitepermissions.** { *; }
 -dontwarn mozilla.components.support.base.**
+
+# sherpa-onnx's JNI library reads its config classes' fields and builds its result classes by name, and its AAR ships
+# no consumer rules.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
