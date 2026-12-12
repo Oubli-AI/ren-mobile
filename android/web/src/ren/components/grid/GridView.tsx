@@ -10,9 +10,10 @@ import { Download, Loader2, Maximize2, Sheet } from 'lucide-react'
 import { BlockHeader } from '@/components/board/task-detail/editor/extensions/blocks/ui'
 import { Button } from '@/components/ui/button'
 import { useAgentUi } from '@/context/AgentUiContext'
-import { changedWorkbook, gridColumns, gridDisplay, gridWorkbook, isYesNo, normalizeGrid, readGrid, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
+import { changedWorkbook, gridColumns, gridDisplay, gridWorkbook, isYesNo, normalizeGrid, readGrid, recordChanges, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
 import { documentErrorMessage, exportGrid, saveExported, saveFile } from '@/lib/project-documents'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/authStore'
 import { usePanelAgentStore } from '@/stores/panelAgentStore'
 import { getProjectsState, projectsRequestFor } from '@/stores/projectsStore'
 import type { GridEngine, GridReading } from './engine'
@@ -64,6 +65,7 @@ export function GridView({ value, editable, onChange, children }: {
   children?: ReactNode
 }) {
   const [current, setCurrent] = useState(value)
+  const who = useAuthStore((state) => state.user?.name ?? '')
   useEffect(() => setCurrent(value), [value])
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState(0)
@@ -141,7 +143,7 @@ export function GridView({ value, editable, onChange, children }: {
         setOpen(false)
         if (!reading) return
         const { grid, display } = readGrid(title, reading.sheets)
-        const next = { grid: withParts(grid, kept), display, workbook: reading.workbook }
+        const next = { grid: withParts(grid, kept), display, workbook: recordChanges(reading.workbook, current, grid, who, new Date().toISOString()) }
         setCurrent(next)
         changed.current?.(next, true)
       }} />
@@ -215,7 +217,7 @@ function OpenGrid({ value, editable, onClose }: {
     const reading = await engine.current?.read()
     if (!reading) return
     const { grid, values, display } = readGrid(title, reading.sheets)
-    const next = { grid: withParts(grid, parts.current), values, display, active: reading.active }
+    const next = { grid: withParts(grid, parts.current), values, display, active: reading.active, workbook: reading.workbook }
     const sheet = next.grid.sheets[next.active]
     setHeld(next)
     setViews(sheet ? rowViews(gridColumns(sheet, next.values[next.active], next.grid.sheets)) : ['cards'])

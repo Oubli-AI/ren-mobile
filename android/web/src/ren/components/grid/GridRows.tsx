@@ -8,6 +8,7 @@
  * every row picked at once.
  */
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import type { IWorkbookData } from '@univerjs/core'
 import {
   ArrowLeft, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Contact, Copy, ExternalLink, FileText, ListChecks, Loader2, LocateFixed, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Search,
   SlidersHorizontal, Sparkles, Star, Trash2, Upload, X, Zap,
@@ -18,9 +19,9 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useAgentUi } from '@/context/AgentUiContext'
 import {
-  GRID_TEMPLATES, cellDay, csvRows, dayNumber, durationDays, durationText, fold, gridColumns, isChoice, isDay, isFormula, isYesNo, labelColumn, movedDay, nextId, personOf, pushed, rowEvent, rowMatches,
+  GRID_TEMPLATES, cellChanges, cellDay, csvRows, dayNumber, durationDays, durationText, fold, gridColumns, isChoice, isDay, isFormula, isYesNo, labelColumn, movedDay, nextId, personOf, pushed, rowEvent, rowMatches,
   rowTones, rowViews, sheetStats, tagsOf, temporalSerial, temporalText,
-  type CellTone, type ColumnType, type Grid, type GridAction, type GridCell, type GridChart, type GridColumn, type GridDisplaySheet, type GridField,
+  type CellChange, type CellTone, type ColumnType, type Grid, type GridAction, type GridCell, type GridChart, type GridColumn, type GridDisplaySheet, type GridField,
   type GridSheet, type RowView,
 } from '@/lib/grid'
 import { saveFile } from '@/lib/project-documents'
@@ -42,7 +43,7 @@ declare global {
 }
 
 /** What an open spreadsheet holds: its grid, each cell's value and what each shows by sheet, and the sheet in view. */
-export interface GridRowsValue { grid: Grid; values: GridCell[][][]; display: GridDisplaySheet[]; active: number }
+export interface GridRowsValue { grid: Grid; values: GridCell[][][]; display: GridDisplaySheet[]; active: number; workbook: IWorkbookData }
 
 /** A row's cells for `GridEngine.write`: undefined keeps what a cell holds. */
 type RowCells = readonly (GridCell | undefined)[]
@@ -489,6 +490,7 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
     {step?.kind === 'row' && (
       <Row key={step.row} columns={columns} title={title(step.row)} picture={image < 0 ? '' : text(step.row, image)} text={(c) => text(step.row, c)}
         value={(c) => results?.[step.row]?.[c]}
+        changes={(c) => cellChanges(value.workbook, sheet?.name ?? '', step.row, c)}
         tone={(c) => tone(step.row, c)} order={order(step.row)} row={step.row} editable={open} onTurn={(row) => turn({ kind: 'row', row })}
         linked={linked(step.row)}
         buttons={<>
@@ -583,12 +585,18 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
 }
 
 /** One row over the whole screen: every cell with what a tap on it starts, the rows before and after it, and what can be done to it. */
-function Row({ columns, title, picture, text, value, tone, order, row, editable, buttons, linked, onTurn, onEdit, onCopy, onRemove }: {
+/** A change as the person reads it: "Was 900 · Dec 12, 2026, 2:10 AM · Ana". */
+const said = ({ was, by, at }: CellChange) =>
+  `Was ${was === null ? 'empty' : was === true ? 'yes' : was === false ? 'no' : was} · ${new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${by && ` · ${by}`}`
+
+function Row({ columns, title, picture, text, value, changes, tone, order, row, editable, buttons, linked, onTurn, onEdit, onCopy, onRemove }: {
   columns: readonly GridColumn[]
   title: string
   picture: string
   text: (column: number) => string
   value: (column: number) => GridCell | undefined
+  /** What a cell held before, who changed it and when, the last change first. */
+  changes: (column: number) => readonly CellChange[]
   /** The classes a cell takes from the sheet's color rules. */
   tone: (column: number) => string | undefined
   /** The rows it turns through, in order. */
@@ -631,12 +639,19 @@ function Row({ columns, title, picture, text, value, tone, order, row, editable,
       <dl className="mx-auto max-w-2xl">
         {columns.map((column, c) => {
           const shown = text(c)
+          const [last, ...earlier] = changes(c)
           return <div key={c} className="flex items-center gap-1 border-b border-surface-200 py-2 pl-4 pr-2 dark:border-surface-800">
             <div className="min-w-0 flex-1">
               <dt className="text-[12px] leading-5 text-muted-foreground">{column.name}</dt>
               <dd className={cn('min-h-5 whitespace-pre-wrap break-words text-[14px] leading-5', tone(c))}>
                 <Cell column={column} text={shown} value={value(c)} />
               </dd>
+              {last && (
+                <details className="mt-1 text-[12px] leading-5 text-muted-foreground">
+                  <summary className={earlier.length > 0 ? 'cursor-pointer' : 'list-none'}>{said(last)}</summary>
+                  {earlier.map((each) => <p key={each.at} className="pl-3.5 text-[12px] leading-5">{said(each)}</p>)}
+                </details>
+              )}
             </div>
             {shown && actions(column.type, shown).map((action) => (
               <a key={action.href} href={action.href} aria-label={action.label} title={action.label} className={ICON}
