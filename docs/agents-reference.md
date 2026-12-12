@@ -247,7 +247,10 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   unverified. An editable open spreadsheet has one line to ask Ren in (ren PR #110, 2026-12-12): the ask goes to
   ren's `/chat` with the spreadsheet attached, a spreadsheet in the answer opens in its place at once with Undo, and
   a photo or a text file can go with the ask (the WebView's file chooser, `Browser.kt`). No model has answered it
-  yet, and it was not run on a phone or emulator. Charts, pivot
+  yet, and it was not run on a phone or emulator. A sheet with no rows offers six ready sheets and a CSV file to bring
+  in, and an open row has "Make a document" and "Add to calendar" (ren PR #111, 2026-12-12): the CSV comes through the
+  WebView's file chooser and the calendar event is an `.ics` the browser saves as it saves the CSV download
+  (`Browser.kt`); whether a calendar app then opens it on the phone is unverified. Charts, pivot
   tables and Excel import are in Univer's paid packages (https://docs.univer.ai/server/license.md) and are not here.
   Agents read and write a spreadsheet as one ```` ```grid ```` fence of JSON (a title and sheets, each a name, rows
   and column formats; a formula is text starting with `=`). The open spreadsheet downloads the sheet in view as CSV,

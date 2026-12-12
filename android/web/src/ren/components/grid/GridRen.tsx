@@ -1,16 +1,18 @@
 /**
  * Ren in the open spreadsheet: one line to ask in, with a photo or a file for Ren to read. The ask goes to Ren's own
  * chat (`destination: "panel"`) with the spreadsheet as it is now. A spreadsheet in the answer takes the open one's
- * place at once and Undo puts the old one back; words in the answer show under the line.
+ * place at once, the sheets it left alone as they were (`changedWorkbook`), and Undo puts the old one back; words in
+ * the answer show under the line.
  */
 import { useRef, useState } from 'react'
+import type { IWorkbookData } from '@univerjs/core'
 import { ArrowUp, Paperclip, Sparkles, Square, Undo2, X } from 'lucide-react'
 import { nanoid } from 'nanoid'
 import { ResponseMarkdown } from '@/components/ai-elements/response'
 import { LiveText } from '@/components/search/primitives'
 import { Button } from '@/components/ui/button'
 import { useRonRun } from '@/hooks/useRonRun'
-import { gridAnswer, gridAsk, gridMarkdown, type GridValue } from '@/lib/grid'
+import { changedWorkbook, gridAnswer, gridAsk, gridMarkdown, type GridValue } from '@/lib/grid'
 import type { PromptAttachment } from '@/lib/prompt-attachments'
 import { ronSegments, ronSessionId } from '@/lib/ron-run'
 
@@ -28,11 +30,14 @@ async function picture(file: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.85)
 }
 
+/** An open spreadsheet as read: what a page keeps of it, with its workbook, and its sheet in view. */
+export type OpenValue = GridValue & { workbook: IWorkbookData; active: number }
+
 export function GridRen({ read, onGrid }: {
   /** The open spreadsheet as it is now, and its sheet in view. */
-  read: () => Promise<(GridValue & { active: number }) | null>
+  read: () => Promise<OpenValue | null>
   /** Put a spreadsheet in the open one's place. */
-  onGrid: (value: GridValue) => void
+  onGrid: (value: GridValue, active: number) => void
 }) {
   const ren = useRonRun('panel')
   // One conversation while the spreadsheet is open, so Ren knows what it was asked before.
@@ -41,7 +46,7 @@ export function GridRen({ read, onGrid }: {
   const [ask, setAsk] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [words, setWords] = useState('')
-  const [before, setBefore] = useState<GridValue | null>(null)
+  const [before, setBefore] = useState<OpenValue | null>(null)
 
   const send = async (asked: string) => {
     const now = await read()
@@ -60,9 +65,10 @@ export function GridRen({ read, onGrid }: {
     })
     if (final?.status !== 'completed') return
     const answer = gridAnswer(ronSegments(final).map((segment) => (segment.kind === 'text' ? segment.text : '')).join('\n'))
-    if (answer.grid) {
-      setBefore(await read())
-      onGrid({ grid: answer.grid, display: null, workbook: null })
+    const open = answer.grid && await read()
+    if (answer.grid && open) {
+      setBefore(open)
+      onGrid({ grid: answer.grid, display: null, workbook: changedWorkbook(answer.grid, open.grid, open.workbook) }, open.active)
     }
     setWords(answer.words || 'Done.')
   }
@@ -106,7 +112,7 @@ export function GridRen({ read, onGrid }: {
             ? <p role="alert" className="min-w-0 flex-1 text-[13px] text-red-600 dark:text-red-400">{ren.error}</p>
             : <ResponseMarkdown content={words} className="max-h-44 min-w-0 flex-1 overflow-y-auto text-[13px] scrollbar-thin" />}
           {before && (
-            <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 rounded-full" onClick={() => { onGrid(before); setBefore(null); setWords('') }}>
+            <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 rounded-full" onClick={() => { onGrid(before, before.active); setBefore(null); setWords('') }}>
               <Undo2 className="!size-3.5" />Undo
             </Button>
           )}

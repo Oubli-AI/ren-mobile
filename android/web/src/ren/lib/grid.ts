@@ -266,6 +266,76 @@ export function gridAnswer(answer: string): { grid: Grid | null; words: string }
   return { grid, words: (grid && fence ? answer.replace(fence[0], '') : answer).trim() }
 }
 
+/**
+ * Sheets to start from, each known by its name: its columns and their types with the grouping, charts, slices, color
+ * rules and buttons that go with them, and no rows.
+ */
+export const GRID_TEMPLATES: readonly { about: string; sheet: GridSheet }[] = [
+  { about: 'Planned and spent, by category', sheet: {
+    name: 'Budget', rows: [['Item', 'Category', 'Planned', 'Spent', 'Due', 'Paid', 'Notes']],
+    fields: { Category: { type: 'enum' }, Planned: { type: 'price' }, Spent: { type: 'price' }, Due: { type: 'date' }, Paid: { type: 'yesno' }, Notes: { type: 'longtext' } },
+    slices: [{ name: 'Unpaid', where: [{ column: 'Paid', op: '!=', value: true }] }, { name: 'Due this week', where: [{ column: 'Due', op: '<=', value: 'today+7' }, { column: 'Paid', op: '!=', value: true }] }],
+    rules: [{ where: [{ column: 'Paid', op: '=', value: true }], columns: [], color: 'green' }],
+    actions: [{ name: 'Mark paid', set: { Paid: true } }], group: 'Category', charts: [{ kind: 'pie', by: 'Category', of: 'Spent' }],
+  } },
+  { about: 'Every stop, day by day', sheet: {
+    name: 'Trip', rows: [['Plan', 'Day', 'Time', 'Place', 'Cost', 'Booked', 'Link']],
+    fields: { Day: { type: 'date' }, Time: { type: 'time' }, Place: { type: 'address' }, Cost: { type: 'price' }, Booked: { type: 'yesno' }, Link: { type: 'url' } },
+    slices: [{ name: 'To book', where: [{ column: 'Booked', op: '!=', value: true }] }],
+    actions: [{ name: 'Booked', set: { Booked: true } }], group: 'Day', charts: [{ kind: 'bar', by: 'Day', of: 'Cost' }],
+  } },
+  { about: 'Applications, from applied to offer', sheet: {
+    name: 'Job hunt', rows: [['Company', 'Role', 'Stage', 'Applied', 'Contact', 'Salary', 'Link', 'Notes']],
+    fields: { Stage: { type: 'enum' }, Applied: { type: 'date' }, Contact: { type: 'person' }, Salary: { type: 'price' }, Link: { type: 'url' }, Notes: { type: 'longtext' } },
+    rules: [{ where: [{ column: 'Stage', op: '=', value: 'Offer' }], columns: [], color: 'green' }, { where: [{ column: 'Stage', op: '=', value: 'Closed' }], columns: [], color: 'gray' }],
+    actions: ['Applied', 'Interview', 'Offer', 'Closed'].map((stage) => ({ name: stage, set: { Stage: stage } })), group: 'Stage', charts: [{ kind: 'pie', by: 'Stage' }],
+  } },
+  { about: 'Posts by channel and date', sheet: {
+    name: 'Content calendar', rows: [['Title', 'Channel', 'Status', 'Publish', 'Owner', 'Link', 'Notes']],
+    fields: { Channel: { type: 'enum' }, Status: { type: 'enum' }, Publish: { type: 'date' }, Owner: { type: 'person' }, Link: { type: 'url' }, Notes: { type: 'longtext' } },
+    slices: [{ name: 'This week', where: [{ column: 'Publish', op: '>=', value: 'today' }, { column: 'Publish', op: '<=', value: 'today+7' }] }],
+    actions: ['Draft', 'Scheduled', 'Published'].map((status) => ({ name: status, set: { Status: status } })), group: 'Status', charts: [{ kind: 'bar', by: 'Channel' }],
+  } },
+  { about: 'What is in stock and what ran out', sheet: {
+    name: 'Inventory', rows: [['Item', 'Photo', 'Category', 'In stock', 'Price', 'Supplier']],
+    fields: { Photo: { type: 'image' }, Category: { type: 'enum' }, 'In stock': { type: 'number' }, Price: { type: 'price' }, Supplier: { type: 'person' } },
+    slices: [{ name: 'Ran out', where: [{ column: 'In stock', op: '<=', value: 0 }] }],
+    rules: [{ where: [{ column: 'In stock', op: '<=', value: 0 }], columns: ['In stock'], color: 'red', bold: true }],
+    group: 'Category', charts: [{ kind: 'bar', by: 'Category', of: 'In stock' }],
+  } },
+  { about: 'People, and when you last spoke', sheet: {
+    name: 'Contacts', rows: [['Name', 'Company', 'Email', 'Phone', 'Address', 'Last spoke', 'Notes']],
+    fields: { Email: { type: 'email' }, Phone: { type: 'phone' }, Address: { type: 'address' }, 'Last spoke': { type: 'date' }, Notes: { type: 'longtext' } },
+    slices: [{ name: 'Not in 30 days', where: [{ column: 'Last spoke', op: '<', value: 'today-30' }] }],
+  } },
+]
+
+/** CSV or tab-separated text (RFC 4180) as a sheet's rows: a number reads as a number, TRUE and FALSE as yes and no. */
+export function csvRows(text: string): GridCell[][] {
+  const by = (text.split('\n', 1)[0] ?? '').includes('\t') ? '\t' : ','
+  const rows: GridCell[][] = [[]]
+  for (const [, quoted, plain = '', end] of text.replace(/^\uFEFF/, '').matchAll(new RegExp(`(?:"((?:[^"]|"")*)"|([^${by}\\r\\n]*))(${by}|\\r?\\n|$)`, 'g'))) {
+    const held = plain.trim()
+    // A number with a zero in front (a zip code, a phone number) stays as written.
+    rows[rows.length - 1]?.push(quoted !== undefined ? quoted.replaceAll('""', '"')
+      : /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(held) ? Number(held) : /^(?:true|false)$/i.test(held) ? held.toLowerCase() === 'true' : held || null)
+    if (end !== by) rows.push([])
+  }
+  return rows.filter((row) => row.some((cell) => cell !== null))
+}
+
+/**
+ * A row as a calendar event, the file every calendar opens (RFC 5545): all day from `start` to `end`, the last day
+ * counted in, as cells' days ("2026-12-21").
+ */
+export function rowEvent(title: string, notes: string, start: string, end = start): string {
+  const day = (iso: string, add: number) => new Date(Date.parse(iso) + add * DAY).toISOString().slice(0, 10).replaceAll('-', '')
+  const text = (value: string) => value.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ren//Spreadsheet//EN', 'BEGIN:VEVENT', `UID:${crypto.randomUUID()}`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${day(start, 0)}`, `DTEND;VALUE=DATE:${day(end, 1)}`,
+    `SUMMARY:${text(title)}`, `DESCRIPTION:${text(notes)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+}
+
 /** A new grid with a header row to type over. */
 export function starterGrid(): Grid {
   return { title: 'Spreadsheet', sheets: [{ name: 'Sheet1', rows: [['Name', 'Amount', 'Notes']] }] }
@@ -311,6 +381,26 @@ export function gridWorkbook(grid: Grid, display?: readonly GridDisplaySheet[] |
     return id
   })
   return { id: 'grid', name: grid.title, styles, sheetOrder, sheets }
+}
+
+/**
+ * The workbook `next` opens as when it takes an open spreadsheet's place (`was`, held as `workbook`): a sheet whose
+ * cells are as they were is kept whole, and one that changed opens as its cells under the id it had, so the pictures,
+ * comments and notes the spreadsheet keeps by a sheet's id stay with it.
+ */
+export function changedWorkbook(next: Grid, was: Grid, workbook: IWorkbookData): IWorkbookData {
+  const fresh = gridWorkbook(next)
+  const sheets: Record<string, Partial<IWorksheetData>> = {}
+  const sheetOrder = next.sheets.map((sheet, index) => {
+    const kept = Object.values(workbook.sheets).find((each) => each.name === sheet.name)
+    const before = was.sheets.find((each) => each.name === sheet.name)
+    let id = kept?.id ?? ''
+    for (let number = 1; !id || (!kept && (id in workbook.sheets || id in sheets)); number += 1) id = `sheet-${number}`
+    sheets[id] = kept && before && JSON.stringify([before.rows, before.formats]) === JSON.stringify([sheet.rows, sheet.formats])
+      ? kept : { ...fresh.sheets?.[`sheet-${index + 1}`], id }
+    return id
+  })
+  return { ...workbook, name: next.title, styles: { ...workbook.styles, ...fresh.styles }, sheetOrder, sheets }
 }
 
 /**

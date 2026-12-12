@@ -9,8 +9,8 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import {
-  ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Contact, Copy, ExternalLink, ListChecks, Loader2, LocateFixed, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Search,
-  SlidersHorizontal, Sparkles, Star, Trash2, X, Zap,
+  ArrowLeft, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Contact, Copy, ExternalLink, FileText, ListChecks, Loader2, LocateFixed, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Search,
+  SlidersHorizontal, Sparkles, Star, Trash2, Upload, X, Zap,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,11 +18,12 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useAgentUi } from '@/context/AgentUiContext'
 import {
-  dayNumber, durationDays, durationText, fold, gridColumns, isChoice, isDay, isFormula, isYesNo, labelColumn, movedDay, nextId, personOf, pushed, rowMatches,
+  GRID_TEMPLATES, cellDay, csvRows, dayNumber, durationDays, durationText, fold, gridColumns, isChoice, isDay, isFormula, isYesNo, labelColumn, movedDay, nextId, personOf, pushed, rowEvent, rowMatches,
   rowTones, rowViews, sheetStats, tagsOf, temporalSerial, temporalText,
   type CellTone, type ColumnType, type Grid, type GridAction, type GridCell, type GridChart, type GridColumn, type GridDisplaySheet, type GridField,
   type GridSheet, type RowView,
 } from '@/lib/grid'
+import { saveFile } from '@/lib/project-documents'
 import type { PromptAttachment } from '@/lib/prompt-attachments'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/authStore'
@@ -110,7 +111,7 @@ export function SheetTabs({ label, names, active, onShow }: { label: string; nam
   </div>
 }
 
-export function GridRows({ value, view, editable, leave, onShow, onWrite, onSheet }: {
+export function GridRows({ value, view, editable, leave, onShow, onWrite, onSheet, onGrid }: {
   value: GridRowsValue
   /** How the rows show. */
   view: RowView
@@ -124,6 +125,8 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
   onWrite: (row: number, cells: RowCells | null, fill?: boolean, sheet?: number) => Promise<void>
   /** Keep the sheet in view with other fields, slices, color rules, bots or buttons. */
   onSheet: (sheet: GridSheet) => void
+  /** Open the spreadsheet again with `sheet` in place of the one in view: a sheet with no rows starts from a ready one or a file. */
+  onGrid: (sheet: GridSheet) => void
 }) {
   const sheet = value.grid.sheets[value.active]
   const written = sheet?.rows ?? []
@@ -242,6 +245,11 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
     return over === undefined
   })
 
+  /** The days a row runs from and to, by the sheet's first two columns of days, for its calendar event; null without a first. */
+  const days = (r: number): [string, string] | null => {
+    const [from, to] = columns.flatMap((column, c) => (isDay(column.type) ? [cellDay(results?.[r]?.[c])] : []))
+    return from ? [from, to && to > from ? to : from] : null
+  }
   /** A row as Ren and an issue read it: a line per cell. */
   const lines = (r: number) => columns.flatMap((column, c) => (text(r, c) ? [`${column.name}: ${text(r, c)}`] : [])).join('\n')
   /** A row as a card in Ren's composer, as Ask Ren on a selection attaches one (`sendToAgentPanel`). */
@@ -457,9 +465,27 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
       </div>
       : rows.length > 0
       ? <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">{stats.length > 0 && <Stats stats={stats} />}{body(view)}</div>
-      : <p className="min-h-0 flex-1 px-4 py-10 text-center text-[13px] text-muted-foreground">
+      : <div className="min-h-0 flex-1 overflow-y-auto px-4 py-10 text-center text-[13px] text-muted-foreground">
         {count > 0 ? 'No rows match.' : columns.length > 0 ? 'This sheet has no rows yet.' : 'This sheet is empty.'}
-      </p>}
+        {count === 0 && open && (
+          <div className="mx-auto mt-6 grid max-w-2xl grid-cols-2 gap-2 text-left sm:grid-cols-3">
+            {GRID_TEMPLATES.map((each) => (
+              <button key={each.sheet.name} type="button" onClick={() => onGrid(each.sheet)}
+                className="rounded-xl border border-surface-200 p-3 transition-colors duration-150 hover:border-blurple-300 hover:bg-blurple-50/50 dark:border-surface-800 dark:hover:border-blurple-400/40 dark:hover:bg-blurple-400/5">
+                <span className="block text-[13.5px] font-semibold text-ink dark:text-ink-inverse">{each.sheet.name}</span>
+                <span className="mt-0.5 block text-[12px] leading-4">{each.about}</span>
+              </button>
+            ))}
+            <label className="col-span-full flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-surface-300 text-[13px] font-medium text-ink-secondary transition-colors duration-150 hover:border-blurple-300 hover:text-blurple-700 dark:border-surface-700 dark:text-ink-inverse-secondary dark:hover:text-blurple-300">
+              <Upload className="size-4" />Bring in a CSV file
+              <input type="file" hidden accept=".csv,.tsv,.txt" onChange={(event) => {
+                const file = event.target.files?.[0]
+                file?.text().then((text) => onGrid({ name: file.name.replace(/\.[^.]+$/, ''), rows: csvRows(text) }), failed)
+              }} />
+            </label>
+          </div>
+        )}
+      </div>}
     {step?.kind === 'row' && (
       <Row key={step.row} columns={columns} title={title(step.row)} picture={image < 0 ? '' : text(step.row, image)} text={(c) => text(step.row, c)}
         value={(c) => results?.[step.row]?.[c]}
@@ -471,6 +497,16 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
               onClick={() => { run(action, step.row).catch(failed) }}><Zap />{action.name}</Button>
           ))}
           <Button type="button" size="sm" variant="outline" className={PILL} onClick={() => sendToAgentPanel('', [attached(step.row)])}><Sparkles />Ask Ren</Button>
+          <Button type="button" size="sm" variant="outline" className={PILL}
+            onClick={() => sendToAgentPanel('Write the document this row calls for (an invoice, a quote or a letter) as a new page in my Documents, and give me its link.', [attached(step.row)])}>
+            <FileText />Make a document
+          </Button>
+          {days(step.row) && (
+            <Button type="button" size="sm" variant="outline" className={PILL}
+              onClick={() => saveFile(`${title(step.row)}.ics`, new Blob([rowEvent(title(step.row), lines(step.row), ...(days(step.row) ?? ['', '']))], { type: 'text/calendar' }))}>
+              <CalendarPlus />Add to calendar
+            </Button>
+          )}
           {projects.length > 0 && (
             <select aria-label="Make an issue" value="" onChange={(event) => { issue(event.target.value, step.row).catch(failed) }}
               className="h-8 shrink-0 rounded-full border border-input bg-transparent px-3 text-[13px] font-medium outline-none">

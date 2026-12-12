@@ -10,13 +10,13 @@ import { Download, Loader2, Maximize2, Sheet } from 'lucide-react'
 import { BlockHeader } from '@/components/board/task-detail/editor/extensions/blocks/ui'
 import { Button } from '@/components/ui/button'
 import { useAgentUi } from '@/context/AgentUiContext'
-import { gridColumns, gridDisplay, gridWorkbook, isYesNo, readGrid, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
+import { changedWorkbook, gridColumns, gridDisplay, gridWorkbook, isYesNo, normalizeGrid, readGrid, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
 import { documentErrorMessage, exportGrid, saveExported, saveFile } from '@/lib/project-documents'
 import { cn } from '@/lib/utils'
 import { usePanelAgentStore } from '@/stores/panelAgentStore'
 import { getProjectsState, projectsRequestFor } from '@/stores/projectsStore'
 import type { GridEngine, GridReading } from './engine'
-import { GridRen } from './GridRen'
+import { GridRen, type OpenValue } from './GridRen'
 import { GridRows, SheetTabs, type GridRowsValue } from './GridRows'
 import { Cell, ROW_VIEWS } from './GridViews'
 
@@ -166,7 +166,7 @@ function OpenGrid({ value, editable, onClose }: {
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<GridEngine | null>(null)
   // What is open: the page's spreadsheet, then each one Ren answered with or Undo put back.
-  const [source, setSource] = useState(value)
+  const [source, setSource] = useState<GridValue & { active?: number }>(value)
   const [title, setTitle] = useState(value.grid.title)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState<'csv' | 'xlsx' | 'closing' | null>(null)
@@ -191,10 +191,12 @@ function OpenGrid({ value, editable, onClose }: {
       if (closed || !host.current) return
       const opened = openGrid(host.current, source.workbook ?? gridWorkbook(source.grid, source.display), editable)
       source.grid.sheets.forEach((sheet, index) => {
-        // A workbook made from the grid has none of what the spreadsheet gives a column by its type; one kept has.
-        if (editable && !source.workbook) gridColumns(sheet, undefined, source.grid.sheets).forEach((column, c) => opened.field(index, c, column.type, column.options))
+        // A workbook made from the grid, or from one Ren, a ready sheet or a file changed, has not all the spreadsheet
+        // gives a column by its type; one kept as it was calculated has.
+        if (editable && !(source.workbook && source.display)) gridColumns(sheet, undefined, source.grid.sheets).forEach((column, c) => opened.field(index, c, column.type, column.options))
         if (sheet.locked) void opened.lock(index, true)
       })
+      if (source.active) opened.show(source.active)
       engine.current = opened
       setReady(true)
     }).catch(() => setError('The spreadsheet could not open.'))
@@ -225,11 +227,18 @@ function OpenGrid({ value, editable, onClose }: {
   }, [ready, rows])
 
   /** The spreadsheet as it is now and its sheet in view, for Ren to read and for Undo to put back. */
-  const now = async () => {
+  const now = async (): Promise<OpenValue | null> => {
     const reading = await engine.current?.read()
     if (!reading) return null
     const { grid, display } = readGrid(title, reading.sheets)
     return { grid: withParts(grid, parts.current), display, workbook: reading.workbook, active: reading.active }
+  }
+  /** Open another spreadsheet in this one's place, on the sheet that was in view. */
+  const reopen = (next: GridValue, active: number) => {
+    parts.current = next.grid
+    setTitle(next.grid.title)
+    setReady(false)
+    setSource({ ...next, active })
   }
 
   const close = useRef(onClose)
@@ -299,14 +308,7 @@ function OpenGrid({ value, editable, onClose }: {
           {busy === 'closing' ? <Loader2 className="animate-spin" /> : null}{editable ? 'Done' : 'Close'}
         </Button>
       </div>
-      {editable && (
-        <GridRen read={now} onGrid={(next) => {
-          parts.current = next.grid
-          setTitle(next.grid.title)
-          setReady(false)
-          setSource(next)
-        }} />
-      )}
+      {editable && <GridRen read={now} onGrid={reopen} />}
       {/* The views: along the bottom of a phone, under the title on a wider screen. */}
       <div role="tablist" aria-label="Views" className="order-last flex h-12 shrink-0 overflow-x-auto border-t border-surface-200 scrollbar-none dark:border-surface-800 sm:order-none sm:h-11 sm:items-center sm:gap-1 sm:border-b sm:border-t-0 sm:px-2">
         {tabs.map((id) => {
@@ -337,6 +339,10 @@ function OpenGrid({ value, editable, onClose }: {
                   await engine.current?.write(sheet, row, cells, fill)
                   await read()
                 }}
+                onGrid={(sheet) => void now().then((open) => {
+                  const grid = open && normalizeGrid({ ...open.grid, sheets: open.grid.sheets.map((each, index) => (index === open.active ? sheet : each)) })
+                  if (open && grid) reopen({ grid, display: null, workbook: changedWorkbook(grid, open.grid, open.workbook) }, open.active)
+                })}
                 onSheet={(sheet) => {
                   const grid = { ...held.grid, sheets: held.grid.sheets.map((each, index) => (index === held.active ? sheet : each)) }
                   const before = held.grid.sheets[held.active]
