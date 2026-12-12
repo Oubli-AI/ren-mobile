@@ -1242,6 +1242,22 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
     }
     return <NativeToolCard part={part} path={path} streaming={streaming} />
   }
+  if (part.kind === 'chain_of_thought') {
+    const streaming = status === 'running'
+    return <ChainOfThought className="my-3 space-y-2 text-xs" defaultOpen={streaming} isStreaming={streaming}>
+      <ChainOfThoughtHeader />
+      <ChainOfThoughtContent>
+        {part.serverToolCalls.map((call) => <ChainOfThoughtStep key={call.id} label={call.name} description={call.arguments} status="complete" />)}
+        {part.citations.length > 0 && <ChainOfThoughtStep label={`Sources (${part.citations.length})`} status="complete">
+          <ChainOfThoughtSearchResults>
+            {part.citations.map((citation) => <ChainOfThoughtSearchResult key={citation.location.web.url}>
+              <a href={citation.location.web.url} target="_blank" rel="noreferrer" className="hover:underline">{citation.title ?? citation.location.web.url}</a>
+            </ChainOfThoughtSearchResult>)}
+          </ChainOfThoughtSearchResults>
+        </ChainOfThoughtStep>}
+      </ChainOfThoughtContent>
+    </ChainOfThought>
+  }
   if (part.kind === 'retry') return <div className="my-3 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20 p-2 text-xs"><p className="font-medium">{part.text}</p></div>
   if (part.discarded) return <details className="my-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><summary className="cursor-pointer">Discarded attempt · {part.kind === 'reasoning' ? 'reasoning' : 'draft'}</summary><pre className="mt-2 whitespace-pre-wrap break-words opacity-60">{part.text}</pre></details>
   if (part.kind === 'reasoning') return <ReasoningChain text={part.text} path={path} streaming={status === 'running'} />

@@ -264,18 +264,20 @@ def _provider_model(
         if session_id:
             cfg["params"] = {"conversation_id": session_id}
         if XAI_NATIVE_TOOLS_ENABLED:
-            from xai_sdk.tools import code_execution, collections_search, web_search, x_search
+            from xai_sdk.tools import code_execution, collections_search, image_generation, web_search, x_search
 
             xai_tools = [
                 web_search(enable_image_understanding=True, enable_image_search=True),
                 x_search(enable_image_understanding=True, enable_video_understanding=True),
                 code_execution(),
+                image_generation(),
             ]
             if XAI_COLLECTION_IDS:
                 xai_tools.append(collections_search(collection_ids=XAI_COLLECTION_IDS))
             cfg["xai_tools"] = xai_tools
-            # https://docs.x.ai/developers/tools/citations ; strands_xai 0.6.1 `include` (L173/L402).
-            cfg["include"] = ["inline_citations", "web_search_call_output", "x_search_call_output"]
+            # https://docs.x.ai/developers/tools/citations ; strands_xai 0.6.1 `include` (L173/L402). verbose_streaming
+            # streams each server-side tool call as it is made (https://docs.x.ai/developers/tools/web-search).
+            cfg["include"] = ["inline_citations", "web_search_call_output", "x_search_call_output", "verbose_streaming"]
         if reasoning_effort:
             supported = xai_reasoning_efforts(model_id)
             if reasoning_effort not in supported:

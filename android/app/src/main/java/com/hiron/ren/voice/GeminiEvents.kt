@@ -1,14 +1,17 @@
 package com.hiron.ren.voice
 
 import com.hiron.ren.core.Activity
+import com.hiron.ren.core.ChainOfThought
 import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.ChatPart
 import com.hiron.ren.core.Reasoning
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.RenStore
 import com.hiron.ren.core.Reply
+import com.hiron.ren.core.ServerToolCall
 import com.hiron.ren.core.ToolState
 import com.hiron.ren.core.ToolStep
+import com.hiron.ren.core.WebCitation
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -112,6 +115,8 @@ public object GeminiEvents {
                     .put("content", event.optJSONArray("content") ?: JSONArray())
                 result(settled(state, now), res)
             }
+            "citation" -> chain(state, citationFrom(event.optJSONObject("citation"))?.let(::listOf).orEmpty(), emptyList())
+            "metadata" -> chain(state, emptyList(), callsFrom(event.optJSONObject("metadata")?.optJSONArray("serverToolCalls")))
             "retry" -> if (event.optBoolean("silent", false)) discardStreamingReply(state) else state
             "error" -> {
                 val err = event.opt("error")?.toString().orEmpty().ifBlank { "Run failed" }
@@ -131,6 +136,33 @@ public object GeminiEvents {
             else -> state
         }
     }
+
+    /** A model call's citations and server-side tool calls join the Chain of Thought it already has, or start one. */
+    private fun chain(state: RenState, citations: List<WebCitation>, calls: List<ServerToolCall>): RenState {
+        if (citations.isEmpty() && calls.isEmpty()) return state
+        return RenStore.turn(state) { m ->
+            val last = m.parts.lastOrNull() as? ChainOfThought
+            val current = last ?: ChainOfThought("chain:" + UUID.randomUUID().toString().take(12), emptyList(), emptyList())
+            val updated = current.copy(
+                serverToolCalls = current.serverToolCalls.filter { known -> calls.none { it.id == known.id } } + calls,
+                citations = current.citations + citations.filter { new -> current.citations.none { it.url == new.url } },
+            )
+            m.copy(parts = if (last != null) m.parts.dropLast(1) + updated else m.parts + updated)
+        }
+    }
+
+    /** A Strands `Citation` with a web location (`location.web.url`), with its `title` when it has one. */
+    private fun citationFrom(citation: JSONObject?): WebCitation? {
+        val url = citation?.optJSONObject("location")?.optJSONObject("web")?.optString("url").orEmpty()
+        if (url.isEmpty()) return null
+        return WebCitation(citation?.optString("title")?.takeIf(String::isNotEmpty), url)
+    }
+
+    /** `serverToolCalls` entries with their three fields (strands_xai xAIModel: id, name, arguments). */
+    private fun callsFrom(calls: JSONArray?): List<ServerToolCall> = (0 until (calls?.length() ?: 0))
+        .mapNotNull { calls?.optJSONObject(it) }
+        .filter { it.has("id") && it.has("name") && it.has("arguments") }
+        .map { ServerToolCall(it.optString("id"), it.optString("name"), it.optString("arguments")) }
 
     private fun closeStreamingReply(state: RenState): RenState = RenStore.turn(state) { m ->
         val last = m.parts.lastOrNull()

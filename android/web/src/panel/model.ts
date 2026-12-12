@@ -29,7 +29,16 @@ export type Step = {
   videos: Video[]
 }
 
-export type Part = { type: "text"; id: string; text: string } | ({ type: "tool" } & Step)
+/** One of a provider's own server-side tool calls (strands_xai `serverToolCalls`). */
+export type ServerToolCall = { id: string; name: string; arguments: string }
+
+/** A Strands citation that points at the web: its `title` and `location.web.url`. */
+export type WebCitation = { title: string | null; url: string }
+
+/** A model call's Strands citations and server-side tool calls, for AI Elements' Chain of Thought. */
+export type ChainPart = { type: "chain"; id: string; serverToolCalls: ServerToolCall[]; citations: WebCitation[] }
+
+export type Part = { type: "text"; id: string; text: string } | ({ type: "tool" } & Step) | ChainPart
 
 export type Reasoning = { text: string; streaming: boolean; seconds: number | null }
 

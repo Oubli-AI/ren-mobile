@@ -1,10 +1,13 @@
 package com.hiron.ren.voice
 
 import com.hiron.ren.core.Activity
+import com.hiron.ren.core.ChainOfThought
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.Reply
 import com.hiron.ren.core.ToolState
+import com.hiron.ren.core.ServerToolCall
 import com.hiron.ren.core.ToolStep
+import com.hiron.ren.core.WebCitation
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -195,5 +198,21 @@ class GeminiEventsTest {
         assertEquals("92%", step.output)
         assertEquals("Battery is at 92%.", (reply as Reply).text)
         assertEquals(Activity.Done, state.activity)
+    }
+    @Test
+    fun xaiCitationsAndServerToolCallsJoinOneChainOfThought() {
+        val state = replay(
+            """{"version": 1, "sequence": 1, "type": "run_started", "node_path": []}""",
+            """{"version": 1, "sequence": 2, "type": "text_delta", "node_path": [], "data": "It rained.\n[xAI Tool: web_search({\"query\":\"rain\"})]\n"}""",
+            """{"version": 1, "sequence": 3, "type": "citation", "node_path": [], "citation": {"title": "1", "location": {"web": {"url": "https://a.example/"}}}}""",
+            """{"version": 1, "sequence": 4, "type": "citation", "node_path": [], "citation": {"title": "https://a.example/", "location": {"web": {"url": "https://a.example/"}}}}""",
+            """{"version": 1, "sequence": 5, "type": "citation", "node_path": [], "citation": {"location": {"web": {"url": "https://b.example/"}}}}""",
+            """{"version": 1, "sequence": 6, "type": "metadata", "node_path": [], "metadata": {"usage": {}, "serverToolCalls": [{"id": "s1", "name": "web_search", "arguments": "{\"query\":\"rain\"}"}]}}""",
+            """{"version": 1, "sequence": 7, "type": "metadata", "node_path": [], "metadata": {"usage": {}}}""",
+            """{"version": 1, "sequence": 8, "type": "run_finished", "node_path": [], "status": "completed", "interrupts": []}""",
+        )
+        val chain = state.messages.single().parts.filterIsInstance<ChainOfThought>().single()
+        assertEquals(listOf(ServerToolCall("s1", "web_search", "{\"query\":\"rain\"}")), chain.serverToolCalls)
+        assertEquals(listOf(WebCitation("1", "https://a.example/"), WebCitation(null, "https://b.example/")), chain.citations)
     }
 }

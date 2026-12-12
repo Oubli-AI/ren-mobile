@@ -37,6 +37,7 @@ import com.hiron.ren.core.Reply
 import com.hiron.ren.core.SearchKind
 import com.hiron.ren.core.ToolState
 import com.hiron.ren.core.ToolStep
+import com.hiron.ren.core.ChainOfThought
 import com.hiron.ren.core.VideoItem
 import com.hiron.ren.core.WebItem
 import com.hiron.ren.voice.SearchTools
@@ -92,6 +93,9 @@ public object ChatPage {
                         when (part) {
                             is Reply -> if (part.text.isBlank()) null else JSONObject().put("type", "text").put("id", part.id).put("text", part.text)
                             is ToolStep -> step(part)
+                            is ChainOfThought -> JSONObject().put("type", "chain").put("id", part.id)
+                                .put("serverToolCalls", JSONArray(part.serverToolCalls.map { JSONObject().put("id", it.id).put("name", it.name).put("arguments", it.arguments) }))
+                                .put("citations", JSONArray(part.citations.map { JSONObject().put("title", it.title ?: JSONObject.NULL).put("url", it.url) }))
                         }
                     },
                 ),
