@@ -13,13 +13,18 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { WEEKDAYS, cadenceLabel, defaultCadence, type AgentCadence, type ScheduleEvery } from '@/lib/context-api'
 import {
-  BOT_EVENTS, RULE_COLORS, fold, temporalText,
+  BOT_EVENTS, COLUMN_TYPES, RULE_COLORS, fold, temporalText,
   type BotEvent, type ColumnType, type ConditionOp, type GridBot, type GridColumn, type GridCondition, type GridRule, type GridSheet,
   type GridSlice, type RuleColor,
 } from '@/lib/grid'
 import { cn } from '@/lib/utils'
 import { BAR, CARD, ICON, STEP, TONES } from './GridViews'
 
+/** A column's type, in words. */
+const TYPES: Record<ColumnType, string> = {
+  text: 'Text', longtext: 'Long text', number: 'Number', price: 'Price', percent: 'Percent', date: 'Date', datetime: 'Date and time', time: 'Time',
+  yesno: 'Yes or no', enum: 'Choice', email: 'Email', phone: 'Phone', url: 'Link', image: 'Picture', address: 'Address', latlong: 'Map point',
+}
 const NUMBERS: readonly ColumnType[] = ['number', 'price', 'percent']
 const DATES: readonly ColumnType[] = ['date', 'datetime']
 /** The comparisons of an order: as numbers read them, and as dates do. */
@@ -76,7 +81,7 @@ function botLine(bot: GridBot): string {
   return `${when} · ${bot.slice ? `Slice ${bot.slice}` : 'Every row'}`
 }
 
-/** A sheet's slices, color rules and bots, each with Edit and Delete, and a way to add one of each. */
+/** A sheet's columns, each with its type to pick, and its slices, color rules and bots, each with Edit and Delete, and a way to add one of each. */
 export function SheetFilters({ sheet, columns, onSlice, onRule, onBot, onChange }: {
   sheet: GridSheet
   columns: readonly GridColumn[]
@@ -102,12 +107,40 @@ export function SheetFilters({ sheet, columns, onSlice, onRule, onBot, onChange 
     </li>
   )
 
-  return <div role="dialog" aria-modal="true" aria-label="Slices, color rules and bots" className={STEP}>
+  return <div role="dialog" aria-modal="true" aria-label="Columns, slices, color rules and bots" className={STEP}>
     <div className={BAR}>
       <button type="button" aria-label="Back" className={ICON} onClick={() => window.history.back()}><ArrowLeft /></button>
-      <p className="min-w-0 flex-1 truncate text-sm font-semibold">Slices, color rules and bots</p>
+      <p className="min-w-0 flex-1 truncate text-sm font-semibold">Columns, slices, color rules and bots</p>
     </div>
-    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+    <div className="mx-auto min-h-0 w-full max-w-2xl flex-1 space-y-6 overflow-y-auto p-4">
+      <label className={cn(CARD, 'flex items-center gap-3 py-2.5 pl-3 pr-3')}>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold">Lock this sheet</span>
+          <span className="block text-[12.5px] text-ink-secondary dark:text-ink-inverse-secondary">Nothing in it can be changed until you unlock it.</span>
+        </span>
+        <Switch checked={!!sheet.locked} onCheckedChange={(locked) => {
+          const { locked: _, ...rest } = sheet
+          onChange(locked ? { ...sheet, locked } : rest)
+        }} />
+      </label>
+      <section className="space-y-2">
+        <h3 className="text-[13px] font-semibold">Columns</h3>
+        <p className="text-[12.5px] text-muted-foreground">What each column holds. It decides how a cell shows, what a tap on it starts and which views the sheet gets.</p>
+        <ul className="space-y-2">
+          {columns.map((column) => (
+            <li key={column.name} className={cn(CARD, 'flex items-center gap-3 py-1.5 pl-3 pr-1.5')}>
+              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{column.name}</span>
+              <select aria-label={`Type of ${column.name}`} className={cn(projectInputClass, 'w-40')} value={column.type}
+                onChange={(event) => {
+                  const type = COLUMN_TYPES.find((each) => each === event.target.value)
+                  if (type) onChange({ ...sheet, fields: { ...sheet.fields, [column.name]: { type } } })
+                }}>
+                {COLUMN_TYPES.map((type) => <option key={type} value={type}>{TYPES[type]}</option>)}
+              </select>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="space-y-2">
         <h3 className="text-[13px] font-semibold">Slices</h3>
         <p className="text-[12.5px] text-muted-foreground">A slice shows only the rows that pass its tests, in every view. Pick one above the rows.</p>

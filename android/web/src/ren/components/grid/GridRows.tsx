@@ -14,12 +14,12 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import {
-  fold, gridColumns, isFormula, rowMatches, rowTones, rowViews, temporalSerial, temporalText,
+  fold, gridColumns, isFormula, rowMatches, rowTones, rowViews, sheetStats, temporalSerial, temporalText,
   type CellTone, type ColumnType, type Grid, type GridCell, type GridColumn, type GridDisplaySheet, type GridSheet, type RowView,
 } from '@/lib/grid'
 import { cn } from '@/lib/utils'
 import { BotForm, RuleForm, SheetFilters, SliceForm } from './GridFilters'
-import { BAR, Calendar, Charts, Gallery, ICON, Places, ROW_VIEWS, RowCard, STEP, toneClass, type SheetRows } from './GridViews'
+import { BAR, Calendar, Cell, Charts, Gallery, ICON, Places, ROW_VIEWS, RowCard, STEP, Stats, toneClass, type SheetRows } from './GridViews'
 
 /** What an open spreadsheet holds: its grid, each cell's value and what each shows by sheet, and the sheet in view. */
 export interface GridRowsValue { grid: Grid; values: GridCell[][][]; display: GridDisplaySheet[]; active: number }
@@ -108,6 +108,7 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
   const slices = sheet?.slices ?? []
   const rules = sheet?.rules ?? []
   const bots = sheet?.bots ?? []
+  const open = editable && !sheet?.locked
   // The rows show in every view as the slice picked has them, and as a search finds them.
   const [picked, setPicked] = useState<string | null>(null)
   const slice = slices.find((each) => each.name === picked)
@@ -144,17 +145,23 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
   const tones = new Map(rules.length > 0 ? all.map((r): [number, (CellTone | null)[]] => [r, rowTones(rules, columns, valueOf(r), (c) => text(r, c))]) : [])
   const tone = (r: number, c: number) => toneClass(tones.get(r)?.[c] ?? null)
   const sheetRows: SheetRows = { columns, label, rows, value: (r, c) => results?.[r]?.[c], text, title, tone, open: (row) => enter({ kind: 'row', row }) }
+  const stats = sheet ? sheetStats(sheet, columns, rows, sheetRows.value, new Date().toLocaleDateString('en-CA')) : []
   // A row turns to the one before or after it among those the view shows.
   const order = (row: number) => (rows.includes(row) ? rows : all)
 
   const body = (each: RowView): ReactNode => {
     switch (each) {
       case 'cards':
-        return <ul aria-label={sheet?.name} className="grid auto-rows-min gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        return <ul aria-label={sheet?.name} className="grid auto-rows-min gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {sheetRows.rows.map((r) => (
             <li key={r}>
               <RowCard title={title(r)} tone={tone(r, label)} picture={image < 0 ? undefined : text(r, image)} onOpen={() => enter({ kind: 'row', row: r })}
-                lines={summary.flatMap((c) => (text(r, c) ? [<><span className="text-muted-foreground">{columns[c]?.name}</span> <span className={tone(r, c)}>{text(r, c)}</span></>] : []))} />
+                lines={summary.flatMap((c) => {
+                  const column = columns[c]
+                  return column && text(r, c)
+                    ? [<><span className="shrink-0 text-muted-foreground">{column.name}</span><span className={cn('min-w-0 truncate', tone(r, c))}><Cell column={column} text={text(r, c)} value={results?.[r]?.[c]} /></span></>]
+                    : []
+                })} />
             </li>
           ))}
         </ul>
@@ -191,8 +198,8 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
         </button>
       )}
       {editable && columns.length > 0 && <>
-        <button type="button" aria-label="Slices, color rules and bots" className={ICON} onClick={() => enter({ kind: 'filters' })}><SlidersHorizontal /></button>
-        <Button type="button" size="sm" className="ml-1 h-8 gap-1.5 rounded-full" onClick={() => enter({ kind: 'form', row: null, from: null })}><Plus />Add row</Button>
+        <button type="button" aria-label="Columns, slices, color rules and bots" className={ICON} onClick={() => enter({ kind: 'filters' })}><SlidersHorizontal /></button>
+        {open && <Button type="button" size="sm" className="ml-1 h-8 gap-1.5 rounded-full" onClick={() => enter({ kind: 'form', row: null, from: null })}><Plus />Add row</Button>}
       </>}
     </div>
     {slices.length > 0 && (
@@ -200,13 +207,14 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
         onShow={(index) => setPicked(slices[index - 1]?.name ?? null)} />
     )}
     {rows.length > 0
-      ? <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">{body(view)}</div>
+      ? <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">{stats.length > 0 && <Stats stats={stats} />}{body(view)}</div>
       : <p className="min-h-0 flex-1 px-4 py-10 text-center text-[13px] text-muted-foreground">
         {count > 0 ? 'No rows match.' : columns.length > 0 ? 'This sheet has no rows yet.' : 'This sheet is empty.'}
       </p>}
     {step?.kind === 'row' && (
       <Row key={step.row} columns={columns} title={title(step.row)} picture={image < 0 ? '' : text(step.row, image)} text={(c) => text(step.row, c)}
-        tone={(c) => tone(step.row, c)} order={order(step.row)} row={step.row} editable={editable} onTurn={(row) => turn({ kind: 'row', row })}
+        value={(c) => results?.[step.row]?.[c]}
+        tone={(c) => tone(step.row, c)} order={order(step.row)} row={step.row} editable={open} onTurn={(row) => turn({ kind: 'row', row })}
         onEdit={() => enter({ kind: 'form', row: step.row, from: step.row })}
         onCopy={() => enter({ kind: 'form', row: null, from: step.row })}
         onRemove={async () => {
@@ -259,11 +267,12 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
 }
 
 /** One row over the whole screen: every cell with what a tap on it starts, the rows before and after it, and what can be done to it. */
-function Row({ columns, title, picture, text, tone, order, row, editable, onTurn, onEdit, onCopy, onRemove }: {
+function Row({ columns, title, picture, text, value, tone, order, row, editable, onTurn, onEdit, onCopy, onRemove }: {
   columns: readonly GridColumn[]
   title: string
   picture: string
   text: (column: number) => string
+  value: (column: number) => GridCell | undefined
   /** The classes a cell takes from the sheet's color rules. */
   tone: (column: number) => string | undefined
   /** The rows it turns through, in order. */
@@ -297,17 +306,15 @@ function Row({ columns, title, picture, text, tone, order, row, editable, onTurn
       <button type="button" aria-label="Next row" className={ICON} disabled={next === undefined} onClick={() => next !== undefined && onTurn(next)}><ChevronRight /></button>
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto">
-      {picture && <img src={picture} alt="" className="max-h-60 w-full object-cover" />}
-      <dl>
+      {picture && <img src={picture} alt="" className="max-h-72 w-full object-cover" />}
+      <dl className="mx-auto max-w-2xl">
         {columns.map((column, c) => {
           const shown = text(c)
           return <div key={c} className="flex items-center gap-1 border-b border-surface-200 py-2 pl-4 pr-2 dark:border-surface-800">
             <div className="min-w-0 flex-1">
               <dt className="text-[12px] leading-5 text-muted-foreground">{column.name}</dt>
               <dd className={cn('min-h-5 whitespace-pre-wrap break-words text-[14px] leading-5', tone(c))}>
-                {column.type === 'enum' && shown
-                  ? <span className="inline-block rounded-full bg-surface-100 px-2 text-[12.5px] font-medium dark:bg-surface-800">{shown}</span>
-                  : shown}
+                <Cell column={column} text={shown} value={value(c)} />
               </dd>
             </div>
             {shown && actions(column.type, shown).map((action) => (

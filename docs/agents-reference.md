@@ -227,9 +227,12 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Google Sheets"; ren PR #56): a spreadsheet is a block in a page (the "/" menu's Spreadsheet), so Documents, issue
   descriptions and Squad's DataGrid outcome are one piece of code: ren's `GridBlock.tsx`, `components/grid/GridView.tsx`
   and `engine.ts`, unmodified in `src/ren`. A page shows the sheet's first 9 rows and **Open spreadsheet**, which lays
-  Univer's sheets over the whole page (1.5.2, Apache-2.0, 29 `@univerjs/*` packages pinned exactly, with the plugins
-  Univer ships for phones: formulas, number formats, filter, sort, conditional formatting, data validation, find and
-  replace, tables and links); Done or Back closes it, and a page that can be edited keeps what it holds. Charts, pivot
+  Univer's sheets over the whole page (1.5.2, Apache-2.0, 41 `@univerjs/*` packages pinned exactly: formulas, number
+  formats, filter, sort, conditional formatting, data validation, find and replace, tables, links, pictures, comments,
+  notes and the crosshair; a finger gets the interface Univer ships for touch, a mouse its desktop one, and notes
+  ship the one interface); Done or Back closes it, and a page that can be edited keeps what it holds. The sliders key
+  also holds a type for each column and "Lock this sheet"; the rows show key numbers above them, a picture as a
+  card's cover and each cell by its type (ren PR #107, 2026-12-12; see ren's reference for how). Charts, pivot
   tables and Excel import are in Univer's paid packages (https://docs.univer.ai/server/license.md) and are not here.
   Agents read and write a spreadsheet as one ```` ```grid ```` fence of JSON (a title and sheets, each a name, rows
   and column formats; a formula is text starting with `=`). The open spreadsheet downloads the sheet in view as CSV,
