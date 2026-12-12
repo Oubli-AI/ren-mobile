@@ -26,6 +26,7 @@ class PhoneToolsTest {
         "reminder_create" to setOf("text", "at"),
         "reminders_list" to emptySet(),
         "reminder_cancel" to setOf("id"),
+        "notify_user" to setOf("title", "text", "kind"),
         "email_draft" to setOf("to", "subject", "body"),
         "apps_list" to setOf("query"),
         "app_open" to setOf("app"),

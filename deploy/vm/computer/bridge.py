@@ -14,9 +14,12 @@ DESKTOP_COMMANDER = {
         "desktop-commander": {
             "command": "npx",
             "args": ["-y", "@wonderwhy-er/desktop-commander@0.3.1"],
-            # MCP stdio passes only a few variables through: npx needs the image's cache, OpenCode the Mistral key,
-            # Gradle the JDK and the Android SDK.
-            "env": {name: os.environ[name] for name in ("npm_config_cache", "MISTRAL_API_KEY", "JAVA_HOME", "ANDROID_HOME")},
+            # MCP stdio passes only a few variables through: npx needs the image's cache, OpenCode the Mistral and
+            # NVIDIA NIM keys, Gradle the JDK and the Android SDK.
+            "env": {
+                name: os.environ[name]
+                for name in ("npm_config_cache", "MISTRAL_API_KEY", "NVIDIA_NIM_API_KEY", "JAVA_HOME", "ANDROID_HOME")
+            },
         }
     }
 }
