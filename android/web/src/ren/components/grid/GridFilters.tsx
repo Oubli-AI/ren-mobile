@@ -26,6 +26,7 @@ const TYPES: Record<ColumnType, string> = {
   text: 'Text', longtext: 'Long text', number: 'Number', price: 'Price', percent: 'Percent', rating: 'Rating', duration: 'Duration', date: 'Date',
   datetime: 'Date and time', time: 'Time', yesno: 'Yes or no', flag: 'Flag', enum: 'Choice', status: 'Status light', tags: 'Tags', color: 'Color',
   email: 'Email', phone: 'Phone', person: 'Person', url: 'Link', image: 'Picture', address: 'Address', latlong: 'Map point', ref: 'Link to',
+  parent: 'Parent row', after: 'Starts after',
   autoid: 'ID, numbered for you', created: 'Added on', createdby: 'Added by', changed: 'Changed on', changedby: 'Changed by',
 }
 const NUMBERS: readonly ColumnType[] = ['number', 'price', 'percent']
@@ -35,6 +36,10 @@ const ORDER: readonly (readonly [ConditionOp, string, string])[] = [
   ['>', 'is more than', 'is after'], ['>=', 'is at least', 'is on or after'], ['<', 'is less than', 'is before'], ['<=', 'is at most', 'is on or before'],
 ]
 const TAKES_NO_VALUE: readonly ConditionOp[] = ['empty', 'filled']
+/** The days a test counts from today, as `compare` reads them. */
+const COUNTED: readonly (readonly [string, string])[] = [
+  ['today', 'Today'], ['today+1', 'Tomorrow'], ['today+7', 'In 7 days'], ['today+30', 'In 30 days'], ['today-1', 'Yesterday'], ['today-7', '7 days ago'], ['today-30', '30 days ago'],
+]
 
 /** The comparisons a column's type allows, in words. */
 function comparisons(type: ColumnType | undefined): [ConditionOp, string][] {
@@ -52,7 +57,7 @@ const columnOf = (columns: readonly GridColumn[], name: string) => columns.find(
 function shownValue(type: ColumnType | undefined, value: GridCondition['value']): string {
   if (value === undefined) return ''
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
-  if (typeof value !== 'number') return value
+  if (typeof value !== 'number') return COUNTED.find(([counted]) => counted === value)?.[1].toLowerCase() ?? value
   if (type !== undefined && DATES.includes(type)) return temporalText('date', value)
   return type === 'percent' ? String(Number((value * 100).toPrecision(12))) : String(value)
 }
@@ -234,7 +239,17 @@ function TestValue({ id, column, value, onChange }: {
   }
   const number = type !== undefined && NUMBERS.includes(type)
   const date = type !== undefined && DATES.includes(type)
-  return <input id={id} aria-label="Value" className={projectInputClass} type={number ? 'number' : date ? 'date' : 'text'} value={shownValue(type, value)}
+  const counted = COUNTED.some(([each]) => each === value)
+  if (date) {
+    return <div className="flex gap-1">
+      <select aria-label="Day" className={projectInputClass} value={counted ? String(value) : ''} onChange={(event) => onChange(event.target.value || undefined)}>
+        <option value="">A date</option>
+        {COUNTED.map(([each, label]) => <option key={each} value={each}>{label}</option>)}
+      </select>
+      {!counted && <input id={id} aria-label="Value" className={projectInputClass} type="date" value={shownValue(type, value)} onChange={(event) => onChange(event.target.value || undefined)} />}
+    </div>
+  }
+  return <input id={id} aria-label="Value" className={projectInputClass} type={number ? 'number' : 'text'} value={shownValue(type, value)}
     placeholder={type === 'percent' ? '%' : undefined} {...(number ? { step: 'any', inputMode: 'decimal' as const } : {})}
     onChange={(event) => {
       const typed = event.target.value
@@ -314,13 +329,14 @@ export function SliceForm({ columns, slices, index, onSave }: {
   const editing = index === null ? undefined : slices[index]
   const [name, setName] = useState(editing?.name ?? '')
   const [where, setWhere] = useState<GridCondition[]>(editing?.where ?? [{ column: columns[0]?.name ?? '', op: '=' }])
+  const [all, setAll] = useState(!!editing?.all)
   const [error, setError] = useState('')
   const save = () => {
     const named = name.trim().slice(0, 60).trim()
     if (!named) return setError('Give the slice a name.')
     if (slices.some((each, i) => i !== index && each.name.toLowerCase() === named.toLowerCase())) return setError('Another slice has that name.')
     if (where.some(missing)) return setError('Give every test a value.')
-    onSave({ name: named, where })
+    onSave({ name: named, where, ...(all ? { all: true } : {}) })
   }
 
   return <Form title={editing ? 'Edit slice' : 'New slice'} error={error} onSave={save}>
@@ -329,6 +345,7 @@ export function SliceForm({ columns, slices, index, onSave }: {
       <input id={id} className={projectInputClass} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
     </div>
     <Tests columns={columns} where={where} onChange={setWhere} />
+    <label className="flex items-center justify-between gap-3 text-[14px]">A report: rows from every sheet with these columns<Switch checked={all} onCheckedChange={setAll} /></label>
   </Form>
 }
 

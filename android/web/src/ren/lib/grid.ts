@@ -15,8 +15,11 @@ export type GridCell = string | number | boolean | null
 export type ConditionOp = '=' | '!=' | '>' | '>=' | '<' | '<=' | 'contains' | 'empty' | 'filled'
 /** A test on a row's cell in the column with that header: `value` as the cell keeps it, a date as "2026-11-21". */
 export interface GridCondition { column: string; op: ConditionOp; value?: string | number | boolean }
-/** A named part of a sheet's rows: those that pass every test (AppSheet's slice: https://support.google.com/appsheet/answer/10106592). */
-export interface GridSlice { name: string; where: GridCondition[] }
+/**
+ * A named part of a sheet's rows: those that pass every test (AppSheet's slice: https://support.google.com/appsheet/answer/10106592).
+ * With `all`, the rows of every sheet that pass them (Smartsheet's report: https://help.smartsheet.com/articles/522214-creating-reports).
+ */
+export interface GridSlice { name: string; where: GridCondition[]; all?: true }
 export type RuleColor = 'red' | 'yellow' | 'green' | 'blue' | 'purple' | 'gray'
 /**
  * The color, and bold, of the cells in `columns` (every column when it is empty) of a row that passes every test; a
@@ -42,9 +45,14 @@ export interface GridField { type?: ColumnType; sheet?: string; when?: GridCondi
  * row with `ask`, in that order; "{Header}" in `link` and `ask` stands for the row's cell.
  */
 export interface GridAction { name: string; set?: Record<string, GridCell>; to?: string; move?: true; link?: string; ask?: string }
+export const CHART_KINDS = ['bar', 'line', 'pie'] as const
+/** A chart a person built: how it draws, the column whose cells name its bars, points or slices, and the column of numbers it totals for each (it counts the rows without one). */
+export interface GridChart { kind: typeof CHART_KINDS[number]; by: string; of?: string }
 export interface GridSheet {
   name: string; rows: GridCell[][]; formats?: Record<string, string>; fields?: Record<string, GridField>
   slices?: GridSlice[]; rules?: GridRule[]; bots?: GridBot[]; actions?: GridAction[]
+  /** The column whose cells the cards and the board group the rows by, and the charts built for the sheet. */
+  group?: string; charts?: GridChart[]
   /** Set by a person so the sheet can't be changed by mistake. */
   locked?: true
 }
@@ -68,7 +76,7 @@ export interface SheetReading { name: string; formulas: string[][]; values: unkn
 export const GRID_FENCE = 'grid'
 
 /** How agents are told to write a spreadsheet (`GRID_MARKDOWN` on the server, word for word). */
-export const GRID_RULE = 'A spreadsheet is one ```grid fence holding JSON: {"title": ..., "sheets": [{"name": ..., "rows": [[...], ...], "formats": {"B": "#,##0"}}]}. The first row of a sheet is its header; a cell is a number, true or false, text, or a formula as text starting with "=" in A1 notation ("=SUM(B2:B9)", "=Sheet2!B4*0.2"); "formats" is optional and gives a column\'s Excel number format by its letter. "fields" is optional and sets a column\'s type by its header, where its cells alone don\'t say it: {"Stage": {"type": "enum"}}; a type is text, longtext, number, price, percent, rating, duration, date, datetime, time, yesno, flag, enum, status, tags, color, email, phone, person, url, image, address, latlong, ref, autoid, created, createdby, changed or changedby. tags is choices split by commas, rating a number up to 5, duration a part of a day, color "#5543FF", person "Ana Ruiz <ana@example.com>" or with a phone number, and ref a row\'s name in the sheet its field names: {"type": "ref", "sheet": "Clients"}; autoid, created, createdby, changed and changedby are filled in by the spreadsheet. "slices" is optional and names parts of the rows, each the rows that pass every test: [{"name": "Shows", "where": [{"column": "Kind", "op": "=", "value": "Show"}]}]; "rules" is optional and colors the cells of "columns" (every column when empty) in a row that passes every test: [{"where": [{"column": "Cost", "op": ">", "value": 50}], "columns": ["Cost"], "color": "red", "bold": true}]; "op" is =, !=, >, >=, <, <=, contains, empty or filled, a date is written "2026-11-21", and "color" is red, yellow, green, blue, purple or gray. "bots", "actions", "locked" and a field\'s "when" are optional and are set by the person in the spreadsheet: keep them as they are. Use it for data to sort, filter and calculate with; a small table of text stays a Markdown table.'
+export const GRID_RULE = 'A spreadsheet is one ```grid fence holding JSON: {"title": ..., "sheets": [{"name": ..., "rows": [[...], ...], "formats": {"B": "#,##0"}}]}. The first row of a sheet is its header; a cell is a number, true or false, text, or a formula as text starting with "=" in A1 notation ("=SUM(B2:B9)", "=Sheet2!B4*0.2"); "formats" is optional and gives a column\'s Excel number format by its letter. "fields" is optional and sets a column\'s type by its header, where its cells alone don\'t say it: {"Stage": {"type": "enum"}}; a type is text, longtext, number, price, percent, rating, duration, date, datetime, time, yesno, flag, enum, status, tags, color, email, phone, person, url, image, address, latlong, ref, parent, after, autoid, created, createdby, changed or changedby. tags is choices split by commas, rating a number up to 5, duration a part of a day, color "#5543FF", person "Ana Ruiz <ana@example.com>" or with a phone number, ref a row\'s name in the sheet its field names: {"type": "ref", "sheet": "Clients"}, and parent and after a row\'s name in the same sheet: the row it is tucked under, and the row it starts after on a timeline; autoid, created, createdby, changed and changedby are filled in by the spreadsheet. "slices" is optional and names parts of the rows, each the rows that pass every test: [{"name": "Shows", "where": [{"column": "Kind", "op": "=", "value": "Show"}]}]; "rules" is optional and colors the cells of "columns" (every column when empty) in a row that passes every test: [{"where": [{"column": "Cost", "op": ">", "value": 50}], "columns": ["Cost"], "color": "red", "bold": true}]; "op" is =, !=, >, >=, <, <=, contains, empty or filled, a date is written "2026-11-21" or counted from today ("today", "today+7"), a slice with "all": true takes the rows of every sheet, and "color" is red, yellow, green, blue, purple or gray. "bots", "actions", "group", "charts", "locked" and a field\'s "when" are optional and are set by the person in the spreadsheet: keep them as they are. Use it for data to sort, filter and calculate with; a small table of text stays a Markdown table.'
 
 /** Spare rows and columns below and beside the data, so there is room to add to a sheet. */
 const SPARE_ROWS = 50
@@ -159,7 +167,7 @@ function actions(value: unknown): GridAction[] {
   })
 }
 
-/** A sheet's fields, its slices with a name of their own, its rules, its bots, its buttons and its lock, from JSON anyone wrote. */
+/** A sheet's fields, its slices with a name of their own, its rules, its bots, its buttons, its grouping, its charts and its lock, from JSON anyone wrote. */
 function sheetParts(sheet: Record<string, unknown>): Omit<GridSheet, 'name' | 'rows' | 'formats'> {
   const fields = Object.fromEntries(Object.entries(isRecord(sheet["fields"]) ? sheet["fields"] : {}).flatMap(([name, field]): [string, GridField][] => {
     if (!isRecord(field)) return []
@@ -174,7 +182,7 @@ function sheetParts(sheet: Record<string, unknown>): Omit<GridSheet, 'name' | 'r
     const name = isRecord(slice) ? (names([slice["name"]])[0] ?? '').slice(0, 60).trim() : ''
     if (!isRecord(slice) || !name || taken.has(name.toLowerCase())) return []
     taken.add(name.toLowerCase())
-    return [{ name, where: conditions(slice["where"]) }]
+    return [{ name, where: conditions(slice["where"]), ...(slice["all"] === true ? { all: true } : {}) }]
   })
   const rules = (Array.isArray(sheet["rules"]) ? sheet["rules"] : []).flatMap((rule): GridRule[] => (
     isRecord(rule) && isColor(rule["color"])
@@ -182,9 +190,16 @@ function sheetParts(sheet: Record<string, unknown>): Omit<GridSheet, 'name' | 'r
       : []))
   const kept = bots(sheet["bots"])
   const buttons = actions(sheet["actions"])
+  const [group] = names([sheet["group"]])
+  const charts = (Array.isArray(sheet["charts"]) ? sheet["charts"] : []).flatMap((chart): GridChart[] => {
+    const kind = isRecord(chart) ? CHART_KINDS.find((each) => each === chart["kind"]) : undefined
+    const [by, of] = isRecord(chart) ? [names([chart["by"]])[0], names([chart["of"]])[0]] : []
+    return kind && by ? [{ kind, by, ...(of ? { of } : {}) }] : []
+  })
   return {
     ...(Object.keys(fields).length > 0 ? { fields } : {}), ...(slices.length > 0 ? { slices } : {}), ...(rules.length > 0 ? { rules } : {}),
-    ...(kept.length > 0 ? { bots: kept } : {}), ...(buttons.length > 0 ? { actions: buttons } : {}), ...(sheet["locked"] === true ? { locked: true } : {}),
+    ...(kept.length > 0 ? { bots: kept } : {}), ...(buttons.length > 0 ? { actions: buttons } : {}),
+    ...(group ? { group } : {}), ...(charts.length > 0 ? { charts } : {}), ...(sheet["locked"] === true ? { locked: true } : {}),
   }
 }
 
@@ -362,12 +377,16 @@ export function gridDisplay(grid: Grid): GridDisplaySheet[] {
  */
 export const COLUMN_TYPES = [
   'text', 'longtext', 'number', 'price', 'percent', 'rating', 'duration', 'date', 'datetime', 'time', 'yesno', 'flag', 'enum', 'status', 'tags',
-  'color', 'email', 'phone', 'person', 'url', 'image', 'address', 'latlong', 'ref', 'autoid', 'created', 'createdby', 'changed', 'changedby',
+  'color', 'email', 'phone', 'person', 'url', 'image', 'address', 'latlong', 'ref', 'parent', 'after', 'autoid', 'created', 'createdby', 'changed', 'changedby',
 ] as const
 export type ColumnType = typeof COLUMN_TYPES[number]
 
 /** Whether a column's cells are true or false. */
 export const isYesNo = (type: ColumnType): boolean => type === 'yesno' || type === 'flag'
+/** Whether a column's cells are days. */
+export const isDay = (type: ColumnType): boolean => type === 'date' || type === 'datetime'
+/** Whether a column's cells each name another row of its own sheet: the one a row is tucked under, or the one it starts after. */
+export const isOwnRow = (type: ColumnType): boolean => type === 'parent' || type === 'after'
 /** Whether a column's cells are each one of its choices. */
 export const isChoice = (type: ColumnType): boolean => type === 'enum' || type === 'status'
 /** A cell of tags as its tags. */
@@ -418,7 +437,8 @@ function numberType(format: string | undefined): ColumnType {
 export function gridColumns(sheet: GridSheet, values?: readonly (readonly GridCell[])[], sheets?: readonly GridSheet[]): GridColumn[] {
   const [header = [], ...rows] = sheet.rows
   const width = Math.max(0, ...sheet.rows.map((row) => row.length))
-  return Array.from({ length: width }, (_, c) => {
+  const named = (from: GridSheet, label: number) => from.rows.slice(1).flatMap((row) => (row[label] === null || row[label] === undefined ? [] : [String(row[label])]))
+  const columns = Array.from({ length: width }, (_, c): GridColumn => {
     const name = String(header[c] ?? '').trim() || columnLetter(c)
     const held = rows.map((row, r) => (isFormula(row[c]) ? values?.[r + 1]?.[c] ?? null : row[c] ?? null)).filter((value) => value !== null && value !== '')
     const texts = held.filter((value) => typeof value === 'string')
@@ -435,17 +455,21 @@ export function gridColumns(sheet: GridSheet, values?: readonly (readonly GridCe
           : distinct.length < texts.length && distinct.length <= Math.max(2, texts.length / 2) ? 'enum'
           : 'text'))
     const linked = type === 'ref' ? sheets?.find((each) => each.name === field?.sheet) : undefined
-    const label = linked ? labelColumn(gridColumns(linked)) : 0
     return {
       name, type,
-      options: isChoice(type) ? distinct : type === 'tags' ? [...new Set(texts.flatMap(tagsOf))]
-        : linked ? linked.rows.slice(1).flatMap((row) => (row[label] === null || row[label] === undefined ? [] : [String(row[label])])) : [],
+      options: isChoice(type) ? distinct : type === 'tags' ? [...new Set(texts.flatMap(tagsOf))] : linked ? named(linked, labelColumn(gridColumns(linked))) : [],
     }
   })
+  // A parent, and the row another starts after, is one of the sheet's own rows by name.
+  const own = columns.some((column) => isOwnRow(column.type)) ? named(sheet, labelColumn(columns)) : []
+  return columns.map((column) => (isOwnRow(column.type) ? { ...column, options: own } : column))
 }
 
-/** How an open spreadsheet's rows show, after AppSheet's views (https://support.google.com/appsheet/answer/10106772). */
-export type RowView = 'cards' | 'gallery' | 'calendar' | 'map' | 'chart' | 'dashboard'
+/**
+ * How an open spreadsheet's rows show, after AppSheet's views (https://support.google.com/appsheet/answer/10106772) and
+ * Smartsheet's board and timeline (https://help.smartsheet.com/articles/2483459-sheet-settings-table-board-and-timeline-view).
+ */
+export type RowView = 'cards' | 'board' | 'timeline' | 'workload' | 'gallery' | 'calendar' | 'map' | 'chart' | 'dashboard'
 
 /** A view of its own for a sheet with a column of one of these types. */
 const VIEW_COLUMNS: readonly (readonly [RowView, readonly ColumnType[]])[] = [
@@ -455,11 +479,18 @@ const VIEW_COLUMNS: readonly (readonly [RowView, readonly ColumnType[]])[] = [
   ['gallery', ['image']],
 ]
 
-/** The views a sheet's columns give it: always its cards; a chart, a calendar, a map and a gallery where it has the data for one; a dashboard of them when it has two or more. */
+/**
+ * The views a sheet's columns give it: always its cards; a board where it has choices, a timeline where it has a start
+ * and an end, a workload where it has people and a date, and a chart, a calendar, a map and a gallery where it has the
+ * data for one; a dashboard of them, the board aside, when it has two or more.
+ */
 export function rowViews(columns: readonly GridColumn[]): RowView[] {
-  const parts = VIEW_COLUMNS.flatMap(([view, types]) => (columns.some((column) => types.includes(column.type)) ? [view] : []))
-  const views: RowView[] = ['cards', ...parts]
-  return parts.length > 1 ? [...views, 'dashboard'] : views
+  const days = columns.filter((column) => isDay(column.type)).length
+  const parts: RowView[] = [
+    ...(days > 1 ? ['timeline' as const] : []), ...(days > 0 && columns.some((column) => column.type === 'person') ? ['workload' as const] : []),
+    ...VIEW_COLUMNS.flatMap(([view, types]) => (columns.some((column) => types.includes(column.type)) ? [view] : [])),
+  ]
+  return ['cards', ...(columns.some((column) => isChoice(column.type)) ? ['board' as const] : []), ...parts, ...(parts.length > 1 ? ['dashboard' as const] : [])]
 }
 
 const DAY = 86_400_000
@@ -481,8 +512,11 @@ const NUMERIC = /^-?\d+(?:\.\d+)?$/
 
 /** How a cell compares with a value a test gives: below 0 when it is less, 0 when they are the same. */
 function compare(type: ColumnType, held: GridCell, tested: string | number | boolean, shown: string): number {
-  if (type === 'date' || type === 'datetime') {
-    return (cellDay(held) ?? '').localeCompare(typeof tested === 'number' ? cellDay(tested) ?? '' : String(tested).slice(0, 10))
+  if (isDay(type)) {
+    // A day counted from today: "today", "today+7", "today-30".
+    const from = /^today([+-]\d+)?$/i.exec(String(tested).trim())
+    const day = from ? new Date(Date.now() + Number(from[1] ?? 0) * DAY).toLocaleDateString('en-CA') : typeof tested === 'number' ? cellDay(tested) ?? '' : String(tested).slice(0, 10)
+    return (cellDay(held) ?? '').localeCompare(day)
   }
   const number = typeof tested === 'number' ? tested : NUMERIC.test(String(tested).trim()) ? Number(tested) : null
   if (typeof held === 'number' && number !== null) return held - number
@@ -519,6 +553,51 @@ export function rowMatches(
   })
 }
 
+/** A row on a timeline: what it is known by, its first and last day counted from 1970-01-01, and the row it starts after, by name. */
+export interface GridTask { name: string; start: number; end: number; after: string }
+
+/** The day a cell falls on, counted from 1970-01-01; null when it holds no day. */
+export function dayNumber(cell: GridCell | undefined): number | null {
+  const day = cellDay(cell)
+  return day ? Date.parse(day) / DAY : null
+}
+
+/** A cell's day moved by so many, as the cell keeps it: a number stays one, and text keeps its time. */
+export function movedDay(cell: GridCell | undefined, days: number): GridCell | undefined {
+  if (typeof cell === 'number') return cell + days
+  const day = dayNumber(cell)
+  return day === null || typeof cell !== 'string' ? cell : new Date((day + days) * DAY).toISOString().slice(0, 10) + cell.slice(10)
+}
+
+/**
+ * Tasks once each that starts after another has made room for it: one that would start before the row it follows has
+ * ended starts the day after and keeps its length, down the chain (Smartsheet's finish-to-start dependency:
+ * https://help.smartsheet.com/articles/765727-enabling-dependencies-using-predecessors).
+ */
+export function pushed<Task extends GridTask>(tasks: readonly Task[]): Task[] {
+  const moved = tasks.map((task) => ({ ...task }))
+  // A round for each task settles the longest chain, and ends one that follows itself.
+  for (const _ of moved) {
+    for (const task of moved) {
+      const before = moved.find((each) => each !== task && each.name === task.after)
+      if (before && task.start <= before.end) Object.assign(task, { start: before.end + 1, end: before.end + 1 + task.end - task.start })
+    }
+  }
+  return moved
+}
+
+/** The chain that sets the finish: of the tasks that start after another, the one that ends last, and each one before it back to the first (Smartsheet's critical path: https://help.smartsheet.com/articles/1979152-tracking-a-project-s-critical-path). */
+export function criticalChain(tasks: readonly GridTask[]): GridTask[] {
+  const chain: GridTask[] = []
+  let task = tasks.reduce<GridTask | undefined>((last, each) => (each.after && (!last || each.end > last.end) ? each : last), undefined)
+  while (task && !chain.includes(task)) {
+    chain.push(task)
+    const { after } = task
+    task = tasks.find((each) => each.name === after)
+  }
+  return chain
+}
+
 /** One of a sheet's key numbers. */
 export interface GridStat { label: string; value: string }
 
@@ -531,7 +610,7 @@ const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
  */
 export function sheetStats(sheet: GridSheet, columns: readonly GridColumn[], rows: readonly number[], value: (row: number, column: number) => GridCell | undefined, today: string): GridStat[] {
   const done = columns.findIndex((column) => column.type === 'yesno')
-  const due = columns.findIndex((column) => column.type === 'date' || column.type === 'datetime')
+  const due = columns.findIndex((column) => isDay(column.type))
   const stats = columns.flatMap((column, c): GridStat[] => {
     const held = rows.map((r) => value(r, c))
     const numbers = held.filter((each) => typeof each === 'number')
