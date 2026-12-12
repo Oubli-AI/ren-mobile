@@ -248,6 +248,24 @@ export function gridMarkdown(grid: Grid): string {
   return `\`\`\`${GRID_FENCE}\n{"title": ${JSON.stringify(grid.title)}, "sheets": [\n${sheets}\n]}\n\`\`\``
 }
 
+/**
+ * What Ren is told with an ask made inside the open spreadsheet, which goes with it as its ```grid fence: a change
+ * comes back as the whole spreadsheet, a question is answered in words. Asked here, Ren also sets what `GRID_RULE`
+ * leaves to the person.
+ */
+export const gridAsk = (ask: string, sheet: string): string => `${ask.trim()}
+
+This was asked inside the open spreadsheet attached to this message, with its sheet "${sheet}" in view. When it asks for a change (build, add, fill, sort, fix, clean up, a formula, a column, a chart), answer with the whole spreadsheet as one \`\`\`${GRID_FENCE} fence, every sheet and every row, changed as asked, and one short line on what you changed: it takes the open one's place, and the person can undo it. When it asks a question, answer in a few plain sentences with the numbers, and no fence. A picture with this message is the person's own photo or file, not a screen: read what it shows into rows.
+
+Here you also set what the person otherwise sets, when the ask calls for it: "group" is the header rows are grouped by; "charts" draws charts, [{"kind": "bar", "by": "Stage", "of": "Amount"}], where "kind" is bar, line or pie, "by" a header and "of" a number column's header (without it the chart counts rows); "actions" are a row's buttons, [{"name": "Mark done", "set": {"Done": true}}], where a button sets cells by header ("set"), copies the row to the sheet "to" names (with "move": true it leaves this one), opens a "link" with {Header} filled in ("mailto:{Email}"), or asks you about the row ("ask"); "bots" run you when a row is added or changed, [{"name": "Thank them", "ask": "Draft a thank-you note for this row.", "on": "added"}], where "on" is added, changed or "added or changed".`
+
+/** Ren's answer to an ask made in the open spreadsheet: the spreadsheet it wrote, when it wrote one, and its words. */
+export function gridAnswer(answer: string): { grid: Grid | null; words: string } {
+  const fence = new RegExp(`\`\`\`${GRID_FENCE}\\s*\\n([\\s\\S]*?)\\n\\s*\`\`\``).exec(answer)
+  const grid = fence?.[1] ? gridFromJson(fence[1]) : null
+  return { grid, words: (grid && fence ? answer.replace(fence[0], '') : answer).trim() }
+}
+
 /** A new grid with a header row to type over. */
 export function starterGrid(): Grid {
   return { title: 'Spreadsheet', sheets: [{ name: 'Sheet1', rows: [['Name', 'Amount', 'Notes']] }] }
