@@ -88,6 +88,7 @@ import com.hiron.ren.ui.RenTheme
 import com.hiron.ren.ui.Quick
 import com.hiron.ren.ui.SettingsScreen
 import com.hiron.ren.ui.ThemeChoice
+import com.hiron.ren.ui.openSettingsPage
 import com.hiron.ren.voice.AgentMode
 import com.hiron.ren.voice.RenVoiceService
 import com.hiron.ren.widget.RenWidgets
@@ -116,7 +117,7 @@ public class MainActivity : FragmentActivity() {
         when {
             granted -> Toast.makeText(this, "Microphone on. Long-press Home to talk to Ren.", Toast.LENGTH_LONG).show()
             // Denied for good: only the app's settings page can turn it back on.
-            !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) -> startActivity(
+            !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) -> openSettingsPage(
                 Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
             )
         }
@@ -265,7 +266,7 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
         val activity = context as? Activity
         when {
             granted -> runtime.agent.switchMode(AgentMode.Voice)
-            activity != null && !activity.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) -> context.startActivity(
+            activity != null && !activity.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) -> context.openSettingsPage(
                 Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
             )
             else -> runtime.agent.switchMode(AgentMode.Voice)

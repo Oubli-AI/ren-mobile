@@ -437,7 +437,16 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   on the emulator an update and a reboot left the operator bound and the hub link running. Force-stopping Ren turns its
   accessibility service off in Android (seen on the emulator: `am force-stop` cleared `enabled_accessibility_services`).
   The agent panel shows "Ren can't see your screen" while the operator isn't connected, and its Set up opens
-  `ScreenAccessSheet` (restricted settings on Android 13+, Notification access, App operator, Keep Ren running).
+  `ScreenAccessSheet` (App operator, restricted settings on Android 13+, Notification access, Keep Ren running).
+  **Restricted settings** (2026-12-12, AOSP main `EnhancedConfirmationManager`, `AppInfoDashboardFragment`): for an app
+  installed from a downloaded file, Android greys out the accessibility and notification switches (and, with Enhanced
+  Confirmation Mode, SMS and usage access) and shows "Restricted setting" when one is tapped; only after that dialog does
+  the app's App info offer ⋮ › Allow restricted settings. So the App operator row comes first (Accessibility ›
+  Installed apps › Ren app operator), then the Restricted settings row (opens Ren's App info), shown while the operator,
+  Notification access, Texts or App usage is off. One tap to Ren's own accessibility switch is impossible:
+  `ACTION_ACCESSIBILITY_DETAILS_SETTINGS` is `@SystemApi` and Settings guards it with `OPEN_ACCESSIBILITY_DETAILS_SETTINGS`
+  (signature|installer). Every settings page opens through `openSettingsPage`, which says so instead of crashing when a
+  phone lacks the page (Android's docs: "a matching Activity may not exist").
   **Why it goes off** (2026-12-05, AOSP main): a force stop (or clearing data) makes `AccessibilityManagerService.
   onPackagesForceStoppedLocked` take the service off `enabled_accessibility_services` for good; Stop under Active apps
   (`stopAppForUserInternal`) and a crash loop leave it enabled but unbound; an update (`killApplication`) and a
@@ -873,7 +882,7 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
     for a new account. The page then tells the app (`welcome-done` over `RenHost`, `Settings.welcomed`), its tab
     closes, and the phone's setup takes three steps, each the rows Settings › What Ren can use shows with whether each
     is on, checked again whenever the user comes back from Android's page: See your screen (`ScreenAccessRows`:
-    restricted settings, Notification access, App operator, Keep Ren running), Your messages and day
+    App operator, restricted settings, Notification access, Keep Ren running), Your messages and day
     (`RuntimeAccessRows`, with Allow all) and Make Ren yours (`DefaultRoleRows` and the talk key).
   - **Agent panel** (`HomeScreen.kt`, opened by Ask Ren over the whole screen): the status, a
     greeting, and the dock: quick keys (Catch me up, My day, Texts, Calls), the composer (text agent) and the voice

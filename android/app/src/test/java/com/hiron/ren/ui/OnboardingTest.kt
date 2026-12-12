@@ -102,9 +102,19 @@ class OnboardingTest {
     fun theAppOperatorRowOpensAccessibility() {
         show()
         val allow = compose.onAllNodesWithText("Allow")
-        // Restricted settings, Notification access, App operator, Keep Ren running: the operator is the third.
-        allow[2].performClick()
+        // App operator, Restricted settings, Notification access, Keep Ren running: the operator comes first, because
+        // Android offers Allow restricted settings only after its switch was tapped.
+        allow[0].performClick()
         assertEquals(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
+    }
+
+    @Test
+    fun theRestrictedSettingsRowOpensRensAppInfo() {
+        show()
+        compose.onAllNodesWithText("Allow")[1].performClick()
+        val opened = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, opened.action)
+        assertEquals("package:${compose.activity.packageName}", opened.dataString)
     }
 
     @Test
