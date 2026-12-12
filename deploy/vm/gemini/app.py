@@ -101,7 +101,6 @@ from telnyx import AsyncTelnyx
 
 from agent.api.core import dreaming
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
-from agent.api.core.brave_tools import brave_tools
 from agent.api.core.panel_runtime import PanelRuntimeManager, ReplayOverflow, RuntimeConflict, SessionRun
 from agent.api.core.panel_storage import flush_panel_storage, get_panel_storage, start_background_hydration
 from agent.api.core.provider_clients import (
@@ -146,8 +145,8 @@ PERMISSIONS = (
 HOME = "/config/emrys-gemini"
 # The phone's Strands agents' folder in the user's second brain and journal.
 MEMORY_FOLDER = "phone"
-# Every agent here searches and reads the web with ren desktop's Brave tools (`brave_tools()`, on with `RON_BRAVE_TOOLS=1`,
-# which compose.yaml sets) and its web tools (`web_tools()`, each where its key is set), whatever its model.
+# Every agent here searches and reads the web with Brave's own MCP server (in ren's `hosted_web_clients()`, on with
+# `RON_BRAVE_TOOLS=1`, which compose.yaml sets) and ren's web tools (`web_tools()`, each where its key is set), whatever its model.
 # The harness's built-ins for Gemini. Its native web search is Google Search grounding, which a Gemini API key on the
 # free tier is refused (429 on every request that carries it); `GEMINI_WEB_SEARCH=0` leaves it out for such a key.
 GEMINI_BUILTINS: BuiltinToolsConfig = {"web_search": os.getenv("GEMINI_WEB_SEARCH", "1") != "0"}
@@ -250,7 +249,6 @@ async def _build_text_agent(
                 swarm,
                 graph,
                 make_mcp_router(servers=servers(user_id)),
-                *brave_tools(),
                 *web_tools(),
                 *hosted_web_clients(),
                 *studio.VibeTools(user_id).tools,
@@ -526,7 +524,6 @@ async def talk(
                 graph,
                 make_subagent(model=Fixed(helper)),
                 make_mcp_router(servers=servers(user_id)),
-                *brave_tools(),
                 *web_tools(),
                 *hosted_web_clients(),
                 *dreaming.agent_memory_tools(user_id, MEMORY_FOLDER),

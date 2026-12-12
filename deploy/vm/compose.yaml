@@ -98,10 +98,10 @@ services:
       # ELEVENLABS_TOOLS_API_KEY for Vibe's ElevenLabs tools (studio.py; not ELEVENLABS_API_KEY, which reads the
       # ElevenLabs agents' prompts), and HF_TOKEN for the storage bucket.
       - gemini.env
-      # The Brave keys, for ren's Brave tools.
+      # The Brave keys, for Brave's MCP server.
       - search.env
     environment:
-      # Brave on every agent (ren's brave_tools()).
+      # Brave on every agent (Brave's own MCP server, in ren's hosted_web_clients()).
       RON_BRAVE_TOOLS: "1"
       # NIM's default text model (ren's `NIM_MODEL`; owner, 2026-11-13).
       NIM_MODEL: minimaxai/minimax-m3.1-flash
@@ -134,7 +134,7 @@ services:
   # Projects, Documents, Calendar, Vibe and Build, at https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:ebc0a36
+    image: ren-api:df0b4cf
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
