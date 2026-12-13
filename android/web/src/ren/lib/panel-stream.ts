@@ -224,6 +224,8 @@ export interface PanelState {
   steering?: SteeringRecord[] | undefined
   repairProposal?: RepairProposal | undefined
   repair?: RepairInvestigation | undefined
+  /** The tool fixer's own run (`fixer-<rev>`): its events never enter the conversation's messages. */
+  fixer?: PanelMessage | undefined
   checkpoint?: unknown
   /** What failed, as people read it (`failureText`); `errorDetails` keeps the raw payload when it says more. */
   error?: string | undefined
@@ -820,10 +822,23 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
     if (steered) next.steering = [...(next.steering ?? []).filter((item) => item.id !== steered.id), steered]
   }
   const renderTypes = ['text_delta', 'reasoning_delta', 'tool_input', 'tool_progress', 'tool_result', 'native_tool',
-    'retry', 'node_event', 'background_event', 'steering_accepted', 'steering_applied', 'steering_expired', 'tool_repair_proposed', 'tool_repair_investigating', 'tool_repair_approval', 'tool_repair_ready']
+    'retry', 'node_event', 'background_event', 'steering_accepted', 'steering_applied', 'steering_expired']
   if (!root && event.type === 'interrupt') renderTypes.push('interrupt')
   if (event.type === 'citation' || (event.type === 'metadata' && serverToolCallsFrom(record(event["metadata"])["serverToolCalls"]).length > 0)) renderTypes.push(event.type)
   if (!renderTypes.includes(event.type) && !(event.type === 'error' && !root)) return next
+  // The tool fixer runs beside the conversation: its stream (node_path [repair:<rev>, ...]) and the messages sent
+  // to it fill `state.fixer`, re-rooted so it renders as an agent run of its own; the conversation is never touched.
+  const fixerChain = String(event.node_path[0] ?? '')
+  const fixerEvent = event["fixer_scoped"] !== true &&
+    (fixerChain.startsWith('repair:') || (root && event["agent"] === FIXER_AGENT && event.type.startsWith('steering_')))
+  if (root && event.type.startsWith('tool_') && String(event["id"] ?? '').startsWith('repair:')) return next
+  if (fixerEvent) {
+    const id = fixerChain.startsWith('repair:') ? `fixer-${fixerChain.slice('repair:'.length)}` : next.fixer?.id ?? 'fixer'
+    const own = next.fixer?.id === id ? next.fixer : { id, runId: event.run_id, role: 'assistant' as const, parts: [] }
+    const scoped = reducePanelEvent({ ...next, sequence: event.sequence - 1, messages: [{ ...own, runId: event.run_id }] },
+      { ...event, node_path: fixerChain.startsWith('repair:') ? event.node_path.slice(1) : event.node_path, fixer_scoped: true })
+    return { ...next, fixer: scoped.messages[0] ?? own }
+  }
   const messages = [...next.messages]
   let index = messages.findIndex((message) => message.role === 'assistant' && message.runId === event.run_id)
   let targetMessage = index >= 0 ? messages[index] : undefined
@@ -1271,7 +1286,7 @@ export function reconcilePanelSession(previous: PanelState, canonical: PanelStat
     messages.push(...previous.messages.filter((message) => !used.has(message) && message.runId === previous.runId))
   }
   const ids = new Set<string>()
-  return { ...canonical, historyIncomplete: canonical.historyIncomplete || previous.historyIncomplete, messages: messages.map((message, index) => {
+  return { ...canonical, fixer: canonical.fixer ?? previous.fixer, historyIncomplete: canonical.historyIncomplete || previous.historyIncomplete, messages: messages.map((message, index) => {
     let id = message.id
     while (ids.has(id)) id = `${id}-${canonical.sequence}-${index}`
     ids.add(id)
@@ -1319,6 +1334,37 @@ export const FIXER_AGENT = 'Ren Tool Fixer'
 
 /** The fixer's chain id (`repair:<revision>`), the first node_path entry of every event its run streams. */
 export const repairChainId = (rev: string): string => `repair:${rev}`
+
+const words = (text: string, count = 5): string => text.replace(/[*_`#>]/g, ' ').split(/\s+/).filter(Boolean).slice(0, count).join(' ')
+
+/** Three to five words on what the fixer is doing now: the tool it is calling, else the heading or last sentence
+ *  of what it is reasoning over; once it has finished, its outcome. */
+export function fixerSummary(repair: RepairInvestigation, fixer: PanelMessage | undefined): string {
+  if (repair.state === 'approval') return 'Fix ready, approve it?'
+  if (repair.state === 'done') {
+    if (repair.applied || repair.status === 'active') return 'Fix applied'
+    return ({ declined: 'Fix declined', cancelled: 'Repair cancelled', not_reproducible: 'Failure did not repeat',
+      needs_maintainer: 'Needs a Ren fix', blocked: 'Repair blocked' } as Record<string, string>)[repair.status ?? ''] ?? 'Repair failed'
+  }
+  const parts = fixer?.parts ?? []
+  for (let index = parts.length - 1; index >= 0; index--) {
+    const part = parts[index]
+    if (!part) continue
+    if (part.kind === 'tool') {
+      const input = record(part.input)
+      const detail = typeof input["command"] === 'string' ? input["command"] : typeof input["path"] === 'string' ? input["path"] : ''
+      return words(`${part.finished ? 'Ran' : 'Running'} ${part.name.replace(/_/g, ' ')} ${detail}`)
+    }
+    if ((part.kind === 'reasoning' || part.kind === 'text') && part.text.trim()) {
+      const headings = [...part.text.matchAll(/\*\*([^*\n]+)\*\*/g)]
+      const heading = headings.at(-1)?.[1]
+      if (heading) return words(heading)
+      const sentences = part.text.trim().split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim())
+      return words(sentences.at(-1) ?? part.text)
+    }
+  }
+  return `Looking into ${repair.tool}`.split(/\s+/).slice(0, 5).join(' ')
+}
 
 function chainSteps(nested: PanelPart[], running: boolean, finished: boolean): ThinkStep[] {
   const steps: ThinkStep[] = []
