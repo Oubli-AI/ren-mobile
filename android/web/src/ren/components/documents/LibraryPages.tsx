@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, FilePlus, FolderOpen, Loader2, Lock, Plus, RefreshCw, Search, SearchX, X } from 'lucide-react'
+import { ChevronRight, FilePlus, FolderOpen, Loader2, Lock, Plus, RefreshCw, Search, SearchX, Sheet, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useProjectsStore } from '@/stores/projectsStore'
 import { searchDocuments, type ProjectDocumentSummary } from '@/lib/project-documents'
@@ -39,7 +39,8 @@ export function LibraryPages({ documents, projects, listState, listError, signed
   collapsed: ReadonlySet<string>
   onToggle: (id: string) => void
   onOpen: (id: string) => void
-  onNewPage: (target: NewPageTarget) => void
+  /** A new page at `target`; `spreadsheet` makes it a spreadsheet, open at once. */
+  onNewPage: (target: NewPageTarget, spreadsheet?: boolean) => void
 }) {
   const { userId, isInitialized, isLoading, error: projectsError, refreshFromServer } = useProjectsStore()
   const [query, setQuery] = useState('')
@@ -178,6 +179,10 @@ export function LibraryPages({ documents, projects, listState, listError, signed
         <div className="flex items-center gap-1.5">
           <Button type="button" variant="outline" className="h-9 flex-1 justify-start gap-2 rounded-xl" onClick={() => onNewPage({ parentId: null, projectId: null })}>
             <FilePlus />New document
+          </Button>
+          <Button type="button" variant="outline" size="icon" className="rounded-xl" aria-label="New spreadsheet" title="New spreadsheet"
+            onClick={() => onNewPage({ parentId: null, projectId: null }, true)}>
+            <Sheet />
           </Button>
           <Button type="button" variant="ghost" size="icon" className="rounded-xl text-ink-muted dark:text-ink-inverse-muted" aria-label="Reload documents" title="Reload documents"
             disabled={refreshing || listState === 'loading'} onClick={onRefresh}>

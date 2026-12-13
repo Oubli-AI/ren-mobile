@@ -34,7 +34,7 @@ import { AgentWorkspace } from "@/components/agent-panel/AgentPanel"
 import { OpeningSequence } from "@/components/brand/OpeningSequence"
 import { DESTINATIONS, type Destination } from "@/components/navigation/destinations"
 import { AuthPageLayout } from "@/layouts/AuthPageLayout"
-import { pinned } from "@/lib/context-api"
+import { opening } from "@/lib/grid"
 import { parseResearchUrl, researchUrl } from "@/lib/deep-research-api"
 import { documentsLibraryUrl, parseDocumentsLibraryUrl } from "@/lib/project-documents"
 import { markIntroSeen } from "@/lib/intro"
@@ -82,7 +82,7 @@ useNavigationStore.getState().setActiveTab(tab.id)
 useTabStore.getState().setTabs([], null)
 // ren://documents#<page>, a pinned spreadsheet's page: Documents opens on it and its spreadsheet opens at once.
 const page = tab.id === "documents" && window.location.hash.length > 1 ? documentsLibraryUrl(window.location.hash.slice(1)) : null
-if (page !== null) pinned.page = page
+if (page !== null) opening.page = page
 useTabStore.getState().createTab(page ?? (tab.id === "documents" ? documentsLibraryUrl() : tab.id === "research" ? researchUrl() : "ron://home"), true)
 reportAccount()
 phoneOAuth()

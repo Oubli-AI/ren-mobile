@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import {
-  AlertTriangle, Check, ChevronRight, FilePlus, FileText, LayoutTemplate, Loader2, Lock, Plus, RotateCcw, Save, Trash2,
+  AlertTriangle, Check, ChevronRight, FilePlus, FileText, LayoutTemplate, Loader2, Lock, Plus, RotateCcw, Save, Sheet, Trash2,
 } from 'lucide-react'
 import { NotionEditor } from '@/components/board/task-detail/editor/NotionEditor'
 import { WorkflowBlockExtension } from '@/components/board/task-detail/editor/extensions/WorkflowBlockExtension'
@@ -25,7 +25,8 @@ import { DocumentIssueLinks } from './DocumentIssueLinks'
 import { useContextAgentStore } from '@/stores/contextAgentStore'
 import { useDocumentHandoffStore } from '@/stores/documentHandoffStore'
 import type { PromptAttachment } from '@/lib/prompt-attachments'
-import { instantiateTemplate, isSkillDocument, type DocumentTemplate } from '@/lib/document-templates'
+import { findTemplate, instantiateTemplate, isSkillDocument, type DocumentTemplate } from '@/lib/document-templates'
+import { NEXT, opening } from '@/lib/grid'
 import { TemplateGallery } from './TemplateGallery'
 import { SkillPublishBar } from './SkillPublishBar'
 import { PageTree } from '@/components/documents/PageTree'
@@ -271,6 +272,8 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
   const chooseTemplate = (template: DocumentTemplate) => {
     if (!gallery) return
     const { title, content } = template.id === 'blank' ? { title: '', content: '' } : instantiateTemplate(template)
+    // A page made as a spreadsheet opens it over the whole screen at once.
+    if (template.id === 'spreadsheet') opening.page = NEXT
     if (gallery.mode === 'new') {
       startDraft(gallery.target, { title, content })
       focusTitleIfOpen(title)
@@ -530,7 +533,13 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
     return next
   }), [])
   const openFromList = useCallback((id: string) => { void openDocument(id) }, [openDocument])
-  const newPage = (target: NewPageTarget) => setGallery({ mode: 'new', target })
+  /** A new page: the gallery chooses how it starts; a spreadsheet starts at once, open. */
+  const newPage = (target: NewPageTarget, spreadsheet = false) => {
+    const template = spreadsheet ? findTemplate('spreadsheet') : undefined
+    if (!template) return setGallery({ mode: 'new', target })
+    opening.page = NEXT
+    startDraft(target, instantiateTemplate(template))
+  }
 
   const ancestors = page?.id ? documentAncestors(documents, page.id)
     : page?.parentId ? [...documentAncestors(documents, page.parentId), ...documents.filter((doc) => doc.id === page.parentId)] : []
@@ -569,10 +578,16 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
               <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted dark:text-ink-inverse-muted">{scopeProject?.key} space</p>
               <h3 className="text-body-sm font-semibold text-ink dark:text-ink-inverse">Pages</h3>
             </div>
-            <Button type="button" size="icon-sm" variant="ghost" className="rounded-full" title="New page" aria-label="New page"
-              onClick={() => newPage({ parentId: null, projectId: scopeProjectId })}>
-              <Plus />
-            </Button>
+            <div className="flex items-center">
+              <Button type="button" size="icon-sm" variant="ghost" className="rounded-full" title="New spreadsheet" aria-label="New spreadsheet"
+                onClick={() => newPage({ parentId: null, projectId: scopeProjectId }, true)}>
+                <Sheet />
+              </Button>
+              <Button type="button" size="icon-sm" variant="ghost" className="rounded-full" title="New page" aria-label="New page"
+                onClick={() => newPage({ parentId: null, projectId: scopeProjectId })}>
+                <Plus />
+              </Button>
+            </div>
           </div>
           <nav aria-label="Page tree" aria-busy={listState === 'loading'} className="-mx-1 flex-1 overflow-y-auto">
             {listState === 'loading' && <p className="flex items-center gap-2 px-3 py-2 text-body-xs text-ink-muted dark:text-ink-inverse-muted"><Loader2 className="size-3.5 animate-spin" />Loading pages…</p>}
@@ -731,9 +746,14 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
                   : library ? 'Write in My documents, where only you can see a page, then add it to a project when it’s ready, or have Ren build a project from it.'
                     : 'Specs, decisions, meeting notes and runbooks live beside this project’s issues. Add a workflow to show how the work flows.'}
               </p>
-              <Button type="button" className="mt-5 gap-2 rounded-full" onClick={() => newPage({ parentId: null, projectId: scopeProjectId })}>
-                <FilePlus />{library ? 'New document' : 'New Document'}
-              </Button>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <Button type="button" className="gap-2 rounded-full" onClick={() => newPage({ parentId: null, projectId: scopeProjectId })}>
+                  <FilePlus />{library ? 'New document' : 'New Document'}
+                </Button>
+                <Button type="button" variant="outline" className="gap-2 rounded-full" onClick={() => newPage({ parentId: null, projectId: scopeProjectId }, true)}>
+                  <Sheet />New spreadsheet
+                </Button>
+              </div>
             </div>
           </div>
         )}

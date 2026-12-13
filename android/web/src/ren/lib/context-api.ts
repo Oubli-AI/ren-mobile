@@ -122,9 +122,6 @@ async function failure(response: Response): Promise<Error> {
   return new Error(detail)
 }
 
-/** The page a pinned spreadsheet was just opened on from Applications: its spreadsheet takes it and opens at once. */
-export const pinned = { page: '' }
-
 /** Lists a page under the account's Applications as `name`: the sidebar and the phone's home open it like an app. */
 export async function pinPage(apiBase: string, userId: string, name: string, documentId: string): Promise<void> {
   const response = await fetch(`${apiBase.replace(/\/$/, '')}/context/applications`, {

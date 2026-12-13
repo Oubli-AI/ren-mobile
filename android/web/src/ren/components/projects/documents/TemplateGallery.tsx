@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RenIcon } from '@/components/brand'
 import type { Extensions } from '@tiptap/core'
-import { Activity, BookOpen, Bug, ClipboardList, Cpu, File, Flag, RefreshCcw, Scale, Search, Sun, Target, Users, type LucideIcon } from 'lucide-react'
+import { Activity, BookOpen, Bug, ClipboardList, Cpu, File, Flag, RefreshCcw, Scale, Search, Sheet, Sun, Target, Users, type LucideIcon } from 'lucide-react'
 import { NotionEditor } from '@/components/board/task-detail/editor/NotionEditor'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 
 const ICONS: Record<TemplateIcon, LucideIcon> = {
   file: File, users: Users, target: Target, clipboard: ClipboardList, cpu: Cpu, refresh: RefreshCcw, activity: Activity,
-  scale: Scale, bug: Bug, search: Search, sun: Sun, flag: Flag, book: BookOpen, ren: RenIcon,
+  scale: Scale, bug: Bug, search: Search, sun: Sun, flag: Flag, book: BookOpen, ren: RenIcon, sheet: Sheet,
 }
 const noop = () => undefined
 
@@ -69,7 +69,7 @@ export function TemplateGallery({ open, onOpenChange, onChoose, mode, extensions
         <div className="border-b border-surface-200/70 px-6 pb-4 pt-5 dark:border-surface-700/70">
           <DialogTitle className="font-display text-xl">{mode === 'new' ? 'New page' : 'Use a template'}</DialogTitle>
           <DialogDescription className="mt-1 text-body-sm text-ink-secondary dark:text-ink-inverse-secondary">
-            {mode === 'new' ? 'Start blank or from a template. Everything in a template can be edited.' : 'Fill this empty page with a template’s structure.'}
+            {mode === 'new' ? 'Start blank, as a spreadsheet or from a template. Everything in a template can be edited.' : 'Fill this empty page with a template’s structure.'}
           </DialogDescription>
           <div className="relative mt-4">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted dark:text-ink-inverse-muted" aria-hidden />
@@ -145,7 +145,7 @@ export function TemplateGallery({ open, onOpenChange, onChoose, mode, extensions
           <span className="mr-auto hidden text-body-xs text-ink-muted sm:inline dark:text-ink-inverse-muted">↑ ↓ to choose · Enter to use</span>
           <Button type="button" variant="outline" className="rounded-full" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button type="button" className="rounded-full" disabled={!selected} onClick={() => use(selected)}>
-            {selected?.id === 'blank' ? 'Create blank page' : 'Use template'}
+            {selected?.id === 'blank' ? 'Create blank page' : selected?.id === 'spreadsheet' ? 'Create spreadsheet' : 'Use template'}
           </Button>
         </div>
       </DialogContent>

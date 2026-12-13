@@ -256,9 +256,12 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   (`Applications.parse` gives it the phone's address, `ren://documents#<page>`, by `Addresses.page`), the page asks the
   app for a home screen shortcut to that address (`host.ts` hears the pin and tells `pin`; `Browser.pinShortcut`, which
   `MainActivity` opens), and Documents opens on that page with its spreadsheet open (`destinations/main.tsx` marks
-  `pinned.page`). The launcher asks before it adds a shortcut
+  `opening.page`). The launcher asks before it adds a shortcut
   (https://developer.android.com/develop/ui/views/launch/shortcuts/creating-shortcuts#pinned). None of the native part
   was run on a phone or emulator.
+  A new page can be a spreadsheet (ren PR #119, 2026-12-12): Spreadsheet in the New page gallery and a New spreadsheet
+  button beside New document make a page that is one spreadsheet and open it at once on the ready sheets; all of it is
+  ren's own code under `src/ren`, checked at phone width in a browser, not on a phone or emulator.
   Charts, pivot
   tables and Excel import are in Univer's paid packages (https://docs.univer.ai/server/license.md) and are not here.
   Agents read and write a spreadsheet as one ```` ```grid ```` fence of JSON (a title and sheets, each a name, rows

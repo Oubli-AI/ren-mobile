@@ -11,8 +11,8 @@ import { BlockHeader } from '@/components/board/task-detail/editor/extensions/bl
 import { Button } from '@/components/ui/button'
 import { useAgentUi } from '@/context/AgentUiContext'
 import { API_BASE_URL } from '@/lib/api-base'
-import { pinPage, pinned } from '@/lib/context-api'
-import { changedWorkbook, gridColumns, gridDisplay, gridWorkbook, isYesNo, normalizeGrid, readGrid, recordChanges, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
+import { pinPage } from '@/lib/context-api'
+import { NEXT, changedWorkbook, gridColumns, gridDisplay, gridWorkbook, isYesNo, normalizeGrid, opening, readGrid, recordChanges, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
 import { pageFromSource } from '@/lib/issue-attachments'
 import { documentErrorMessage, exportGrid, parseDocumentsLibraryUrl, saveExported, saveFile } from '@/lib/project-documents'
 import { isGuestUserId } from '@/lib/sign-in'
@@ -73,6 +73,8 @@ export function GridView({ value, editable, onChange, children }: {
   const who = useAuthStore((state) => state.user?.name ?? '')
   useEffect(() => setCurrent(value), [value])
   const [open, setOpen] = useState(false)
+  // A page just made as a spreadsheet opens on what an empty sheet starts from (ready sheets, a file), not on the sheet.
+  const fresh = useRef(false)
   const [tab, setTab] = useState(0)
   const changed = useRef(onChange)
   changed.current = onChange
@@ -105,11 +107,12 @@ export function GridView({ value, editable, onChange, children }: {
     window.history.pushState(null, '')
     setOpen(true)
   }
-  // A pinned spreadsheet, opened from Applications, opens at once.
+  // A pinned spreadsheet, opened from Applications, and a page just made as a spreadsheet open at once.
   useEffect(() => {
     const tabs = useTabStore.getState()
-    if (!pinned.page || pinned.page !== tabs.tabs.find((each) => each.id === tabs.activeTabId)?.url) return
-    pinned.page = ''
+    if (opening.page !== NEXT && (!opening.page || opening.page !== tabs.tabs.find((each) => each.id === tabs.activeTabId)?.url)) return
+    fresh.current = opening.page === NEXT
+    opening.page = ''
     show()
   }, [])
 
@@ -151,8 +154,9 @@ export function GridView({ value, editable, onChange, children }: {
       </Button>
     </div>
     {open && (
-      <OpenGrid value={current} editable={editable} onClose={(reading, title, kept) => {
+      <OpenGrid value={current} editable={editable} cards={fresh.current} onClose={(reading, title, kept) => {
         setOpen(false)
+        fresh.current = false
         if (!reading) return
         const { grid, display } = readGrid(title, reading.sheets)
         const next = { grid: withParts(grid, kept), display, workbook: recordChanges(reading.workbook, current, grid, who, new Date().toISOString()) }
@@ -172,9 +176,11 @@ export function GridView({ value, editable, onChange, children }: {
  * while the panel is open, so Ren shows beside the row it was asked about. Ren is asked from a line under the title
  * (`GridRen`), and a spreadsheet it answers with opens in this one's place.
  */
-function OpenGrid({ value, editable, onClose }: {
+function OpenGrid({ value, editable, cards, onClose }: {
   value: GridValue
   editable: boolean
+  /** Starts on its rows' cards even with no rows yet. */
+  cards: boolean
   onClose: (reading: GridReading | null, title: string, kept: Grid) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -186,7 +192,7 @@ function OpenGrid({ value, editable, onClose }: {
   const [busy, setBusy] = useState<'csv' | 'xlsx' | 'closing' | null>(null)
   const [error, setError] = useState('')
   // A sheet with rows opens as its cards; an empty one as the sheet, to type its header into.
-  const [view, setView] = useState<View>(() => (value.grid.sheets.some((sheet) => sheet.rows.length > 1) ? 'cards' : 'sheet'))
+  const [view, setView] = useState<View>(() => (cards || value.grid.sheets.some((sheet) => sheet.rows.length > 1) ? 'cards' : 'sheet'))
   const [held, setHeld] = useState<GridRowsValue | null>(null)
   // The views the sheet in view gives its rows, kept while the sheet shows.
   const [views, setViews] = useState<readonly RowView[]>(['cards'])
