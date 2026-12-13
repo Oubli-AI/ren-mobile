@@ -100,6 +100,7 @@ from strands_harness.tools.programmatic_tool_caller import programmatic_tool_cal
 from telnyx import AsyncTelnyx
 
 from agent.api.core import dreaming
+from agent.api.core.failure_note import describe
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
 from agent.api.core.panel_runtime import PanelRuntimeManager, ReplayOverflow, RuntimeConflict, SessionRun
 from agent.api.core.panel_storage import flush_panel_storage, get_panel_storage
@@ -501,10 +502,10 @@ async def talk(
                      + (f"\n\n{extra_prompt}" if extra_prompt else "") + dreaming.MEMORY_PROTOCOL
                      + "\n\n" + await dreaming.index_block(user_id))
 
-    def build(messages: Messages | None) -> BidiAgent:
+    def build(messages: Messages | None, failure: str = "") -> BidiAgent:
         return BidiAgent(
             model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING, audio=audio),
-            system_prompt=system_prompt,
+            system_prompt=system_prompt + (f"\n\n{failure}" if failure else ""),
             messages=messages,
             tools=[
                 *pooled_mcp_clients(user_id),
@@ -537,12 +538,13 @@ async def talk(
             break
         except WebSocketDisconnect:
             break
-        except Exception:
+        except Exception as error:
             # BidiAgent already replaces its connection on a timeout or the provider's limit, keeping the history
             # (bidi docs, Connection restarts); any other failure gets a fresh agent with the conversation so far,
-            # every time, until the phone hangs up.
+            # every time, until the phone hangs up. A BidiAgent takes no plugins, so the fresh agent reads why the last
+            # one stopped in its system prompt.
             await asyncio.to_thread(agent.tool_registry.cleanup)
-            agent = await asyncio.to_thread(build, agent.messages)
+            agent = await asyncio.to_thread(build, agent.messages, describe(error))
 
 
 class Answering(BaseModel):
