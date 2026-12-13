@@ -8,7 +8,7 @@ RUN UV_PYTHON_INSTALL_DIR=/opt/python uv venv /opt/gemini --python 3.12 \
 # (agent/api/core/web_tools.py, dreaming.py and what they import), with the one package of
 # ren's that the image lacks and huggingface_hub (ren's pin) for its bucket storage; strands-agents-tools above vends the
 # Tavily, Exa and Bright Data tools web_tools() gives. Brave's MCP server runs on the computer image's Node (npx).
-ARG REN_COMMIT=2f21a49067cbf51c96d613d5861d8c2a18461aee
+ARG REN_COMMIT=6364770ab1e017d3fd13a961ffe2a483eae96e59
 RUN git clone --filter=blob:none --no-checkout https://github.com/Oubli-AI/ren.git /opt/ren \
     && git -C /opt/ren sparse-checkout set agent \
     && git -C /opt/ren checkout --detach "$REN_COMMIT" \

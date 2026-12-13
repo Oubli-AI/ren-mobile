@@ -14,7 +14,7 @@ import { MessageResponse } from '@/components/ai-elements/response'
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import { detectPreviewUrl, fileFromToolCall, filesFromListDir, getToolView, toolOutputText } from '@/components/ai-elements/ide-tool-mapping'
-import { displayValue, FIXER_AGENT, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
+import { displayValue, FIXER_AGENT, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
 import { UiView } from './UiView'
@@ -43,7 +43,7 @@ import { RepairPanel } from './RepairPanel'
 import { useTextAssist } from '@/hooks/useTextAssist'
 import { TextAssist, handleAssistKey } from '@/components/shared/TextAssist'
 import { RenMark } from '@/components/brand'
-import { ArrowUp, ArrowUpRight, Square } from 'lucide-react'
+import { ArrowLeft, ArrowUp, ArrowUpRight, Maximize2, Minimize2, Square } from 'lucide-react'
 import { agentFromSelection, projectChoices, RON_AGENT, specialistChoices, type AgentChoice } from '@/lib/panel-agents'
 import { createContextClient } from '@/lib/context-api'
 import { API_BASE_URL } from '@/lib/api-base'
@@ -156,6 +156,10 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
   const [memoryOpen, setMemoryOpen] = useState(false)
   const [takeoverState, setTakeoverState] = useState<TakeoverStatePayload>({ active: false, url: '', title: '', breadcrumbs: [] })
   const [giveBackPromptOpen, setGiveBackPromptOpen] = useState(false)
+  // The tool fixer's window: minimized below the conversation, or maximized in its place (the conversation stays
+  // mounted underneath, untouched). `fixerSeen` stops the finished window blinking once it has been opened.
+  const [fixerOpen, setFixerOpen] = useState(false)
+  const [fixerSeen, setFixerSeen] = useState('')
   const [giveBackFeedback, setGiveBackFeedback] = useState('')
   const giveBackInputRef = useRef<HTMLTextAreaElement>(null)
   // Chat and Live are two agents over the same native thread (`session_id`): each restores the
@@ -661,7 +665,8 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                   registerHandOff={registerHandOff}
                   externalPrompt={liveExternalPrompt} onExternalPromptConsumed={consumeLiveExternal} />
               </div> : <>
-              <div ref={scrollRef} className={cn('flex-1 min-h-0 overflow-y-auto scrollbar-thin', heroMode ? 'flex flex-col px-6 py-10' : 'space-y-5 px-4 py-5')} onScroll={() => {
+              {fixerOpen && chat.repair && <FixerView chat={chat} onBack={() => setFixerOpen(false)} />}
+              <div ref={scrollRef} className={cn('flex-1 min-h-0 overflow-y-auto scrollbar-thin', heroMode ? 'flex flex-col px-6 py-10' : 'space-y-5 px-4 py-5', fixerOpen && chat.repair && 'hidden')} onScroll={() => {
                 const element = scrollRef.current
                 if (element) followOutput.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100
               }}>
@@ -698,9 +703,10 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
               </div>
 
               {!heroMode && <>
-              <PanelRunNotices chat={chat} />
+              <PanelRunNotices chat={chat} fixer={{ open: fixerOpen, seen: fixerSeen,
+                onOpen: () => { setFixerOpen(true); if (chat.repair) setFixerSeen(`${chat.repair.rev}:${chat.repair.state}`) } }} />
 
-              <footer className="flex-shrink-0 border-t border-surface-200/80 bg-surface-0 px-3.5 pb-3 pt-3 dark:border-surface-800 dark:bg-surface-900">
+              <footer className={cn('flex-shrink-0 border-t border-surface-200/80 bg-surface-0 px-3.5 pb-3 pt-3 dark:border-surface-800 dark:bg-surface-900', fixerOpen && chat.repair && 'hidden')}>
                 {composerBlock}
               </footer>
               </>}
@@ -905,7 +911,7 @@ function statusDotClass(connection: PanelChat['connection'], status: RunStatus) 
 }
 
 /** Run state below the conversation: replay gap, errors (with Reconnect), checkpoint resume, interrupts and tool repair. */
-export function PanelRunNotices({ chat }: { chat: PanelChat }) {
+export function PanelRunNotices({ chat, fixer }: { chat: PanelChat; fixer?: { open: boolean; seen: string; onOpen: () => void } | undefined }) {
   const { status, sendMessage } = chat
   const active = status === 'running'
   return <>
@@ -931,7 +937,9 @@ export function PanelRunNotices({ chat }: { chat: PanelChat }) {
     </Checkpoint>}
     {status === 'interrupted' && <InterruptForm key={`${chat.sessionId}-${chat.runId}`} interrupts={chat.interrupts}
       onSubmit={(responses) => sendMessage('', 'interrupt_response', responses)} />}
-    {chat.repair && <RepairPanel repair={chat.repair} busy={chat.controlBusy}
+    {chat.repair && fixer && !fixer.open && <FixerWindow repair={chat.repair} summary={fixerSummary(chat.repair, chat.fixer)}
+      blinking={chat.repair.state !== 'investigating' && fixer.seen !== `${chat.repair.rev}:${chat.repair.state}`} onOpen={fixer.onOpen} />}
+    {chat.repair && !fixer && <RepairPanel repair={chat.repair} busy={chat.controlBusy}
       onApprove={() => void chat.repairAction('approve', chat.repair!.tool, chat.repair!.rev, chat.repair!.approvalToken)}
       onDecline={() => void chat.repairAction('decline', chat.repair!.tool, chat.repair!.rev)}
       onCancel={() => void chat.repairAction('cancel', chat.repair!.tool)}
@@ -939,6 +947,64 @@ export function PanelRunNotices({ chat }: { chat: PanelChat }) {
       onDismiss={() => void chat.repairAction('dismiss', chat.repair!.tool)} />}
   </>
 }
+
+/** The tool fixer, minimized: its tool and a live three to five word summary. Finished, it blinks until opened. */
+function FixerWindow({ repair, summary, blinking, onOpen }: { repair: NonNullable<PanelChat['repair']>; summary: string; blinking: boolean; onOpen: () => void }) {
+  return <button type="button" onClick={onOpen} aria-label={`Open the tool fixer: ${summary}`} data-tool-fixer data-state={repair.state}
+    className={cn('mx-4 mb-3 flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors',
+      blinking ? 'animate-pulse border-volt bg-volt text-white' : 'border-surface-200 bg-surface-0 hover:bg-surface-100 dark:border-surface-700 dark:bg-surface-900 dark:hover:bg-surface-800')}>
+    <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-full', blinking ? 'bg-white' : 'bg-volt', repair.state === 'investigating' && 'animate-pulse')} />
+    <span className="min-w-0 flex-1">
+      <span className={cn('block text-[10px] font-semibold uppercase tracking-wide', blinking ? 'text-white/80' : 'text-ink-muted dark:text-ink-inverse-muted')}>Tool fixer · {repair.tool}</span>
+      <span className="block truncate text-[12px] font-medium">{summary}</span>
+    </span>
+    <Maximize2 aria-hidden className="h-4 w-4 shrink-0" />
+  </button>
+}
+
+/** The tool fixer, maximized in the panel: its own run in the same UI as every agent, a composer that messages it,
+ *  and its decision. The conversation stays mounted underneath and comes back unchanged. */
+function FixerView({ chat, onBack }: { chat: PanelChat; onBack: () => void }) {
+  const repair = chat.repair!
+  const working = repair.state === 'investigating'
+  const message = chat.fixer ?? { id: 'fixer', role: 'assistant' as const, parts: [] }
+  return <PanelSteering chat={chat}>
+    <div className="flex min-h-0 flex-1 flex-col" data-tool-fixer-view>
+      <div className="flex shrink-0 items-center gap-2 border-b border-surface-200/80 bg-volt/10 px-3 py-2 dark:border-surface-800">
+        <button type="button" onClick={onBack} className="flex items-center gap-1.5 rounded-lg bg-ink px-2.5 py-1.5 text-[12px] font-semibold text-surface-0 hover:bg-ink/85 dark:bg-ink-inverse dark:text-surface-900">
+          <ArrowLeft aria-hidden className="h-3.5 w-3.5" />Back to chat
+        </button>
+        <p className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink dark:text-ink-inverse">Tool fixer · {repair.tool}</p>
+        <button type="button" onClick={onBack} aria-label="Minimize the tool fixer" className="rounded-md p-1.5 text-ink-muted hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-800 dark:hover:text-ink-inverse">
+          <Minimize2 aria-hidden className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 scrollbar-thin">
+        {message.parts.length ? <MessageBubble message={message} status={working ? 'running' : 'completed'} onUiAction={() => undefined} superseded={NO_SUPERSEDED} />
+          : <p className="text-xs text-ink-muted dark:text-ink-inverse-muted">{fixerSummary(repair, chat.fixer)}</p>}
+      </div>
+      <div className="shrink-0 border-t border-surface-200/80 dark:border-surface-800">
+        <RepairPanel repair={repair} busy={chat.controlBusy} compact
+          onApprove={() => void chat.repairAction('approve', repair.tool, repair.rev, repair.approvalToken)}
+          onDecline={() => void chat.repairAction('decline', repair.tool, repair.rev)}
+          onCancel={() => void chat.repairAction('cancel', repair.tool)}
+          onRollback={() => void chat.repairAction('rollback', repair.tool)}
+          onDismiss={() => { onBack(); void chat.repairAction('dismiss', repair.tool) }} />
+        {working && <div className="px-3 pb-3"><FixerComposer /></div>}
+      </div>
+    </div>
+  </PanelSteering>
+}
+
+/** The panel's own composer, addressed to the running tool fixer. */
+function FixerComposer() {
+  const steering = useContext(PanelSteeringContext)
+  const [input, setInput] = useState('')
+  const target = steering?.running.find((item) => item.agent === FIXER_AGENT)
+  return steering && target ? <AgentComposer target={target} input={input} setInput={setInput} steering={steering} /> : null
+}
+
+const NO_SUPERSEDED: ReadonlySet<string> = new Set()
 
 const MODES: readonly { id: 'text' | 'voice'; label: string; title: string }[] = [
   { id: 'text', label: 'Chat', title: 'Text chat with the panel agent' },
