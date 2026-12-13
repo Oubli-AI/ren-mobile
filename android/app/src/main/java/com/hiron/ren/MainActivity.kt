@@ -3,6 +3,7 @@ package com.hiron.ren
 import android.Manifest
 import android.app.Activity
 import android.app.SearchManager
+import android.app.KeyguardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -207,6 +208,36 @@ public class MainActivity : FragmentActivity() {
     }
 
     /**
+     * "Hey Ren" on a locked phone: shows over the lock screen and asks Android to unlock it, which on a secure lock
+     * brings up its own unlock (the fingerprint, face or PIN), then talks; cancelled, it goes back behind the lock
+     * (`KeyguardManager.requestDismissKeyguard`, which needs the activity shown over the lock screen).
+     */
+    private fun unlockThenListen() {
+        overLock(true)
+        getSystemService(KeyguardManager::class.java).requestDismissKeyguard(
+            this,
+            object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    overLock(false)
+                    listenRequests++
+                }
+
+                override fun onDismissCancelled() {
+                    overLock(false)
+                    moveTaskToBack(true)
+                }
+
+                override fun onDismissError() = onDismissCancelled()
+            },
+        )
+    }
+
+    private fun overLock(on: Boolean) {
+        setShowWhenLocked(on)
+        setTurnScreenOn(on)
+    }
+
+    /**
      * Opened as the assistant (long-press Home/Power), from a widget, a launcher shortcut, the assistant overlay, or
      * another app's web link, web search or selected text: talk, type, run a quick key, allow the overlay's microphone,
      * open the link in a tab, or search. A quick key carries only its fixed name, so another app can at most ask Ren
@@ -217,6 +248,7 @@ public class MainActivity : FragmentActivity() {
             Intent.ACTION_ASSIST, Intent.ACTION_VOICE_COMMAND, RenWidgets.ACTION_LISTEN -> listenRequests++
             RenWidgets.ACTION_TYPE -> focusRequests++
             RenVoiceService.ACTION_ALLOW_MIC -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            RenVoiceService.ACTION_UNLOCK -> unlockThenListen()
             RenWidgets.ACTION_QUICK -> Quick.of(intent.data?.lastPathSegment)?.let {
                 val _ = ren.ask(it.prompt)
                 homeRequests++

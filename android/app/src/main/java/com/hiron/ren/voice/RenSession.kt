@@ -150,6 +150,8 @@ public class RenSession(context: Context) :
         runtime.visible = true
         registry.currentState = Lifecycle.State.RESUMED
         val locked = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
+        // "Hey Ren" on a locked phone asks for the fingerprint first, in the app (ACTION_UNLOCK), then talks there.
+        if (locked && args?.getBoolean(RenVoiceService.HEY_REN) == true) return open(RenVoiceService.ACTION_UNLOCK)
         local.value = AssistLocal(locked = locked)
         if (!locked) talk()
     }

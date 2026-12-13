@@ -52,9 +52,15 @@ public class RenVoiceService : VoiceInteractionService() {
         @Volatile
         private var active: RenVoiceService? = null
 
+        /** Asks for the phone to be unlocked (with the fingerprint or whatever unlocks it) before Ren talks. */
+        public const val ACTION_UNLOCK: String = "com.hiron.ren.action.UNLOCK"
+
+        /** Says the overlay was opened by "Hey Ren", which on a locked phone asks for unlocking first. */
+        internal const val HEY_REN: String = "hey_ren"
+
         /** Opens the overlay as long-press Home does (`VoiceInteractionService.showSession`), while Ren is the assistant. */
-        internal fun show() {
-            active?.showSession(Bundle(), 0)
+        internal fun show(heyRen: Boolean) {
+            active?.showSession(Bundle().apply { putBoolean(HEY_REN, heyRen) }, 0)
         }
     }
 }
@@ -121,15 +127,10 @@ public class TalkService : LifecycleService() {
     /** Listens for "Hey Ren" until the microphone is wanted for something else. */
     private suspend fun listen() {
         val heyRen = ren.heyRen
-        if (!heyRen.ready || !heyRen.taught) return
+        if (!heyRen.ready) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        val voice = heyRen.voice()
         withContext(Dispatchers.IO) {
-            heyRen.ear().use { ear ->
-                ear.listen(active = { isActive }, onSpeech = {}) { phrase ->
-                    if (ear.matches(voice, ear.embedding(phrase))) RenVoiceService.show()
-                }
-            }
+            heyRen.ear().use { ear -> ear.listen(active = { isActive }) { RenVoiceService.show(heyRen = true) } }
         }
     }
 
