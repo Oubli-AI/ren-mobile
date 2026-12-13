@@ -102,7 +102,7 @@ from telnyx import AsyncTelnyx
 from agent.api.core import dreaming
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
 from agent.api.core.panel_runtime import PanelRuntimeManager, ReplayOverflow, RuntimeConflict, SessionRun
-from agent.api.core.panel_storage import flush_panel_storage, get_panel_storage, start_background_hydration
+from agent.api.core.panel_storage import flush_panel_storage, get_panel_storage
 from agent.api.core.provider_clients import (
     active_http_client,
     close_all_clients,
@@ -265,15 +265,13 @@ async def _build_text_agent(
 @asynccontextmanager
 async def _lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
     await init_provider_clients()
-    # Validate HF bucket credentials at boot without blocking port 8100; hydrate panel/ in the background.
-    await asyncio.to_thread(get_panel_storage, hydrate=False)
-    hydrate_task = start_background_hydration()
+    # Validate HF bucket credentials at boot: a misconfigured bucket fails here, not on the first chat.
+    await asyncio.to_thread(get_panel_storage)
     fastapi_app.state.text_runtime = PanelRuntimeManager(
         factory=_build_text_agent,
         storage_factory=_text_session_storage,
     )
     warm_tasks = [
-        *([] if hydrate_task is None else [hydrate_task]),
         asyncio.create_task(context_windows.warm_context_windows()),
         asyncio.create_task(media_capabilities.warm_media_capabilities()),
     ]
