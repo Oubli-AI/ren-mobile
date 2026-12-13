@@ -337,6 +337,13 @@ export function rowEvent(title: string, notes: string, start: string, end = star
 }
 
 /** A new grid with a header row to type over. */
+/**
+ * The spreadsheet that opens by itself as its page shows it, taken once: the one on the page at this address (a pinned
+ * spreadsheet, opened from Applications) or the next one shown (`NEXT`: a page just made as a spreadsheet).
+ */
+export const opening = { page: '' }
+export const NEXT = 'next'
+
 export function starterGrid(): Grid {
   return { title: 'Spreadsheet', sheets: [{ name: 'Sheet1', rows: [['Name', 'Amount', 'Notes']] }] }
 }

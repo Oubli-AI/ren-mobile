@@ -1,7 +1,7 @@
 /**
  * Page templates for project Documents: a title and real, structured content written only with the blocks every
- * page editor loads (StarterKit headings, paragraphs, lists, quotes, code blocks and dividers; task lists; tables)
- * plus the documents-only workflow block. The HTML is what Tiptap reads and writes, so a page created from a
+ * page editor loads (StarterKit headings, paragraphs, lists, quotes, code blocks and dividers; task lists; tables; the
+ * spreadsheet block) plus the documents-only workflow block. The HTML is what Tiptap reads and writes, so a page created from a
  * template saves and reloads exactly like one written by hand.
  *
  * Italic-only paragraphs are author guidance. The Agent Skill template relies on that: the skill publisher
@@ -9,13 +9,14 @@
  *
  * Pure (relative imports only) so node:test can run it.
  */
+import { starterGrid, type Grid } from './grid.ts'
 import type { WorkflowGraph } from './workflow.ts'
 
 export type TemplateCategory = 'Basics' | 'Meetings & updates' | 'Product & engineering' | 'Planning' | 'Personal' | 'Agents'
 /** Icon names the gallery maps to lucide icons. */
 export type TemplateIcon =
   | 'file' | 'users' | 'target' | 'clipboard' | 'cpu' | 'refresh' | 'activity' | 'scale' | 'bug' | 'search'
-  | 'sun' | 'flag' | 'book' | 'ren'
+  | 'sun' | 'flag' | 'book' | 'ren' | 'sheet'
 
 export interface DocumentTemplate {
   id: string
@@ -73,6 +74,9 @@ const workflow = (id: string, title: string, graph: WorkflowGraph) =>
   `<workflow-block data-id="${escapeHtml(id)}" data-title="${escapeHtml(title)}" data-graph="${escapeHtml(JSON.stringify(graph))}"><ol>${
     graph.steps.map((step) => `<li>${escapeHtml(step.label)}</li>`).join('')}</ol></workflow-block>`
 
+/** The spreadsheet block (`GridBlock`) as a page holds it. */
+const spreadsheet = (grid: Grid) => `<grid-block data-grid="${escapeHtml(JSON.stringify(grid))}"></grid-block>`
+
 const blankRows = (columns: number, count: number) => Array.from({ length: count }, () => Array.from({ length: columns }, () => ''))
 
 // --- Templates ---------------------------------------------------------------------------------
@@ -83,6 +87,13 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     description: 'An empty page. Type / for headings, tables, a workflow and more.',
     title: () => '',
     content: () => '',
+  },
+  {
+    id: 'spreadsheet', name: 'Spreadsheet', category: 'Basics', icon: 'sheet',
+    keywords: ['sheet', 'table', 'grid', 'rows', 'columns', 'budget', 'tracker', 'list', 'csv', 'excel'],
+    description: 'A page that is a spreadsheet. Start from a ready sheet or a file, see it as cards, a board, a timeline or charts, and ask Ren to fill it.',
+    title: () => starterGrid().title,
+    content: () => spreadsheet(starterGrid()),
   },
   {
     id: 'meeting-notes', name: 'Meeting notes', category: 'Meetings & updates', icon: 'users',
