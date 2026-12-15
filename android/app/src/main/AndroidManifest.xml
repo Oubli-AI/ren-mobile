@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A call alert rings like an incoming call (notify_user kind "call"). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
@@ -268,6 +270,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the owner's phone tools available to the owner's own assistant agents and desktop browser through the owner's own server" />
         </service>
+
+        <receiver
+            android:name=".service.Notifications$Dismiss"
+            android:exported="false" />
 
         <receiver
             android:name=".mcp.HubService$Starter"

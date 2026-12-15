@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import com.hiron.ren.browser.PhoneAction
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.TextView
@@ -56,6 +57,31 @@ public class ScreenOperator : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         lastEventAt = SystemClock.uptimeMillis()
+        if (event != null) seen(event)
+    }
+
+    /**
+     * A tap or typing in another app, kept for the phone report the Context Agent reads
+     * (https://developer.android.com/reference/android/view/accessibility/AccessibilityEvent#TYPE_VIEW_CLICKED).
+     * Password fields are skipped; typing keeps only the latest text in each app's field.
+     */
+    private fun seen(event: AccessibilityEvent) {
+        val app = event.packageName?.toString() ?: return
+        if (app == packageName || event.isPassword) return
+        val text = event.text.joinToString(" ").trim().ifEmpty { event.contentDescription?.toString().orEmpty().trim() }
+        if (text.isEmpty()) return
+        val name = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString() }.getOrDefault(app)
+        val now = System.currentTimeMillis()
+        synchronized(actions) {
+            when (event.eventType) {
+                AccessibilityEvent.TYPE_VIEW_CLICKED -> actions += PhoneAction("Tapped \"$text\" in $name", now)
+                AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                    val typing = "Typed in $name: "
+                    if (actions.lastOrNull()?.text?.startsWith(typing) == true) actions.removeAt(actions.lastIndex)
+                    actions += PhoneAction(typing + text, now)
+                }
+            }
+        }
     }
 
     override fun onInterrupt(): Unit = Unit
@@ -126,6 +152,15 @@ public class ScreenOperator : AccessibilityService() {
         private var lastEventAt = 0L
 
         private var lastNodes: List<AccessibilityNodeInfo> = emptyList()
+
+        private val actions = mutableListOf<PhoneAction>()
+
+        /** What the user tapped and typed in other apps up to [until], taken once: the phone report reads them. */
+        public fun taken(until: Long): List<PhoneAction> = synchronized(actions) {
+            val done = actions.filter { it.at <= until }
+            actions.removeAll(done)
+            done
+        }
 
         private val _state = MutableStateFlow(false)
 

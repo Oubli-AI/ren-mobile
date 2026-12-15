@@ -48,7 +48,7 @@ public class DeviceTools(
         "reminders_list" to Tool { reminders.list() },
         "reminder_cancel" to Tool { reminders.cancel(it.req("id")) },
         "notify_user" to Tool {
-            Notifications.alert(context, it.req("title"), it.req("text"), it.optString("kind") == "crisis")
+            Notifications.alert(context, it.req("title"), it.req("text"), it.optString("kind") == "crisis", it.optString("kind") == "call")
             ToolResult.ok(JSONObject().put("notified", true))
         },
         "email_draft" to Tool {

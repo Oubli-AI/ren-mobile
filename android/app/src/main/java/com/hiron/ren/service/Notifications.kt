@@ -6,12 +6,14 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
 import androidx.core.content.ContextCompat
 import com.hiron.ren.MainActivity
 import com.hiron.ren.R
@@ -31,6 +33,9 @@ public object Notifications {
     public const val ACTION_SUMMARY_ID: Int = 998
     public const val REMINDER_SUMMARY_ID: Int = 997
     public const val ALERT_SUMMARY_ID: Int = 993
+
+    /** The id of the call alert that Answer or Decline clears. */
+    public const val ALERT_ID: String = "com.hiron.ren.ALERT_ID"
     private val APPROVAL_IDS = 1000..4999
     private val ACTION_IDS = 5000..8999
     private val REMINDER_IDS = 9000..9999
@@ -135,10 +140,40 @@ public object Notifications {
 
     /**
      * Something Ren noticed for the user (`notify_user`). A [crisis] alert carries one-tap Call 988, Text 988 and Chat
-     * buttons for the 988 Suicide and Crisis Lifeline (https://988lifeline.org).
+     * buttons for the 988 Suicide and Crisis Lifeline (https://988lifeline.org). A [call] rings as an incoming call
+     * (https://developer.android.com/develop/ui/views/notifications/call-style): Answer opens Ren and starts a voice
+     * conversation about it with the selected provider; Decline dismisses it.
      */
-    public fun alert(context: Context, title: String, text: String, crisis: Boolean) {
+    public fun alert(context: Context, title: String, text: String, crisis: Boolean, call: Boolean = false) {
         val id = slot(ALERT_IDS, title + text)
+        if (call) {
+            val ren = Person.Builder().setName("Ren").setImportant(true).build()
+            val answer = Intent(context, MainActivity::class.java).setAction(MainActivity.ANSWER)
+                .putExtra(MainActivity.ANSWER, "You called me about this, so tell me now: $title. $text")
+                .putExtra(Notifications.ALERT_ID, id)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val decline = Intent(context, Dismiss::class.java).putExtra(Notifications.ALERT_ID, id)
+            val _ = notify(
+                context, id,
+                NotificationCompat.Builder(context, ALERTS)
+                    .setSmallIcon(R.drawable.ic_ren)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setCategory(NotificationCompat.CATEGORY_CALL)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setContentIntent(openApp(context))
+                    .setFullScreenIntent(openApp(context), true)
+                    .setStyle(
+                        NotificationCompat.CallStyle.forIncomingCall(
+                            ren,
+                            PendingIntent.getBroadcast(context, id, decline, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                            PendingIntent.getActivity(context, id, answer, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                        ),
+                    )
+                    .addPerson(ren),
+            )
+            return
+        }
         val builder = NotificationCompat.Builder(context, ALERTS)
             .setSmallIcon(R.drawable.ic_ren)
             .setColor(context.getColor(R.color.ren_accent))
@@ -155,6 +190,13 @@ public object Notifications {
                 .addAction(0, "Chat", link(context, id * 3 + 2, Intent(Intent.ACTION_VIEW, Uri.parse("https://chat.988lifeline.org/"))))
         }
         post(context, id, builder, Group.Alerts)
+    }
+
+    /** Decline on a [call] alert: clears it. */
+    public class Dismiss : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            NotificationManagerCompat.from(context).cancel(intent.getIntExtra(Notifications.ALERT_ID, 0))
+        }
     }
 
     private fun link(context: Context, code: Int, intent: Intent): PendingIntent = PendingIntent.getActivity(

@@ -13,6 +13,7 @@ import { InterestDiscoveryPanel } from './InterestDiscoveryPanel'
 import { ContextTray } from './ContextTray'
 import { ContextAgents, ReplyDraftNotice } from './ContextAgents'
 import { ContextAsk } from './ContextAsk'
+import { LifeStream } from './LifeStream'
 import { AgentRunNotice } from './AgentRuns'
 import { DreamNotice } from './DreamNotice'
 import { runNotifications } from '@/lib/context-api'
@@ -31,6 +32,7 @@ function getContextSurface() {
 }
 
 const TABS: { id: ContextTab; label: string }[] = [
+  { id: 'life', label: 'Life' },
   { id: 'interests', label: 'Interests' },
   { id: 'context', label: 'Context' },
   { id: 'agents', label: 'Agents' },
@@ -349,6 +351,7 @@ function ExpandedPanel({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="relative min-h-0 flex-1 overflow-hidden" role="tabpanel" id="context-tabpanel" aria-labelledby={`context-tab-${tab}`}>
+            {tab === 'life' && <LifeStream />}
             {tab === 'interests' && <InterestsTab />}
             {tab === 'context' && <ContextTray />}
             {tab === 'agents' && <ContextAgents />}

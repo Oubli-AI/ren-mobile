@@ -41,9 +41,9 @@ internal object PhoneTools {
         tool("reminders_list", "Pending reminders.", true, none()),
         tool("reminder_cancel", "Cancel a reminder.", false, required("id"), "id" to str("The reminder's id from reminders_list")),
         tool(
-            "notify_user", "Show the user a notification from Ren now. kind \"crisis\" adds Call 988, Text 988 and Chat buttons.", false,
+            "notify_user", "Show the user a notification from Ren now. kind \"call\" rings like an incoming call; answering starts a voice conversation about it. kind \"crisis\" adds Call 988, Text 988 and Chat buttons.", false,
             required("title", "text"), "title" to str("A short title"), "text" to str("What Ren has to tell the user"),
-            "kind" to enum("update", "crisis"),
+            "kind" to enum("update", "call", "crisis"),
         ),
         tool("email_draft", "Open a draft in the phone's email app.", false, none(), "to" to str("Recipient"), "subject" to str("Subject"), "body" to str("Body")),
         tool("apps_list", "Installed apps.", true, none(), "query" to str("Only apps matching this text")),

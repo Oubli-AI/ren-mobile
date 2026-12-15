@@ -10,6 +10,7 @@ import com.hiron.ren.browser.Favorites
 import com.hiron.ren.browser.PhoneChat
 import com.hiron.ren.browser.PhoneReport
 import com.hiron.ren.browser.PhoneAction
+import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.browser.SitePermissionsManager
 import android.Manifest
 import android.app.Application
@@ -314,7 +315,10 @@ public class RenRuntime(private val app: Context) {
         val messaging = Messaging(app)
         return PhoneReport(
             apps = appUsage.between(since, until),
-            actions = state.value.log.filter { it.at in since until until && it.kind in PHONE_ACTIONS }.map { PhoneAction(Plain.log(it.kind, it.text), it.at) },
+            actions = (
+                state.value.log.filter { it.at in since until until && it.kind in PHONE_ACTIONS }.map { PhoneAction(Plain.log(it.kind, it.text), it.at) } +
+                    ScreenOperator.taken(until).filter { it.at >= since }
+                ).sortedBy { it.at },
             calls = messaging.calls(PHONE_ROWS, since),
             sms = messaging.texts(null, PHONE_ROWS, since),
             chats = chats,
