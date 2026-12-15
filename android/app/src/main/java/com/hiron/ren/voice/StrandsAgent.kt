@@ -110,7 +110,7 @@ public class StrandsAgent(
             fail(gen, RenAgent.NEEDS_MICROPHONE)
             return
         }
-        val request = Request.Builder().url(voiceUrl()).header("Authorization", "Bearer ${settings.geminiToken}").build()
+        val request = Request.Builder().url(voiceUrl(firstMessage)).header("Authorization", "Bearer ${settings.geminiToken}").build()
         socket = http.newWebSocket(request, voiceListener(gen))
     }
 
@@ -434,7 +434,8 @@ public class StrandsAgent(
         ).joinToString("|")
     }
 
-    private fun voiceUrl(): HttpUrl {
+    /** [first], when set, is the user's first message, sent before the microphone (a call alert being answered). */
+    private fun voiceUrl(first: String?): HttpUrl {
         val provider = settings.provider
         return SERVICE.toHttpUrl().newBuilder()
             .addPathSegment("voice")
@@ -446,6 +447,7 @@ public class StrandsAgent(
             .apply { settings.workFolder?.let { val _ = addQueryParameter("work", it) } }
             .apply { voice(AgentMode.Voice)?.let { val _ = addQueryParameter("voice", it.id).addQueryParameter("voice_provider", it.provider) } }
             .apply { settings.permissionVariables().forEach { (name, value) -> val _ = addQueryParameter(name, value) } }
+            .apply { first?.let { val _ = addQueryParameter("first", it) } }
             .build()
     }
 

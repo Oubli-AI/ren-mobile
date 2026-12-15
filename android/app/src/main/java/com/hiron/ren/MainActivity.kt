@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings as AndroidSettings
 import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -262,6 +263,12 @@ public class MainActivity : FragmentActivity() {
             RenWidgets.ACTION_SEARCH -> search(null)
             Intent.ACTION_WEB_SEARCH -> search(intent.getStringExtra(SearchManager.QUERY))
             Intent.ACTION_PROCESS_TEXT -> search(intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString())
+            // Answer on a call alert: the voice conversation opens on what Ren called about, with whichever provider is selected.
+            ANSWER -> {
+                NotificationManagerCompat.from(this).cancel(intent.getIntExtra(Intent.EXTRA_NOTIFICATION_ID, 0))
+                ren.agent.start(AgentMode.Voice, intent.getStringExtra(ANSWER))
+                homeRequests++
+            }
             else -> if (intent?.getBooleanExtra(LISTEN, false) == true) listenRequests++
         }
     }
@@ -282,6 +289,7 @@ public class MainActivity : FragmentActivity() {
 
     public companion object {
         public const val LISTEN: String = "listen"
+        public const val ANSWER: String = "com.hiron.ren.ANSWER"
     }
 }
 

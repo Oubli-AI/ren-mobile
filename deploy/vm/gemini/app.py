@@ -342,12 +342,17 @@ def end_conversation(tool_context: ToolContext[BidiAgent]) -> str:
 
 
 class PhoneAudio(InputStream):
-    """The phone's microphone, one WebSocket frame of 16 kHz PCM at a time."""
+    """The phone's microphone, one WebSocket frame of 16 kHz PCM at a time, after [first], the user's first message
+    as text when there is one (a call alert being answered). BidiAgent takes a str input as a user text message."""
 
-    def __init__(self, websocket: WebSocket) -> None:
+    def __init__(self, websocket: WebSocket, first: str | None = None) -> None:
         self.websocket = websocket
+        self.first = first
 
     async def __call__(self) -> BidiAgentInput:
+        if self.first:
+            first, self.first = self.first, None
+            return first
         return AudioDelta(format="pcm", source={"bytes": await self.websocket.receive_bytes()})
 
 
@@ -476,10 +481,11 @@ async def voice(
     effort: str = "auto",
     work: str | None = None,
     voice: str = VOICE,
+    first: str | None = None,
 ) -> None:
     await websocket.accept()
     await talk(variables(websocket, text_only=False), user_id, provider, model, effort, work, voice,
-               PhoneAudio(websocket), Phone(websocket), None)
+               PhoneAudio(websocket, first), Phone(websocket), None)
 
 
 async def talk(
