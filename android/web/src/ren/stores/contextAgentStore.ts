@@ -22,7 +22,9 @@ import { isGuestUserId } from '@/lib/sign-in'
 import { useInterestDiscoveryStore } from './interestDiscoveryStore'
 import { useInterestsStore } from './interestsStore'
 
-export type ContextTab = 'interests' | 'context' | 'agents' | 'ask'
+export type ContextTab = 'life' | 'interests' | 'context' | 'agents' | 'ask'
+/** One Context Agent turn on what the user did (a notification, phone activity, browsing, a review) and what Ren made of it. */
+export interface LifeEntry { id: string; at: number; activity: string; reply: string }
 export interface AskTurn { id: string; question: string; answer: string; error?: string }
 /** `activity` while one of the user's own Ask questions is the running turn (background turns use other labels). */
 export const ASK_ACTIVITY = 'Thinking'
@@ -47,6 +49,8 @@ interface ContextAgentState {
   tab: ContextTab
   pinned: boolean
   asks: AskTurn[]
+  /** The life stream, newest first: every background turn and its reply. */
+  life: LifeEntry[]
   /** Unseen recommendation or reply draft (orb badge). */
   unseen: boolean
   // not persisted
@@ -146,7 +150,9 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
         }
         if (results.created.length) void get().refreshAgents()
         if (state.error) throw new Error(state.error)
-        return latestReply(state)
+        const reply = latestReply(state)
+        if (activity !== ASK_ACTIVITY) set({ life: [{ id: crypto.randomUUID(), at: Date.now(), activity, reply }, ...get().life].slice(0, 200) })
+        return reply
       } finally {
         set({ status: 'idle', activity: '' })
       }
@@ -212,7 +218,7 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
 
   return {
     userId: 'default', ownerUserId: '', watchBrowsing: true, visits: [], searches: [], chats: [], recommendations: [], replyDrafts: [],
-    handled: [], agentInterests: {}, lastReviewAt: 0, hasNewNotes: false, tab: 'interests', pinned: false, asks: [], unseen: false,
+    handled: [], agentInterests: {}, lastReviewAt: 0, hasNewNotes: false, tab: 'interests', pinned: false, asks: [], life: [], unseen: false,
     status: 'idle', activity: '', error: '', notice: '', items: [], itemsLoaded: false, agents: [], agentsSignInRequired: false,
     building: null, sendingReply: null, recordingSince: null, busy: null, runs: [], dream: null, reviewingDream: false, scheduling: null, starting: null,
 
@@ -247,6 +253,7 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
               lastReviewAt: 0,
               hasNewNotes: false,
               asks: [],
+              life: [],
               unseen: false,
             }
           : {}),
@@ -586,7 +593,7 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
     watchBrowsing: state.watchBrowsing, visits: state.visits, searches: state.searches, chats: state.chats,
     recommendations: state.recommendations, replyDrafts: state.replyDrafts, handled: state.handled.slice(-200),
     agentInterests: state.agentInterests, lastReviewAt: state.lastReviewAt, hasNewNotes: state.hasNewNotes,
-    tab: state.tab, pinned: state.pinned, asks: state.asks, unseen: state.unseen,
+    tab: state.tab, pinned: state.pinned, asks: state.asks, life: state.life, unseen: state.unseen,
   }),
   onRehydrateStorage: () => (state) => {
     if (state?.pinned) {
