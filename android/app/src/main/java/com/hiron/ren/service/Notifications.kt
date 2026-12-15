@@ -33,6 +33,9 @@ public object Notifications {
     public const val ACTION_SUMMARY_ID: Int = 998
     public const val REMINDER_SUMMARY_ID: Int = 997
     public const val ALERT_SUMMARY_ID: Int = 993
+
+    /** The id of the call alert that Answer or Decline clears. */
+    public const val ALERT_ID: String = "com.hiron.ren.ALERT_ID"
     private val APPROVAL_IDS = 1000..4999
     private val ACTION_IDS = 5000..8999
     private val REMINDER_IDS = 9000..9999
@@ -147,9 +150,9 @@ public object Notifications {
             val ren = Person.Builder().setName("Ren").setImportant(true).build()
             val answer = Intent(context, MainActivity::class.java).setAction(MainActivity.ANSWER)
                 .putExtra(MainActivity.ANSWER, "You called me about this, so tell me now: $title. $text")
-                .putExtra(Intent.EXTRA_NOTIFICATION_ID, id)
+                .putExtra(Notifications.ALERT_ID, id)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            val decline = Intent(context, Dismiss::class.java).putExtra(Intent.EXTRA_NOTIFICATION_ID, id)
+            val decline = Intent(context, Dismiss::class.java).putExtra(Notifications.ALERT_ID, id)
             val _ = notify(
                 context, id,
                 NotificationCompat.Builder(context, ALERTS)
@@ -192,7 +195,7 @@ public object Notifications {
     /** Decline on a [call] alert: clears it. */
     public class Dismiss : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            NotificationManagerCompat.from(context).cancel(intent.getIntExtra(Intent.EXTRA_NOTIFICATION_ID, 0))
+            NotificationManagerCompat.from(context).cancel(intent.getIntExtra(Notifications.ALERT_ID, 0))
         }
     }
 

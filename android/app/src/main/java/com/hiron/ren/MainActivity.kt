@@ -91,6 +91,7 @@ import com.hiron.ren.ui.Quick
 import com.hiron.ren.ui.SettingsScreen
 import com.hiron.ren.ui.ThemeChoice
 import com.hiron.ren.ui.openSettingsPage
+import com.hiron.ren.service.Notifications
 import com.hiron.ren.voice.AgentMode
 import com.hiron.ren.voice.RenVoiceService
 import com.hiron.ren.widget.RenWidgets
@@ -265,7 +266,7 @@ public class MainActivity : FragmentActivity() {
             Intent.ACTION_PROCESS_TEXT -> search(intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString())
             // Answer on a call alert: the voice conversation opens on what Ren called about, with whichever provider is selected.
             ANSWER -> {
-                NotificationManagerCompat.from(this).cancel(intent.getIntExtra(Intent.EXTRA_NOTIFICATION_ID, 0))
+                NotificationManagerCompat.from(this).cancel(intent.getIntExtra(Notifications.ALERT_ID, 0))
                 ren.agent.start(AgentMode.Voice, intent.getStringExtra(ANSWER))
                 homeRequests++
             }
