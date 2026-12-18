@@ -9,15 +9,16 @@
  * can run the colocated test.
  */
 
-export type LiveModelId = 'gemini-live-1'
+export type LiveModelId = 'gemini-live-1' | 'gemini-live-duplex-1'
 export const REGULAR_LIVE_MODEL: LiveModelId = 'gemini-live-1'
-// The only Live model, run by the plain Strands GoogleGeminiLiveModel at thinking level High
-// (agent/api/endpoints/bidi.py MODELS, THINKING).
+export const DUPLEX_LIVE_MODEL: LiveModelId = 'gemini-live-duplex-1'
+// Both run on Google's Live Interactions API at thinking level high (agent/api/endpoints/bidi.py MODELS, THINKING).
 export const DEFAULT_LIVE_MODEL: LiveModelId = REGULAR_LIVE_MODEL
 
 /** Mirrors `MODELS` in agent/api/endpoints/bidi.py. */
 export const LIVE_MODELS: readonly { id: LiveModelId; label: string; description: string; thinking: boolean }[] = [
   { id: REGULAR_LIVE_MODEL, label: 'Gemini Live 1', description: 'Thinks at High.', thinking: false },
+  { id: DUPLEX_LIVE_MODEL, label: 'Gemini Live 1 Duplex', description: 'Listens while it talks. Voice only, no typing.', thinking: false },
 ]
 
 export function isLiveModel(value: unknown): value is LiveModelId {

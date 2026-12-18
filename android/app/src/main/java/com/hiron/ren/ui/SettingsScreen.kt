@@ -398,16 +398,23 @@ private fun Agents(runtime: RenRuntime, refresh: Int) {
     val s = runtime.settings
     var provider by remember(refresh) { mutableStateOf(s.provider) }
     var voiceModel by remember(refresh) { mutableStateOf(s.voiceModel) }
+    var duplex by remember(refresh) { mutableStateOf(s.duplex) }
     RenCard(padding = PaddingValues(0.dp)) {
         AgentChoice(runtime, refresh, Modifier.padding(horizontal = RowInset, vertical = 20.dp)) { provider = it }
         Toggle("Talk key", voiceModel, detail = "Shows the mic key, so you can talk to Ren out loud.") {
             voiceModel = it
             s.voiceModel = it
         }
+        if (provider.strands != null) {
+            Toggle("Gemini Live 1 Duplex", duplex, detail = if (duplex) "Listens while it talks. Voice only." else "Off: Gemini Live 1.") {
+                duplex = it
+                s.duplex = it
+            }
+        }
     }
     RenCard(padding = PaddingValues(0.dp)) { HeyRenRows(runtime, refresh) }
     if (provider.strands != null) {
-        InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini Live 1, and reaches the phone's tools through Settings › Remote tools.")
+        InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on ${if (duplex) "Gemini Live 1 Duplex" else "Gemini Live 1"}, and reaches the phone's tools through Settings › Remote tools.")
     }
 }
 

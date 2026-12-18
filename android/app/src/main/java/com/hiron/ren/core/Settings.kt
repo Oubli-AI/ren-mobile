@@ -146,6 +146,11 @@ public class Settings(context: Context) {
         get() = prefs.getBoolean("voice_model", true)
         set(value) = prefs.edit().putBoolean("voice_model", value).apply()
 
+    /** The voice agent talks on Gemini Live 1 Duplex (`gemini-live-duplex-1`); off: Gemini Live 1 (`gemini-live-1`). */
+    public var duplex: Boolean
+        get() = prefs.getBoolean("live_duplex", false)
+        set(value) = prefs.edit().putBoolean("live_duplex", value).apply()
+
     /** "Hey Ren" opens Ren hands-free (Settings › Agents and the phone's setup). */
     public var heyRen: Boolean
         get() = prefs.getBoolean("hey_ren", false)

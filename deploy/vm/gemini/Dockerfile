@@ -2,13 +2,13 @@
 FROM emrys-computer:0.3.1
 USER root
 RUN UV_PYTHON_INSTALL_DIR=/opt/python uv venv /opt/gemini --python 3.12 \
-    && uv pip install --python /opt/gemini/bin/python "strands-agents[bidi,bidi-google,gemini,mistral,openai,web-fetch]==1.68.0" \
-        strands-harness==0.6.0 mistralai==2.10.1 openai==2.50.0 strands-xai==0.6.1 xai-sdk==1.19.0 strands-agents-tools==0.8.12 google-genai==2.34.0 fastapi==0.162.0 uvicorn==0.54.0 elevenlabs==2.75.0 mcp==2.3.0 telnyx==4.193.0
+    && uv pip install --python /opt/gemini/bin/python "strands-agents[bidi,mistral,openai,web-fetch]==1.68.0" \
+        strands-harness==0.6.0 mistralai==2.10.1 openai==2.50.0 strands-xai==0.6.1 xai-sdk==1.19.0 strands-agents-tools==0.8.12 google-genai==3.11.1 fastapi==0.162.0 uvicorn==0.54.0 elevenlabs==2.75.0 mcp==2.3.0 telnyx==4.193.0
 # ren desktop's web tools and memory, as ren's own agents use them: ren's backend source at one commit, unmodified
 # (agent/api/core/web_tools.py, dreaming.py and what they import), with the one package of
 # ren's that the image lacks and huggingface_hub (ren's pin) for its bucket storage; strands-agents-tools above vends the
 # Tavily, Exa and Bright Data tools web_tools() gives. Brave's MCP server runs on the computer image's Node (npx).
-ARG REN_COMMIT=6d2a35854ab39ad00072ea77a727dbdbe0eb8047
+ARG REN_COMMIT=2a8d5a72d9e8b3c06c8fb5a90906a662a2f5e609
 RUN git clone --filter=blob:none --no-checkout https://github.com/Oubli-AI/ren.git /opt/ren \
     && git -C /opt/ren sparse-checkout set agent \
     && git -C /opt/ren checkout --detach "$REN_COMMIT" \

@@ -64,8 +64,6 @@ from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 from strands import Agent, tool
 from strands.bidi import BidiAgent
-from strands.bidi.models.configs import GoogleGeminiLiveAudioConfig
-from strands.bidi.models.google import GoogleGeminiLiveModel
 from strands.bidi.types.io import InputStream, OutputStream
 from strands.bidi.types.agent import BidiAgentInput
 from strands.bidi.types.events import BidiAudioDeltaEvent, BidiBargeInEvent, BidiOutputEvent
@@ -101,6 +99,7 @@ from telnyx import AsyncTelnyx
 
 from agent.api.core import dreaming
 from agent.api.core.failure_note import describe
+from agent.api.core.live_interactions import DUPLEX, GeminiLiveInteractionsModel
 from agent.api.core.live_music import LiveMusicSession, validate_config, validate_prompts
 from agent.api.core.panel_runtime import PanelRuntimeManager, ReplayOverflow, RuntimeConflict, SessionRun
 from agent.api.core.panel_storage import flush_panel_storage, get_panel_storage
@@ -127,10 +126,12 @@ from providers import (
 
 VOICE_AGENT = "agent_2901m620nzwrev2r7ekqpydcxe25"
 TEXT_AGENT = "agent_9601m623qa72ffs9cyy3ezc0p6tb"
-VOICE_MODEL = "gemini-live-1"
-# Gemini Live 1 thinks at its highest level; its tools default to NON_BLOCKING, which thinking requires
-# (https://aistudio.google.com/docs/live-api/tools).
-VOICE_THINKING = {"thinking_config": {"thinking_level": "HIGH"}}
+# The voice agent talks on Gemini Live 1 or Gemini Live 1 Duplex (the phone's choice), both on Google's Live Interactions
+# API through ren's Strands BidiModel (agent/api/core/live_interactions.py), at their highest thinking level, "high"
+# (https://aistudio.google.com/docs/live-api/live-interactions).
+LiveModel = Literal["gemini-live-1", "gemini-live-duplex-1"]
+VOICE_MODEL: LiveModel = "gemini-live-1"
+VOICE_THINKING = {"generation_config": {"thinking_level": "high"}}
 # Desktop Commander and Brave's server reach the voice agent only through Strands' MCP router: Gemini Live refuses their
 # tools' input schemas when they are declared one by one (strands/bidi/models/google.py, genai Schema).
 VOICE_ROUTED = ("emrys-computer",)
@@ -372,10 +373,12 @@ class Phone(OutputStream):
 
 
 # A call to Ren's number reaches this service as Telnyx's media stream: G.711 at 8 kHz both ways, each frame base64 in
-# JSON (https://developers.telnyx.com/docs/voice/programmable-voice/media-streaming.md). Gemini Live takes the caller's
-# audio at its sample rate (Strands' `GoogleGeminiLiveAudioConfig` input) and talks PCM at 24 kHz only ("Output is mono
-# PCM at 24000 Hz"), so its voice is brought to the call's rate.
+# JSON (https://developers.telnyx.com/docs/voice/programmable-voice/media-streaming.md). Live Interactions takes 16 kHz
+# PCM and talks 24 kHz PCM (https://aistudio.google.com/docs/live-api/live-interactions; Duplex: "no 8 kHz telephony,
+# upsample to 16 kHz", https://aistudio.google.com/docs/live-api/duplex), so the caller is brought up to 16 kHz and Ren's
+# voice down to the call's rate.
 CALL_RATE = 8000
+LIVE_INPUT_RATE = 16000
 CALL_CODECS = {"PCMU": (audioop.ulaw2lin, audioop.lin2ulaw), "PCMA": (audioop.alaw2lin, audioop.lin2alaw)}
 
 
@@ -402,17 +405,20 @@ class TelnyxFrame(BaseModel):
 
 
 class CallAudio(InputStream):
-    """The caller's voice, one Telnyx media frame at a time, as 16-bit PCM at the call's rate."""
+    """The caller's voice, one Telnyx media frame at a time, as 16-bit PCM at 16 kHz."""
 
     def __init__(self, websocket: WebSocket, encoding: Literal["PCMU", "PCMA"]) -> None:
         self.websocket = websocket
         self.decode = CALL_CODECS[encoding][0]
+        self.state: tuple[int, tuple[tuple[int, int], ...]] | None = None
 
     async def __call__(self) -> BidiAgentInput:
         while True:
             frame = TelnyxFrame.model_validate_json(await self.websocket.receive_text())
             if frame.media is not None:
-                return AudioDelta(format="pcm", source={"bytes": self.decode(base64.b64decode(frame.media.payload), 2)})
+                pcm = self.decode(base64.b64decode(frame.media.payload), 2)
+                pcm, self.state = audioop.ratecv(pcm, 2, 1, CALL_RATE, LIVE_INPUT_RATE, self.state)
+                return AudioDelta(format="pcm", source={"bytes": pcm})
 
 
 class Call(OutputStream):
@@ -487,10 +493,14 @@ async def voice(
     work: str | None = None,
     voice: str = VOICE,
     first: str | None = None,
+    live: LiveModel = VOICE_MODEL,
 ) -> None:
     await websocket.accept()
+    # Duplex takes no mid-session text turns; a first message seeds it silently at creation instead
+    # (https://aistudio.google.com/docs/live-api/duplex).
+    seed: Messages | None = [{"role": "user", "content": [{"text": first}]}] if first and live == DUPLEX else None
     await talk(variables(websocket, text_only=False), user_id, provider, model, effort, work, voice,
-               PhoneAudio(websocket, first), Phone(websocket), None)
+               PhoneAudio(websocket, None if seed else first), Phone(websocket), live, history=seed)
 
 
 async def talk(
@@ -503,8 +513,9 @@ async def talk(
     voice: str,
     listen: InputStream,
     say: OutputStream,
-    audio: GoogleGeminiLiveAudioConfig | None,
+    live: str,
     extra_prompt: str = "",
+    history: Messages | None = None,
 ) -> None:
     """The voice agent, a BidiAgent on Gemini Live, hearing [listen] and talking to [say]: the phone's voice mode and a
     call to Ren's number are the same agent with the same tools."""
@@ -515,7 +526,7 @@ async def talk(
 
     def build(messages: Messages | None, failure: str = "") -> BidiAgent:
         return BidiAgent(
-            model=GoogleGeminiLiveModel(model_id=VOICE_MODEL, voice=voice, params=VOICE_THINKING, audio=audio),
+            model=GeminiLiveInteractionsModel(model_id=live, voice=voice, params=VOICE_THINKING),
             system_prompt=system_prompt + (f"\n\n{failure}" if failure else ""),
             messages=messages,
             tools=[
@@ -542,7 +553,7 @@ async def talk(
             ],
         )
 
-    agent = await asyncio.to_thread(build, None)
+    agent = await asyncio.to_thread(build, history)
     while True:
         try:
             await agent.run(inputs=[listen], outputs=[say])
@@ -666,7 +677,7 @@ async def call(websocket: WebSocket) -> None:
         extra_parts.append("Greet the person as soon as the call connects and carry out the goal clearly and naturally.")
     encoding = start.media_format.encoding
     await talk(values, choice.user_id, provider, model, choice.effort, None, choice.voice,
-               CallAudio(websocket, encoding), Call(websocket, encoding), {"input": {"sample_rate": CALL_RATE}},
+               CallAudio(websocket, encoding), Call(websocket, encoding), VOICE_MODEL,
                extra_prompt="\n".join(extra_parts))
 
 

@@ -775,9 +775,12 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     reconnection + snapshot hydration) while `ChatService` (`foregroundServiceType="remoteMessaging"`) holds active turns
     when leaving the app. Gemini's default text model is gemini-3.5-flash-lite (owner, 2026-11-20; `GEMINI_MODEL`
     overrides it).
-  - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on Gemini Live 1 (`gemini-live-1`, owner
-    2026-12-05) at thinking level High through the model's documented `params` (`VOICE_THINKING`; its tools default to
-    `NON_BLOCKING`, which thinking needs, https://aistudio.google.com/docs/live-api/tools), voice Algieba, the same
+  - Voice (`/gemini/voice`): `BidiAgent` on ren's `GeminiLiveInteractionsModel` (`agent/api/core/live_interactions.py`
+    in ren's clone, a Strands `BidiModel` subclass on Google's Live Interactions API), on Gemini Live 1
+    (`gemini-live-1`) or Gemini Live 1 Duplex (`gemini-live-duplex-1`), Settings › Agents (owner 2026-12-18, `live`
+    query parameter), at thinking level high through the model's `params` (`VOICE_THINKING`), voice Algieba. Duplex
+    takes no text turns, so a first message seeds it silently at creation. Calls to Ren's number run on Gemini Live 1
+    with the caller's 8 kHz audio brought up to 16 kHz (Live Interactions takes 16 kHz). the same
     vended tools except swarm and graph (subagent and web_fetch run on the text model) and the bidi docs'
     `end_conversation`. Live, 2026-11-06 on the Gemini API: `enable_affective_dialog` is refused (1007 "Request
     contains an invalid argument"), and Strands 1.64.0 sends swarm's and graph's schemas as `additional_properties`,

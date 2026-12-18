@@ -24,7 +24,7 @@ export interface LiveConnectionParams {
   conversationId: string
 }
 
-/** `effort` is not sent: the one Live model (`gemini-live-1`) thinks at the server's fixed level. */
+/** `effort` is not sent: both Live models think at the server's fixed level. */
 export function liveQuery(params: LiveConnectionParams): URLSearchParams {
   const query = new URLSearchParams({
     agent_scope: params.agentScope,

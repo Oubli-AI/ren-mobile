@@ -443,6 +443,7 @@ public class StrandsAgent(
             .addQueryParameter("provider", provider.strands)
             .apply { settings.textModel(provider)?.let { val _ = addQueryParameter("model", it) } }
             .addQueryParameter("effort", settings.effort(provider))
+            .addQueryParameter("live", if (settings.duplex) "gemini-live-duplex-1" else "gemini-live-1")
             .addQueryParameter("user_id", currentUserId())
             .apply { settings.workFolder?.let { val _ = addQueryParameter("work", it) } }
             .apply { voice(AgentMode.Voice)?.let { val _ = addQueryParameter("voice", it.id).addQueryParameter("voice_provider", it.provider) } }
