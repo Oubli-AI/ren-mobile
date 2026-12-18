@@ -134,13 +134,16 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Anthropic's memory tool (`memory`), gets the brain's index in its prompt instead of per-turn retrieval, keeps
   `search_memory` and `journal`, and stamps each fact with its date, agent and whether the user confirmed it. ren's
   API is the one dreamer: a dream is a pending version that changes nothing until the user approves it, shown as a
-  notice over the Context widget's orb (`DreamNotice`). On the phone the notice takes the run notice's place (`layout`
-  `notice`) and the review the whole screen (`panel`); Back closes it. The phone's review is its own
-  (`src/context/DreamReview.tsx`, owner 2026-11-20: never ask to OK what isn't shown): every topic the dream would
-  change with its whole text now and after (both from ren's `/context/dream`), the lines that change marked, and a
-  checklist with a comment on each. Approve checked puts the checked topics in memory, each only if it still reads as
-  it did when the dream ran; the unchecked ones go to the dreaming agent with their comments. The X dismisses the
-  dream, so nothing it wrote reaches memory. The ElevenLabs text and voice
+  notice over the Context widget's orb (`DreamNotice`), stacked over a run's or a draft's notice. On the phone the
+  stack's height goes to the app with `layout` `notice`, and the review takes the whole screen (`panel`); Back closes
+  it. Desktop and phone show ren's one review (`DreamReview`, owner 2026-11-20 and 2026-12-18: never ask to OK what
+  isn't shown): every page the dream would change with its whole text now and after (both from ren's
+  `/context/dream`), the lines that change marked, and a checklist with a comment on each. Approve checked puts the
+  checked pages in memory, each only if it still reads as it did when the dream ran; the unchecked ones go to the
+  dreaming agent with their comments. Discard all drops the dream; the X only hides its notice until Ren opens again.
+  A dream files the journals; once one is approved, the wiki's checkup comes as a review of its own. The Memory panel
+  lists every change before and after: each approved dream's pages and every write an agent made itself with the
+  memory tool (ren's `/memory/changes`). The ElevenLabs text and voice
   agents (owner, 2026-11-17) reach the same server (ren PR #26, `core/memory_mcp.py`) as the MCP servers
   `ren-memory (text)` and `ren-memory (voice)` at `https://rivet.ron-ai.dev/memory/mcp/`, with Caddy's token
   (`X-Ren-Token`, the workspace secret `ren_vm_token`), `X-Ren-Agent` `elevenlabs-text` or `elevenlabs-voice`, and

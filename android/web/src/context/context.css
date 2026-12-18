@@ -23,8 +23,7 @@ body,
   left: 12px !important;
   width: auto !important;
 }
-/* The dream's review on the phone is DreamReview, which shows each topic before and after; the desktop's checklist card
-   gives way to it. */
+/* The dream's review on the phone fills the screen; the desktop card's own copy of it gives way. */
 [data-testid="dream-notice"][data-reviewing="true"] {
   display: none !important;
 }
@@ -48,8 +47,7 @@ body,
     --tw-ring-shadow: 0 0 #0000 !important;
   }
 }
-.fixed.bottom-\[84px\].right-5,
-[data-testid="dream-notice"] {
+.fixed.bottom-\[84px\].right-5 {
   bottom: 60px !important;
   right: 8px !important;
 }

@@ -414,6 +414,7 @@ private fun AgentPanel(runtime: RenRuntime, state: RenState, listen: () -> Unit,
 @Composable
 private fun ContextOverlay(runtime: RenRuntime) {
     val layout by runtime.contextWidget.layout.collectAsStateWithLifecycle()
+    val noticeHeight by runtime.contextWidget.noticeHeight.collectAsStateWithLifecycle()
     val browser by runtime.browser.state.collectAsStateWithLifecycle()
     val modal by runtime.browser.modal.collectAsStateWithLifecycle()
     val view = runtime.contextWidget.view() ?: return
@@ -422,7 +423,7 @@ private fun ContextOverlay(runtime: RenRuntime) {
         layout == ContextLayout.None -> Modifier.size(0.dp)
         layout != ContextLayout.Panel && covered -> Modifier.size(0.dp)
         layout == ContextLayout.Orb -> Modifier.navigationBarsPadding().size(ORB_SLOT)
-        layout == ContextLayout.Notice -> Modifier.navigationBarsPadding().width(NOTICE_WIDTH).height(NOTICE_HEIGHT)
+        layout == ContextLayout.Notice -> Modifier.navigationBarsPadding().width(NOTICE_WIDTH).height(maxOf(NOTICE_HEIGHT, NOTICE_BOTTOM + noticeHeight.dp))
         else -> Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
@@ -435,9 +436,12 @@ private fun ContextOverlay(runtime: RenRuntime) {
 /** The browser's bottom bar: its 56 dp row. */
 private val BOTTOM_BAR = 56.dp
 
-/** A run's or a dream's notice: 300 px wide, over the orb in the bottom bar. */
+/** A run's or a dream's notice: 300 px wide, over the orb in the bottom bar; taller when the page's notices stack. */
 private val NOTICE_WIDTH = 330.dp
 private val NOTICE_HEIGHT = 280.dp
+
+/** How far over the view's bottom edge the page's notices sit (`bottom: 60px` in context.css). */
+private val NOTICE_BOTTOM = 60.dp
 
 /** Activity or Settings over the browser, under a header that closes back to it. */
 @Composable

@@ -169,7 +169,7 @@ export function onApp(handler: (event: AppEvent) => void) {
 }
 
 /** Tells the app something about the page (`type` names what), for the pages that report to it. */
-export function tell(type: string, fields: Record<string, string | boolean>) {
+export function tell(type: string, fields: Record<string, string | number | boolean>) {
   host?.postMessage(JSON.stringify({ ...fields, type }))
 }
 

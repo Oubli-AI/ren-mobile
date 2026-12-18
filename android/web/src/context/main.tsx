@@ -7,9 +7,9 @@
  * user adds to Ren's context from the browser (`context-add`) is saved as ren desktop's context menu saves it.
  *
  * It shows only for a signed-in ren account that finished the interview, on either device: the same account, context,
- * interview and interest graph as ren desktop's. The page tells the app what to make room for (`layout`): nothing, the orb, the orb with a finished
- * run's or a dream's notice, or the open panel, which the dream's review takes too: the phone's own (DreamReview), which
- * shows each topic as it reads now and as the dream would write it, for the user to approve.
+ * interview and interest graph as ren desktop's. The page tells the app what to make room for (`layout`): nothing, the
+ * orb, the orb with its notices (and their stack's `height`), or the open panel, which the dream's review takes too:
+ * ren desktop's DreamReview over the whole screen, each page as it reads now and as the dream would write it.
  */
 import { askRen, onApp, reportAccount, tell } from "../host"
 import { applyTheme } from "../theme"
@@ -17,7 +17,7 @@ import "../page.css"
 import "@/index.css"
 import "../phone.css"
 import "./context.css"
-import { StrictMode, useEffect } from "react"
+import { StrictMode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { ContextBridge } from "@/components/interests/ContextBridge"
 import { InterestsWidget } from "@/components/interests/InterestsWidget"
@@ -28,7 +28,7 @@ import { useContextAgentStore } from "@/stores/contextAgentStore"
 import { useInterestsStore } from "@/stores/interestsStore"
 import { useOnboardingStore } from "@/stores/onboardingStore"
 import { useAccountProfileReady, useAccountProfileSync } from "@/stores/accountProfileStore"
-import { DreamReview } from "./DreamReview"
+import { DreamReview } from "@/components/interests/DreamReview"
 
 applyTheme()
 
@@ -87,7 +87,15 @@ function Widget() {
   const profileReady = useAccountProfileReady()
   const ready = signedIn && surveyComplete && profileReady
   const layout = !ready ? "none" : expanded || reviewing ? "panel" : notice ? "notice" : "orb"
-  useEffect(() => tell("layout", { layout }), [layout])
+  const [height, setHeight] = useState(0)
+  useEffect(() => {
+    const stack = document.querySelector("[data-testid='context-notices']")
+    if (layout !== "notice" || stack === null) return
+    const observer = new ResizeObserver(() => setHeight(Math.ceil(stack.getBoundingClientRect().height)))
+    observer.observe(stack)
+    return () => observer.disconnect()
+  }, [layout])
+  useEffect(() => tell("layout", { layout, height }), [layout, height])
   if (!ready) return null
   // ren desktop's BrowserLayout gives the widget the agent UI's context: a finished run's Review opens the panel.
   return (
@@ -95,7 +103,12 @@ function Widget() {
       <ContextBridge />
       <AskRenBridge />
       <InterestsWidget />
-      {reviewing && dream && <DreamReview key={dream.version} dream={dream} />}
+      {reviewing && dream && (
+        <div className="fixed inset-3 z-50 flex flex-col rounded-xl border border-surface-200 bg-surface-0 p-3 text-ink shadow-float dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse">
+          <p className="text-[13px] font-semibold">Check what Ren wants to remember</p>
+          <DreamReview key={dream.version} dream={dream} />
+        </div>
+      )}
     </AgentUiProvider>
   )
 }
