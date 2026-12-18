@@ -217,7 +217,7 @@ public class Settings(context: Context) {
 }
 
 /**
- * A voice from Vibe's studio (`deploy/vm/gemini/studio.py`): one of Gemini's or ElevenLabs' voices, built in or designed.
+ * A voice from Vibe's studio (ren's `core/studio.py`): one of Gemini's or ElevenLabs' voices, built in or designed.
  * Gemini Live speaks only Google's studio voices, so a designed Gemini voice (`voice_…`) or an ElevenLabs voice reads
  * Ren's typed replies aloud instead.
  */

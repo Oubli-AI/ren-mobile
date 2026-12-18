@@ -1,10 +1,10 @@
 /*
  * Vibe on the phone: the studio, where the user makes music, songs, sound effects, speech and voices with Gemini and
- * ElevenLabs (deploy/vm/gemini/studio.py on the workspace), and ren desktop's Vibe agent beside it. Everything made is
+ * ElevenLabs (ren's core/studio.py on the server), and ren desktop's Vibe agent beside it. Everything made is
  * kept in the user's Vibe library, the agents' Vibe tools included, and a voice from the studio can become Ren's voice.
  *
- * Live music is Lyria RealTime on ren's own session (`/gemini/vibe/music`), played by ren's music sink; the rest is one
- * request each (`/gemini/vibe/library`). The prompt is ren's PromptInput, as on ren's other pages; the music, voices and
+ * Live music is Lyria RealTime on ren's own session (`/vibe/music`), played by ren's music sink; the rest is one
+ * request each (`/vibe/library`). The prompt is ren's PromptInput, as on ren's other pages; the music, voices and
  * library draw with ElevenLabs UI's components (src/elevenlabs).
  */
 import type { ElevenLabs } from "@elevenlabs/elevenlabs-js"
@@ -54,7 +54,7 @@ const MODES: { id: Kind | "agent"; label: string; providers: Provider[]; placeho
 ]
 
 const PROVIDERS: Record<Provider, string> = { gemini: "Gemini", elevenlabs: "ElevenLabs" }
-const STUDIO = `${API_BASE_URL}/gemini/vibe`
+const STUDIO = `${API_BASE_URL}/vibe`
 
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null

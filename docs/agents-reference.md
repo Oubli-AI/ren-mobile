@@ -195,11 +195,11 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
 - **Vibe's studio** (2026-11-20, owner: Google's realtime music and voice design, and the ElevenLabs tools, not the
   ElevenLabs agents, in Vibe; everything made is kept there; a designed voice can be Ren's voice): `ren://vibe` opens
   on the studio (`src/vibe/Vibe.tsx`), with ren desktop's Vibe agent (`SuperAgentInterface`) as its last tab. Live music
-  is Lyria RealTime (`lyria-realtime-exp`) on ren's own `LiveMusicSession` over `/gemini/vibe/music`, played by ren's
+  is Lyria RealTime (`lyria-realtime-exp`) on ren's own `LiveMusicSession` over ren's `/vibe/music`, played by ren's
   music sink; Song is Lyria 3.5 (ren's `lyria_generate`) or ElevenLabs Music; Sound is ElevenLabs sound effects; Speech
   is Gemini 3.8 Flash TTS or ElevenLabs `eleven_v3`; Voice designs a voice with Gemini's Voices API or ElevenLabs'
-  text-to-voice (`deploy/vm/gemini/studio.py`, `/gemini/vibe/*`). The library is kept per user (the install id) under
-  `/config/emrys-gemini/vibe` on the server, and the Strands agents on every provider have the same studio as tools
+  text-to-voice (ren's `core/studio.py`, `/vibe/*`). The library is kept per user under
+  `/home/ren/data/vibe` on the server (ren's volume), and the Strands agents on every provider have the same studio as tools
   (`vibe_create`, `vibe_voices`, `vibe_library`), so what they make shows in Vibe. The prompt is ren's `PromptInput`; the
   music, voices and library use ElevenLabs UI's Waveform, Orb, VoicePicker and AudioPlayer, unmodified in
   `src/elevenlabs` (hash-checked with ren's files). Any voice there can be Ren's voice (`Settings.renVoice`): Gemini
@@ -387,8 +387,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Use a token keeps a token instead. ren keeps the tokens on the server (`RON_CONNECTIONS_DIR` on `ren_data`, mode 600,
   per user: the signed-in ren account, or the install), so long jobs run while the phone is away, and no agent sees
   them. ren serves the connected accounts per user at `/connections/mcp` (`X-Ren-User`, tools `vercel_*`, `github_*`
-  and so on): ren's own agents (`connection_tools`), the phone's Strands agents on every provider (`ren-connections` in
-  `servers(user_id)`, `deploy/vm/gemini/app.py`) and OpenCode (`ren-connections` in `opencode.json`). A tool its server
+  and so on): ren's own agents (`connection_tools`), the phone's chats and voice (the same Ren) and OpenCode (`ren-connections` in `opencode.json`). A tool its server
   doesn't mark read-only asks on the phone first: ren calls the phone's `request_approval` through the hub (`deploy` for
   Vercel and Netlify, `cloud_coding` for the rest, with the tool's name and its arguments as the details); "Always
   allow" on the sheet lets that kind go ahead from then on (`RenRuntime.approve`). Checked offline (ren's
@@ -431,7 +430,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   same `BrowserTools` the native client tools use (`RenRuntime.browserTools`) and answers through `Vault.scrub`.
 - **Ren drives the browser in view**: while a turn uses a `browser_*` tool, the agent panel takes the lower half of
   the screen, so the page Ren works on stays visible above it, as ren desktop's panel sits beside its browser.
-- **Reasoning**: the VM's `/gemini/text` streams `PanelRuntimeManager` v1 SSE envelopes (`reasoning_delta`, `text_delta`,
+- **Reasoning**: ren's `/sessions/{id}/events` streams `PanelRuntimeManager` v1 SSE envelopes (`reasoning_delta`, `text_delta`,
   `tool_input`, `tool_result`, `run_finished`) and asks Gemini for its thoughts (`include_thoughts`), which the harness
   doesn't; the panel adds them to the turn's chain of thought (`GeminiEvents`), as it does the ElevenLabs text agent's
   `agent_reasoning_response_part`.
@@ -499,8 +498,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   `additionalProperties`, which Gemini Live refuses, so the connector serves them without those keys and voice gets the
   same 25 tools as text (the VM's own Desktop Commander, `emrys-computer`, still has them, so voice doesn't get its
   tools). The agent panel's Work pill (with a Strands provider; the ElevenLabs agents' tools are set in ElevenLabs)
-  takes a folder (`Settings.workFolder`); the session opens with `work=<folder>`, and `deploy/vm/gemini/app.py` ends
-  both agents' instructions with `work_prompt`: work there through `local_*` like a coding agent. Checked offline
+  takes a folder (`Settings.workFolder`); the session opens with `work=<folder>`, and ren (`ren_mcp.work_prompt`) ends
+  the agent's instructions with it: work there through `local_*` like a coding agent. Checked offline
   (2026-11-20): the hub's test, and the connector with the real Desktop Commander against the hub on loopback (25
   `local_` tools on both endpoints, `local_start_process` ran a command, every schema declarable on Gemini Live, and it
   attached again after the hub restarted). Not run live.
@@ -525,16 +524,15 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   `AGENTS.md` names (`xdotool`, `xfce4-screenshooter`, `x11-utils`, Chromium and linuxserver's `wrapped-chromium`), so
   the Strands agents' shell and Desktop Commander drive the owner's desktop: from the `gemini` container,
   `wrapped-chromium https://example.com` opened on the laptop's screen and `xfce4-screenshooter` captured it.
-- **The Strands agents on the hub** (`deploy/vm/gemini/app.py`): the server `ren-hub` (`http://hub:8300/mcp`,
-  unprefixed) replaces the phone's Tailscale address, so Gemini, NIM and Mistral reach the phone and ren desktop
-  whichever is attached.
+- **Ren on the hub**: ren joins the hub over the compose network (`REN_HUB_URL ws://hub:8300`), so every provider
+  reaches the phone (`phone_*`) and ren desktop whichever is attached.
 - **Issue cards and Embed tabs** (2026-11-17, ren `Oubli-AI/ren` PR #18, copied unmodified into `src/ren`): issue
   cards are frosted glass with the status as a blurple tone, and the "/" menu's Embed tabs puts web pages, maps, Figma,
   Loom, Vimeo, Drive, YouTube, video, audio, PDFs and workflows in one block with a tab each, in issue descriptions and
   documents. Agents read and write it as one ```` ```embeds ```` fence with a `[Kind: title](url)` line per tab (a
   workflow tab is a nested `workflow` fence).
 - **Brave and the web tools** (2026-11-17, ren `Oubli-AI/ren` PR #11; Brave back on and Tavily and Olostep out, owner
-  2026-12-05): ren's `brave_tools()` are on with `RON_BRAVE_TOOLS=1`, which `compose.yaml` sets on `gemini` and `ren`, so
+  2026-12-05): ren's `brave_tools()` are on with `RON_BRAVE_TOOLS=1`, which `compose.yaml` sets on `ren`, so
   every Strands agent (text on every provider, Gemini Live), ren's agents, Squad, the Search page and Discover's feed use
   Brave (the keys in `search.env`). ren's `web_tools()` join where their keys are set: Exa (`EXA_API_KEY`) and Bright
   Data (`BRIGHTDATA_API_KEY`, zone `BRIGHTDATA_ZONE`, default `web_unlocker1`) in `gemini.env` and `ren.env`, beside
@@ -736,72 +734,29 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
 - **Transcript:** agent replies are shown without their expressive audio tags (`[warmly]`, `[surprised]`), which the
   voice still performs. `AgentTools.withoutAudioTags` uses the pattern from ElevenLabs' own widget (convai-widget-core
   `stripAudioTags`), so markdown links stay.
-- **Strands providers: Gemini, NVIDIA NIM, Mistral, Telnyx and xAI** (Settings › Agents, beside the ElevenLabs agents, the default since 2026-12-05): Emrys's agents
-  in Strands on the workspace VM (`deploy/vm/gemini/app.py`, the `gemini` container at `wss://rivet.ron-ai.dev/gemini/`,
-  behind Caddy's bearer `EMRYS_GEMINI_TOKEN`). The app's `voice/Assistant.kt` is the seam: `RenRuntime.agent` is
-  `RenAgent` or `StrandsAgent`, and the screens use only its six members. Settings › Agents picks the provider, the text
-  model from the provider's live catalogue (`GET /gemini/models?provider=`, searchable; none chosen is the VM's default)
-  and the model's reasoning level (`GET /gemini/efforts`, with Auto first); the session's WebSocket carries `provider`,
-  `model` and `effort`. The same picker is in the composer (owner, 2026-12-01: committing to a model in Settings first
-  "makes no sense"): the agent panel's first pill reads the provider, model and reasoning in use, and opens them in a
-  sheet (`AgentChoice` and `ModelPickerSheet` in `ui/ModelPicker.kt`, which Settings › Agents shares). A new model or
-  reasoning level carries the conversation on; a new provider starts a new chat. Research Depth is not in it.
-  - NIM and Mistral use plain native Strands SDK models in `providers.py` (`media_capabilities.py` and
-    `context_windows.py` beside it): NIM is Strands' `OpenAIModel` on `integrate.api.nvidia.com/v1` (ren's default
-    `z-ai/glm-5.3-flash`; the VM's `NIM_MODEL` is `minimaxai/minimax-m3.1-flash`), and Mistral is Strands' native
-    `strands.models.mistral.MistralModel` (default `mistral-large-latest`, Auto effort; custom `mistral_model.py`
-    removed 2026-12-11), each passed to `create_harness(model=<Model>)`. Keys: `NVIDIA_NIM_API_KEY` and
-    `MISTRAL_API_KEY` in `gemini.env`.
-  - Telnyx (2026-11-13) is built the way ren builds NIM: Telnyx Inference serves its open-weight models on an
-    OpenAI-compatible API (https://developers.telnyx.com/docs/inference/getting-started.md), so the model is Strands'
-    `OpenAIModel` on `https://api.telnyx.com/v2/ai/openai` with `TELNYX_API_KEY` (in `gemini.env`) as the bearer,
-    passed to `create_harness(model=<Model>)`. The catalogue is `client.models.list()` there (`GET /v2/ai/openai/models`),
-    kept to `task` `text-generation` (the same list holds embedding and audio models); its `context_length` is the
-    harness's `context_window_limit`. The default is `zai-org/GLM-5.3-Flash`, the model Telnyx's catalogue marks
-    Recommended (https://developers.telnyx.com/docs/inference/models.md). Telnyx takes `reasoning_effort` (none to max)
-    but documents no values per model and answers an unsupported one with a 400, so its models offer Auto only, and
-    `reasoning_content` streams as Strands' reasoning.
-  - xAI uses plain native `strands_xai.xAIModel` directly in `providers.py` on strands-xai 0.6.1 and xai-sdk 1.19.0
-    (custom `RonXAIModel` / `XAIStatePruner` removed 2026-12-11): xAI's server-side `web_search`, `x_search` and
-    `code_execution` (and `collections_search` when `XAI_COLLECTION_IDS` is set), its citations included, and ren's
-    per-model reasoning table. The default is ren's `grok-4.5` (`XAI_MODEL`), the catalogue is xai-sdk's
-    `models.list_language_models()`, and the key is `XAI_API_KEY` in `gemini.env`. Every Strands provider, xAI and
-    Gemini included, has ren's seven `brave_*` tools, as ren desktop gives them to all its providers (`build_core_tools`).
-  - Text (`POST /gemini/text`, `GET /gemini/text/{conversation}/events`, `GET /gemini/text/{conversation}`,
-    `POST /gemini/text/{conversation}/cancel`): ren desktop's `PanelRuntimeManager` over `create_harness` and Strands'
-    native `SnapshotSessionManager`, with every built-in on (shell, read, write, edit, web_fetch, Google Search,
-    programmatic_tool_caller, subagent, todos, sessions) plus python_repl, http_request, notebook, sleep, stop,
-    handoff_to_user, swarm, graph and mcp_router. The phone streams via Ktor's native W3C SSE client (`Last-Event-ID`
-    reconnection + snapshot hydration) while `ChatService` (`foregroundServiceType="remoteMessaging"`) holds active turns
-    when leaving the app. Gemini's default text model is gemini-3.5-flash-lite (owner, 2026-11-20; `GEMINI_MODEL`
-    overrides it).
-  - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on Gemini Live 1 (`gemini-live-1`, owner
-    2026-12-05) at thinking level High through the model's documented `params` (`VOICE_THINKING`; its tools default to
-    `NON_BLOCKING`, which thinking needs, https://aistudio.google.com/docs/live-api/tools), voice Algieba, the same
-    vended tools except swarm and graph (subagent and web_fetch run on the text model) and the bidi docs'
-    `end_conversation`. Live, 2026-11-06 on the Gemini API: `enable_affective_dialog` is refused (1007 "Request
-    contains an invalid argument"), and Strands 1.64.0 sends swarm's and graph's schemas as `additional_properties`,
-    which Live refuses (1007 "Unknown name"); without both, a spoken "What is 2 + 2?" got "2 + 2 is 4." in
-    24 kHz audio with both transcripts. The
-    phone streams 16 kHz PCM and plays 24 kHz PCM (`voice/GeminiAudio.kt`), cleared on `bidi_barge_in`.
-  - Both reach Ren's hub (`http://hub:8300/mcp`: the phone and ren desktop), emrys-computer and oubliai-telnyx
-    (`${TELNYX_MCP_AUTHORIZATION}`), unprefixed so the names match the prompt, and use the ElevenLabs text and voice
-    agents' own prompts, read when a conversation opens and filled like ElevenLabs' dynamic variables. The chat is
-    built from Strands' events (`voice/GeminiEvents.kt`). `start_background_task`, `call_as_emrys`, Google Calendar
-    and the ElevenLabs webhook tools have no Gemini counterpart yet.
-  - Memory (2026-11-15, rebuilt 2026-11-21) is ren desktop's own, from the image's copy of ren
-    (`agent/api/core/dreaming.py`), in place of the harness's built-in memory. Both agents read the user's second
-    brain and write the folder `phone` with Anthropic's memory tool (`memory`), search it (`search_memory`, by meaning,
-    on Mistral's `mistral-embed`) and keep a journal (`journal`), in the `ren`
-    service's storage (ren desktop's Hugging Face bucket, `PANEL_STORAGE: huggingface`, `HF_TOKEN` in `gemini.env`),
-    per `user_id`: the signed-in ren account's id (`StrandsAgent`'s `account`, from the Context widget's report), or
-    the install's when signed out, so it is the brain ren's pages and the Context widget use (2026-11-20). The text
-    agent's turns are journaled and the brain's index is injected before each turn (`dreaming.brain_memory`), as the
-    SDK does both, with no model call; the voice agent, a `BidiAgent`, has the index in its prompt
-    (`dreaming.index_block`) and the same tools (`dreaming.agent_memory_tools`). This service doesn't dream: ren's API
-    dreams for every user, this service's journal included, and nothing reaches the brain until the user approves it
-    (see "Second brain for every agent"). Both prompts end with ren's `MEMORY_PROTOCOL`, and the chat leaves `journal`
-    calls out (`GeminiEvents`).
+- **Ren on the server: Gemini, NVIDIA NIM, Mistral, Telnyx and xAI** (Settings › Agents, beside the ElevenLabs agents;
+  owner 2026-12-18: one Ren on the server for the phone and the desktop). The phone's separate Strands service
+  (`deploy/vm/gemini`) is gone: every Strands conversation from the phone is the server's one Ren, ren desktop's own
+  backend in the `ren` container, behind Caddy's `X-Ren-Token` (`EMRYS_GEMINI_TOKEN`). `voice/Assistant.kt` is the
+  seam: `RenRuntime.agent` is `RenAgent` (ElevenLabs) or `StrandsAgent` (Ren), and the screens use only its six members.
+  - Settings › Agents and the composer's pill pick the provider, the model from ren's live catalogue (`GET /models`,
+    each provider's default in `defaults`) and its reasoning level (`GET /models/{id}/efforts?provider=`, Auto first).
+    A new model or reasoning level carries the conversation on; a new provider starts a new chat.
+  - Text: ren's `POST /chat` with `device` `phone` (the phone's tools from the first message), `work` (work mode) and
+    the conversation as `session_id`; events from `GET /sessions/{id}/events` (W3C SSE, `Last-Event-ID`), snapshots
+    from `GET /sessions/{id}`, a message while Ren works steers it (`POST /sessions/{id}/steer`), a reply to Ren's
+    question answers it (`interrupt_response`), Stop cancels (`POST /sessions/{id}/cancel`). `ChatService`
+    (`foregroundServiceType="remoteMessaging"`) holds active turns when leaving the app.
+  - Voice: ren's `/bidi` with `device=phone`, the same conversation as `session_id`, `work` and the Vibe voice (any of
+    Google's preset voices): the same `BidiAgent` on Gemini Live 1 as ren desktop's Live, with the phone's tools and
+    `end_conversation`. The phone sends `{"type":"context"}` (or its first message as `{"text"}`), then 16 kHz PCM as
+    `{"audio_delta":{"source":{"bytes":<base64>}}}`, and plays the 24 kHz `bidi_audio_delta`, cleared on
+    `bidi_barge_in` (`voice/GeminiAudio.kt`). A Vibe voice Live can't speak reads typed replies via ren's `/vibe/speak`.
+  - Ren's number: `PUT /call/answering` on ren chooses ElevenLabs or Ren; a call is Telnyx's stream on ren's
+    `/call/stream` (TeXML from `/call/answer`, still reached at `/gemini/answer?token=…`, the TeXML application's voice
+    URL), the same Live agent with the phone's tools.
+  - Vibe's studio is ren's `/vibe/*` (`core/studio.py`), and the panel and Live agents have its tools.
+  - Memory is ren's own second brain for the account (`user_id` = the signed-in ren account, or the install's id).
 - **Phone MCP server** (`mcp/`, Settings › Remote tools): served on Ren's hub; see "The phone on the hub" above.
 - **Release builds** keep the SDK's private fields (`android/app/proguard-rules.pro`). The SDK reads the voice
   conversation token into a private field with Gson, and its own keep rules cover only public members. Without the
@@ -818,7 +773,7 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
 | Attachments | Images and PDFs are not built: SDK 0.13.0 has no way to send files (`OutgoingEvent` has no multimodal message). The WebSocket protocol's `multimodal_message` with `file_input` exists only in the JS SDK and raw API. |
 | Workspace VM | Google Cloud `instance-20261029-122759` (us-central1-a, c4-standard-8, Debian 13, 100 GB since 2026-11-17, static IP 136.113.136.145). `/opt/emrys` runs Caddy 2.11.7, the laptop (linuxserver webtop, https://desktop.rivet.ron-ai.dev), OpenVSCode (https://code.rivet.ron-ai.dev) and the `computer` container (Desktop Commander 0.3.1 behind FastMCP's proxy at `/computer/mcp`, reachable only with `EMRYS_COMPUTER_TOKEN`). The laptop (`deploy/vm/laptop/Dockerfile`, image `emrys-laptop:ls219`) and the computer image (`node:26.13.0-bookworm`) both run `deploy/vm/toolbox/install.sh`, so the owner's terminal, Desktop Commander and the hooks jobs share one set of pinned, checksum-checked developer tools: Node 26.13.0 LTS with npm/npx, pnpm, yarn, the Vercel CLI, TypeScript and tsx, Python 3 with pip, venv and pipx, uv/uvx, Bun, Deno, Go, gh from GitHub's apt repository, build tools and common CLIs. Rust (rustup 1.29.2, stable, minimal profile plus clippy and rustfmt) is in the shared home (`~/.rustup`, `~/.cargo`, on PATH via `~/.bashrc`, `~/.profile` and the computer image's `PATH`). OpenCode on the laptop runs NVIDIA NIM `thinkingmachines/inkling-2-small` at `reasoningEffort: max` (owner, 2026-12-11), through `@ai-sdk/openai-compatible` at `https://integrate.api.nvidia.com/v1` with `NVIDIA_NIM_API_KEY` from `laptop.env`; Mistral `zai-glm-5-3` at `reasoningEffort: max` stays beside it. It is OpenCode 2.2.5 (2026-11-01, from the v2 installer with the npm tarball's integrity checked; 1.19.5 is kept as `/config/.opencode/opencode-1.19.5.bak`), with the shared background service disabled (`opencode service set disabled true`, in `~/.config/opencode/service.json`) so every container's `opencode` runs a private server with its own environment. It reads the V1 `opencode.json` as is, except `whitelist`, which V2 ignores. Its MCP servers are context7, deepwiki, github (GitHub's remote server with the `ItzOubliAI` fine-grained token read from `~/.config/opencode/github-token`, mode 600, only on the VM), playwright (Chromium in `~/.cache/ms-playwright`), vercel and linear; the last two need a one-time OAuth sign-in from the laptop desktop (`opencode`, then `/mcps`). The owner signed in on 2026-11-01 (Vercel user `iamronai`, Linear team Cato-labs `CAT`), and the hooks jobs use those sign-ins from the shared home; the owner approved the Vercel team `team_dQkiAxSaM1x2NGxpqfymb7kT` (`tim-hi-roncoms-projects`) for that sign-in through `authorize_team_access` the same day, and `get_team`/`list_projects` for it succeed from the hooks container. The computer image puts `/config/.opencode/bin` and `/config/.cargo/bin` on `PATH`. A fresh private server lists no MCP servers for its first seconds, so `opencode mcp list` prints "No MCP servers configured" and `opencode mcp auth <name>` cannot find the server; against a server that has been up 15 s the list is complete, and a real `opencode run` attaches them. The brain is off the VM (deployed 2026-10-31 from `deploy/vm`: `docker compose -p emrys up -d --remove-orphans` removed `emrys-brain-1`); `https://rivet.ron-ai.dev/` answers 404, `/computer/mcp` 401 without the token and Desktop Commander's `initialize` with it. The previous files are kept as `compose.yaml.before-brain-removal-*` and `conf/Caddyfile.before-brain-removal-*`, and `data/`, `src/` and `brain.env` are still on disk. Reach it with `gcloud compute ssh instance-20261029-122759 --project fair-expanse-493212-h8 --zone us-central1-a --tunnel-through-iap`. Env files (`brain.env`, `laptop.env`, `computer.env`, `elevenlabs.env`, `hooks.env`, `code-token`) live only on the VM. The `hooks` container (`deploy/vm/computer/hooks.py`, https://hooks.oubliai.com, DNS on Vercel) serves the agents' async webhook tool `POST /api/task` (bearer from the ElevenLabs workspace secret `emrys_hooks_authorization`) and the post-call webhook `POST /api/post-call` (HMAC, ElevenLabs webhook "Emrys post-call" `cb517c50a8ab47818657c68e60d80ada`). Deployed 2026-11-01 with OpenCode doing each job (`opencode run --standalone --auto`) and a callback carrying `job_dir`; the Task agent version (see Background tasks) replaced it on 2026-11-03 (`docker compose -p emrys build computer`, then `up -d computer hooks`; the previous files are kept as `*.before-task-agent-20261103-104022`). After that deploy, `/api/task` and `/api/post-call` answer 401 without their secrets, a task without `task` gets 422, and `/computer/mcp` still answers `initialize` with its token. Both agents have the `start_background_task` tool and the post-call webhook; only the text agent has the `background_task` data collection item. Live run the same day: the text chat `conv_0701m6b181kpe78trarsr9jdbsx7` died on an LLM timeout, the post-call webhook started its task, and OpenCode built and deployed https://transilvanya-roses.vercel.app through the Vercel MCP (it exited 1 after its built-in web search was cancelled; a clean run exits 0). The callback reached the owner (`conv_1701m6b8m26me11ryhp498m9v4jq`) once the Telnyx connection's Caller ID Override was cleared. The 2026-11-01 version did not check `outbound_call`'s `success`; the current one records every attempt in `job.json`. |
 | Telnyx outbound | ElevenLabs calls out through `sip.telnyx.com` as credential user `nursetimmy1988` with caller ID +17608769757. The connection's Caller ID Override must stay empty: when it held the owner's cell, Telnyx swapped that number in and refused every call with `403 Unverified origination number D51`. The phone number has "Store SIP messages" on, so `GET /v1/convai/conversations/<id>/sip-messages` shows the raw INVITE and Telnyx's reply. |
-| Telnyx | The answering number +17608769757 forwards to a Telnyx call-answering assistant set up earlier by the brain. The live-call transcript, Take over and summaries went with the brain; the app keeps the number in Settings › Call answering. Calls to the number go to the voice agent in ElevenLabs (phone number `phnum_5501m6ademjmf39b1646vkbwyg4k`, a SIP trunk to Telnyx). A phone call carries no `user_id`, which the voice agent's `ren-memory (voice)` server needs, so ElevenLabs hung up every call at once ("Missing required dynamic variables in MCP servers: {'user_id'}", 2026-12-04 and 05); a placeholder doesn't fill it on a live call (its own docs give placeholders for testing; a call on 2026-12-05 still failed), so since 2026-12-05 `ren-memory (voice)` sends the owner's install id as a fixed `X-Ren-User` header in ElevenLabs instead of the `user_id` variable (the app sends that same id), and the number takes calls from any number (its allowed list held only the owner's cell, which turned forwarded callers away). Android gives ordinary apps no way to set or read call forwarding (`TelephonyManager.setCallForwarding` is a system API that needs `MODIFY_PHONE_STATE`), so Call answering dials no carrier codes and guesses no carrier: it shows Ren's number with Copy and Share, says anyone can call it, and Set up forwarding opens the phone's own call settings (`TelecomManager.ACTION_SHOW_CALL_SETTINGS`), where the user chooses when calls forward and enters the number, or the carrier's own app or website where the carrier keeps forwarding there. The number answers with the configuration chosen in Settings › Agents (`PUT /gemini/answering` on every change of provider, model or effort): with ElevenLabs it stays on that SIP connection (`TELNYX_ELEVENLABS_CONNECTION`); with any other it points at a Telnyx TeXML application (`TELNYX_TEXML_APPLICATION`, voice URL `/gemini/answer?token=…`) whose `<Connect><Stream>` brings the call to `/gemini/call`, the same Gemini Live voice agent and tools as voice mode, G.711 at 8 kHz both ways, every permission asking first. |
+| Telnyx | The answering number +17608769757 forwards to a Telnyx call-answering assistant set up earlier by the brain. The live-call transcript, Take over and summaries went with the brain; the app keeps the number in Settings › Call answering. Calls to the number go to the voice agent in ElevenLabs (phone number `phnum_5501m6ademjmf39b1646vkbwyg4k`, a SIP trunk to Telnyx). A phone call carries no `user_id`, which the voice agent's `ren-memory (voice)` server needs, so ElevenLabs hung up every call at once ("Missing required dynamic variables in MCP servers: {'user_id'}", 2026-12-04 and 05); a placeholder doesn't fill it on a live call (its own docs give placeholders for testing; a call on 2026-12-05 still failed), so since 2026-12-05 `ren-memory (voice)` sends the owner's install id as a fixed `X-Ren-User` header in ElevenLabs instead of the `user_id` variable (the app sends that same id), and the number takes calls from any number (its allowed list held only the owner's cell, which turned forwarded callers away). Android gives ordinary apps no way to set or read call forwarding (`TelephonyManager.setCallForwarding` is a system API that needs `MODIFY_PHONE_STATE`), so Call answering dials no carrier codes and guesses no carrier: it shows Ren's number with Copy and Share, says anyone can call it, and Set up forwarding opens the phone's own call settings (`TelecomManager.ACTION_SHOW_CALL_SETTINGS`), where the user chooses when calls forward and enters the number, or the carrier's own app or website where the carrier keeps forwarding there. The number answers with the configuration chosen in Settings › Agents (ren's `PUT /call/answering` on every change of provider): with ElevenLabs it stays on that SIP connection (`TELNYX_ELEVENLABS_CONNECTION`); with any other it points at a Telnyx TeXML application (`TELNYX_TEXML_APPLICATION`, voice URL `/gemini/answer?token=…`) whose `<Connect><Stream>` brings the call to ren's `/call/stream`, the same Live agent and tools as voice mode, G.711 at 8 kHz both ways, every permission asking first. |
 
 ## Rules that always apply
 

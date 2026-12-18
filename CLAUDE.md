@@ -58,8 +58,8 @@ changing it. In short:
     ElevenLabs agents use the phone through their client tools.
   - Gemini, NVIDIA NIM and Mistral are optional providers (Settings › Agents), never a fallback. Their side is Strands only,
     written as the Strands harness and bidi docs write it: `create_harness()` for text, `BidiAgent` on gemini-live-1 for
-    voice, every vended tool, strict Strands types (`deploy/vm/gemini/`). NIM and Mistral are copied from ren
-    (`ImRonAI/TheBrowser`). The zero-harness rule is about ElevenLabs.
+    voice, every vended tool, strict Strands types. They are the server's one Ren, ren desktop's own backend
+    (`deploy/vm/ren`), for the phone and the desktop (owner, 2026-12-18). The zero-harness rule is about ElevenLabs.
   - Use what ElevenLabs offers natively. Don't invent layers, prompts, timeouts or numbers around the agents, and don't change
     the agents' prompts or tools in ElevenLabs unless the owner asks.
   - No simulations, demo content or canned text in the app.

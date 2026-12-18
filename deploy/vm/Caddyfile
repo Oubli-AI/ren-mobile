@@ -9,42 +9,20 @@
 		}
 		respond 401
 	}
-	# The Strands agents and Vibe's studio. Vibe is one of the app's bundled pages, so its requests take the token as
-	# ren's pages do (X-Ren-Token, the cookie for its music WebSocket and audio), and its preflight goes straight through.
-	@gemini path /gemini/*
-	handle @gemini {
-		@token header Authorization "Bearer {$EMRYS_GEMINI_TOKEN}"
-		@page header X-Ren-Token {$EMRYS_GEMINI_TOKEN}
-		@cookie header Cookie *ren_token={$EMRYS_GEMINI_TOKEN}*
-		@preflight method OPTIONS
-		# Telnyx fetches the TeXML for a call to Ren's number and opens its media stream with the token in the URL,
-		# since its TeXML application and <Stream> set no headers.
-		@call {
-			path /gemini/answer /gemini/call
-			query token={$EMRYS_GEMINI_TOKEN}
+	# A call to Ren's number is answered by ren's Live agent. Telnyx fetches the TeXML and opens its media stream with
+	# the token in the URL, since its TeXML application and <Stream> set no headers (the application's voice URL is still
+	# /gemini/answer). The token goes on in X-Call-Token, out of the URL that ren's access log writes.
+	@call {
+		path /gemini/answer /call/answer /call/stream
+		query token={$EMRYS_GEMINI_TOKEN}
+	}
+	handle @call {
+		route {
+			request_header X-Call-Token {query.token}
+			uri query -token
+			uri replace /gemini/answer /call/answer
+			reverse_proxy ren:8765
 		}
-		handle @token {
-			reverse_proxy gemini:8100 {
-				flush_interval -1
-			}
-		}
-		handle @call {
-			reverse_proxy gemini:8100
-		}
-		handle @page {
-			reverse_proxy gemini:8100 {
-				flush_interval -1
-			}
-		}
-		handle @cookie {
-			reverse_proxy gemini:8100 {
-				flush_interval -1
-			}
-		}
-		handle @preflight {
-			reverse_proxy gemini:8100
-		}
-		respond 401
 	}
 	# Ren's hub: the phone and ren desktop attach to it (WebSocket) and call each other through it (MCP over HTTP).
 	@hub path /hub/*

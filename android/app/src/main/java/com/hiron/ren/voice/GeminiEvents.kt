@@ -17,7 +17,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Builds the chat from the Strands events the Gemini service sends (`deploy/vm/gemini/app.py`), in the order they
+ * Builds the chat from the Strands events Ren on the server sends (ren's `/bidi` and `/sessions/{id}/events`), in the order they
  * arrive. Text: the model's reasoning as it streams (`reasoning`), the reply as it streams (`data`), each finished message (`message`, a Strands `Message`: the reply's
  * text and tool uses, then the tool results), and how the turn ended (`stop_reason`, with the `handoff_to_user`
  * messages as `interrupts`). Voice: Strands' bidi events, whose transcripts are what the user and Ren said, plus
