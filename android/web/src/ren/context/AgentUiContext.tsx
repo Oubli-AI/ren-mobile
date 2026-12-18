@@ -1,11 +1,20 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { useArticleDraftStore } from '@/stores/articleDraftStore'
 import { selectionAttachment, type PromptAttachment } from '@/lib/prompt-attachments'
+import type { DuplexPurpose } from '@/lib/voice-settings'
 
 export interface AskRonOption {
   id: string
   label: string
   description?: string
+}
+
+/** A Gemini Live 1 Duplex conversation the panel's voice view opens: Ask Ren's voice on a page, or Play Ren. */
+export interface LiveDuplex {
+  id: string
+  purpose: DuplexPurpose
+  /** The page Ask Ren was opened on (the `/bidi` context frame). */
+  context: { page_url?: string; page_title?: string; selected_text?: string }
 }
 
 export type AskRonStep = 'closed' | 'loading' | 'options' | 'custom-prompt' | 'executing'
@@ -35,6 +44,7 @@ interface AgentUiContextValue {
   agentPanelQueuedPrompts: string[]
   /** Attachment cards waiting to land in the panel's composer (what Ask Ren opened). */
   agentPanelQueuedAttachments: PromptAttachment[]
+  liveDuplex: LiveDuplex | null
 
   togglePanel: () => void
   openPanel: () => void
@@ -57,6 +67,9 @@ interface AgentUiContextValue {
   sendToAgentPanel: (prompt: string, attachments?: PromptAttachment[]) => void
   consumeAgentPanelPrompt: () => string | null
   consumeAgentPanelAttachments: () => PromptAttachment[]
+  /** Opens the panel's voice view on a Duplex conversation; `endDuplex` returns it to Gemini Live 1. */
+  startDuplex: (purpose: DuplexPurpose, context?: LiveDuplex['context']) => void
+  endDuplex: () => void
 }
 
 const AgentUiContext = createContext<AgentUiContextValue | null>(null)
@@ -75,6 +88,7 @@ export function AgentUiProvider({ children }: { children: ReactNode }) {
   const [askRonPendingPrompt, setAskRonPendingPrompt] = useState<string | null>(null)
   const [agentPanelQueuedPrompts, setAgentPanelQueuedPrompts] = useState<string[]>([])
   const [agentPanelQueuedAttachments, setAgentPanelQueuedAttachments] = useState<PromptAttachment[]>([])
+  const [liveDuplex, setLiveDuplex] = useState<LiveDuplex | null>(null)
 
   const openPanel = useCallback(() => {
     setIsPanelOpen(true)
@@ -173,6 +187,15 @@ export function AgentUiProvider({ children }: { children: ReactNode }) {
     return nextPrompt ?? null
   }, [agentPanelQueuedPrompts])
 
+  const startDuplex = useCallback((purpose: DuplexPurpose, context: LiveDuplex['context'] = {}) => {
+    useArticleDraftStore.getState().setDestination('panel')
+    setLiveDuplex({ id: crypto.randomUUID(), purpose, context })
+    setInteractionMode('voice')
+    openPanel()
+  }, [openPanel])
+
+  const endDuplex = useCallback(() => setLiveDuplex(null), [])
+
   const value = useMemo<AgentUiContextValue>(() => ({
     isPanelOpen,
     interactionMode,
@@ -186,6 +209,7 @@ export function AgentUiProvider({ children }: { children: ReactNode }) {
     askRonPendingPrompt,
     agentPanelQueuedPrompts,
     agentPanelQueuedAttachments,
+    liveDuplex,
     togglePanel,
     openPanel,
     closePanel,
@@ -201,6 +225,8 @@ export function AgentUiProvider({ children }: { children: ReactNode }) {
     sendToAgentPanel,
     consumeAgentPanelPrompt,
     consumeAgentPanelAttachments,
+    startDuplex,
+    endDuplex,
   }), [
     isPanelOpen,
     interactionMode,
@@ -214,6 +240,7 @@ export function AgentUiProvider({ children }: { children: ReactNode }) {
     askRonPendingPrompt,
     agentPanelQueuedPrompts,
     agentPanelQueuedAttachments,
+    liveDuplex,
     togglePanel,
     openPanel,
     closePanel,
@@ -229,6 +256,8 @@ export function AgentUiProvider({ children }: { children: ReactNode }) {
     sendToAgentPanel,
     consumeAgentPanelPrompt,
     consumeAgentPanelAttachments,
+    startDuplex,
+    endDuplex,
   ])
 
   return (
@@ -267,6 +296,9 @@ export function SurfaceAgentUiProvider({
     startViewingScreen: () => onOpenPanel(),
     stopViewingScreen: () => {},
     startAskRon: async () => onOpenPanel(),
+    liveDuplex: null,
+    startDuplex: () => onOpenPanel(),
+    endDuplex: () => {},
     setAskRonStep: () => {},
     selectAskRonOption: async () => {},
     submitCustomAskRon: async () => {},

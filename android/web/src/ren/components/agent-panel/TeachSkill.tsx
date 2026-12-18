@@ -2,13 +2,14 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { LIVE_API_BASE_URL } from '@/pages/types/api'
 import { checkLiveApi, liveSocketUrl } from '@/lib/live-api'
-import { ArrowRight, BookOpen, Camera, CameraOff, CheckCheck, Clock3, FileText, Layers3, Loader2, Maximize2, Mic, MicOff, Minimize2, Monitor, Plus, Radio, Send, Square, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Camera, CameraOff, CheckCheck, Clock3, FileText, Layers3, Loader2, Maximize2, Mic, MicOff, Minimize2, Monitor, Plus, Radio, Square, X } from 'lucide-react'
 import { usePanelAgentStore } from '@/stores/panelAgentStore'
 import { useSkillLibraryStore } from '@/stores/skillLibraryStore'
 import { acquireScreenCapture } from '@/stores/agentPresenceStore'
 import { useVoiceSettingsStore } from '@/stores/voiceSettingsStore'
 import { micConstraints } from '@/lib/voice-settings'
 import pcmWorkletUrl from '@/lib/bidi-pcm.worklet.js?url'
+import { loadImage } from '@/lib/bidi-recording'
 import { FRAME_JPEG_QUALITY, MIC_SAMPLE_RATE, bytesToBase64, captureSummary, classifyMediaError, drainPcmChunks, frameSize, pipRect, type CapturePlan, type MediaOutcome } from '@/lib/teaching-media'
 import { useLivePlayback } from './useLivePlayback'
 import './teaching-studio.css'
@@ -28,15 +29,6 @@ type CaptureState = 'idle' | 'starting' | 'observing' | 'debriefing' | 'stopping
 
 const message = (cause: unknown) => cause instanceof Error ? cause.message : 'The teaching request failed.'
 const elapsedLabel = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image()
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('The browser window capture could not be read.'))
-    image.src = src
-  })
-}
 
 /** Cover-crop the camera into a circle. The square `pip` is the circle's box. */
 function drawCameraCircle(context: CanvasRenderingContext2D, camera: HTMLVideoElement, pip: { x: number; y: number; width: number; height: number }) {
@@ -76,7 +68,6 @@ function TeachingWorkspace({ userId, agentId, apiBaseUrl = LIVE_API_BASE_URL, ch
   const [browserShare, setBrowserShare] = useState(false)
   const [title, setTitle] = useState('')
   const [objective, setObjective] = useState('')
-  const [note, setNote] = useState('')
   const [session, setSession] = useState<TeachingSession | null>(null)
   const [sessions, setSessions] = useState<TeachingSession[]>([])
   const [skills, setSkills] = useState<LearnedSkill[]>([])
@@ -90,8 +81,8 @@ function TeachingWorkspace({ userId, agentId, apiBaseUrl = LIVE_API_BASE_URL, ch
   const [backendReady, setBackendReady] = useState(false)
   const [transcript, setTranscript] = useState('')
   const [artifact, setArtifact] = useState<{ path: string; content: string } | null>(null)
-  // Voice commentary is capability-gated: only offered when the observer's `ready`
-  // frame advertises `audio: true`; otherwise typed notes are the only channel.
+  // Voice is capability-gated: offered when the observer's `ready` frame advertises `audio: true`. Ren watches on
+  // Gemini Live 1 Duplex, which takes no typed turns, so the lesson is spoken.
   const [audioSupported, setAudioSupported] = useState(false)
   // True once the observer relays native bidi_audio_delta; until then the UI says Ron is observer-only (no voice).
   const [speaking, setSpeaking] = useState(false)
@@ -280,7 +271,7 @@ function TeachingWorkspace({ userId, agentId, apiBaseUrl = LIVE_API_BASE_URL, ch
       stopMic()
       const outcome = classifyMediaError(cause)
       if (outcome === 'unavailable' && (cause as { name?: string })?.name === 'OverconstrainedError') useVoiceSettingsStore.getState().setMicDeviceId(undefined)
-      setMicError(outcome === 'denied' ? 'Microphone permission was denied. Typed notes still work.' : 'No usable microphone. Typed notes still work.')
+      setMicError(outcome === 'denied' ? 'Microphone permission was denied. Ren needs it to talk with you.' : 'No usable microphone. Ren needs one to talk with you.')
       return outcome
     }
   }
@@ -580,18 +571,13 @@ function TeachingWorkspace({ userId, agentId, apiBaseUrl = LIVE_API_BASE_URL, ch
   const journal = <section className="teaching-journal"><div className="teaching-section-heading"><h3>Observation journal</h3><span className="teaching-meta">{session?.journal.length || 0} entries</span></div>
     {session?.journal.length ? <ol aria-label="Teaching journal" aria-live="polite">{session.journal.map((entry) => <li key={entry.sequence}><span className="teaching-meta">{String(entry.sequence).padStart(2, '0')} · {entry.kind} · {new Date(entry.created_at).toLocaleTimeString()}</span><p>{entry.text}</p></li>)}</ol> : <div className="teaching-empty"><BookOpen size={24} /></div>}
   </section>
-  const commentary = <form className="teaching-commentary" onSubmit={(event) => {
-    event.preventDefault()
-    if (!note.trim() || !conversing || socket.current?.readyState !== WebSocket.OPEN) return
-    socket.current.send(JSON.stringify({ type: 'note', text: note.trim() })); setNote('')
-  }}><label htmlFor={`${id}-note`}>Explain this step</label><div><textarea id={`${id}-note`} rows={2} value={note} maxLength={10000} disabled={!conversing} onChange={(event) => setNote(event.target.value)} placeholder="Add a decision, detail, or exception…" />
+  const commentary = <div className="teaching-commentary"><div>
     {audioSupported && <button type="button" className="teaching-icon" aria-pressed={micOn} aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'} title={micOn ? 'Mute microphone' : 'Unmute microphone'} disabled={!conversing} onClick={() => micOn ? stopMic() : void startMic()}>{micOn ? <Mic size={17} /> : <MicOff size={17} />}</button>}
     <button type="button" className="teaching-icon" aria-pressed={cameraOn} aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'} title={cameraOn ? 'Camera off (removes you from the frame)' : 'Camera on (adds you as a small circle, bottom right)'} disabled={capture !== 'observing'} onClick={() => cameraOn ? stopCamera() : void startCamera().then((outcome) => setPlan((current) => current ? { ...current, camera: outcome } : current))}>{cameraOn ? <Camera size={17} /> : <CameraOff size={17} />}</button>
-    <button className="teaching-icon" aria-label="Send commentary" disabled={!note.trim() || !conversing} type="submit"><Send size={17} /></button></div>
-    {conversing && !audioSupported && <small className="teaching-meta">Voice commentary unavailable on this observer · typed notes only</small>}
+</div>
     {micOn && <small className="teaching-meta">● Microphone on · streaming to Gemini{speaking ? ' · Ren speaking' : heardAudio ? '' : ''}</small>}
     {micError && <small role="alert" className="teaching-error">{micError}</small>}
-  </form>
+  </div>
 
   return <section className={chrome ? 'relative shrink-0' : 'teaching-launch shrink-0 border-b border-surface-200 dark:border-surface-800'}>
     <button type="button" aria-expanded={open} aria-label="Teach Ren" title="Teach Ren"
@@ -605,7 +591,7 @@ function TeachingWorkspace({ userId, agentId, apiBaseUrl = LIVE_API_BASE_URL, ch
       <p className="teaching-dock-entry">{session?.journal.at(-1)?.text || 'Waiting for an observation.'}</p>
       {error && <p role="alert" className="teaching-error">{error}</p>}
       {capture === 'observing' && <>{cameraOn && <video ref={attachCameraPreview} className="teaching-camera-pip teaching-camera-dock" muted playsInline aria-label="Your camera" />}<small className="teaching-meta">Capture continues while minimized. Close stops everything.</small>{commentary}<button className="teaching-button primary" onClick={finishDemo}><Square size={14} />Finish demonstration</button></>}
-      {capture === 'debriefing' && <><small className="teaching-meta">Debrief in progress · Ren is talking it through with you.</small>{commentary}<button className="teaching-button primary" onClick={() => stop(true)}><Square size={14} />End conversation</button></>}
+      {capture === 'debriefing' && <><small className="teaching-meta">Debrief · tell Ren you are done and he talks it through with you.</small>{commentary}<button className="teaching-button primary" onClick={() => stop(true)}><Square size={14} />End conversation</button></>}
     </aside>}
     {open && !minimized && typeof document !== 'undefined' && document.getElementById('ron-teaching-slot') && createPortal(
       <div className="absolute inset-0 z-50 flex pointer-events-none">
@@ -645,8 +631,8 @@ function TeachingWorkspace({ userId, agentId, apiBaseUrl = LIVE_API_BASE_URL, ch
                 {cameraOn && <video ref={attachCameraPreview} className="teaching-camera-pip" muted playsInline aria-label="Your camera, a small circle at the bottom right" />}
               </> : <div><Monitor size={38} strokeWidth={1} /></div>}</div>
               {source && active && <p className="teaching-source">{source}{plan ? ` · ${captureSummary({ ...plan, camera: cameraOn ? 'granted' : plan.camera === 'granted' ? 'unavailable' : plan.camera, mic: micOn ? 'granted' : plan.mic === 'granted' ? 'unavailable' : plan.mic })}` : ''}</p>}
-              {plan && active && (plan.camera === 'denied' || plan.mic === 'denied') && <p role="status" className="teaching-capture-status">{plan.camera === 'denied' && plan.mic === 'denied' ? 'Camera and microphone permission denied — screen only. Allow them in system settings and use the toggles to retry.' : plan.camera === 'denied' ? 'Camera permission denied — Ren sees the screen only.' : 'Microphone permission denied — use typed notes or the mic toggle to retry.'}</p>}
-              <p role="status" className="teaching-capture-status">{capture === 'starting' ? 'Waiting for Gemini to confirm observation…' : capture === 'stopping' ? 'Saving the final journal entries…' : capture === 'debriefing' ? 'Sharing has ended. Ren will tell you what he understood, ask his questions, and propose how he will automate it. Correct him out loud or by typing; press End conversation when you are done.' : capture === 'observing' ? 'The browser window is shared. Your camera stays in the corner. Minimize the studio to work.' : session?.journal.length ? 'Recording saved. Prepare the document when you are ready.' : 'The browser window is not being shared.'}</p>
+              {plan && active && (plan.camera === 'denied' || plan.mic === 'denied') && <p role="status" className="teaching-capture-status">{plan.camera === 'denied' && plan.mic === 'denied' ? 'Camera and microphone permission denied — screen only. Allow them in system settings and use the toggles to retry.' : plan.camera === 'denied' ? 'Camera permission denied — Ren sees the screen only.' : 'Microphone permission denied — use the mic toggle to retry.'}</p>}
+              <p role="status" className="teaching-capture-status">{capture === 'starting' ? 'Waiting for Gemini to confirm observation…' : capture === 'stopping' ? 'Saving the final journal entries…' : capture === 'debriefing' ? 'Sharing has ended. Tell Ren out loud that you are done: he will tell you what he understood, ask his questions, and propose how he will automate it. Correct him out loud; press End conversation when you are finished.' : capture === 'observing' ? 'The browser window is shared. Your camera stays in the corner. Minimize the studio to work.' : session?.journal.length ? 'Recording saved. Prepare the document when you are ready.' : 'The browser window is not being shared.'}</p>
               {journal}{active && commentary}{transcript && <p className="teaching-transcript">{transcript}</p>}
             </section>
           </div></>}

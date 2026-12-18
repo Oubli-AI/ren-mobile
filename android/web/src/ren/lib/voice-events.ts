@@ -9,7 +9,7 @@
  */
 
 import type { GeminiVoiceId, ReasoningEffort } from './voice-settings.ts'
-import type { LiveModelId } from './voice-settings.ts'
+import type { DuplexPurpose, LiveModelId } from './voice-settings.ts'
 
 // ─── Connection ──────────────────────────────────────────────────────────────
 
@@ -22,9 +22,11 @@ export interface LiveConnectionParams {
   effort: ReasoningEffort
   /** Panel session id for panel/build/search scopes; issue id for `issue:<id>`. */
   conversationId: string
+  /** Set for a Duplex conversation: what it opened for (Ask Ren's voice, Play Ren). */
+  purpose?: DuplexPurpose | undefined
 }
 
-/** `effort` is not sent: the one Live model (`gemini-live-1`) thinks at the server's fixed level. */
+/** `effort` is not sent: both Live models think at the server's fixed level. */
 export function liveQuery(params: LiveConnectionParams): URLSearchParams {
   const query = new URLSearchParams({
     agent_scope: params.agentScope,
@@ -36,6 +38,7 @@ export function liveQuery(params: LiveConnectionParams): URLSearchParams {
     conversation_id: params.conversationId,
   })
   if (!isIssueScope(params.agentScope)) query.set('user_id', params.userId)
+  if (params.purpose) query.set('purpose', params.purpose)
   return query
 }
 

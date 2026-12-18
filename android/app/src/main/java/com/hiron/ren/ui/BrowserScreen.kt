@@ -80,6 +80,8 @@ import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerticalSplit
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -157,7 +159,14 @@ public enum class Page { Activity, Settings }
  * Each new [searchRequests] (the search widget) puts the address bar in editing, with the keyboard up.
  */
 @Composable
-public fun BrowserScreen(runtime: RenRuntime, waiting: Int, searchRequests: Int = 0, onAskRen: () -> Unit, onOpen: (Page) -> Unit) {
+public fun BrowserScreen(
+    runtime: RenRuntime,
+    waiting: Int,
+    searchRequests: Int = 0,
+    onAskRen: () -> Unit,
+    onAskRenVoice: (BrowserTab) -> Unit,
+    onOpen: (Page) -> Unit,
+) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val browser = runtime.browser
@@ -223,6 +232,7 @@ public fun BrowserScreen(runtime: RenRuntime, waiting: Int, searchRequests: Int 
                 onCancel = { editing = false },
                 onHome = { browser.load(tab.id, Addresses.HOME) },
                 onAskRen = onAskRen,
+                onAskRenVoice = { onAskRenVoice(tab) },
                 onSettings = { onOpen(Page.Settings) },
             )
             if (findState.active && !editing) {
@@ -618,6 +628,7 @@ private fun Toolbar(
     onCancel: () -> Unit,
     onHome: () -> Unit,
     onAskRen: () -> Unit,
+    onAskRenVoice: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val p = LocalPalette.current
@@ -639,7 +650,14 @@ private fun Toolbar(
             else -> {
                 HomeMark(onHome)
                 AddressPill(tab, onEdit, Modifier.weight(1f))
-                AskRen(waiting, onAskRen)
+                Box {
+                    var choice by remember { mutableStateOf(false) }
+                    AskRen(waiting) { choice = true }
+                    DropdownMenu(choice, { choice = false }) {
+                        DropdownMenuItem({ Text("Text") }, { choice = false; onAskRen() })
+                        DropdownMenuItem({ Text("Voice") }, { choice = false; onAskRenVoice() })
+                    }
+                }
             }
         }
     }
@@ -777,7 +795,8 @@ private fun AddressField(
 
 /**
  * Ask Ren, as ren desktop draws it (`ArticleAgentActions`): a pill in the logo's volt with white type, in every theme,
- * the name set in the logotype's face. It opens the agent panel and counts the actions waiting on the user.
+ * the name set in the logotype's face. It opens the agent panel (on a web page, by text or by voice with Gemini Live 1
+ * Duplex) and counts the actions waiting on the user.
  */
 @Composable
 private fun AskRen(waiting: Int, onClick: () -> Unit) {

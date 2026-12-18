@@ -11,7 +11,8 @@ import { Button } from '@/components/ai-elements/button'
 import { AudioLinesIcon, ChevronDownIcon, MicIcon, MicOffIcon, MonitorUpIcon, CameraIcon, SquareIcon, PauseIcon, PhoneIcon, RefreshCwIcon } from 'lucide-react'
 import { VoiceSettings } from './VoiceSettings'
 import { useVoiceSettingsStore } from '@/stores/voiceSettingsStore'
-import { micConstraints, isMicUnavailableError, personaState, personaCaption } from '@/lib/voice-settings'
+import { DUPLEX_LIVE_MODEL, liveModelLabel, micConstraints, isMicUnavailableError, personaState, personaCaption } from '@/lib/voice-settings'
+import type { LiveDuplex } from '@/context/AgentUiContext'
 import {
   EMPTY_LIVE_STATE, authFrame, canHandOff, contextFrame, isIssueScope, isScopeBlocker, liveQuery, pendingTools,
   reduceLiveEvent, withPlayback, type LiveContext, type LiveState, type LiveTurn,
@@ -19,7 +20,7 @@ import {
 import { liveKey, liveOwner, useLiveSessionStore } from '@/stores/liveSessionStore'
 import { acquireScreenCapture, clearLiveTools, noteLiveTools, rememberSnapshot } from '@/stores/agentPresenceStore'
 import { cn } from '@/utils/cn'
-import { recordingCanSend, videoFrameMessage, VIDEO_FRAME_INTERVAL_MS } from '@/lib/bidi-recording'
+import { imageFrameMessage, loadImage, recordingCanSend, videoFrameMessage, VIDEO_FRAME_INTERVAL_MS } from '@/lib/bidi-recording'
 import pcmWorkletUrl from '@/lib/bidi-pcm.worklet.js?url'
 import { getAccessToken } from '@/api/supabase'
 import { useVoiceAwake } from '@/lib/voice-awake'
@@ -30,7 +31,7 @@ import { LIVE_API_BASE_URL } from '@/pages/types/api'
 import { checkLiveApi, liveSocketUrl } from '@/lib/live-api'
 import { projectEndpoint } from '@/lib/project-endpoint'
 
-type Capture = { stream: MediaStream; timer: number }
+type Capture = { stream: MediaStream | null; timer: number }
 
 /** Graceful stop: how long to wait for `bidi_connection_stop` before force-closing. */
 const STOP_GRACE_MS = 15_000
@@ -64,10 +65,16 @@ export interface VoiceAgentProps {
   /** Which view owns this conversation's socket; a second view sees a blocker instead of a second session. */
   owner?: string | undefined
   compact?: boolean | undefined
+  /**
+   * A Gemini Live 1 Duplex conversation (Ask Ren's voice, Play Ren): it connects at once, Ren speaks first, the
+   * microphone opens and Ren sees the browser tab. Duplex takes no typing. `onDuplexEnd` runs when it ends.
+   */
+  duplex?: LiveDuplex | undefined
+  onDuplexEnd?: (() => void) | undefined
 }
 
 export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId, issue,
-  externalPrompt, onExternalPromptConsumed, registerHandOff, owner = 'panel', compact = false }: VoiceAgentProps) {
+  externalPrompt, onExternalPromptConsumed, registerHandOff, owner = 'panel', compact = false, duplex, onDuplexEnd }: VoiceAgentProps) {
   const [live, setLive] = useState<LiveState>(EMPTY_LIVE_STATE)
   // Live always drives the user's own browser; the server moves a thread to the cloud browser only on takeover.
   const browser = 'user' as const
@@ -75,7 +82,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
   const historyKey = liveKey(userId, agentScope, sessionId)
   const holder = useLiveSessionStore((s) => liveOwner(s, historyKey))
   const claimed = holder === owner
-  const [source, setSource] = useState<'screen' | 'camera' | null>(null)
+  const [source, setSource] = useState<'screen' | 'camera' | 'page' | null>(null)
   const [mic, setMic] = useState(false)
   const [error, setError] = useState('')
   const [permissionDeniedKind, setPermissionDeniedKind] = useState<'microphone' | 'camera' | null>(null)
@@ -117,7 +124,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
     capture.current = null
     if (current) {
       window.clearInterval(current.timer)
-      current.stream.getTracks().forEach(track => track.stop())
+      current.stream?.getTracks().forEach(track => track.stop())
       if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({ type: 'video_stop' }))
     }
     if (video.current) video.current.srcObject = null
@@ -226,6 +233,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
       ...(typeof page["title"] === 'string' ? { page_title: page["title"] } : {}),
       ...(typeof page["selected_text"] === 'string' ? { selected_text: page["selected_text"] } : {}),
       ...(typeof page["text"] === 'string' ? { page_text: page["text"] } : {}),
+      ...duplex?.context,
       ...(issue !== undefined
         ? {
             issue: {
@@ -236,7 +244,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
           }
         : {}),
     }
-  }, [issue])
+  }, [issue, duplex])
 
   // Handshake (agent/api/endpoints/bidi.py `handshake`): the server waits for
   // the first client frame before `ready`, so the initial context goes out in
@@ -277,14 +285,16 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
       return
     }
     if (epoch !== generation.current) return
-    const { model, voice, effort } = useVoiceSettingsStore.getState()
+    const settings = useVoiceSettingsStore.getState()
+    const { voice, effort } = settings
+    const model = duplex ? DUPLEX_LIVE_MODEL : settings.model
     const auth = authFrame(agentScope, { userId, accessToken: isIssueScope(agentScope) ? await getAccessToken() : null })
     if (epoch !== generation.current) return
     if (isIssueScope(agentScope) && !auth) {
       setError('Issue Live needs your signed-in session or guest workspace to authorize this task. Reload Projects and try again.')
       disconnect(); return
     }
-    const params = liveQuery({ userId, agentScope, browser, model, voice, effort, conversationId })
+    const params = liveQuery({ userId, agentScope, browser, model, voice, effort, conversationId, purpose: duplex?.purpose })
     historySentUpTo.current = 0
     const ws = new WebSocket(`${liveSocketUrl(apiBaseUrl, '/bidi')}?${params}`)
     socket.current = ws
@@ -406,6 +416,50 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
     } finally { capturePending.current = false }
   }
 
+  /** Duplex sees the browser tab: one screenshot of it per second, the same frames as screen sharing. */
+  function startPage() {
+    const ws = socket.current
+    const screenshot = window.electron?.browser?.screenshot
+    if (capture.current || !ws || ws.readyState !== WebSocket.OPEN || !screenshot) return
+    const canvas = document.createElement('canvas')
+    const current: Capture = { stream: null, timer: 0 }
+    capture.current = current
+    ws.send(JSON.stringify({ type: 'video_start', source: 'page', mime_type: 'image/jpeg' }))
+    let painting = false
+    const sendFrame = async () => {
+      if (painting || capture.current !== current || ws.readyState !== WebSocket.OPEN) return
+      painting = true
+      try {
+        const dataUrl = await screenshot()
+        if (!dataUrl || capture.current !== current) return
+        const image = await loadImage(dataUrl)
+        const message = imageFrameMessage(image, image.naturalWidth, image.naturalHeight, canvas)
+        if (recordingCanSend(ws.bufferedAmount, message.length)) ws.send(message)
+      } catch { /* skip a frame that failed to decode */ }
+      finally { painting = false }
+    }
+    void sendFrame()
+    current.timer = window.setInterval(() => void sendFrame(), VIDEO_FRAME_INTERVAL_MS)
+    setSource('page')
+  }
+
+  // A Duplex conversation starts itself: connect, then open the microphone and show Ren the tab.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (duplex) void connect() }, [duplex?.id])
+  const duplexOpened = useRef(false)
+  useEffect(() => {
+    if (!duplex) return
+    if (status === 'ready' && !duplexOpened.current) {
+      duplexOpened.current = true
+      void startMic()
+      startPage()
+    } else if (status === 'idle' && duplexOpened.current) {
+      duplexOpened.current = false
+      onDuplexEnd?.()
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [duplex, status])
+
   async function startMic() {
     const epoch = generation.current
     try {
@@ -508,7 +562,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
             {active && <span className={cn('inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold',
               capturing ? 'bg-ink text-white dark:bg-ink-inverse dark:text-ink' : 'bg-surface-100 text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary')}>
               <span aria-hidden className={cn('size-1.5 rounded-full', capturing ? 'bg-danger' : 'bg-blurple-600 dark:bg-blurple-400')} />
-              {source === 'screen' ? 'Sharing screen' : source === 'camera' ? 'Sharing camera' : mic ? 'Microphone on' : presence === 'speaking' ? 'Speaking' : 'Active'}
+              {source === 'screen' ? 'Sharing screen' : source === 'camera' ? 'Sharing camera' : source === 'page' ? 'Seeing this page' : mic ? 'Microphone on' : presence === 'speaking' ? 'Speaking' : 'Active'}
             </span>}
           </section>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-3">
@@ -518,7 +572,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
             <Button type="button" size="icon" variant="outline" className={CONSOLE_BUTTON} disabled={status !== 'ready' || !!source || stopping} aria-label="Share screen" title="Share screen" onClick={() => void startVideo('screen')}><MonitorUpIcon /></Button>
             <Button type="button" size="icon" variant="outline" className={CONSOLE_BUTTON} disabled={status !== 'ready' || !!source || stopping} aria-label="Share camera" title="Share camera" onClick={() => void startVideo('camera')}><CameraIcon /></Button>
             {source && <Button type="button" size="icon" variant="outline" className={cn(CONSOLE_BUTTON, CONSOLE_DANGER)} aria-label="Stop sharing" title="Stop sharing" onClick={stopVideo}><SquareIcon /></Button>}
-            <Button type="button" size="icon" variant="outline" className={CONSOLE_BUTTON} disabled={status !== 'ready' || stopping} aria-label="Share current page and conversation as context" title="Share this page and conversation as context" onClick={() => void sendContext()}><RefreshCwIcon /></Button>
+            {!duplex && <Button type="button" size="icon" variant="outline" className={CONSOLE_BUTTON} disabled={status !== 'ready' || stopping} aria-label="Share current page and conversation as context" title="Share this page and conversation as context" onClick={() => void sendContext()}><RefreshCwIcon /></Button>}
             {status === 'ready' && <Button type="button" size="icon" variant="outline" className={cn(CONSOLE_BUTTON, CONSOLE_INK)} disabled={stopping} aria-label="Pause Live session" title="Pause Live session" onClick={() => void gracefulStop(true)}><PauseIcon /></Button>}
           </div>
         </div>
@@ -534,10 +588,10 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
               <span className="flex items-center gap-2">Live conversation{turns.length > 0 && <span aria-hidden className="font-mono text-[11px] font-medium tabular-nums text-ink-muted dark:text-ink-inverse-muted">{turns.length}</span>}</span>
             </AccordionTrigger>
             <AccordionContent>
-              <VoiceSettings micDeviceId={settings.micDeviceId} onMicDeviceChange={settings.setMicDeviceId} micLocked={mic}
+              {duplex ? <p className="text-[12px] text-ink-muted dark:text-ink-inverse-muted">{liveModelLabel(DUPLEX_LIVE_MODEL)} · talk, no typing</p> : <VoiceSettings micDeviceId={settings.micDeviceId} onMicDeviceChange={settings.setMicDeviceId} micLocked={mic}
                 model={settings.model} onModelChange={settings.setModel}
                 voice={settings.voice} onVoiceChange={settings.setVoice} effort={settings.effort} onEffortChange={settings.setEffort}
-                sessionLocked={status !== 'idle'} />
+                sessionLocked={status !== 'idle'} />}
               <Conversation className="relative mt-4 min-h-[12rem] border-t border-surface-200 pt-4 dark:border-surface-800">
                 <ConversationContent className="gap-3 p-0">
                   {!turns.length && !live.reasoning && <ConversationEmptyState icon={<AudioLinesIcon className="size-5" aria-hidden />} title="Nothing said yet" description="Talk or type. Every turn lands here." className="py-6 text-xs" />}

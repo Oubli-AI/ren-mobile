@@ -102,7 +102,12 @@ public class StrandsAgent(
     override var mode: AgentMode? = null
         private set
 
-    override fun start(mode: AgentMode, firstMessage: String?) {
+    /** Opens Gemini Live 1 Duplex for Ask Ren's voice: the server's `ask` purpose, with the page [context] it is about. */
+    public fun duplex(purpose: String, context: JSONObject = JSONObject()): Unit = open(AgentMode.Voice, null, purpose, context)
+
+    override fun start(mode: AgentMode, firstMessage: String?): Unit = open(mode, firstMessage, null, JSONObject())
+
+    private fun open(mode: AgentMode, firstMessage: String?, duplex: String?, context: JSONObject) {
         stop()
         val gen = generation
         this.mode = mode
@@ -115,8 +120,9 @@ public class StrandsAgent(
             fail(gen, RenAgent.NEEDS_MICROPHONE)
             return
         }
-        val request = Request.Builder().url(voiceUrl()).header(REN_TOKEN, settings.geminiToken).build()
-        socket = http.newWebSocket(request, voiceListener(gen, firstMessage))
+        val request = Request.Builder().url(voiceUrl(duplex)).header(REN_TOKEN, settings.geminiToken).build()
+        val opening = JSONObject().put("type", "context").put("context", context).toString()
+        socket = http.newWebSocket(request, voiceListener(gen, firstMessage, opening))
     }
 
     override fun sendText(text: String): String {
@@ -466,8 +472,10 @@ public class StrandsAgent(
         ).joinToString("|")
     }
 
-    private fun voiceUrl(): HttpUrl =
+    /** [duplex] is Duplex's purpose; without it the voice agent is Gemini Live 1, the server's default. */
+    private fun voiceUrl(duplex: String? = null): HttpUrl =
         "$REN/bidi".toHttpUrl().newBuilder()
+            .apply { duplex?.let { val _ = addQueryParameter("model", DUPLEX).addQueryParameter("purpose", it) } }
             .addQueryParameter("device", "phone")
             .addQueryParameter("session_id", conversation)
             .addQueryParameter("user_id", currentUserId())
@@ -476,9 +484,9 @@ public class StrandsAgent(
             .build()
 
     /** [first], when set, is the user's first message, sent before the microphone (a call alert being answered). */
-    private fun voiceListener(gen: Int, first: String?) = object : WebSocketListener() {
+    private fun voiceListener(gen: Int, first: String?, opening: String) = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            val _ = webSocket.send(first?.let { JSONObject().put("text", it) }?.toString() ?: OPENING)
+            val _ = webSocket.send(first?.let { JSONObject().put("text", it) }?.toString() ?: opening)
             onMain(gen) { listen(gen, webSocket) }
         }
 
@@ -577,7 +585,7 @@ public class StrandsAgent(
         private const val REN_TOKEN = "X-Ren-Token"
 
         /** The opening frame `/bidi` waits for: no browser context from the phone. */
-        private const val OPENING = """{"type":"context","context":{}}"""
+        private const val DUPLEX = "gemini-live-duplex-1"
 
         /** A microphone chunk as `/bidi` takes it: `{"audio_delta":{"source":{"bytes":<base64 PCM>}}}`. */
         internal fun audioFrame(pcm: ByteArray): String =

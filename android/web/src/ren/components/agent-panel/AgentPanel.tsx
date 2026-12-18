@@ -111,8 +111,10 @@ export function AgentConversation(props: ConversationProps) {
 function PanelConversation({ destination, embedded = false, onChat, hero, heroFooter }: ConversationProps) {
   const { isPanelOpen, closePanel, askRonPendingPrompt, consumeAskRonPendingPrompt,
     closeAskRon, agentPanelQueuedPrompts, consumeAgentPanelPrompt, agentPanelQueuedAttachments, consumeAgentPanelAttachments,
-    interactionMode, setInteractionMode } = useAgentUi()
+    interactionMode, setInteractionMode, liveDuplex, endDuplex } = useAgentUi()
   const voice = interactionMode === 'voice'
+  // Ask Ren's voice and Play Ren open a Gemini Live 1 Duplex conversation in the panel's voice view.
+  const duplex = destination === 'panel' && voice ? liveDuplex : null
   const liveHandOff = useRef<(() => Promise<boolean>) | null>(null)
   const registerHandOff = useCallback((handOff: (() => Promise<boolean>) | null) => { liveHandOff.current = handOff }, [])
   const [modeNotice, setModeNotice] = useState('')
@@ -658,12 +660,12 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
               )}
 
               {eleven && <ElevenLabsApproval agents={elevenLabs} />}
-              {voice && eleven ? <ElevenLabsVoice agents={elevenLabs} transcript={messages.map((message) =>
+              {voice && eleven && !duplex ? <ElevenLabsVoice agents={elevenLabs} transcript={messages.map((message) =>
                 <MessageBubble key={message.id} message={message} status="completed" onUiAction={onUiAction} superseded={supersededViews} />)} />
               : voice ? <div className="flex min-h-0 flex-1">
-                <VoiceAgent userId={user} agentScope={destination} sessionId={chat.sessionId} owner={`${destination}-panel`}
-                  registerHandOff={registerHandOff}
-                  externalPrompt={liveExternalPrompt} onExternalPromptConsumed={consumeLiveExternal} />
+                <VoiceAgent key={duplex?.id ?? 'live'} userId={user} agentScope={destination} sessionId={chat.sessionId} owner={`${destination}-panel`}
+                  registerHandOff={registerHandOff} duplex={duplex ?? undefined} onDuplexEnd={endDuplex}
+                  externalPrompt={duplex ? null : liveExternalPrompt} onExternalPromptConsumed={consumeLiveExternal} />
               </div> : <>
               {fixerOpen && chat.repair && <FixerView chat={chat} onBack={() => setFixerOpen(false)} />}
               <div ref={scrollRef} className={cn('flex-1 min-h-0 overflow-y-auto scrollbar-thin', heroMode ? 'flex flex-col px-6 py-10' : 'space-y-5 px-4 py-5', fixerOpen && chat.repair && 'hidden')} onScroll={() => {

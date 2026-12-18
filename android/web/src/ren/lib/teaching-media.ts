@@ -5,8 +5,10 @@
  * no React, no `@/` imports so `node --test` can run the colocated test.
  */
 
-export const FRAME_MAX_EDGE = 1600
-export const FRAME_JPEG_QUALITY = 0.75
+// Screen frames at most 1280 px on the longest edge, JPEG quality 0.8, as Google sizes them for Duplex
+// (https://aistudio.google.com/docs/live-api/duplex, "Continuous 1 FPS video").
+export const FRAME_MAX_EDGE = 1280
+export const FRAME_JPEG_QUALITY = 0.8
 /** Circle diameter as a fraction of the frame width, never larger than PIP_MAX_DIAMETER. */
 export const PIP_FRACTION = 0.14
 export const PIP_MAX_DIAMETER = 128

@@ -66,7 +66,9 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   sensors (remembered in Mozilla's `SitePermissionsStorage` for normal tabs, temporary in private tabs, and revocable in
   Settings). Home is `ren://home`: a switcher to ren desktop's destinations, the logotype, a search box ("Ask me
   anything. I dare you.", sized to fit the width), the five search levels and the favorite links. **Ask Ren** slides the
-  agent panel (`HomeScreen.kt` under a header) over the browser.
+  agent panel (`HomeScreen.kt` under a header) over the browser. On a web page it asks Text or Voice (Tim, 2026-12-18):
+  Voice opens Gemini Live 1 Duplex on ren's `/bidi` (`model=gemini-live-duplex-1&purpose=ask`, the page's address and
+  title as its context; `StrandsAgent.duplex`), which speaks first. Play Ren is ren desktop's button in Vibe's Agent tab.
 - **Favorites** (2026-11-13, `browser/Favorites.kt`): one list, kept by the app (`Settings.favorites`), starting with
   ren desktop's `DEFAULT_FAVORITES` and added and normalized as its `favoritesStore.ts` does. Home shows them under
   the search box four across, in the destinations' columns (2026-12-05; long-press removes, Add opens a dialog); Discover shows the same list through ren's own store, which

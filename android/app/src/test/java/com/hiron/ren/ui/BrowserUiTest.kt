@@ -69,6 +69,7 @@ class BrowserUiTest {
                 runtime = runtime,
                 waiting = 0,
                 onAskRen = {},
+                onAskRenVoice = {},
                 onOpen = {},
             )
         }
@@ -100,6 +101,7 @@ class BrowserUiTest {
                 runtime = runtime,
                 waiting = 0,
                 onAskRen = {},
+                onAskRenVoice = {},
                 onOpen = {},
             )
         }
@@ -157,6 +159,7 @@ class BrowserUiTest {
                 runtime = runtime,
                 waiting = 0,
                 onAskRen = {},
+                onAskRenVoice = {},
                 onOpen = {},
             )
         }
