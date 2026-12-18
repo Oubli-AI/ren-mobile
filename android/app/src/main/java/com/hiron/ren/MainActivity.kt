@@ -62,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,6 +98,7 @@ import com.hiron.ren.voice.RenVoiceService
 import com.hiron.ren.widget.RenWidgets
 import java.util.function.Consumer
 import kotlinx.coroutines.CompletableDeferred
+import org.json.JSONObject
 
 public class MainActivity : FragmentActivity() {
     private var listenRequests by mutableIntStateOf(0)
@@ -313,9 +315,25 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
             else -> runtime.agent.switchMode(AgentMode.Voice)
         }
     }
+    // Ask Ren's voice and Play Ren talk with Gemini Live 1 Duplex once the microphone is allowed.
+    var duplexWaiting by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
+    val duplexMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        duplexWaiting?.takeIf { granted }?.let { (purpose, page) -> runtime.strands.duplex(purpose, page) }
+        duplexWaiting = null
+    }
+    val duplex = { purpose: String, page: JSONObject ->
+        panel = true
+        runtime.agent.stop()
+        if (runtime.strands.hasMicrophone()) runtime.strands.duplex(purpose, page)
+        else {
+            duplexWaiting = purpose to page
+            duplexMic.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
     // The talk key starts the voice agent, or ends its session when one is running.
     val listen = {
         when {
+            runtime.strands.mode == AgentMode.Voice -> runtime.strands.stop()
             runtime.agent.mode == AgentMode.Voice -> runtime.agent.stop()
             !runtime.agent.hasMicrophone() -> agentMic.launch(Manifest.permission.RECORD_AUDIO)
             else -> runtime.agent.switchMode(AgentMode.Voice)
@@ -350,7 +368,14 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
     }
     Box(Modifier.fillMaxSize()) {
         if (onboarded) {
-            BrowserScreen(runtime, waiting = state.approvals.size, searchRequests = searchRequests, onAskRen = { panel = true }, onOpen = { page = it })
+            BrowserScreen(
+                runtime,
+                waiting = state.approvals.size,
+                searchRequests = searchRequests,
+                onAskRen = { panel = true },
+                onAskRenVoice = { tab -> duplex("ask", JSONObject().put("page_url", tab.url).put("page_title", tab.title)) },
+                onOpen = { page = it },
+            )
             ContextOverlay(runtime)
             // While Ren drives the browser in this turn, the panel takes the lower half, so the page it works on stays in view.
             val browsing = state.messages.lastOrNull()?.takeIf { !it.fromUser }?.parts.orEmpty().any { it is ToolStep && it.name.startsWith(BROWSER_TOOLS) }

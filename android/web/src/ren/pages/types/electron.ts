@@ -74,7 +74,7 @@ export interface BrowserAPI {
   onNavigationComplete: (callback: (url: string) => void) => () => void
   onNavigationError: (callback: (error: { errorCode: number; errorDescription: string; url: string }) => void) => () => void
   onExternalMode: (callback: (isExternal: boolean) => void) => () => void
-  onAskRon: (callback: (data: { selectionText: string; sourceUrl: string; x?: number; y?: number }) => void) => () => void
+  onAskRon: (callback: (data: { selectionText: string; sourceUrl: string; x?: number; y?: number; mode?: 'text' | 'voice' }) => void) => () => void
 }
 
   // ============================================

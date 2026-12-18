@@ -12,6 +12,8 @@
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/utils/cn'
+import { Gamepad2 } from 'lucide-react'
+import { useAgentUi } from '@/context/AgentUiContext'
 import { Marker, RenIcon } from '@/components/brand'
 import { PageBackground } from '@/components/shared/PageBackground'
 import { ConversationProvider } from '@elevenlabs/react'
@@ -867,6 +869,17 @@ function VibeAgent() {
 // Empty State with Mode Selector
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Play Ren: a game against Ren on Gemini Live 1 Duplex, out loud; a board game opens in a tab Ren sees and plays in. */
+function PlayRen() {
+  const { startDuplex } = useAgentUi()
+  return (
+    <button type="button" onClick={() => startDuplex('play')}
+      className="relative mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-semibold text-white transition-colors hover:bg-ink/90 dark:bg-ink-inverse dark:text-ink">
+      <Gamepad2 aria-hidden className="h-4 w-4" />Play Ren
+    </button>
+  )
+}
+
 interface EmptyStateProps {
   onSuggestionClick: (text: string) => void
   orchestrationMode: OrchestrationMode
@@ -891,6 +904,7 @@ function EmptyState({ onSuggestionClick, orchestrationMode, onModeChange }: Empt
         <p className="relative mx-auto mt-4 max-w-[34rem] text-[15px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
           Pick how Ren’s agents team up, then say what you’re after.
         </p>
+        <PlayRen />
       </section>
 
       {/* Orchestration Mode Selector */}
