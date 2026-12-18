@@ -101,7 +101,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:b752b81
+    image: ren-api:1c81e30
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
@@ -110,7 +110,8 @@ services:
       # SUPABASE_SERVICE_ROLE_KEY for stored and scheduled agents; HF_TOKEN for the storage bucket; EXA_API_KEY and
       # BRIGHTDATA_API_KEY for ren's agents' web tools (no Tavily or Olostep key: owner, 2026-12-05); TELNYX_API_KEY,
       # TELNYX_ELEVENLABS_CONNECTION and TELNYX_TEXML_APPLICATION for who answers Ren's number; ELEVENLABS_TOOLS_API_KEY
-      # for Vibe's ElevenLabs tools (not the ElevenLabs agents).
+      # for Vibe's ElevenLabs tools (not the ElevenLabs agents); TELNYX_MCP_AUTHORIZATION for Ren's phone line on phone
+      # conversations and calls (RON_COMPUTER_MCP_URL and RON_COMPUTER_MCP_TOKEN, set below, are Ren's own desktop).
       - ren.env
     environment:
       # Brave on every agent, the Search page and Discover's feed.
