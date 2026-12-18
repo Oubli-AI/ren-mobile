@@ -42,6 +42,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString.Companion.toByteString
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -54,11 +55,12 @@ public data class TextModel(val id: String, val ownedBy: String)
 public data class Catalogue(val models: List<TextModel>, val default: String)
 
 /**
- * Ren's Strands agents on the workspace VM (`deploy/vm/gemini/app.py`), with the text model on Gemini, NVIDIA NIM,
- * Mistral, Telnyx or xAI:
- * - Text runs on ren desktop's `PanelRuntimeManager` over Strands' native `SnapshotSessionManager`, streamed through
- *   Ktor's W3C SSE client (`POST /gemini/text`, `GET /gemini/text/{id}/events` with `Last-Event-ID`, and
- *   `GET /gemini/text/{id}` snapshot hydration), while [ChatService] holds the active turn in the background.
+ * Ren on the server, with the text model on Gemini, NVIDIA NIM, Mistral, Telnyx or xAI:
+ * - Text is the server's one Ren, the same agent ren desktop talks to (ren's `POST /chat` with `device` `phone`, so
+ *   the phone's tools are its own from the first message), streamed through Ktor's W3C SSE client
+ *   (`GET /sessions/{id}/events` with `Last-Event-ID`, and `GET /sessions/{id}` snapshot hydration), while
+ *   [ChatService] holds the active turn in the background. A message while Ren works steers it
+ *   (`POST /sessions/{id}/steer`); a reply to Ren's question answers it (`interrupt_response`).
  * - Voice runs a `BidiAgent` on Gemini Live over `/gemini/voice` with this phone's microphone and speaker
  *   ([GeminiAudio]).
  *
@@ -93,6 +95,10 @@ public class StrandsAgent(
     private var lastEventId = 0L
     private var inFlight = false
 
+    // The questions Ren is waiting on (Strands interrupts); the user's next message answers them.
+    @Volatile
+    private var pendingInterrupts: List<String> = emptyList()
+
     @Volatile
     override var mode: AgentMode? = null
         private set
@@ -124,8 +130,18 @@ public class StrandsAgent(
         }
         conversationConfig = configKey
         mode = AgentMode.Text
+        val gen = generation
+        if (inFlight) {
+            val conv = conversation
+            val uid = currentUserId()
+            scope.launch(Dispatchers.IO) {
+                if (runCatching { steer(conv, uid, text) }.getOrDefault(false)) return@launch
+                onMain(gen) { inFlight = true; launchTextTurn(gen, text) }
+            }
+            return id
+        }
         inFlight = true
-        launchTextTurn(generation, text)
+        launchTextTurn(gen, text)
         return id
     }
 
@@ -176,6 +192,7 @@ public class StrandsAgent(
         conversationConfig = null
         lastEventId = 0L
         inFlight = false
+        pendingInterrupts = emptyList()
     }
 
     override fun hasMicrophone(): Boolean =
@@ -223,15 +240,24 @@ public class StrandsAgent(
         val conv = conversation
         val uid = currentUserId()
         val provider = settings.provider
+        val answering = pendingInterrupts
+        pendingInterrupts = emptyList()
         val payload = JSONObject()
-            .put("conversation", conv)
+            .put("session_id", conv)
             .put("user_id", uid)
-            .put("message", text)
+            .put("device", "phone")
             .put("provider", provider.strands ?: "gemini")
-            .put("effort", settings.effort(provider))
+            .apply { settings.effort(provider).takeUnless { it == Settings.AUTO }?.let { val _ = put("reasoning_effort", it) } }
             .apply { settings.textModel(provider)?.let { val _ = put("model", it) } }
             .apply { settings.workFolder?.let { val _ = put("work", it) } }
-            .put("permissions", JSONObject(settings.permissionVariables()))
+            .apply {
+                if (answering.isEmpty()) {
+                    val _ = put("message", text)
+                } else {
+                    val responses = JSONArray(answering.map { JSONObject().put("interruptId", it).put("response", text) })
+                    val _ = put("action", "interrupt_response").put("interrupt_responses", responses)
+                }
+            }
 
         textJob?.cancel()
         textJob = scope.launch(Dispatchers.IO) {
@@ -239,10 +265,10 @@ public class StrandsAgent(
             var reachedServer = false
             try {
                 startSse.sse(
-                    urlString = "$SERVICE/text",
+                    urlString = "$REN/chat",
                     request = {
                         method = HttpMethod.Post
-                        header(HttpHeaders.Authorization, "Bearer ${settings.geminiToken}")
+                        header(REN_TOKEN, settings.geminiToken)
                         contentType(ContentType.Application.Json)
                         setBody(payload.toString())
                     },
@@ -292,8 +318,8 @@ public class StrandsAgent(
         while (scope.isActive) {
             var finished = false
             var replayOverflow = false
-            val eventsUrl = SERVICE.toHttpUrl().newBuilder()
-                .addPathSegment("text")
+            val eventsUrl = REN.toHttpUrl().newBuilder()
+                .addPathSegment("sessions")
                 .addPathSegment(conv)
                 .addPathSegment("events")
                 .addQueryParameter("user_id", uid)
@@ -303,7 +329,7 @@ public class StrandsAgent(
                 resumeSse.sse(
                     urlString = eventsUrl,
                     request = {
-                        header(HttpHeaders.Authorization, "Bearer ${settings.geminiToken}")
+                        header(REN_TOKEN, settings.geminiToken)
                         if (lastEventId > 0L) header("Last-Event-ID", lastEventId.toString())
                     },
                 ) {
@@ -335,17 +361,18 @@ public class StrandsAgent(
         }
     }
 
-    /** Hydrates the turn from `GET /gemini/text/{conversation}`; returns true if the server run is still active. */
+    /** Hydrates the turn from `GET /sessions/{conversation}`; returns true if the server run is still active. */
     private suspend fun syncSnapshot(gen: Int, conv: String, uid: String): Boolean {
-        val url = SERVICE.toHttpUrl().newBuilder()
-            .addPathSegment("text")
+        val url = REN.toHttpUrl().newBuilder()
+            .addPathSegment("sessions")
             .addPathSegment(conv)
             .addQueryParameter("user_id", uid)
             .build()
-        val snapshot = get(url)
+        val snapshot = get(url, ren = true)
         val seq = snapshot.optLong("sequence", 0L)
         if (seq > lastEventId) lastEventId = seq
         val active = snapshot.optBoolean("active", false)
+        if (!active) pendingInterrupts = interruptIds(snapshot.optJSONArray("interrupts"))
         onMain(gen) {
             if (!active) inFlight = false
             update { GeminiEvents.applySnapshot(it, snapshot) }
@@ -360,6 +387,7 @@ public class StrandsAgent(
         val type = event.optString("type")
         val seq = event.optLong("sequence", 0L)
         if (seq > lastEventId) lastEventId = seq
+        if (type == "interrupt") pendingInterrupts = interruptIds(event.optJSONArray("interrupts"))
         val terminal = type == "run_finished"
         onMain(gen) {
             if (terminal) inFlight = false
@@ -371,6 +399,9 @@ public class StrandsAgent(
         }
         return terminal
     }
+
+    private fun interruptIds(interrupts: JSONArray?): List<String> =
+        (0 until (interrupts?.length() ?: 0)).mapNotNull { interrupts?.optJSONObject(it)?.optString("id")?.takeIf(String::isNotEmpty) }
 
     private fun extractReplyText(result: JSONObject?): String {
         val content = result?.optJSONObject("message")?.optJSONArray("content") ?: return ""
@@ -401,21 +432,24 @@ public class StrandsAgent(
     }
 
     private fun cancelRun(conv: String, uid: String) {
-        val url = SERVICE.toHttpUrl().newBuilder()
-            .addPathSegment("text")
-            .addPathSegment(conv)
-            .addPathSegment("cancel")
-            .addQueryParameter("user_id", uid)
-            .build()
-        val request = Request.Builder().url(url)
-            .header("Authorization", "Bearer ${settings.geminiToken}")
-            .post("".toRequestBody(null))
-            .build()
-        http.newCall(request).execute().close()
+        http.newCall(sessionPost(conv, "cancel", JSONObject().put("user_id", uid))).execute().close()
     }
 
-    private suspend fun get(url: HttpUrl): JSONObject = withContext(Dispatchers.IO) {
-        http.newCall(Request.Builder().url(url).header("Authorization", "Bearer ${settings.geminiToken}").build()).execute().use { response ->
+    /** Sends [text] to Ren while it works on [conv]; false when no run is going (the text starts a turn instead). */
+    private fun steer(conv: String, uid: String, text: String): Boolean =
+        http.newCall(sessionPost(conv, "steer", JSONObject().put("user_id", uid).put("message", text))).execute().use { it.isSuccessful }
+
+    private fun sessionPost(conv: String, action: String, body: JSONObject): Request = Request.Builder()
+        .url(REN.toHttpUrl().newBuilder().addPathSegment("sessions").addPathSegment(conv).addPathSegment(action).build())
+        .header(REN_TOKEN, settings.geminiToken)
+        .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+        .build()
+
+    private suspend fun get(url: HttpUrl, ren: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url)
+            .apply { if (ren) header(REN_TOKEN, settings.geminiToken) else header("Authorization", "Bearer ${settings.geminiToken}") }
+            .build()
+        http.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IOException("The workspace answered ${response.code}")
             JSONObject(body)
@@ -549,6 +583,10 @@ public class StrandsAgent(
     public companion object {
         /** The Strands service on the workspace VM, behind Caddy's bearer token. */
         public val SERVICE: String = "https://${BuildConfig.WORKSPACE_HOST}/gemini"
+
+        /** Ren on the server, the one agent ren desktop talks to, behind Caddy's `X-Ren-Token`. */
+        public val REN: String = "https://${BuildConfig.WORKSPACE_HOST}"
+        private const val REN_TOKEN = "X-Ren-Token"
         public const val ENDED_BY_WORKSPACE: String = "The agents on the workspace ended the conversation: "
         private const val NORMAL_CLOSE = 1000
         public const val COULD_NOT_REACH: String = "Couldn't reach the agents on the workspace. Check your connection and try again."
