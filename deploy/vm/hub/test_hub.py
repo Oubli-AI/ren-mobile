@@ -155,6 +155,15 @@ async def test_the_agents_endpoint_serves_the_phones_browser_and_vault_and_the_d
 
 
 @pytest.mark.anyio
+async def test_the_desktop_endpoint_serves_ren_desktop_alone_under_its_own_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(hub_app, "PING_SECONDS", 0.1)
+    async with running_hub() as port, attached(port, "phone", phone()), attached(port, "desktop", desktop()):
+        async with Client(f"http://127.0.0.1:{port}/desktop/mcp") as client:
+            assert {tool.name for tool in await client.list_tools()} == {"browser_open"}
+            assert (await client.call_tool("browser_open", {"url": "https://example.com"})).data == "opened https://example.com"
+
+
+@pytest.mark.anyio
 async def test_a_side_that_attaches_again_replaces_its_earlier_session_until_it_goes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(hub_app, "PING_SECONDS", 0.1)
     async with running_hub() as port:
