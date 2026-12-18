@@ -30,7 +30,7 @@ Tim owns ren desktop and ren mobile and decides every change. These rules apply 
 - As little code as possible. Reuse what exists. Simple over clever.
 - Never remove a feature Tim built, or any part of one, unless Tim himself says in his own words to remove that feature. "Simpler" or "don't over-engineer" is about how you build, never a reason to cut.
 - Build for both ren desktop (Oubli-AI/ren) and ren mobile (Oubli-AI/ren-mobile).
-- The ElevenLabs agents are the default everywhere.
+- Mistral 5 Flash (`mistral-5-flash`) is the default everywhere, for every agent (Tim, 2026-12-17). The ElevenLabs agents stay a choice.
 - Back every technical claim with the doc page or source you read. If the docs don't say, write "unverified" and propose a test.
 
 ### Talking to Tim
@@ -53,9 +53,9 @@ changing it. In short:
   https://rivet.ron-ai.dev (Docker and Caddy; files in `deploy/vm/`) and runs Ren's hub, ren's search and the Strands
   agents. The Fly app `rivet-assistant` is stopped.
 - **The owner's rules for this project:**
-  - The ElevenLabs agents are the default everywhere (owner, 2026-12-05). Claude Code, Antigravity and Perplexity were
-    removed (owner, 2026-12-11). The ElevenLabs voice agent is the default for talking; the ElevenLabs agents use the
-    phone through their client tools.
+  - Mistral 5 Flash is the default everywhere (owner, 2026-12-17; it replaced the ElevenLabs agents, which stay a choice). Claude Code, Antigravity and Perplexity were
+    removed (owner, 2026-12-11). Gemini Live is the voice agent for every configuration except ElevenLabs; the
+    ElevenLabs agents use the phone through their client tools.
   - Gemini, NVIDIA NIM and Mistral are optional providers (Settings › Agents), never a fallback. Their side is Strands only,
     written as the Strands harness and bidi docs write it: `create_harness()` for text, `BidiAgent` on gemini-4-live for
     voice, every vended tool, strict Strands types (`deploy/vm/gemini/`). NIM and Mistral are copied from ren

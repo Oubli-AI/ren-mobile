@@ -148,8 +148,8 @@ export function withElevenLabs<T extends { providers: Record<string, boolean>; m
     models: [{ id: ELEVENLABS_MODEL, provider: ELEVENLABS_PROVIDER }, ...catalogue.models] }
 }
 
-/** The ElevenLabs agents as a picker's selection: the default configuration. */
-export const ELEVENLABS_SELECTION: AgentModelSelection = { model: ELEVENLABS_MODEL, provider: ELEVENLABS_PROVIDER, effort: '' }
+/** A picker's starting selection: the backend's default (Mistral 5 Flash, Tim 2026-12-17); ElevenLabs stays a choice. */
+export const DEFAULT_SELECTION: AgentModelSelection = { model: DEFAULT_AGENT_MODEL, provider: '', effort: '' }
 
 export function useAgentModels() {
   // Configuration must remain independent: a catalogue outage must not hide

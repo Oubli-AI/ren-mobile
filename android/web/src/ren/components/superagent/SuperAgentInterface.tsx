@@ -15,7 +15,7 @@ import { cn } from '@/utils/cn'
 import { Marker, RenIcon } from '@/components/brand'
 import { PageBackground } from '@/components/shared/PageBackground'
 import { ConversationProvider } from '@elevenlabs/react'
-import { ELEVENLABS_SELECTION, ModelSelector, useAgentModels, withElevenLabs } from '@/components/agent-panel/ModelSelector'
+import { DEFAULT_SELECTION, ModelSelector, useAgentModels, withElevenLabs } from '@/components/agent-panel/ModelSelector'
 import { MessageBubble as PanelMessageBubble } from '@/components/agent-panel/AgentPanel'
 import { ElevenLabsApproval, useElevenLabsAgents } from '@/components/agent-panel/ElevenLabsAgent'
 import { ELEVENLABS_PROVIDER } from '@/lib/elevenlabs-agents'
@@ -325,8 +325,8 @@ export function SuperAgentInterface() {
 function VibeAgent() {
   const sessionIdRef = useRef<string>(getOrCreateSuperAgentSessionId())
   const { refresh: refreshModels, ...modelCatalogue } = useAgentModels()
-  // The owner's ElevenLabs agents are the default configuration here too.
-  const [selection, setSelection] = useState(ELEVENLABS_SELECTION)
+  // Opens on the backend's default model (Mistral 5 Flash); the owner's ElevenLabs agents stay a choice.
+  const [selection, setSelection] = useState(DEFAULT_SELECTION)
   const userId = useAuthStore((state) => state.user?.id || 'default')
   const elevenLabs = useElevenLabsAgents(userId)
   const eleven = selection.provider === ELEVENLABS_PROVIDER

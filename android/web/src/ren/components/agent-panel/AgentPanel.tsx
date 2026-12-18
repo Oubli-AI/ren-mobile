@@ -25,7 +25,7 @@ import { useComposerAttachments, type ComposerAttachmentsState } from './useComp
 import { messageTitle, parseAttachmentBlock, withAttachmentBlocks } from '@/lib/prompt-attachments'
 import { useContextSources } from './useContextSources'
 import { mentionAt, removeMention, searchContexts, type ContextCategory } from '@/lib/chat-context'
-import { DEFAULT_AGENT_MODEL, ELEVENLABS_SELECTION, ModelSelector, useAgentModels, withElevenLabs, type AgentModelSelection } from './ModelSelector'
+import { DEFAULT_AGENT_MODEL, DEFAULT_SELECTION, ModelSelector, useAgentModels, withElevenLabs, type AgentModelSelection } from './ModelSelector'
 import { usePanelChat, type PanelChat, type WorkspaceChat } from './usePanelChat'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import { DEFAULT_RUNTIME_OPTIONS, panelStatusText } from '@/lib/panel-chat'
@@ -125,8 +125,8 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
     store.setText(draftKey, typeof value === 'function' ? value(store.drafts[draftKey]?.text || '') : value)
   }, [draftKey])
   const { defaultModel, defaultProvider, refresh: refreshModels, ...modelCatalogue } = useAgentModels()
-  // Every agent conversation offers the owner's ElevenLabs agents, and opens on them: they are the default configuration.
-  const [selection, setSelection] = useState<AgentModelSelection>(ELEVENLABS_SELECTION)
+  // Opens on the backend's default model (Mistral 5 Flash); the owner's ElevenLabs agents stay a choice.
+  const [selection, setSelection] = useState<AgentModelSelection>(DEFAULT_SELECTION)
   // In Build they also work on the conversation's project files, which the Studio shows.
   const buildTools = useCallback((sessionId: string) => buildClientTools(createBuildRequest(API_BASE_URL), user, sessionId), [user])
   const elevenLabs = useElevenLabsAgents(user, destination === 'build' ? buildTools : undefined)
@@ -418,7 +418,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
       if (!done) { setModeNotice('Live is still working. Wait for pending tools or press Stop in Live before starting a new chat.'); return }
     }
     setModeNotice('')
-    // Every agent starts on the default model (GLM 5.3 Flash); a plain new chat is with Ren and keeps the model in use.
+    // Every agent starts on the default model (Mistral 5 Flash); a plain new chat is with Ren and keeps the model in use.
     setSelection(startWith ? { model: defaultModel, provider: defaultProvider, effort: defaultEffort(destination, defaultModel) } : { model, provider, effort })
     setAgentChoice(startWith ?? RON_AGENT)
     setOptions(runtimeOptions)
