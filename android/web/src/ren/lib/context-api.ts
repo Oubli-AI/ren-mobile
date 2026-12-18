@@ -64,9 +64,12 @@ export interface AgentRun {
   status: AgentRunStatus; summary: string; error: string; started_at: string; finished_at: string | null; seen_at: string | null
 }
 
-/** A dream's notification (`GET /context/dream`): each topic it changed, as it reads now (null: the dream deleted it). */
-export interface DreamTopic { key: string; text: string | null }
-export interface Dream { version: string; topics: DreamTopic[] }
+/**
+ * A dream's notification (`GET /context/dream`): each topic it would change, as the dream wrote it (`text`, null: it
+ * deletes the topic) and as it reads now (`before`, null: it is new), and whether it is the wiki's checkup.
+ */
+export interface DreamTopic { key: string; text: string | null; before: string | null }
+export interface Dream { version: string; checkup: boolean; topics: DreamTopic[] }
 /** The user's review of one topic: right or wrong, with an optional comment for the dreaming agent. */
 export interface TopicReview { key: string; right: boolean; comment: string }
 

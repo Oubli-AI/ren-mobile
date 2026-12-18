@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
 import { AppWindow, Clock, FolderKanban, MessageSquareReply, Smartphone, X } from 'lucide-react'
 import { RenMark } from '@/components/brand'
@@ -86,19 +86,8 @@ export function ReplyDraftNotice() {
   const drafts = useContextAgentStore((state) => state.replyDrafts)
   const sending = useContextAgentStore((state) => state.sendingReply)
   const draft = drafts[0]
-  const cardRef = useRef<HTMLDivElement>(null)
   const [text, setText] = useState(draft?.draft ?? '')
   useEffect(() => { if (draft) setText(draft.draft) }, [draft])
-  useLayoutEffect(() => {
-    const el = cardRef.current
-    const report = (window as { contextSurface?: { reportMetrics?: (m: { noticeHeight?: number }) => void } }).contextSurface?.reportMetrics
-    if (!el || !report || !draft) return
-    const sync = () => report({ noticeHeight: Math.ceil(el.getBoundingClientRect().height) })
-    sync()
-    const observer = new ResizeObserver(sync)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [draft?.id, drafts.length])
   if (!draft) return null
   const more = drafts.length - 1
   const { sendReply, dismissReply, setTab } = useContextAgentStore.getState()
@@ -106,7 +95,6 @@ export function ReplyDraftNotice() {
 
   return (
     <motion.div
-      ref={cardRef}
       key={draft.id}
       role="status"
       aria-live="polite"
@@ -116,7 +104,7 @@ export function ReplyDraftNotice() {
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: 8, opacity: 0 }}
       transition={{ duration: 0.22, ease: EASE }}
-      className="fixed bottom-[84px] right-5 z-40 w-[300px]"
+      className="w-[300px]"
     >
       <div className="ron-glass-panel rounded-xl border border-surface-200 bg-surface-0 p-3 text-ink shadow-float dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse">
         <div className="flex items-start gap-2.5">
