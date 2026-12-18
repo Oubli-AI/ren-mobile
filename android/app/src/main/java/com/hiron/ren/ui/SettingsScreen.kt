@@ -407,7 +407,7 @@ private fun Agents(runtime: RenRuntime, refresh: Int) {
     }
     RenCard(padding = PaddingValues(0.dp)) { HeyRenRows(runtime, refresh) }
     if (provider.strands != null) {
-        InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini 4 Live, and reaches the phone's tools through Settings › Remote tools.")
+        InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini Live 1, and reaches the phone's tools through Settings › Remote tools.")
     }
 }
 
