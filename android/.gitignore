@@ -8,3 +8,4 @@ ren.local.properties
 emrys.local.properties
 rivet.local.properties
 app/src/main/assets/ren/web/
+*.keystore

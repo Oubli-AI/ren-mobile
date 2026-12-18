@@ -56,8 +56,11 @@ boundaries or how a feature works, update the reference too. Its sections:
 - **Validate before handing over an APK:** `./gradlew testDebugUnitTest lintDebug assembleRelease`, review the
   screenshots in `android/build/screens/`, check the APK (`apksigner verify`, `aapt2 dump badging`), and run one real
   conversation on the emulator.
-- **APKs from a cloud session:** the owner's phone takes only APKs signed with his Mac's debug key (cert SHA-256
-  `28d4b3…`). The build signs with `REN_DEBUG_KEYSTORE` (that keystore, base64) when it is set, and bakes
+- **APKs from a cloud session:** release APKs are signed with Ren's release key (owner, 2026-12-18; cert SHA-256
+  `6e0cac…f118`), so password managers can recognise Ren as a browser. The keystore and its passwords stay out of
+  git; `ren.local.properties` names them (`releaseStoreFile`, `releaseStorePassword`, `releaseKeyAlias`,
+  `releaseKeyPassword`), and without them the release APK comes out unsigned. Debug builds sign with
+  `REN_DEBUG_KEYSTORE` (a keystore, base64) when it is set. The build bakes
   `REN_GEMINI_TOKEN`, `REN_BRAVE_SEARCH_KEY`, `REN_BRAVE_ANSWERS_KEY` and `REN_ANSWERING_NUMBER` when
   `ren.local.properties` is absent; `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` reach the web build from the
   environment. All seven are the owner's cloud environment variables, which he enters himself. A container has no
@@ -91,8 +94,8 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
 ```
 
 ## Before launch (checklist)
-1. **Release signing:** the APK is signed with the debug key (`android/app/build.gradle.kts`). Create a release
-   keystore before any public distribution.
+1. **Release signing:** done 2026-12-18 (Ren's release key, above). Google Password Manager's list of privileged
+   browsers (developer.android.com/identity/sign-in/privileged-apps) is applied for with that key (the owner submits Google's form).
 2. **ElevenLabs agents locked down (owner):** as of 2026-10-29 both agents had `enable_auth` off and webhook tools
    that use the owner's ElevenLabs key; public agents can be started by anyone with the agent id.
 3. **The workspace VM's service account:** swap the Compute Engine default account for one with no roles.

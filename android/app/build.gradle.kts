@@ -26,8 +26,8 @@ android {
         targetSdk = 36
         // Phones only: the ElevenLabs SDK's WebRTC library is ~12 MB per ABI, and the x86/armv7 copies were 34 MB.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 71
-        versionName = "0.5.58"
+        versionCode = 72
+        versionName = "0.5.59"
         // Ready-to-use defaults from ren.local.properties (never committed), or else from the build machine's
         // environment (REN_ANSWERING_NUMBER and the rest, a cloud environment's secrets); they stay editable in Settings.
         val local = Properties().apply {
@@ -58,6 +58,19 @@ android {
                 storeFile = keystore
             }
         }
+        // Ren's release key, which never goes in git: `releaseStoreFile` (relative to android/), `releaseStorePassword`,
+        // `releaseKeyAlias` and `releaseKeyPassword` in ren.local.properties. Password managers know a browser by it.
+        create("release") {
+            val local = Properties().apply {
+                rootProject.file("ren.local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+            }
+            local.getProperty("releaseStoreFile")?.let { path ->
+                storeFile = rootProject.file(path)
+                storePassword = local.getProperty("releaseStorePassword")
+                keyAlias = local.getProperty("releaseKeyAlias")
+                keyPassword = local.getProperty("releaseKeyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -65,8 +78,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Sideload builds are signed with the owner's debug key; a store build would use its own key.
-            signingConfig = signingConfigs.getByName("debug")
+            // Signed with Ren's release key when the build has it; without it the APK comes out unsigned.
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
         }
     }
     // The APK is sideloaded, so nothing compresses it on the way: the WebRTC library and the dex files go in compressed.
