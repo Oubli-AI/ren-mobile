@@ -76,7 +76,7 @@ android/   Kotlin/Compose app (minSdk 29, targetSdk 36): the browser, the agent 
              src/ren (ren desktop's search page and agent panel
              components, unmodified), src/search (the phone's mount of the page), src/panel (the agent panel's chat)
 deploy/vm/ the workspace VM: compose.yaml, Caddyfile, computer/ (Desktop Commander over HTTP), hub/ (Ren's
-           hub), ren/ (ren desktop's backend, the one Ren for the phone and the desktop), laptop/ (OpenCode config, workspace AGENTS.md),
+           hub), browser/ (Ren's own browser: ren desktop's window on the server desktop, for every agent not started on the desktop), ren/ (ren desktop's backend, the one Ren for the phone and the desktop), laptop/ (OpenCode config, workspace AGENTS.md),
            host/ (the VM's Docker daemon, image prune timer and journald size)
 docs/      design/ (REN_DESIGN.md: Ink & Volt on the phone; ren-logotype.json)
 .github/   CI: android.yml (tests, lint, release build)

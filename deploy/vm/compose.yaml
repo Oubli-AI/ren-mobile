@@ -101,7 +101,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:1c81e30
+    image: ren-api:81517f6
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
@@ -140,14 +140,45 @@ services:
       REN_HUB_URL: ws://hub:8300
       REN_HUB_ATTACH: "0"
       RON_BROWSER_VIA_HUB: "1"
+      # Every agent not started on the desktop (phone chats, voice, calls, schedules) browses in Ren's own window on
+      # the server (the `browser` service, on this container's loopback), so they browse with the user's computer off.
+      RON_BROWSER_DEFAULT: cloud
     mem_limit: 4g
     volumes:
       - ren_data:/home/ren/data
       # The shared home, read-only: ren serves the APKs OpenCode builds in /config/workspace to the phone.
       - laptop_home:/config:ro
 
+  # Ren's own browser: ren desktop's window on the server desktop (display :1, watched and signed in to at
+  # desktop.<REN_HOST>), in ren's network so ren's `cloud` browser target reaches it on loopback.
+  browser:
+    build:
+      context: ./browser
+      args:
+        # ren's publishable Supabase values, for the window's own sign-in (compose's .env).
+        VITE_SUPABASE_URL: ${SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+    image: ren-browser:81517f6
+    restart: unless-stopped
+    network_mode: service:ren
+    ipc: service:laptop
+    # Chromium's sandbox needs it for its namespaces (the setuid helper, see browser/Dockerfile).
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      DISPLAY: ":1"
+    mem_limit: 4g
+    volumes:
+      # Its cookies and sign-ins (Electron's userData).
+      - browser_profile:/home/ren/.config
+      - x11:/tmp/.X11-unix
+    depends_on:
+      - ren
+      - laptop
+
 volumes:
   ren_data:
+  browser_profile:
   caddy_data:
   caddy_config:
   laptop_home:
