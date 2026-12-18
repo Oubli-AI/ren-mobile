@@ -4,9 +4,11 @@ import { getSession } from '@/api/supabase'
 import { API_BASE_URL } from '@/lib/api-base'
 import {
   CATEGORY_LABELS, SIGN_IN_MESSAGE, composeEntry, createMemoryRequest, dreamTopic, entryBody, entryTitle, memoryAdd,
-  memoryDelete, memoryDreamUndo, memoryDreams, memoryEntries, memoryStores, memoryUpdate,
-  type MemoryDream, type MemoryEntry, type MemoryStoreSummary,
+  memoryChanges, memoryDelete, memoryDreamUndo, memoryDreams, memoryEntries, memoryStores, memoryUpdate,
+  type MemoryChange, type MemoryDream, type MemoryEntry, type MemoryStoreSummary,
 } from '@/lib/memory-api'
+import { dreamTime } from '@/lib/context-api'
+import { PageChange } from '@/components/interests/DreamReview'
 import { isGuestUserId, openSignIn } from '@/lib/sign-in'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,6 +28,7 @@ export function MemoryPanel({ userId, onClose }: { userId: string; onClose: () =
   const [active, setActive] = useState('facts')
   const [entries, setEntries] = useState<MemoryEntry[]>([])
   const [dream, setDream] = useState<MemoryDream | undefined>()
+  const [changes, setChanges] = useState<MemoryChange[]>([])
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [adding, setAdding] = useState(false)
@@ -37,10 +40,14 @@ export function MemoryPanel({ userId, onClose }: { userId: string; onClose: () =
   const report = (cause: unknown) => setError(cause instanceof Error ? cause.message : 'Memory request failed.')
 
   const load = useCallback(async (store: string) => {
-    const [summary, list, versions] = await Promise.all([memoryStores(request), memoryEntries(request, store), memoryDreams(request)])
+    const [summary, list, versions, made] = await Promise.all([
+      memoryStores(request), memoryEntries(request, store), memoryDreams(request), memoryChanges(request)])
     setStores(summary.stores)
     setEntries(list.entries)
     setDream(versions.dreams[0])
+    // Every change to memory, newest first: what the user approved from each dream, and what agents wrote themselves.
+    setChanges([...versions.dreams.flatMap(({ version, changed }) => changed.map((change) => ({ time: version, agent: 'dream', op: 'approved', ...change }))),
+      ...made.changes].sort((a, b) => b.time.localeCompare(a.time)))
   }, [request])
 
   useEffect(() => {
@@ -96,9 +103,23 @@ export function MemoryPanel({ userId, onClose }: { userId: string; onClose: () =
       {stores.find((store) => store.name === active)?.description &&
         <p className="mb-2 px-1 text-ink-muted dark:text-ink-inverse-muted">{stores.find((store) => store.name === active)?.description}</p>}
       {dream && <p className="mb-2 flex flex-wrap items-center gap-2 px-1 text-ink-muted dark:text-ink-inverse-muted">
-        <span>While you were away, Ren updated {dream.changed.map((topic) => dreamTopic(topic.key)).join(', ')}.</span>
+        <span>Ren's last approved dream changed {dream.changed.map((topic) => dreamTopic(topic.key)).join(', ')}.</span>
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void run(() => memoryDreamUndo(request))}>Undo</Button>
       </p>}
+      {changes.length > 0 && <details className="mb-2 px-1">
+        <summary className="cursor-pointer font-medium">Changes to memory ({changes.length})</summary>
+        <ul className="mt-1 max-h-72 space-y-1 overflow-y-auto scrollbar-thin">
+          {changes.map((change) => <li key={`${change.time}-${change.key}`}>
+            <details className="rounded-lg px-2 py-1 hover:bg-surface-50 dark:hover:bg-surface-800/60">
+              <summary className="cursor-pointer">
+                {dreamTopic(change.key)} <span className="text-ink-muted dark:text-ink-inverse-muted">
+                  · {change.agent} {change.op} · {new Date(dreamTime(change.time)).toLocaleString()}</span>
+              </summary>
+              <PageChange before={change.before} after={change.after} />
+            </details>
+          </li>)}
+        </ul>
+      </details>}
       {error && <p role="alert" className="mb-2 px-1 text-red-700 dark:text-red-300">{error}</p>}
       <ul className="max-h-72 space-y-1 overflow-y-auto scrollbar-thin">
         {!entries.length && <li className="px-1 text-ink-muted dark:text-ink-inverse-muted">Nothing remembered here yet.</li>}

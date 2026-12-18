@@ -97,16 +97,37 @@ export function InterestsWidgetSurface() {
           </div>
         )}
       </AnimatePresence>
-      {/* A drafted reply to a message or notification: Send asks for approval first. */}
-      {!isExpanded && <ReplyDraftNotice />}
-      {/* A specialist's finished run (scheduled or Run now): Review opens its session in the Agent Panel. */}
-      {!isExpanded && <AgentRunNotice />}
-      {/* A dream that filed new memories: Review is a checklist with comments for the dreaming agent. */}
-      {!isExpanded && <DreamNotice />}
+      {!isExpanded && <Notices />}
       <AnimatePresence>
         {isExpanded && <ExpandedPanel key="expanded" onClose={close} />}
       </AnimatePresence>
     </>
+  )
+}
+
+/**
+ * The notices above the orb, stacked: a dream's (its review included) over a drafted reply's (Send asks for approval
+ * first) or a finished run's (Review opens its session in the Agent Panel). Electron's `ContextSurface` sizes the
+ * widget to the stack's height.
+ */
+function Notices() {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const report = getContextSurface()?.reportMetrics
+    if (!el || !report) return
+    const sync = () => report({ noticeHeight: Math.ceil(el.getBoundingClientRect().height) })
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div ref={ref} data-testid="context-notices" className="fixed bottom-[84px] right-5 z-40 flex flex-col items-end gap-2">
+      <DreamNotice />
+      <ReplyDraftNotice />
+      <AgentRunNotice />
+    </div>
   )
 }
 

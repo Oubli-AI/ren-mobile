@@ -96,6 +96,10 @@ public class ContextWidget(
     private val _layout = MutableStateFlow(ContextLayout.None)
     public val layout: StateFlow<ContextLayout> = _layout.asStateFlow()
 
+    /** The height of the page's stack of notices, in CSS pixels (the WebView's dp), while it shows them. */
+    private val _noticeHeight = MutableStateFlow(0)
+    public val noticeHeight: StateFlow<Int> = _noticeHeight.asStateFlow()
+
     private var page: JavaScriptReplyProxy? = null
     private val waiting = ArrayDeque<JSONObject>()
 
@@ -199,7 +203,10 @@ public class ContextWidget(
                     reported(0L)
                 }
             }
-            "layout" -> _layout.value = ContextLayout.of(message.optString("layout"))
+            "layout" -> {
+                _layout.value = ContextLayout.of(message.optString("layout"))
+                _noticeHeight.value = message.optInt("height")
+            }
             "screen-start", "screen-stop" -> context.ren.screen.asked(message, reply)
             "ask" -> {
                 val items = message.optJSONArray("attachments")
