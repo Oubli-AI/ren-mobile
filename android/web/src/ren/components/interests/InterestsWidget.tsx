@@ -371,6 +371,11 @@ function ExpandedPanel({ onClose }: { onClose: () => void }) {
             ))}
           </div>
 
+          {/* A dream waiting for review shows in the open panel too, over every tab. */}
+          <div className="flex max-h-[60%] flex-shrink-0 flex-col overflow-y-auto px-3 pt-3 empty:hidden">
+            <DreamNotice />
+          </div>
+
           <div className="relative min-h-0 flex-1 overflow-hidden" role="tabpanel" id="context-tabpanel" aria-labelledby={`context-tab-${tab}`}>
             {tab === 'life' && <LifeStream />}
             {tab === 'interests' && <InterestsTab />}

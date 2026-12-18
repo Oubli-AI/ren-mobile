@@ -10,9 +10,10 @@ import { DreamReview } from './DreamReview'
 const EASE = [0.19, 1, 0.22, 1] as const
 
 /**
- * The dream's notification above the orb, over a run's or a draft's notice when one shows too: what the dream would
- * file, and Review, every page it would change as it reads now and after (`DreamReview`). X hides the notice until
- * Ren is opened again; the dream still waits for review.
+ * The dream's notification above the orb, over a run's or a draft's notice when one shows too, and at the top of the
+ * open Context panel: what the dream (and the agents' own memory writes) would file, and Review, every page it would
+ * change as it reads now and after (`DreamReview`). X hides the notice until Ren is opened again; the dream still
+ * waits for review.
  */
 export function DreamNotice() {
   const dream = useContextAgentStore((state) => state.dream)
@@ -38,7 +39,7 @@ function DreamCard({ dream }: { dream: Dream }) {
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: 8, opacity: 0 }}
       transition={{ duration: 0.22, ease: EASE }}
-      className={reviewing ? 'w-[560px] max-w-full' : 'w-[300px]'}
+      className={cn('max-w-full', reviewing ? 'w-[560px]' : 'w-[300px]')}
     >
       <div className={cn('ron-glass-panel flex flex-col rounded-xl border border-surface-200 bg-surface-0 p-3 text-ink shadow-float dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse',
         reviewing && 'max-h-[560px]')}>

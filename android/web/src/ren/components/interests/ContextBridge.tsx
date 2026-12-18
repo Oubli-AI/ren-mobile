@@ -63,6 +63,13 @@ export function ContextBridge() {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [])
 
+  // Opening the Context panel brings back a dream whose notice was closed: it still waits for review.
+  useEffect(() => useInterestsStore.subscribe((state, previous) => {
+    if (!state.isExpanded || previous.isExpanded) return
+    useContextAgentStore.setState({ hiddenDream: null })
+    void useContextAgentStore.getState().refreshDream()
+  }), [])
+
   useEffect(() => {
     const browser = window.electron?.browser
     if (!browser?.onContextAdd) return
