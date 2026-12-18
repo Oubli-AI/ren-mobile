@@ -134,7 +134,7 @@ services:
   # Projects, Documents, Calendar, Vibe and Build, at https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:6d2a358
+    image: ren-api:c0dc3f0
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
@@ -164,6 +164,12 @@ services:
       # tokens on the volume, and this server's public address, where the providers' OAuth returns.
       RON_CONNECTIONS_DIR: /home/ren/data/connections
       RON_PUBLIC_URL: https://${REN_HOST:-rivet.ron-ai.dev}
+      # Ren for ren desktop too: the desktop runs no Ren of its own. Its window joins the hub as `desktop` from the user's
+      # computer (ren's agent/desktop_link.py), so this backend reaches the hub over the compose network, attaches as
+      # no side, and drives the user's browser tabs through the hub's /desktop/mcp.
+      REN_HUB_URL: ws://hub:8300
+      REN_HUB_ATTACH: "0"
+      RON_BROWSER_VIA_HUB: "1"
     mem_limit: 4g
     volumes:
       - ren_data:/home/ren/data

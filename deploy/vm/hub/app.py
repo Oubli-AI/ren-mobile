@@ -22,7 +22,8 @@ keeps it as a line of ``/config/ren-texts/texts.jsonl``, in the laptop home ever
 ``number_texts`` reads them back.
 ``/agents/mcp`` is the same hub for the ElevenLabs agents, which already run the phone's own tools as client tools on
 the phone: it serves what they lack, the phone's browser (``browser_*``) and vault (``vault_*``), ren desktop
-(``desktop_*``) and the user's computer (``local_*``).
+(``desktop_*``) and the user's computer (``local_*``). ``/desktop/mcp`` is ren desktop alone, under its own tool
+names, for Ren on the server (ren's ``RON_BROWSER_VIA_HUB``).
 """
 
 from __future__ import annotations
@@ -203,6 +204,12 @@ agents.tool(hub_peers, annotations={"readOnlyHint": True})
 agents.tool(number_texts, annotations={"readOnlyHint": True})
 
 
+#: ren desktop's own tools under their own names (its browser's `browser_*`, `ask_ren`), for Ren on the server, which
+#: drives the user's desktop window with the same tool names as a desktop that runs its own browser server.
+desktop: FastMCP[None] = FastMCP("ren-desktop", instructions="ren desktop's browser tabs and Ren's agent, on the user's computer.")
+desktop.add_provider(ProxyProvider(lambda: session("desktop"), cache_ttl=0))
+
+
 async def attach(websocket: WebSocket) -> None:
     """One side attaching: its MCP server is on the other end of this socket until it closes."""
     name = websocket.path_params["peer"]
@@ -259,11 +266,12 @@ async def text(request: Request) -> Response:
 
 mcp_app = hub.http_app(path="/mcp")
 agents_app = agents.http_app(path="/mcp")
+desktop_app = desktop.http_app(path="/mcp")
 
 
 @asynccontextmanager
 async def lifespan(app: Starlette) -> AsyncIterator[None]:
-    async with mcp_app.lifespan(app), agents_app.lifespan(app):
+    async with mcp_app.lifespan(app), agents_app.lifespan(app), desktop_app.lifespan(app):
         yield
 
 
@@ -273,6 +281,7 @@ app = Starlette(
         Route("/pages/{conversation}/{name}", page, methods=["PUT", "DELETE"]),
         Route("/texts", text, methods=["POST"]),
         Mount("/agents", app=agents_app),
+        Mount("/desktop", app=desktop_app),
         Mount("/", app=mcp_app),
     ],
     lifespan=lifespan,
