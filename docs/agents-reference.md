@@ -413,6 +413,11 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   a Context Agent turn from the emulator answered 200 and reached the computer. ren desktop records the screen only
   once macOS allows its Electron app in Privacy & Security › Screen & System Audio Recording; it was denied on the
   owner's Mac (2026-12-04), and ren PR #66 opens that pane when macOS refuses.
+- **Mistral 5 Flash, the default everywhere** (2026-12-17, owner: "make those the default for everything"): every agent
+  starts on Mistral 5 Flash (`mistral-5-flash`, https://docs.mistral.ai/models/mistral-5-flash): the app's own setting
+  (`Settings.provider` defaults to Mistral, model = the server's default), the gemini service's `MISTRAL_DEFAULT_MODEL`,
+  and ren desktop's pages and server (ren `config.MISTRAL_DEFAULT_MODEL`, the fixer). Mistral 5 Nano is listed beside it.
+  The ElevenLabs agents stay a choice. The entry below is history.
 - **ElevenLabs, the default everywhere** (2026-12-05, owner: ElevenLabs "is supposed to be default through the whole
   project"): Settings › Agents starts on the ElevenLabs agents (`Settings.provider`), and ren's pages (ren PR at
   `claude/elevenlabs-everywhere`, synced into `src/ren`) put ElevenLabs first and picked in every agent conversation:

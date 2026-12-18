@@ -60,9 +60,12 @@ export const memoryUpdate = (request: MemoryRequest, store: string, key: string,
 export const memoryDelete = (request: MemoryRequest, store: string, key: string) =>
   request<{ deleted: boolean }>(`/entries${query({ store, key })}`, 'DELETE')
 
-/** One version the dream wrote: each brain topic it changed and how the topic read before (null: it was new). */
-export interface MemoryDream { version: string; changed: { key: string; before: string | null }[] }
+/** One version the dream wrote: each brain topic it changed, as it read before and after (null: new, removed). */
+export interface MemoryDream { version: string; changed: { key: string; before: string | null; after: string | null }[] }
 export const memoryDreams = (request: MemoryRequest) => request<{ dreams: MemoryDream[] }>('/dreams')
+/** One change an agent made itself with the memory tool, at `time` (`YYYYMMDDTHHMMSSffffff`, UTC). */
+export interface MemoryChange { time: string; agent: string; op: string; key: string; before: string | null; after: string | null }
+export const memoryChanges = (request: MemoryRequest) => request<{ changes: MemoryChange[] }>('/changes')
 export const memoryDreamUndo = (request: MemoryRequest) => request<{ undone: string }>('/dreams', 'DELETE')
 /** `memory/brain/shared/mom.md` as `shared/mom`. */
 export const dreamTopic = (key: string) => key.replace(/^memory\/brain\//, '').replace(/\.md$/, '')

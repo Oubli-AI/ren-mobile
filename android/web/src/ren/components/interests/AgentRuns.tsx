@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { RenMark } from '@/components/brand'
@@ -48,18 +48,7 @@ export function AgentRunNotice() {
   const notices = useMemo(() => runNotifications(runs), [runs])
   const review = useReviewRun()
   const now = useNow()
-  const cardRef = useRef<HTMLDivElement>(null)
   const run = notices[0]
-  useLayoutEffect(() => {
-    const el = cardRef.current
-    const report = (window as { contextSurface?: { reportMetrics?: (m: { noticeHeight?: number }) => void } }).contextSurface?.reportMetrics
-    if (!el || !report || draftsWaiting) return
-    const sync = () => report({ noticeHeight: Math.ceil(el.getBoundingClientRect().height) })
-    sync()
-    const observer = new ResizeObserver(sync)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [run?.id, notices.length, draftsWaiting])
 
   if (!run || draftsWaiting) return null
   const text = runText(run)
@@ -71,7 +60,6 @@ export function AgentRunNotice() {
 
   return (
     <motion.div
-      ref={cardRef}
       key={run.id}
       role="status"
       aria-live="polite"
@@ -81,7 +69,7 @@ export function AgentRunNotice() {
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: 8, opacity: 0 }}
       transition={{ duration: 0.22, ease: EASE }}
-      className="fixed bottom-[84px] right-5 z-40 w-[300px]"
+      className="w-[300px]"
     >
       {/* The surface lives on an inner layer: `ron-glass-panel` positions itself relatively in Glass. */}
       <div className="ron-glass-panel rounded-xl border border-surface-200 bg-surface-0 p-3 text-ink shadow-float dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse">

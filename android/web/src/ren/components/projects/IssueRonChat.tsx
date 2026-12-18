@@ -8,7 +8,7 @@ import { projectEndpoint } from '@/lib/project-endpoint'
 import { elevenLabsStatusText, MessageBubble, ModeSelector, MODEL_SELECTOR_CLASS, PanelComposer, PanelRunNotices, PanelSteering, usePanelComposer } from '@/components/agent-panel/AgentPanel'
 import { ElevenLabsApproval, ElevenLabsVoice, useElevenLabsAgents } from '@/components/agent-panel/ElevenLabsAgent'
 import { ELEVENLABS_PROVIDER } from '@/lib/elevenlabs-agents'
-import { ELEVENLABS_SELECTION, ModelSelector, useAgentModels, withElevenLabs, type AgentModelSelection } from '@/components/agent-panel/ModelSelector'
+import { DEFAULT_SELECTION, ModelSelector, useAgentModels, withElevenLabs, type AgentModelSelection } from '@/components/agent-panel/ModelSelector'
 import { usePanelChat } from '@/components/agent-panel/usePanelChat'
 import { ContextPicker } from '@/components/agent-panel/ContextPicker'
 import { ComposerAttachmentTray } from '@/components/agent-panel/PromptAttachments'
@@ -81,8 +81,8 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
   }, [projectsUser, issueId])
 
   const { refresh: refreshModels, ...modelCatalogue } = useAgentModels()
-  // The owner's ElevenLabs agents are the default configuration here too.
-  const [selection, setSelection] = useState<AgentModelSelection>(ELEVENLABS_SELECTION)
+  // Opens on the backend's default model (Mistral 5 Flash); the owner's ElevenLabs agents stay a choice.
+  const [selection, setSelection] = useState<AgentModelSelection>(DEFAULT_SELECTION)
   const [options, setOptions] = useState<RuntimeOptions>(DEFAULT_RUNTIME_OPTIONS)
   const elevenLabs = useElevenLabsAgents(user)
 

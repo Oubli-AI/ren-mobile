@@ -20,7 +20,8 @@ PROVIDERS: tuple[ProviderName, ...] = ("nim", "mistral", "gemini", "telnyx", "xa
 # NVIDIA NIM hosted endpoint (OpenAI-compatible chat completions): https://docs.api.nvidia.com/nim/reference/
 NVIDIA_NIM_BASE_URL = os.getenv("NVIDIA_NIM_BASE_URL") or "https://integrate.api.nvidia.com/v1"
 NIM_DEFAULT_MODEL = os.getenv("NIM_MODEL") or "z-ai/glm-5.3-flash"
-MISTRAL_DEFAULT_MODEL = os.getenv("MISTRAL_MODEL") or "mistral-large-latest"
+# Mistral 5 Flash (https://docs.mistral.ai/models/mistral-5-flash), every agent's default (Tim, 2026-12-17).
+MISTRAL_DEFAULT_MODEL = os.getenv("MISTRAL_MODEL") or "mistral-5-flash"
 GEMINI_DEFAULT_MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 # Telnyx Inference's OpenAI-compatible endpoint, and the model its catalogue marks "(Recommended)"
 # (https://developers.telnyx.com/docs/inference/models.md).
@@ -119,7 +120,7 @@ GEMINI_FALLBACK_MODELS = (
 )
 
 #: Documented Mistral example id used when live listing is unavailable.
-MISTRAL_FALLBACK_MODELS = ("mistral-large-latest",)
+MISTRAL_FALLBACK_MODELS = ("mistral-5-flash", "mistral-5-nano")
 MISTRAL_BASE_URL = "https://api.mistral.ai/v1"
 
 

@@ -72,6 +72,8 @@ interface ContextAgentState {
   dream: Dream | null
   /** The dream's checklist is open (ren mobile gives the widget the whole screen for it). */
   reviewingDream: boolean
+  /** The dream whose notice the user hid until Ren is opened again (not persisted). */
+  hiddenDream: string | null
   /** Agent id whose schedule is being saved, or whose Run now is starting. */
   scheduling: string | null
   starting: string | null
@@ -112,6 +114,8 @@ interface ContextAgentState {
   markRunSeen: (runId: string) => Promise<void>
   refreshDream: () => Promise<void>
   setReviewingDream: (reviewing: boolean) => void
+  /** Hide the dream's notice until Ren is opened again; the dream still waits for review. */
+  hideDream: () => void
   /** Close the dream's notification; topics marked wrong or commented go to the dreaming agent. Empty dismisses. */
   reviewDream: (topics: TopicReview[]) => Promise<void>
   ask: (question: string) => Promise<void>
@@ -220,7 +224,7 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
     userId: 'default', ownerUserId: '', watchBrowsing: true, visits: [], searches: [], chats: [], recommendations: [], replyDrafts: [],
     handled: [], agentInterests: {}, lastReviewAt: 0, hasNewNotes: false, tab: 'interests', pinned: false, asks: [], life: [], unseen: false,
     status: 'idle', activity: '', error: '', notice: '', items: [], itemsLoaded: false, agents: [], agentsSignInRequired: false,
-    building: null, sendingReply: null, recordingSince: null, busy: null, runs: [], dream: null, reviewingDream: false, scheduling: null, starting: null,
+    building: null, sendingReply: null, recordingSince: null, busy: null, runs: [], dream: null, reviewingDream: false, hiddenDream: null, scheduling: null, starting: null,
 
     setUser: (userId) => {
       const current = get()
@@ -546,7 +550,8 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
     refreshDream: async () => {
       const userId = get().userId
       try {
-        const dream = await client(userId).dream()
+        const found = await client(userId).dream()
+        const dream = found?.version === get().hiddenDream ? null : found
         if (get().userId === userId && dream?.version !== get().dream?.version) set({ dream, reviewingDream: false })
       } catch {
         // Best effort, like the runs: the next poll tries again.
@@ -554,6 +559,8 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
     },
 
     setReviewingDream: (reviewingDream) => set({ reviewingDream }),
+
+    hideDream: () => set({ hiddenDream: get().dream?.version ?? null, dream: null, reviewingDream: false }),
 
     reviewDream: async (topics) => {
       const dream = get().dream
