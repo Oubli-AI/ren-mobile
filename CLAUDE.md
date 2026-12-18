@@ -16,6 +16,7 @@ Tim owns ren desktop and ren mobile and decides every change. These rules apply 
 - One exception: putting back something that was changed without Tim's knowledge needs no approval. Put it back and tell him.
 
 ### Native first
+- There are to be absolutely zero custom wrappers in any implementation. All implementations are direct, unless the specific SDK itself provides the wrapper as its native way.
 - Strands' built-in behavior is the default. A custom layer is allowed only when you can cite the Strands doc that requires it, and it still goes on the list as Custom.
 - No hidden fallback to another model or provider. No invented timeouts, step caps, retry counts or other numbers. Use the SDK's defaults unless a doc requires something else.
 - Conversation history goes only through Strands' session manager and conversation manager. No custom history handling, trimming or truncation. When an agent runs out of context, hangs or errors, recover with a new agent instance restored from the same Strands session.

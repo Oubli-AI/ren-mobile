@@ -32,6 +32,8 @@ boundaries or how a feature works, update the reference too. Its sections:
 
 ## Rules that always apply
 
+- **Zero custom wrappers.** There are to be absolutely zero custom wrappers in any implementation. All implementations
+  are direct, unless the specific SDK itself provides the wrapper as its native way.
 - **Zero harness.** Connect the app to the ElevenLabs session and handle client tools. Don't write orchestration
   layers, backends between the phone and the agents, wrappers, mock runtimes, simulated paths or LLM pipes. A new
   on-device action is a new client tool.
