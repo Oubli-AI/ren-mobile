@@ -41,7 +41,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import okio.ByteString.Companion.toByteString
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -61,8 +60,8 @@ public data class Catalogue(val models: List<TextModel>, val default: String)
  *   (`GET /sessions/{id}/events` with `Last-Event-ID`, and `GET /sessions/{id}` snapshot hydration), while
  *   [ChatService] holds the active turn in the background. A message while Ren works steers it
  *   (`POST /sessions/{id}/steer`); a reply to Ren's question answers it (`interrupt_response`).
- * - Voice runs a `BidiAgent` on Gemini Live over `/gemini/voice` with this phone's microphone and speaker
- *   ([GeminiAudio]).
+ * - Voice is the same Ren's Live agent, a `BidiAgent` on Gemini Live (ren's `/bidi` with `device` `phone`, on the same
+ *   conversation as text), with this phone's microphone and speaker ([GeminiAudio]).
  *
  * The user's id is the signed-in ren account's ([account]), so the agents journal into and search the same second
  * brain as ren's pages and the Context widget; signed out, it is this install's id.
@@ -116,8 +115,8 @@ public class StrandsAgent(
             fail(gen, RenAgent.NEEDS_MICROPHONE)
             return
         }
-        val request = Request.Builder().url(voiceUrl(firstMessage)).header("Authorization", "Bearer ${settings.geminiToken}").build()
-        socket = http.newWebSocket(request, voiceListener(gen))
+        val request = Request.Builder().url(voiceUrl()).header(REN_TOKEN, settings.geminiToken).build()
+        socket = http.newWebSocket(request, voiceListener(gen, firstMessage))
     }
 
     override fun sendText(text: String): String {
@@ -198,37 +197,36 @@ public class StrandsAgent(
     override fun hasMicrophone(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    /** The [provider]'s live models, as the VM lists them from the provider itself. */
+    /** The [provider]'s live models, as Ren lists them from each provider itself (ren's `GET /models`). */
     public suspend fun models(provider: Provider): Catalogue {
-        val json = get(SERVICE.toHttpUrl().newBuilder().addPathSegment("models").addQueryParameter("provider", provider.strands).build())
-        val models = json.getJSONArray("models")
+        val json = get("$REN/models".toHttpUrl())
+        val models = json.getJSONArray("data")
         return Catalogue(
-            (0 until models.length()).map { models.getJSONObject(it) }.map { TextModel(it.getString("id"), it.optString("owned_by")) },
-            json.getString("default"),
+            (0 until models.length()).map { models.getJSONObject(it) }.filter { it.optString("provider") == provider.strands }
+                .map { TextModel(it.getString("id"), it.optString("owned_by")) },
+            json.getJSONObject("defaults").getString(provider.strands.orEmpty()),
         )
     }
 
     /** The reasoning levels [model] accepts, lowest first; empty when it has none to choose from. */
     public suspend fun efforts(provider: Provider, model: String): List<String> {
-        val url = SERVICE.toHttpUrl().newBuilder().addPathSegment("efforts")
-            .addQueryParameter("provider", provider.strands).addQueryParameter("model", model).build()
+        val url = "$REN/models".toHttpUrl().newBuilder().addPathSegments(model).addPathSegment("efforts")
+            .addQueryParameter("provider", provider.strands).build()
         val efforts = get(url).getJSONArray("efforts")
         return (0 until efforts.length()).map(efforts::getString)
     }
 
     /**
-     * Ren's number answers with [provider], as the agent panel does: ElevenLabs' voice agent, or this service's voice
-     * agent on Gemini Live with [provider]'s text model for its helpers (`PUT /gemini/answering`).
+     * Ren's number answers with [provider], as the agent panel does: ElevenLabs' voice agent, or Ren's Live agent
+     * (ren's `PUT /call/answering`).
      */
     public suspend fun answerWith(provider: Provider): Unit = withContext(Dispatchers.IO) {
         val choice = JSONObject()
             .put("provider", provider.strands ?: "elevenlabs")
-            .put("effort", settings.effort(provider))
             .put("user_id", currentUserId())
-            .apply { settings.textModel(provider)?.let { val _ = put("model", it) } }
             .apply { settings.renVoice?.takeIf { it.live }?.let { val _ = put("voice", it.id) } }
-        val request = Request.Builder().url(SERVICE.toHttpUrl().newBuilder().addPathSegment("answering").build())
-            .header("Authorization", "Bearer ${settings.geminiToken}")
+        val request = Request.Builder().url("$REN/call/answering")
+            .header(REN_TOKEN, settings.geminiToken)
             .put(choice.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         http.newCall(request).execute().use { response ->
@@ -368,7 +366,7 @@ public class StrandsAgent(
             .addPathSegment(conv)
             .addQueryParameter("user_id", uid)
             .build()
-        val snapshot = get(url, ren = true)
+        val snapshot = get(url)
         val seq = snapshot.optLong("sequence", 0L)
         if (seq > lastEventId) lastEventId = seq
         val active = snapshot.optBoolean("active", false)
@@ -419,8 +417,8 @@ public class StrandsAgent(
             .put("voice", chosen.id)
             .put("text", reply)
         val request = Request.Builder()
-            .url(SERVICE.toHttpUrl().newBuilder().addPathSegment("vibe").addPathSegment("speak").build())
-            .header("Authorization", "Bearer ${settings.geminiToken}")
+            .url("$REN/vibe/speak")
+            .header(REN_TOKEN, settings.geminiToken)
             .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         val bytes = runCatching {
@@ -445,9 +443,9 @@ public class StrandsAgent(
         .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
         .build()
 
-    private suspend fun get(url: HttpUrl, ren: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun get(url: HttpUrl): JSONObject = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url)
-            .apply { if (ren) header(REN_TOKEN, settings.geminiToken) else header("Authorization", "Bearer ${settings.geminiToken}") }
+            .header(REN_TOKEN, settings.geminiToken)
             .build()
         http.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
@@ -468,25 +466,19 @@ public class StrandsAgent(
         ).joinToString("|")
     }
 
-    /** [first], when set, is the user's first message, sent before the microphone (a call alert being answered). */
-    private fun voiceUrl(first: String?): HttpUrl {
-        val provider = settings.provider
-        return SERVICE.toHttpUrl().newBuilder()
-            .addPathSegment("voice")
-            .addQueryParameter("conversation", conversation)
-            .addQueryParameter("provider", provider.strands)
-            .apply { settings.textModel(provider)?.let { val _ = addQueryParameter("model", it) } }
-            .addQueryParameter("effort", settings.effort(provider))
+    private fun voiceUrl(): HttpUrl =
+        "$REN/bidi".toHttpUrl().newBuilder()
+            .addQueryParameter("device", "phone")
+            .addQueryParameter("session_id", conversation)
             .addQueryParameter("user_id", currentUserId())
             .apply { settings.workFolder?.let { val _ = addQueryParameter("work", it) } }
-            .apply { voice(AgentMode.Voice)?.let { val _ = addQueryParameter("voice", it.id).addQueryParameter("voice_provider", it.provider) } }
-            .apply { settings.permissionVariables().forEach { (name, value) -> val _ = addQueryParameter(name, value) } }
-            .apply { first?.let { val _ = addQueryParameter("first", it) } }
+            .apply { voice(AgentMode.Voice)?.let { val _ = addQueryParameter("voice", it.id) } }
             .build()
-    }
 
-    private fun voiceListener(gen: Int) = object : WebSocketListener() {
+    /** [first], when set, is the user's first message, sent before the microphone (a call alert being answered). */
+    private fun voiceListener(gen: Int, first: String?) = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            val _ = webSocket.send(first?.let { JSONObject().put("text", it) }?.toString() ?: OPENING)
             onMain(gen) { listen(gen, webSocket) }
         }
 
@@ -494,7 +486,6 @@ public class StrandsAgent(
             val event = runCatching { JSONObject(text) }.getOrNull() ?: return
             sound(gen, event)
             onMain(gen) {
-                if (event.has("speech")) playAudio(Base64.decode(event.optString("speech"), Base64.DEFAULT))
                 if (event.optString("type") == "bidi_transcript_block" && event.optString("role") == "user") ScreenOperator.resume()
                 update { GeminiEvents.apply(it, event) }
             }
@@ -540,7 +531,7 @@ public class StrandsAgent(
             stop()
             return
         }
-        audio.start(send = { val _ = webSocket.send(it.toByteString()) })
+        audio.start(send = { val _ = webSocket.send(audioFrame(it)) })
         update { it.copy(activity = Activity.Listening) }
     }
 
@@ -581,12 +572,16 @@ public class StrandsAgent(
         update { RenStore.note(it.copy(lastError = error, activity = Activity.Failed), System.currentTimeMillis(), "error", error) }
 
     public companion object {
-        /** The Strands service on the workspace VM, behind Caddy's bearer token. */
-        public val SERVICE: String = "https://${BuildConfig.WORKSPACE_HOST}/gemini"
-
         /** Ren on the server, the one agent ren desktop talks to, behind Caddy's `X-Ren-Token`. */
         public val REN: String = "https://${BuildConfig.WORKSPACE_HOST}"
         private const val REN_TOKEN = "X-Ren-Token"
+
+        /** The opening frame `/bidi` waits for: no browser context from the phone. */
+        private const val OPENING = """{"type":"context","context":{}}"""
+
+        /** A microphone chunk as `/bidi` takes it: `{"audio_delta":{"source":{"bytes":<base64 PCM>}}}`. */
+        internal fun audioFrame(pcm: ByteArray): String =
+            JSONObject().put("audio_delta", JSONObject().put("source", JSONObject().put("bytes", Base64.encodeToString(pcm, Base64.NO_WRAP)))).toString()
         public const val ENDED_BY_WORKSPACE: String = "The agents on the workspace ended the conversation: "
         private const val NORMAL_CLOSE = 1000
         public const val COULD_NOT_REACH: String = "Couldn't reach the agents on the workspace. Check your connection and try again."
