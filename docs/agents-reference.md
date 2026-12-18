@@ -775,7 +775,7 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     reconnection + snapshot hydration) while `ChatService` (`foregroundServiceType="remoteMessaging"`) holds active turns
     when leaving the app. Gemini's default text model is gemini-3.5-flash-lite (owner, 2026-11-20; `GEMINI_MODEL`
     overrides it).
-  - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on Gemini 4 Live (`gemini-4-live`, owner
+  - Voice (`/gemini/voice`): `BidiAgent` with `GoogleGeminiLiveModel` on Gemini Live 1 (`gemini-live-1`, owner
     2026-12-05) at thinking level High through the model's documented `params` (`VOICE_THINKING`; its tools default to
     `NON_BLOCKING`, which thinking needs, https://aistudio.google.com/docs/live-api/tools), voice Algieba, the same
     vended tools except swarm and graph (subagent and web_fetch run on the text model) and the bidi docs'

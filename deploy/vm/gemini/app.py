@@ -111,7 +111,7 @@ from agent.api.core.provider_clients import (
     get_mcp_client,
     init_provider_clients,
 )
-from agent.api.core.web_tools import hosted_web_clients, web_tools
+from agent.api.core.web_tools import brave_servers, hosted_web_clients, web_tools
 
 import context_windows
 import media_capabilities
@@ -127,10 +127,13 @@ from providers import (
 
 VOICE_AGENT = "agent_2901m620nzwrev2r7ekqpydcxe25"
 TEXT_AGENT = "agent_9601m623qa72ffs9cyy3ezc0p6tb"
-VOICE_MODEL = "gemini-4-live"
-# Gemini 4 Live thinks at its highest level; its tools default to NON_BLOCKING, which thinking requires
+VOICE_MODEL = "gemini-live-1"
+# Gemini Live 1 thinks at its highest level; its tools default to NON_BLOCKING, which thinking requires
 # (https://aistudio.google.com/docs/live-api/tools).
 VOICE_THINKING = {"thinking_config": {"thinking_level": "HIGH"}}
+# Desktop Commander and Brave's server reach the voice agent only through Strands' MCP router: Gemini Live refuses their
+# tools' input schemas when they are declared one by one (strands/bidi/models/google.py, genai Schema).
+VOICE_ROUTED = ("emrys-computer",)
 # Google's prebuilt voice described as "Smooth", like the ElevenLabs voice agent's "Eric - Smooth, Trustworthy".
 VOICE = "Algieba"
 PERMISSIONS = (
@@ -173,10 +176,12 @@ def servers(user_id: str) -> dict[str, MCPServerConfig]:
     return {**SERVERS, "ren-connections": {"url": "http://ren:8765/connections/mcp/", "headers": {"X-Ren-User": user_id}, "prefix": ""}}
 
 
-def pooled_mcp_clients(user_id: str) -> list[MCPClient]:
-    """Lifespan-owned Strands ``MCPClient`` instances for ``servers(user_id)`` (native ToolProvider reuse)."""
+def pooled_mcp_clients(user_id: str, routed: tuple[str, ...] = ()) -> list[MCPClient]:
+    """Lifespan-owned Strands ``MCPClient`` instances for ``servers(user_id)`` but [routed] (native ToolProvider reuse)."""
     clients: list[MCPClient] = []
     for name, config in servers(user_id).items():
+        if name in routed:
+            continue
         url = str(config["url"])
         headers = {key: os.path.expandvars(value) for key, value in config.get("headers", {}).items()}
         prefix = str(config.get("prefix", ""))
@@ -514,7 +519,7 @@ async def talk(
             system_prompt=system_prompt + (f"\n\n{failure}" if failure else ""),
             messages=messages,
             tools=[
-                *pooled_mcp_clients(user_id),
+                *pooled_mcp_clients(user_id, routed=VOICE_ROUTED),
                 programmatic_tool_caller,
                 shell,
                 read,
@@ -528,9 +533,9 @@ async def talk(
                 swarm,
                 graph,
                 make_subagent(model=Fixed(helper)),
-                make_mcp_router(servers=servers(user_id)),
+                make_mcp_router(servers={**servers(user_id), **brave_servers()}),
                 *web_tools(),
-                *hosted_web_clients(),
+                *hosted_web_clients(brave=False),
                 *dreaming.agent_memory_tools(user_id, MEMORY_FOLDER),
                 *studio.VibeTools(user_id).tools,
                 end_conversation,
