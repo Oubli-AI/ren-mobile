@@ -388,6 +388,7 @@ export async function streamSearch(
   let response: Response
   try {
     response = await fetcher(`${api}/search/stream`, {
+      credentials: 'include',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

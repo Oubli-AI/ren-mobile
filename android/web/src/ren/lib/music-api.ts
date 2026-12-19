@@ -56,6 +56,7 @@ export function createMusicRequest(baseUrl: string, getSession: () => Promise<Se
     let response: Response
     try {
       response = await fetcher(`${baseUrl.replace(/\/$/, '')}/music${path}`, {
+        credentials: 'include',
         method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       })
     } catch {

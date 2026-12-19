@@ -3,16 +3,17 @@
 # server desktop (display :1) instead of xvfb-run, so the user can watch it and sign in to sites at desktop.<REN_HOST>.
 # compose.yaml puts it in ren's network, where ren's `cloud` browser target finds it on loopback (3000, 8931, 9222).
 FROM debian:bookworm-slim
-ARG REN_COMMIT=938757ecf9009821c9aa226f88a497b4b5a4c924
+ARG REN_COMMIT=97d09f60b2b98e8eeb9724faa848bbc8ad0f02e9
 # Electron's Chromium system libraries, and libatomic1 for the Node build below (ren's image has it through build-essential).
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils \
         libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 libatk-bridge2.0-0 libdrm2 libxkbcommon0 \
         libxcomposite1 libxdamage1 libxrandr2 libcups2 libsecret-1-0 libnotify4 xdg-utils fonts-noto-color-emoji \
         libatomic1 \
     && rm -rf /var/lib/apt/lists/*
-# The Node of ren's own image (deploy/vm/ren/Dockerfile).
-ARG NODE=26.13.0
-ARG NODE_SHA256=d28a96af6c38596f6d9d97c0ee531c13d238d757742387d1928de822d959e997
+# Node 24 LTS: on 26.13.0, Electron's install (extract-zip) stopped after the first file of its zip, so Electron had
+# no program (seen on the server, 2026-12-19).
+ARG NODE=24.24.0
+ARG NODE_SHA256=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
 RUN curl -fsSLO "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" \
     && echo "$NODE_SHA256  node-v$NODE-linux-x64.tar.xz" | sha256sum -c - \
     && tar -xJf "node-v$NODE-linux-x64.tar.xz" -C /usr/local --strip-components=1 \
@@ -25,6 +26,9 @@ WORKDIR /opt/app
 # the build context holds a copy of the owner's checkout (as ren's own build context does), built here first.
 COPY --chown=1000:1000 electron-playwright-mcp electron-playwright-mcp
 RUN cd electron-playwright-mcp && npm install --no-audit --no-fund && npm run build --if-present
+# npm runs a dependency's install scripts only when allowed (docs.npmjs.com/cli/v12/commands/npm-approve-scripts), from
+# package.json or .npmrc in a project: Electron's downloads its program and chrome-sandbox, esbuild's its binary.
+RUN npm config set allow-scripts=electron,esbuild --location=user
 # The renderer's Supabase sign-in (ren's publishable values).
 ARG VITE_SUPABASE_URL=
 ARG VITE_SUPABASE_ANON_KEY=

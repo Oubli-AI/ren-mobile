@@ -52,6 +52,7 @@ export async function runRon({
     return undefined
   }
   const response = await fetcher(`${apiBase}/chat`, {
+    credentials: 'include',
     method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, ...(signal ? { signal } : {}),
     body: JSON.stringify({
       session_id: sessionId,
@@ -66,7 +67,7 @@ export async function runRon({
   if (!response.ok) throw await responseError(response)
   let terminal = await readPanelStream(response, accept)
   for (let attempt = 0; !terminal && attempt < FOLLOW_ATTEMPTS && !signal?.aborted; attempt += 1) {
-    const follow = await fetcher(`${apiBase}/sessions/${encodeURIComponent(sessionId)}/events?user_id=${encodeURIComponent(userId)}&after=${state.sequence}`, signal ? { signal } : {})
+    const follow = await fetcher(`${apiBase}/sessions/${encodeURIComponent(sessionId)}/events?user_id=${encodeURIComponent(userId)}&after=${state.sequence}`, { credentials: 'include', ...(signal ? { signal } : {}) })
     terminal = await readPanelStream(follow, accept)
   }
   if (!terminal && !signal?.aborted) throw new Error('Ren’s answer was interrupted. Try again.')
@@ -76,6 +77,7 @@ export async function runRon({
 /** Ask the runtime to stop the session's active run (native cancellation). */
 export async function cancelRon(apiBase: string, sessionId: string, userId: string, fetcher: typeof fetch = fetch): Promise<void> {
   const response = await fetcher(`${apiBase}/sessions/${encodeURIComponent(sessionId)}/cancel`, {
+    credentials: 'include',
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId }),
   })
   if (!response.ok && response.status !== 404) throw await responseError(response)

@@ -17,6 +17,7 @@ export function createProjectsRequest(
     let response: Response
     try {
       response = await fetcher(`${baseUrl}/projects${path}`, {
+        credentials: 'include',
         method,
         headers: { ...(guest ? { 'X-Ron-Workspace': userId.slice(6) } : { Authorization: `Bearer ${session!.access_token}` }), 'Content-Type': 'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),

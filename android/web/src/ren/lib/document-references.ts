@@ -49,7 +49,7 @@ interface CatalogEntry { id: string; label: string; description: string; group: 
 export async function fetchReferenceCatalog(apiBase: string, userId: string, agentId = 'panel',
   fetcher: typeof fetch = fetch): Promise<TeachingReferenceCatalog> {
   const query = new URLSearchParams({ user_id: userId, agent_id: agentId })
-  const response = await fetcher(`${apiBase}/teaching/references?${query}`)
+  const response = await fetcher(`${apiBase}/teaching/references?${query}`, { credentials: 'include' })
   const body = await response.json().catch(() => null)
   if (!response.ok || !body) throw new Error(typeof body?.detail === 'string' ? body.detail : `References could not be loaded (${response.status})`)
   return body as TeachingReferenceCatalog

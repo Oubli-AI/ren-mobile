@@ -57,6 +57,7 @@ export function createBuildRequest(baseUrl: string, fetcher: typeof fetch = fetc
     let response: Response
     try {
       response = await fetcher(`${baseUrl.replace(/\/$/, '')}/build${path}`, {
+        credentials: 'include',
         method: init.method ?? 'GET',
         ...(init.body === undefined
           ? {}

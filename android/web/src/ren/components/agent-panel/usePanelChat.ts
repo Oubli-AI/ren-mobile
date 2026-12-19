@@ -117,7 +117,7 @@ export function usePanelChat(selection: Selection) {
   }, [])
 
   const refreshCanonical = useCallback(async (id: string, token: number, signal: AbortSignal) => {
-    const response = await fetch(`${sessionUrl(id)}?user_id=${encodeURIComponent(userId)}`, { signal, headers: await projectAuthHeaders() })
+    const response = await fetch(`${sessionUrl(id)}?user_id=${encodeURIComponent(userId)}`, { credentials: 'include', signal, headers: await projectAuthHeaders() })
     if (!response.ok) throw await responseError(response)
     const snapshot: unknown = await response.json()
     if (signal.aborted || token !== generation.current) return
@@ -136,7 +136,7 @@ export function usePanelChat(selection: Selection) {
       if (signal.aborted || token !== generation.current) return
       try {
         setConnection(attempt || !ready.current ? 'reconnecting' : 'connected')
-        const response = await fetch(`${sessionUrl(id)}/events?user_id=${encodeURIComponent(userId)}&after=${current.current.sequence}`, { signal, headers: await projectAuthHeaders() })
+        const response = await fetch(`${sessionUrl(id)}/events?user_id=${encodeURIComponent(userId)}&after=${current.current.sequence}`, { credentials: 'include', signal, headers: await projectAuthHeaders() })
         const terminal = await readPanelStream(response, (event: PanelEvent) => {
           if (signal.aborted || token !== generation.current || event.session_id !== id || event.sequence <= current.current.sequence) return false
           const isDelta = event.type === 'text_delta' || event.type === 'reasoning_delta'
@@ -231,7 +231,7 @@ export function usePanelChat(selection: Selection) {
     setBrowserHydrated(false)
     void (async () => {
       try {
-        const response = await fetch(`${sessionUrl(sessionId)}?user_id=${encodeURIComponent(userId)}`, { signal: abort.signal, headers: await projectAuthHeaders() })
+        const response = await fetch(`${sessionUrl(sessionId)}?user_id=${encodeURIComponent(userId)}`, { credentials: 'include', signal: abort.signal, headers: await projectAuthHeaders() })
         if (token !== generation.current || abort.signal.aborted) return
         // A brand-new session keeps the locally chosen browser; nothing to adopt.
         if (response.status === 404) { commit(emptyPanelState(sessionId)); ready.current = true; setBrowserHydrated(true); setConnection('connected'); return }
@@ -292,6 +292,7 @@ export function usePanelChat(selection: Selection) {
     setTransportError(undefined)
     try {
       const response = await fetch(`${sessionUrl(id)}/${kind}`, {
+        credentials: 'include',
         method: 'POST', headers: { 'Content-Type': 'application/json', ...await projectAuthHeaders() },
         body: JSON.stringify({ user_id: userId, ...(message ? { message } : {}), ...(agent === MAIN_AGENT ? {} : { agent }) }),
       })
@@ -401,6 +402,7 @@ export function usePanelChat(selection: Selection) {
       const auth = sendsProjectCredential(destination, agent.kind) ? await projectAuthHeaders() : {}
       if (token !== generation.current || abort.signal.aborted) return false
       const response = await fetch(`${API}/chat`, {
+        credentials: 'include',
         method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, signal: abort.signal,
         body: JSON.stringify({
           session_id: id, user_id: userId, message: action === 'message' ? text.trim() : '', action,
@@ -500,7 +502,7 @@ export function usePanelChat(selection: Selection) {
     // batch; keep re-attaching at the cursor until the terminal `tool_repair_ready` arrives.
     for (let attempt = 0; attempt < 1800 && !signal.aborted && token === generation.current; attempt++) {
       try {
-        const response = await fetch(`${sessionUrl(id)}/events?user_id=${encodeURIComponent(userId)}&after=${current.current.sequence}`, { signal, headers: await projectAuthHeaders() })
+        const response = await fetch(`${sessionUrl(id)}/events?user_id=${encodeURIComponent(userId)}&after=${current.current.sequence}`, { credentials: 'include', signal, headers: await projectAuthHeaders() })
         let done = false
         await readPanelStream(response, (event: PanelEvent) => {
           if (signal.aborted || token !== generation.current || event.session_id !== id || event.sequence <= current.current.sequence) return false
@@ -547,7 +549,7 @@ export function usePanelChat(selection: Selection) {
     setTransportError(undefined)
     try {
       const { url, body } = repairDecisionRequest(API, kind, userId, tool, rev, approvalToken)
-      const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const response = await fetch(url, { credentials: 'include', method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       if (!response.ok) throw await responseError(response)
       if (token !== generation.current) return false
       if (kind === 'rollback' || kind === 'decline') {

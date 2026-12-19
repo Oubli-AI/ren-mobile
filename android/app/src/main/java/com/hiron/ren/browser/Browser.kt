@@ -937,8 +937,8 @@ public class Browser internal constructor(
     }
 
     /**
-     * Keeps the workspace token as the cookie `ren_token` on ren's backend, for what a page can't add a header to:
-     * WebSockets and iframes. Caddy takes it in place of X-Ren-Token.
+     * Ren's pass as the cookie `ren_token` on the server's Ren, which checks it: the WebView itself sends it on the pages'
+     * calls (`credentials: "include"`), WebSockets and iframes.
      */
     private fun backendCookie() {
         CookieManager.getInstance().setCookie(Applications.API, "ren_token=${token()}; Path=/; Secure; HttpOnly; SameSite=None")
@@ -1167,7 +1167,7 @@ public class Browser internal constructor(
             handleLongPress(webView)
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            // Ren's pages ask for the workspace token their requests carry, the theme and the favorites, give back the
+            // Ren's pages ask for the theme and the favorites, give back the
             // favorites Discover changed, say which ren account they are signed in to and hand over a file they made,
             // as a data URL with its name, say when they show a full-screen dialog, ask for a contact (`navigator.contacts`), ask for the screen (`getDisplayMedia`) and run the ElevenLabs agents' browser tools; Vibe asks whose library it shows and sets Ren's voice. No other origin
             // reaches this listener.
@@ -1175,10 +1175,6 @@ public class Browser internal constructor(
                 val asked = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
                 if (isMainFrame && asked != null) {
                     when (asked.optString("type")) {
-                        "token" -> {
-                            backendCookie()
-                            reply.postMessage(JSONObject().put("type", "token").put("token", token()).toString())
-                        }
                         "theme" -> reply.postMessage(JSONObject().put("type", "theme").put("theme", theme()).toString())
                         "oauth-redirect" -> {
                             val redirect = OAuthLoopback(context.packageName) { url ->
@@ -1491,8 +1487,9 @@ public class Browser internal constructor(
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-            // Ren's pages send the token cookie to the backend from another site; a website gets no third-party cookies.
+            // Ren's pages send the pass cookie to the server from another site; a website gets no third-party cookies.
             CookieManager.getInstance().setAcceptThirdPartyCookies(view, url.startsWith(PAGES))
+            if (url.startsWith(PAGES)) backendCookie()
             _modal.update { it - tabId }
             _voice.update { it - tabId }
             if (overHome.contains(tabId)) return

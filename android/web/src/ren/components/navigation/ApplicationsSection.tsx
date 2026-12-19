@@ -47,7 +47,7 @@ export function ApplicationsSection({ label }: { label: React.ReactNode }) {
     const controller = new AbortController()
     const load = async () => {
       try {
-        const response = await fetch(applicationsUrl('', userId), { signal: controller.signal })
+        const response = await fetch(applicationsUrl('', userId), { credentials: 'include', signal: controller.signal })
         if (response.ok) setApplications((await response.json() as { applications: Application[] }).applications)
       } catch (error) {
         if (!controller.signal.aborted) console.warn('[Applications] list failed', error)
@@ -66,7 +66,7 @@ export function ApplicationsSection({ label }: { label: React.ReactNode }) {
   }, [userId])
 
   const remove = async (application: Application) => {
-    const response = await fetch(applicationsUrl(`/${encodeURIComponent(application.id)}`, userId), { method: 'DELETE' })
+    const response = await fetch(applicationsUrl(`/${encodeURIComponent(application.id)}`, userId), { credentials: 'include', method: 'DELETE' })
     if (response.ok) setApplications((await response.json() as { applications: Application[] }).applications)
   }
 
