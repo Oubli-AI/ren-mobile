@@ -250,7 +250,7 @@ public class StrandsAgent(
             .put("session_id", conv)
             .put("user_id", uid)
             .put("device", "phone")
-            .put("provider", provider.strands ?: "gemini")
+            .put("provider", requireNotNull(provider.strands) { "StrandsAgent requires a Strands provider, got $provider" })
             .apply { settings.effort(provider).takeUnless { it == Settings.AUTO }?.let { val _ = put("reasoning_effort", it) } }
             .apply { settings.textModel(provider)?.let { val _ = put("model", it) } }
             .apply { settings.workFolder?.let { val _ = put("work", it) } }

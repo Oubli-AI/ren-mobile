@@ -21,13 +21,13 @@ class GeminiEventsTest {
     @Test
     fun aTextTurnStreamsCallsAPhoneToolAndReplies() {
         val state = replay(
-            """{"data": "Checking "}""",
-            """{"data": "your battery."}""",
-            """{"message": {"role": "assistant", "content": [{"text": "Checking your battery."}, {"toolUse": {"toolUseId": "t1", "name": "device_status", "input": {}}}]}}""",
-            """{"message": {"role": "user", "content": [{"toolResult": {"toolUseId": "t1", "status": "success", "content": [{"text": "{}"}]}}]}}""",
-            """{"data": "It's at 80%."}""",
-            """{"message": {"role": "assistant", "content": [{"text": "It's at 80%."}]}}""",
-            """{"stop_reason": "end_turn", "interrupts": []}""",
+            """{"version": 1, "sequence": 1, "type": "run_started", "node_path": []}""",
+            """{"version": 1, "sequence": 2, "type": "text_delta", "node_path": [], "data": "Checking "}""",
+            """{"version": 1, "sequence": 3, "type": "text_delta", "node_path": [], "data": "your battery."}""",
+            """{"version": 1, "sequence": 4, "type": "tool_input", "node_path": [], "id": "t1", "name": "device_status", "input": {}}""",
+            """{"version": 1, "sequence": 5, "type": "tool_result", "node_path": [], "id": "t1", "name": "device_status", "status": "success", "content": [{"text": "{}"}]}""",
+            """{"version": 1, "sequence": 6, "type": "text_delta", "node_path": [], "data": "It's at 80%."}""",
+            """{"version": 1, "sequence": 7, "type": "run_finished", "node_path": [], "status": "completed", "interrupts": []}""",
         )
         val turn = state.messages.single()
         val (first, step, last) = turn.parts
@@ -47,12 +47,11 @@ class GeminiEventsTest {
     @Test
     fun theJournalNeverShowsInTheChat() {
         val state = replay(
-            """{"message": {"role": "assistant", "content": [{"toolUse": {"toolUseId": "j1", "name": "journal", "input": {"entry": "Likes dolphins."}}}]}}""",
-            """{"message": {"role": "user", "content": [{"toolResult": {"toolUseId": "j1", "status": "success", "content": [{"text": "Noted."}]}}]}}""",
-            """{"data": "Got it."}""",
-            """{"message": {"role": "assistant", "content": [{"text": "Got it."}]}}""",
+            """{"version": 1, "sequence": 1, "type": "tool_input", "node_path": [], "id": "j1", "name": "journal", "input": {"entry": "Likes dolphins."}}""",
+            """{"version": 1, "sequence": 2, "type": "tool_result", "node_path": [], "id": "j1", "name": "journal", "status": "success", "content": [{"text": "Noted."}]}""",
+            """{"version": 1, "sequence": 3, "type": "text_delta", "node_path": [], "data": "Got it."}""",
             """{"type": "bidi_tool_use_blocks", "tool_uses": [{"toolUseId": "j2", "name": "journal", "input": {}}]}""",
-            """{"stop_reason": "end_turn", "interrupts": []}""",
+            """{"version": 1, "sequence": 4, "type": "run_finished", "node_path": [], "status": "completed", "interrupts": []}""",
         )
         assertEquals("Got it.", (state.messages.single().parts.single() as Reply).text)
         assertEquals(Activity.Done, state.activity)
@@ -61,13 +60,13 @@ class GeminiEventsTest {
     @Test
     fun reasoningStreamsIntoTheTurnsChainOfThoughtAndEndsWhenTheModelActs() {
         val events = listOf(
-            """{"reasoning": "**Checking** the battery. "}""" to 1_000L,
-            """{"reasoning": "I'll call device_status."}""" to 1_500L,
-            """{"message": {"role": "assistant", "content": [{"reasoningContent": {"reasoningText": {"text": "**Checking** the battery. I'll call device_status."}}}, {"toolUse": {"toolUseId": "t1", "name": "device_status", "input": {}}}]}}""" to 3_000L,
-            """{"message": {"role": "user", "content": [{"toolResult": {"toolUseId": "t1", "status": "success", "content": [{"text": "{}"}]}}]}}""" to 3_200L,
-            """{"reasoning": "It says 80%."}""" to 3_400L,
-            """{"data": "It's at 80%."}""" to 4_400L,
-            """{"stop_reason": "end_turn", "interrupts": []}""" to 4_500L,
+            """{"version": 1, "sequence": 1, "type": "reasoning_delta", "node_path": [], "data": "**Checking** the battery. "}""" to 1_000L,
+            """{"version": 1, "sequence": 2, "type": "reasoning_delta", "node_path": [], "data": "I'll call device_status."}""" to 1_500L,
+            """{"version": 1, "sequence": 3, "type": "tool_input", "node_path": [], "id": "t1", "name": "device_status", "input": {}}""" to 3_000L,
+            """{"version": 1, "sequence": 4, "type": "tool_result", "node_path": [], "id": "t1", "name": "device_status", "status": "success", "content": [{"text": "{}"}]}""" to 3_200L,
+            """{"version": 1, "sequence": 5, "type": "reasoning_delta", "node_path": [], "data": "It says 80%."}""" to 3_400L,
+            """{"version": 1, "sequence": 6, "type": "text_delta", "node_path": [], "data": "It's at 80%."}""" to 4_400L,
+            """{"version": 1, "sequence": 7, "type": "run_finished", "node_path": [], "status": "completed", "interrupts": []}""" to 4_500L,
         )
         var state = RenState()
         val seen = mutableListOf<Boolean>()
@@ -84,7 +83,7 @@ class GeminiEventsTest {
 
     @Test
     fun aTurnTheProviderFailsShowsItsReason() {
-        val state = replay("""{"error": "ModelThrottledException: You exceeded your current quota"}""")
+        val state = replay("""{"version": 1, "sequence": 1, "type": "error", "node_path": [], "error": "ModelThrottledException: You exceeded your current quota"}""")
         assertEquals(Activity.Failed, state.activity)
         assertEquals(GeminiEvents.TURN_FAILED + "ModelThrottledException: You exceeded your current quota", state.lastError)
     }
@@ -92,9 +91,9 @@ class GeminiEventsTest {
     @Test
     fun aFailedToolAndAHandoffQuestion() {
         val state = replay(
-            """{"message": {"role": "assistant", "content": [{"toolUse": {"toolUseId": "t1", "name": "shell", "input": {}}}]}}""",
-            """{"message": {"role": "user", "content": [{"toolResult": {"toolUseId": "t1", "status": "error", "content": []}}]}}""",
-            """{"stop_reason": "interrupt", "interrupts": ["Which repository?"]}""",
+            """{"version": 1, "sequence": 1, "type": "tool_input", "node_path": [], "id": "t1", "name": "shell", "input": {}}""",
+            """{"version": 1, "sequence": 2, "type": "tool_result", "node_path": [], "id": "t1", "name": "shell", "status": "error", "content": []}""",
+            """{"version": 1, "sequence": 3, "type": "run_finished", "node_path": [], "status": "interrupted", "interrupts": [{"id": "i1", "reason": "Which repository?"}]}""",
         )
         val (step, ask) = state.messages.single().parts
         step as ToolStep
@@ -120,34 +119,6 @@ class GeminiEventsTest {
         assertEquals(ToolState.Done, (step as ToolStep).state)
         assertEquals("Just lunch at noon.", (reply as Reply).text)
         assertFalse(reply.streaming)
-    }
-
-    @Test
-    fun aCliAgentsOwnToolShowsWithItsWholeInputAndOutput() {
-        val state = replay(
-            """{"native_tool": {"id": "toolu_1", "name": "Bash", "input": "{\"command\": \"ls\"}", "status": "running"}}""",
-            """{"native_tool": {"id": "toolu_1", "name": "Bash", "output": "a.txt\nb.txt", "status": "success"}}""",
-            """{"native_tool": {"id": "toolu_2", "name": "Read", "input": "{\"file_path\": \"/x\"}", "status": "running"}}""",
-            """{"native_tool": {"id": "toolu_2", "name": "Read", "output": "No such file", "status": "error"}}""",
-            """{"data": "Two files."}""",
-            """{"stop_reason": "end_turn", "interrupts": []}""",
-        )
-        val (bash, read, reply) = state.messages.single().parts
-        bash as ToolStep
-        assertEquals(ToolStep("toolu_1", "Bash", "native", ToolState.Done, input = "{\"command\": \"ls\"}", output = "a.txt\nb.txt"), bash)
-        assertEquals(ToolState.Failed, (read as ToolStep).state)
-        assertEquals("No such file", read.output)
-        assertEquals("Two files.", (reply as Reply).text)
-    }
-
-    @Test
-    fun aToolsInputThatComesAfterItStartsShowsWhenItEnds() {
-        val state = replay(
-            """{"native_tool": {"id": "t1", "name": "run_command", "input": "", "status": "running"}}""",
-            """{"native_tool": {"id": "t1", "name": "run_command", "input": "{\"CommandLine\": \"echo hi\"}", "output": "hi", "status": "success"}}""",
-            """{"stop_reason": "end_turn", "interrupts": []}""",
-        )
-        assertEquals(ToolStep("t1", "run_command", "native", ToolState.Done, input = "{\"CommandLine\": \"echo hi\"}", output = "hi"), state.messages.single().parts.single())
     }
 
     @Test

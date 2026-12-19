@@ -109,7 +109,6 @@ class HubLinkTest {
                 true
             },
             http = OkHttpClient(),
-            keep = { _, _ -> },
         ) { tool, input ->
             calls += tool to input.toString()
             answer

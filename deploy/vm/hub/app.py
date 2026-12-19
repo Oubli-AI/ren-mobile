@@ -12,11 +12,6 @@ desktop runs on (ren's ``agent/local_computer.py``, started by ren desktop), the
 says which sides are attached. Caddy puts the hub at
 ``https://rivet.ron-ai.dev/hub/`` behind the bearer token; the agents on the VM reach it at ``http://hub:8300/mcp``.
 
-``/pages/{conversation}/{name}`` keeps a long page a browser tool read for an ElevenLabs agent, as markdown, in the
-conversation's folder in the agents' folder on the VM (``/config/ren-pages``, the laptop home every agent's file tools
-see, Desktop Commander's included): the phone and ren desktop PUT it there and DELETE it when the agent says it is done
-with it. The hooks service deletes the conversation's folder when ElevenLabs reports the conversation over.
-
 ``/texts`` is where Telnyx delivers each text sent to Ren's number (its messaging profile's inbound webhook): the hub
 keeps it as a line of ``/config/ren-texts/texts.jsonl``, in the laptop home every agent's file tools see, and
 ``number_texts`` reads them back.
@@ -28,7 +23,6 @@ names, for Ren on the server (ren's ``RON_BROWSER_VIA_HUB``).
 
 from __future__ import annotations
 
-import re
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -235,24 +229,6 @@ async def attach(websocket: WebSocket) -> None:
                         del attached[peer]
 
 
-#: Where the pages the browser tools read are kept for the agents, in the laptop home the agents' file tools see.
-PAGES = Path("/config/ren-pages")
-
-
-async def page(request: Request) -> Response:
-    """PUT keeps a page's markdown as ``{conversation}/{name}.md`` in PAGES; DELETE removes it."""
-    conversation, name = str(request.path_params["conversation"]), str(request.path_params["name"])
-    if not all(re.fullmatch(r"[A-Za-z0-9_-]+", part) for part in (conversation, name)):
-        return Response(status_code=400)
-    path = PAGES / conversation / f"{name}.md"
-    if request.method == "DELETE":
-        path.unlink(missing_ok=True)
-    else:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(await request.body())
-    return Response(status_code=204)
-
-
 async def text(request: Request) -> Response:
     """Telnyx's webhook for Ren's number: keeps each received text (``message.received``) in TEXTS."""
     body = await request.body()
@@ -278,7 +254,6 @@ async def lifespan(app: Starlette) -> AsyncIterator[None]:
 app = Starlette(
     routes=[
         WebSocketRoute("/attach/{peer}", attach),
-        Route("/pages/{conversation}/{name}", page, methods=["PUT", "DELETE"]),
         Route("/texts", text, methods=["POST"]),
         Mount("/agents", app=agents_app),
         Mount("/desktop", app=desktop_app),

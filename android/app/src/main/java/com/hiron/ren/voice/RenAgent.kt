@@ -182,25 +182,42 @@ public class RenAgent(
                     }
                 }
             },
-            // The voice agent's Matrix hears its tools run and its own audio; a text session has none.
-            onAgentToolRequest = if (voice) { request -> onMain(gen) { matrix.toolStarted(request.toolCallId) } } else null,
-            onAgentToolResponse = if (voice) { _, id, _, _ -> onMain(gen) { matrix.toolEnded(id) } } else null,
+            onUserTranscriptEvent = { text, _ ->
+                onMain(gen) {
+                    ScreenOperator.resume()
+                    update { ChatEvents.userTranscript(it, text, voice) }
+                }
+            },
+            onAgentResponseCorrectionEvent = { corrected, _ ->
+                onMain(gen) { update { ChatEvents.agentResponseCorrection(it, corrected) } }
+            },
+            onAgentToolRequest = { request ->
+                onMain(gen) {
+                    if (voice) matrix.toolStarted(request.toolCallId)
+                    update { ChatEvents.toolRequested(it, request.toolCallId, request.toolName, request.toolType) }
+                }
+            },
+            onAgentToolResponse = { name, id, type, isError ->
+                onMain(gen) {
+                    if (voice) matrix.toolEnded(id)
+                    update { ChatEvents.toolResponded(it, id, name, type, isError) }
+                }
+            },
             onAudioFrame = if (voice) { frame -> if (gen == generation) matrix.audio(frame) } else null,
             onStatusChange = { status ->
                 if (status == ConversationStatus.DISCONNECTED || status == ConversationStatus.ERROR) onMain(gen) { activity(Activity.Idle) }
             },
-            // Every server message as it arrives, before the SDK parses it: the chat is built from these, in order.
-            onMessage = { source, message -> if (source == "ai") chat(gen, message, voice) },
+            // Only for events/fields the ElevenLabs Android SDK 0.13.0 parser does not expose natively (reasoning, MCP progress, full tool payload, response_id, handled client_tool_call).
+            onMessage = { source, message -> if (source == "ai") chat(gen, message) },
             onError = { code, message -> note("ElevenLabs error $code${message?.let { ": $it" }.orEmpty()}") },
         )
     }
 
-    private fun chat(gen: Int, message: String, voice: Boolean) {
+    private fun chat(gen: Int, message: String) {
         val now = System.currentTimeMillis()
         val event = runCatching { JSONObject(message) }.getOrNull() ?: return
         onMain(gen) {
-            if (event.optString("type") == "user_transcript") ScreenOperator.resume()
-            update { ChatEvents.apply(it, event, now, voice) }
+            update { ChatEvents.apply(it, event, now) }
         }
     }
 

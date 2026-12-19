@@ -11,7 +11,6 @@ import asyncio
 import hmac
 import logging
 import os
-import shutil
 from collections.abc import Coroutine, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -43,8 +42,6 @@ TASK_AGENT = "agent_4901m6gdwby2fetbqddcpfkevvpp"
 CALLBACK_PROCEDURE = "agtprc_2801m6ge2jbzebp8126nvrbc7520"  # the voice agent's "Report background task results"
 PHONE_NUMBER = "phnum_5501m6ademjmf39b1646vkbwyg4k"  # +17608769757 on the Telnyx SIP trunk
 JOBS = Path("/config/workspace/jobs")
-#: The pages the browser tools keep on the hub for each conversation (ren mobile's deploy/vm/hub/app.py).
-PAGES = Path("/config/ren-pages")
 PERMISSIONS = (
     "perm_use_apps",
     "perm_send_messages",
@@ -55,7 +52,6 @@ PERMISSIONS = (
     "perm_deploy",
     "perm_create_music",
 )
-RETRY_AFTER = 60
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("hooks")
@@ -337,44 +333,37 @@ async def call_back(job_id: str) -> None:
         "job_checked": report.checked,
         "job_blocker": report.blocker,
     }
-    for attempt in range(2):
-        if attempt:
-            await asyncio.sleep(RETRY_AFTER)
-        try:
-            response = await sip_trunk.outbound_call(
-                agent_id=VOICE_AGENT,
-                agent_phone_number_id=PHONE_NUMBER,
-                to_number=os.environ["EMRYS_OWNER_NUMBER"],
-                conversation_initiation_client_data=ConversationInitiationClientDataRequestInput(
-                    # The Task agent's opening line, so every reply on the call knows why Emrys called. Without one the
-                    # agent waits for the owner's hello.
-                    conversation_config_override=ConversationConfigClientOverrideInput(
-                        agent=AgentConfigOverrideInput(first_message=report.opening),
-                    ),
-                    dynamic_variables=variables,
-                    start_procedure_ids=[CALLBACK_PROCEDURE],
+    try:
+        response = await sip_trunk.outbound_call(
+            agent_id=VOICE_AGENT,
+            agent_phone_number_id=PHONE_NUMBER,
+            to_number=os.environ["EMRYS_OWNER_NUMBER"],
+            conversation_initiation_client_data=ConversationInitiationClientDataRequestInput(
+                # The Task agent's opening line, so every reply on the call knows why Emrys called. Without one the
+                # agent waits for the owner's hello.
+                conversation_config_override=ConversationConfigClientOverrideInput(
+                    agent=AgentConfigOverrideInput(first_message=report.opening),
                 ),
-            )
-            call = Call(
-                at=datetime.now(UTC),
-                success=response.success,
-                message=response.message,
-                conversation_id=response.conversation_id,
-            )
-        except (ApiError, httpx.HTTPError) as error:
-            call = Call(at=datetime.now(UTC), success=False, message=str(error), conversation_id=None)
-        current = load(job_id)
-        current.calls.append(call)
-        save(current)
-        log.info("job %s callback %s: %s %s", job_id, call.success, call.message, call.conversation_id)
-        if call.success:
-            return
+                dynamic_variables=variables,
+                start_procedure_ids=[CALLBACK_PROCEDURE],
+            ),
+        )
+        call = Call(
+            at=datetime.now(UTC),
+            success=response.success,
+            message=response.message,
+            conversation_id=response.conversation_id,
+        )
+    except (ApiError, httpx.HTTPError) as error:
+        call = Call(at=datetime.now(UTC), success=False, message=str(error), conversation_id=None)
+    current = load(job_id)
+    current.calls.append(call)
+    save(current)
+    log.info("job %s callback %s: %s %s", job_id, call.success, call.message, call.conversation_id)
 
 
 def conversation_ended(conversation: Conversation) -> None:
-    """A voice or text conversation is over: its tasks may call back, and one it didn't start begins now; the pages its
-    browser tools kept on the hub (``/config/ren-pages/<conversation>``) are deleted."""
-    shutil.rmtree(PAGES / conversation.conversation_id, ignore_errors=True)
+    """A voice or text conversation is over: its tasks may call back, and one it didn't start begins now."""
     jobs = JOBS / conversation.conversation_id
     if jobs.is_dir():
         for folder in jobs.iterdir():
