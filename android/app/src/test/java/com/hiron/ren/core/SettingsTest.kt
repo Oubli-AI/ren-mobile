@@ -2,6 +2,7 @@ package com.hiron.ren.core
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.hiron.ren.voice.Provider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,5 +35,14 @@ class SettingsTest {
         val variables = Settings(app).permissionVariables()
         assertEquals(Settings.GRANTED, variables["perm_send_messages"])
         assertEquals(Settings.PROMPT, variables["perm_purchases"])
+    }
+
+    @Test
+    fun deepSeekIsAProviderChoice() {
+        val settings = Settings(app)
+        assertEquals(Provider.Mistral, settings.provider)
+        assertEquals("deepseek", Provider.DeepSeek.strands)
+        settings.provider = Provider.DeepSeek
+        assertEquals(Provider.DeepSeek, Settings(app).provider)
     }
 }

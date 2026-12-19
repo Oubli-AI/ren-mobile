@@ -125,6 +125,7 @@ public object ChatPage {
             else -> null
         }
         return JSONObject().put("type", "tool").put("id", step.id)
+            .put("name", step.name)
             .put("kind", kind?.wire ?: "tool")
             .put("label", label(step, kind))
             .put("detail", detail ?: JSONObject.NULL)

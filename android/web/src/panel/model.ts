@@ -18,6 +18,7 @@ export type Video = { title: string; url: string; thumbnail: string | null; dura
 /** One tool call; [links], [pictures] and [videos] hold what a search found; [input] (JSON) and [output] are the call's own. */
 export type Step = {
   id: string
+  name?: string | undefined
   kind: StepKind
   label: string
   detail: string | null

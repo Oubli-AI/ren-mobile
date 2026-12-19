@@ -101,7 +101,7 @@ function actionLine(action: GridAction): string {
  * A sheet's columns, each with its type to pick and when a form asks for it, and its slices, color rules, bots and
  * buttons, each with Edit and Delete, and a way to add one of each.
  */
-export function SheetFilters({ sheet, columns, sheets, onSlice, onRule, onBot, onAction, onField, onChange }: {
+export function SheetFilters({ sheet, columns, sheets, onSlice, onRule, onBot, onAction, onField, onChange, onBack }: {
   sheet: GridSheet
   columns: readonly GridColumn[]
   /** The spreadsheet's other sheets, by name: a column can link to one. */
@@ -117,6 +117,7 @@ export function SheetFilters({ sheet, columns, sheets, onSlice, onRule, onBot, o
   /** Open the form on when a column is asked for. */
   onField: (index: number) => void
   onChange: (sheet: GridSheet) => void
+  onBack?: (() => void) | undefined
 }) {
   const slices = sheet.slices ?? []
   const rules = sheet.rules ?? []
@@ -135,7 +136,7 @@ export function SheetFilters({ sheet, columns, sheets, onSlice, onRule, onBot, o
 
   return <div role="dialog" aria-modal="true" aria-label="Columns, slices, color rules, bots and buttons" className={STEP}>
     <div className={BAR}>
-      <button type="button" aria-label="Back" className={ICON} onClick={() => window.history.back()}><ArrowLeft /></button>
+      <button type="button" aria-label="Back" className={ICON} onClick={() => (onBack ? onBack() : window.history.back())}><ArrowLeft /></button>
       <p className="min-w-0 flex-1 truncate text-sm font-semibold">Columns, slices, color rules, bots and buttons</p>
     </div>
     <div className="mx-auto min-h-0 w-full max-w-2xl flex-1 space-y-6 overflow-y-auto p-4">
@@ -301,14 +302,16 @@ function Tests({ columns, where, sets, onChange }: {
 }
 
 /** A form over the whole screen: its bar with Cancel and Save, and its fields. */
-function Form({ title, error, onSave, children }: { title: string; error: string; onSave: () => void; children: ReactNode }) {
+function Form({ title, error, onSave, onCancel, children }: {
+  title: string; error: string; onSave: () => void; onCancel?: (() => void) | undefined; children: ReactNode
+}) {
   const save = (event: FormEvent) => {
     event.preventDefault()
     onSave()
   }
   return <form role="dialog" aria-modal="true" aria-label={title} className={STEP} onSubmit={save}>
     <div className={BAR}>
-      <button type="button" aria-label="Cancel" className={ICON} onClick={() => window.history.back()}><ArrowLeft /></button>
+      <button type="button" aria-label="Cancel" className={ICON} onClick={() => (onCancel ? onCancel() : window.history.back())}><ArrowLeft /></button>
       <p className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</p>
       {error && <p role="alert" className="min-w-0 truncate text-[12px] text-red-600 dark:text-red-400">{error}</p>}
       <Button type="submit" size="sm" className="mr-1 h-8 rounded-full">Save</Button>
@@ -318,12 +321,13 @@ function Form({ title, error, onSave, children }: { title: string; error: string
 }
 
 /** A slice: its name and its tests. */
-export function SliceForm({ columns, slices, index, onSave }: {
+export function SliceForm({ columns, slices, index, onSave, onCancel }: {
   columns: readonly GridColumn[]
   slices: readonly GridSlice[]
   /** The slice being changed, or null for a new one. */
   index: number | null
   onSave: (slice: GridSlice) => void
+  onCancel?: (() => void) | undefined
 }) {
   const id = useId()
   const editing = index === null ? undefined : slices[index]
@@ -339,7 +343,7 @@ export function SliceForm({ columns, slices, index, onSave }: {
     onSave({ name: named, where, ...(all ? { all: true } : {}) })
   }
 
-  return <Form title={editing ? 'Edit slice' : 'New slice'} error={error} onSave={save}>
+  return <Form title={editing ? 'Edit slice' : 'New slice'} error={error} onSave={save} onCancel={onCancel}>
     <div>
       <label htmlFor={id} className="mb-1 block text-[12px] font-medium text-muted-foreground">Name</label>
       <input id={id} className={projectInputClass} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
@@ -350,12 +354,13 @@ export function SliceForm({ columns, slices, index, onSave }: {
 }
 
 /** A color rule: its tests, its color, bold, and the columns it colors. */
-export function RuleForm({ columns, rules, index, onSave }: {
+export function RuleForm({ columns, rules, index, onSave, onCancel }: {
   columns: readonly GridColumn[]
   rules: readonly GridRule[]
   /** The rule being changed, or null for a new one. */
   index: number | null
   onSave: (rule: GridRule) => void
+  onCancel?: (() => void) | undefined
 }) {
   const id = useId()
   const editing = index === null ? undefined : rules[index]
@@ -370,7 +375,7 @@ export function RuleForm({ columns, rules, index, onSave }: {
   }
   const toggle = (name: string) => setFormatted((all) => (all.includes(name) ? all.filter((each) => each !== name) : [...all, name]))
 
-  return <Form title={editing ? 'Edit color rule' : 'New color rule'} error={error} onSave={save}>
+  return <Form title={editing ? 'Edit color rule' : 'New color rule'} error={error} onSave={save} onCancel={onCancel}>
     <Tests columns={columns} where={where} onChange={setWhere} />
     <div>
       <p className="mb-1 text-[12px] font-medium text-muted-foreground">Color</p>
@@ -398,12 +403,13 @@ export function RuleForm({ columns, rules, index, onSave }: {
 }
 
 /** A bot: its name, when it runs, the rows it hands Ren, and what Ren does with them. */
-export function BotForm({ slices, bots, index, onSave }: {
+export function BotForm({ slices, bots, index, onSave, onCancel }: {
   slices: readonly GridSlice[]
   bots: readonly GridBot[]
   /** The bot being changed, or null for a new one. */
   index: number | null
   onSave: (bot: GridBot) => void
+  onCancel?: (() => void) | undefined
 }) {
   const id = useId()
   const editing = index === null ? undefined : bots[index]
@@ -425,7 +431,7 @@ export function BotForm({ slices, bots, index, onSave }: {
   }
   const label = 'mb-1 block text-[12px] font-medium text-muted-foreground'
 
-  return <Form title={editing ? 'Edit bot' : 'New bot'} error={error} onSave={save}>
+  return <Form title={editing ? 'Edit bot' : 'New bot'} error={error} onSave={save} onCancel={onCancel}>
     <div>
       <label htmlFor={`${id}-name`} className={label}>Name</label>
       <input id={`${id}-name`} className={projectInputClass} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
@@ -472,12 +478,13 @@ export function BotForm({ slices, bots, index, onSave }: {
 }
 
 /** When a form asks for a column: on rows that pass every test, or always with none. */
-export function FieldForm({ columns, fields, index, onSave }: {
+export function FieldForm({ columns, fields, index, onSave, onCancel }: {
   columns: readonly GridColumn[]
   fields: Readonly<Record<string, GridField>>
   /** The column, by its place. */
   index: number
   onSave: (fields: Record<string, GridField>) => void
+  onCancel?: (() => void) | undefined
 }) {
   const name = columns[index]?.name ?? ''
   const { when, ...field } = fields[name] ?? {}
@@ -490,14 +497,14 @@ export function FieldForm({ columns, fields, index, onSave }: {
     onSave(Object.keys(kept).length > 0 ? { ...rest, [name]: kept } : rest)
   }
 
-  return <Form title={`When the form asks for ${name}`} error={error} onSave={save}>
+  return <Form title={`When the form asks for ${name}`} error={error} onSave={save} onCancel={onCancel}>
     <p className="text-[12.5px] text-muted-foreground">The form asks for {name} only while what is entered passes every test. With no test, it always asks.</p>
     <Tests columns={columns} where={where} onChange={setWhere} />
   </Form>
 }
 
 /** A button: its name and what one tap does with a row. */
-export function ActionForm({ columns, sheets, actions, index, onSave }: {
+export function ActionForm({ columns, sheets, actions, index, onSave, onCancel }: {
   columns: readonly GridColumn[]
   /** The spreadsheet's other sheets, by name. */
   sheets: readonly string[]
@@ -505,6 +512,7 @@ export function ActionForm({ columns, sheets, actions, index, onSave }: {
   /** The button being changed, or null for a new one. */
   index: number | null
   onSave: (action: GridAction) => void
+  onCancel?: (() => void) | undefined
 }) {
   const id = useId()
   const editing = index === null ? undefined : actions[index]
@@ -526,7 +534,7 @@ export function ActionForm({ columns, sheets, actions, index, onSave }: {
   }
   const label = 'mb-1 block text-[12px] font-medium text-muted-foreground'
 
-  return <Form title={editing ? 'Edit button' : 'New button'} error={error} onSave={save}>
+  return <Form title={editing ? 'Edit button' : 'New button'} error={error} onSave={save} onCancel={onCancel}>
     <div>
       <label htmlFor={`${id}-name`} className={label}>Name</label>
       <input id={`${id}-name`} className={projectInputClass} value={name} maxLength={60} placeholder="Mark done" onChange={(event) => setName(event.target.value)} />

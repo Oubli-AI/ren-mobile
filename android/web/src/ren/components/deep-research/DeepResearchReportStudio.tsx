@@ -44,7 +44,7 @@ import { API_BASE_URL } from '@/lib/api-base'
 import { createContextClient } from '@/lib/context-api'
 import { gridFromJson, type GridValue } from '@/lib/grid'
 import { documentsLibraryUrl } from '@/lib/project-documents'
-import { openInternalUrl } from '@/components/board/task-detail/editor/extensions/blocks/workspace'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { useDeepResearchStore } from '@/stores/deepResearchStore'
 import {
   humanizeIdentifier,
@@ -308,6 +308,7 @@ export interface DeepResearchReportStudioProps {
 }
 
 export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchReportStudioProps) {
+  const { tabId } = useTabPane()
   const studioRef = useRef<HTMLElement>(null)
   const studioWidth = useElementWidth(studioRef)
   const compact = studioWidth > 0 && studioWidth < 620
@@ -547,7 +548,9 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                 type="button"
                 disabled={documentState === 'saving'}
                 onClick={() =>
-                  snapshot.document_id ? openInternalUrl(documentsLibraryUrl(snapshot.document_id)) : saveDocument()
+                  snapshot.document_id
+                    ? navigateTabByIdOrActive(tabId, documentsLibraryUrl(snapshot.document_id))
+                    : saveDocument()
                 }
                 title={
                   documentState === 'error'

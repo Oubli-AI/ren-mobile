@@ -3,7 +3,7 @@ import { ChevronRight, FilePlus, FolderOpen, Loader2, Lock, Plus, RefreshCw, Sea
 import { Button } from '@/components/ui/button'
 import { useProjectsStore } from '@/stores/projectsStore'
 import { searchDocuments, type ProjectDocumentSummary } from '@/lib/project-documents'
-import { openInternalUrl } from '@/components/board/task-detail/editor/extensions/blocks/workspace'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { openSignIn } from '@/lib/sign-in'
 import type { Project } from '@/types/projects'
 import { cn } from '@/lib/utils'
@@ -42,6 +42,7 @@ export function LibraryPages({ documents, projects, listState, listError, signed
   /** A new page at `target`; `spreadsheet` makes it a spreadsheet, open at once. */
   onNewPage: (target: NewPageTarget, spreadsheet?: boolean) => void
 }) {
+  const { tabId } = useTabPane()
   const { userId, isInitialized, isLoading, error: projectsError, refreshFromServer } = useProjectsStore()
   const [query, setQuery] = useState('')
   const [opened, setOpened] = useState<Record<string, boolean>>({})
@@ -122,7 +123,7 @@ export function LibraryPages({ documents, projects, listState, listError, signed
         <div className="px-2 py-1.5 text-body-xs text-ink-muted dark:text-ink-inverse-muted">
           <p>No projects yet. Add a page to a project, or ask Ren to create one from it.</p>
           <button type="button" className="mt-1 inline-flex items-center gap-1 font-medium text-ink underline-offset-2 hover:underline dark:text-ink-inverse"
-            onClick={() => openInternalUrl('ron://projects')}><FolderOpen className="size-3.5" />Open Projects</button>
+            onClick={() => navigateTabByIdOrActive(tabId, 'ron://projects')}><FolderOpen className="size-3.5" />Open Projects</button>
         </div>
       )
     }

@@ -4,7 +4,7 @@ import { ArticleAgentActions } from '@/components/home/ArticleAgentActions'
 import { NewsArticle } from '@/components/home/NewsArticle'
 import { API_BASE_URL } from '@/lib/api-base'
 import { cleanTitle, previewArticle, storyFromReadUrl, youtubeVideoId, type ArticleMeta } from '@/lib/articles'
-import { useTabStore } from '@/stores/tabStore'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 
 /** `POST /articles/extract`: Markdown body (`text`) plus what the page says about itself (core/articles.py). */
 interface ExtractResponse {
@@ -54,13 +54,9 @@ function metaFrom(result: ExtractResponse): ArticleMeta {
   }
 }
 
-function goDiscover() {
-  const tabs = useTabStore.getState()
-  if (tabs.activeTabId) tabs.updateTab(tabs.activeTabId, { url: 'ron://discover', title: 'Discover' })
-  void window.electron?.browser?.navigate('ron://discover')
-}
-
 export function ArticleReaderPage({ href }: { href: string }) {
+  const { tabId } = useTabPane()
+  const goDiscover = () => navigateTabByIdOrActive(tabId, 'ron://discover')
   const story = useMemo(() => storyFromReadUrl(href), [href])
   const [article, setArticle] = useState(() => story ? previewArticle(story) : null)
   const [meta, setMeta] = useState<ArticleMeta | null>(null)
@@ -228,7 +224,7 @@ export function ArticleReaderPage({ href }: { href: string }) {
         </button>
         <p className="min-w-0 flex-1 truncate text-center font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted dark:text-ink-inverse-muted">{story.source} · {story.topic}</p>
         <ArticleAgentActions {...askRen} />
-        <button type="button" onClick={() => { void window.electron?.browser?.navigate(story.url) }}
+        <button type="button" onClick={() => navigateTabByIdOrActive(tabId, story.url)}
           className="inline-flex h-8 items-center gap-1 rounded-lg px-3 text-[13px] font-semibold text-blurple-600 transition-colors duration-150 ease-out hover:bg-blurple-50 hover:text-blurple-700 dark:text-blurple-400 dark:hover:bg-blurple-950/50 dark:hover:text-blurple-300">
           Original <ArrowUpRight className="h-4 w-4" />
         </button>

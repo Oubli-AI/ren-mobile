@@ -11,6 +11,7 @@ import { RonTab } from './tabs/RonTab'
 import { CommsTab } from './tabs/CommsTab'
 import { HistoryTab } from './tabs/HistoryTab'
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary'
+import { useTabPane } from '@/context/TabPaneContext'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
@@ -74,6 +75,8 @@ interface TaskDetailViewProps {
 }
 
 export function TaskDetailView({ task, onClose, onUpdate, onTaskClick, workspace }: TaskDetailViewProps) {
+  const { isSplitPane, paneRoot } = useTabPane()
+  const inPane = Boolean(isSplitPane && paneRoot)
   const [activeTab, setActiveTab] = useState<TabId>('description')
   const [viewMode, setViewMode] = useState<ViewMode>('normal')
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -114,7 +117,10 @@ export function TaskDetailView({ task, onClose, onUpdate, onTaskClick, workspace
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18, ease: EASE }}
-      className="ron-content fixed inset-0 z-[200] flex items-center justify-center p-6"
+      className={cn(
+        'ron-content inset-0 z-[200] flex items-center justify-center',
+        inPane ? 'absolute p-3' : 'fixed p-6',
+      )}
     >
       {/* Backdrop */}
       <motion.div
@@ -140,10 +146,10 @@ export function TaskDetailView({ task, onClose, onUpdate, onTaskClick, workspace
           'ron-glass-panel relative z-10 flex flex-col overflow-hidden focus:outline-none',
           'bg-surface-0 text-ink dark:bg-surface-900 dark:text-ink-inverse',
           viewMode === 'fullscreen'
-            ? 'h-screen w-screen max-h-none max-w-none rounded-none border-0'
+            ? cn(inPane ? 'h-full w-full' : 'h-screen w-screen', 'max-h-none max-w-none rounded-none border-0')
             : [
                 workspace ? 'w-full max-w-6xl' : 'w-full max-w-5xl',
-                'h-[88dvh] max-h-[88dvh] min-h-0',
+                inPane ? 'h-full max-h-full min-h-0' : 'h-[88dvh] max-h-[88dvh] min-h-0',
                 'rounded-2xl border border-surface-200 shadow-float dark:border-surface-800',
               ]
         )}
@@ -221,7 +227,7 @@ export function TaskDetailView({ task, onClose, onUpdate, onTaskClick, workspace
     </motion.div>
   )
 
-  return createPortal(modalContent, document.body)
+  return createPortal(modalContent, inPane && paneRoot ? paneRoot : document.body)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X as XIcon, Plus as PlusIcon } from 'lucide-react'
 import { TaskPriority } from '@/pages/types/task'
+import { useTabPane } from '@/context/TabPaneContext'
 import { cn } from '@/utils/cn'
 
 const EASE = [0.16, 1, 0.3, 1] as const
@@ -14,6 +15,8 @@ interface SubtaskCreationModalProps {
 }
 
 export function SubtaskCreationModal({ isOpen, onClose, onCreate }: SubtaskCreationModalProps) {
+  const { isSplitPane, paneRoot } = useTabPane()
+  const inPane = Boolean(isSplitPane && paneRoot)
   const [title, setTitle] = useState('')
   const [priority, setPriority] = useState<TaskPriority>('medium')
 
@@ -42,11 +45,19 @@ export function SubtaskCreationModal({ isOpen, onClose, onCreate }: SubtaskCreat
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 z-[300] bg-surface-950/60 backdrop-blur-md"
+            className={cn(
+              inPane ? "absolute" : "fixed",
+              "inset-0 z-[300] bg-surface-950/60 backdrop-blur-md",
+            )}
           />
 
           {/* Modal */}
-          <div className="fixed inset-0 z-[301] flex items-center justify-center pointer-events-none p-6">
+          <div
+            className={cn(
+              inPane ? "absolute" : "fixed",
+              "inset-0 z-[301] flex items-center justify-center pointer-events-none p-6",
+            )}
+          >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -201,7 +212,7 @@ export function SubtaskCreationModal({ isOpen, onClose, onCreate }: SubtaskCreat
     </AnimatePresence>
   )
 
-  return createPortal(modalContent, document.body)
+  return createPortal(modalContent, inPane && paneRoot ? paneRoot : document.body)
 }
 
 function getPriorityClasses(priority: TaskPriority) {

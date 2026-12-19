@@ -54,7 +54,7 @@ public data class TextModel(val id: String, val ownedBy: String)
 public data class Catalogue(val models: List<TextModel>, val default: String)
 
 /**
- * Ren on the server, with the text model on Gemini, NVIDIA NIM, Mistral, Telnyx or xAI:
+ * Ren on the server, with the text model on Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx or xAI:
  * - Text is the server's one Ren, the same agent ren desktop talks to (ren's `POST /chat` with `device` `phone`, so
  *   the phone's tools are its own from the first message), streamed through Ktor's W3C SSE client
  *   (`GET /sessions/{id}/events` with `Last-Event-ID`, and `GET /sessions/{id}` snapshot hydration), while

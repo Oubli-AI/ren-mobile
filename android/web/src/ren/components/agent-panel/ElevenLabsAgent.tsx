@@ -45,7 +45,11 @@ function address(parameters: Record<string, unknown>): Record<string, unknown> {
  * defined here. `tools` adds a page's own client tools for the conversation's `sessionId` (Build's project files).
  * Must be used inside a `ConversationProvider`.
  */
-export function useElevenLabsAgents(userId: string, tools?: (sessionId: string) => Record<string, (parameters: Record<string, unknown>) => Promise<string>>) {
+export function useElevenLabsAgents(
+  userId: string,
+  tools?: (sessionId: string) => Record<string, (parameters: Record<string, unknown>) => Promise<string>>,
+  contextualUpdate?: string | (() => string | undefined),
+) {
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID())
   const [messages, setMessages] = useState<PanelMessage[]>([])
   const [error, setError] = useState('')
@@ -66,8 +70,15 @@ export function useElevenLabsAgents(userId: string, tools?: (sessionId: string) 
     setApproval(null)
   }, [])
   const sendRef = useRef<(text: string) => void>(() => {})
+  const sendContextRef = useRef<(text: string) => void>(() => {})
+  const contextualRef = useRef(contextualUpdate)
+  contextualRef.current = contextualUpdate
   const conversation = useConversation({
-    onConnect: () => { for (const text of queued.current.splice(0)) sendRef.current(text) },
+    onConnect: () => {
+      const ctx = typeof contextualRef.current === 'function' ? contextualRef.current() : contextualRef.current
+      if (ctx?.trim()) sendContextRef.current(ctx.trim())
+      for (const text of queued.current.splice(0)) sendRef.current(text)
+    },
     // A typed message shows when it is sent; a spoken one when the agent hears it.
     onMessage: ({ message: text, role }) => { if (role === 'agent') add('assistant', text); else if (spoken.current) add('user', text) },
     onAgentToolRequest: ({ tool_call_id }) => setRunning((current) => new Set(current).add(tool_call_id)),
@@ -81,7 +92,8 @@ export function useElevenLabsAgents(userId: string, tools?: (sessionId: string) 
     },
   })
   sendRef.current = conversation.sendUserMessage
-  const { status, isSpeaking, getOutputByteFrequencyData, startSession, endSession } = conversation
+  sendContextRef.current = conversation.sendContextualUpdate
+  const { status, isSpeaking, getOutputByteFrequencyData, startSession, endSession, sendContextualUpdate } = conversation
 
   const start = useCallback((isVoice: boolean) => {
     setError('')
@@ -128,17 +140,14 @@ export function useElevenLabsAgents(userId: string, tools?: (sessionId: string) 
     })
   }, [startSession, userId, tools, sessionId])
 
-  /** Sends a typed message to the text agent, opening its session first when none is open. */
+  /** Sends a typed message to the active ElevenLabs session (voice or text), opening a text session when none is open. */
   const send = useCallback((text: string) => {
     add('user', text)
-    if (status === 'connected' && !voice) { sendRef.current(text); return }
+    if (status === 'connected') { sendRef.current(text); return }
     queued.current.push(text)
-    if (status === 'connected' || status === 'connecting') {
-      if (!voice) return
-      endSession()
-    }
+    if (status === 'connecting') return
     start(false)
-  }, [add, status, voice, endSession, start])
+  }, [add, status, start])
 
   const end = useCallback(() => {
     queued.current = []
@@ -162,7 +171,7 @@ export function useElevenLabsAgents(userId: string, tools?: (sessionId: string) 
   }, [speaking, getOutputByteFrequencyData])
   const matrix = chosen ?? followVoice({ connecting: status === 'connecting', tools: running.size, speaking, levels })
 
-  return { sessionId, messages, status, error, voice, approval, decide, send, start, end, reset, matrix, working: running.size > 0 }
+  return { sessionId, messages, status, error, voice, approval, decide, send, sendContextualUpdate, start, end, reset, matrix, working: running.size > 0 }
 }
 
 export type ElevenLabsAgents = ReturnType<typeof useElevenLabsAgents>

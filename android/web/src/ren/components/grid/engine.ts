@@ -8,7 +8,16 @@
  * packages (https://docs.univer.ai/server/license.md), so they are not here: a grid's Excel file is written by Ren's
  * backend.
  */
-import { CellValueType, LocaleType, mergeLocales, Univer, UniverInstanceType, type IWorkbookData } from '@univerjs/core'
+import {
+  CellValueType,
+  LifecycleService,
+  LifecycleStages,
+  LocaleType,
+  mergeLocales,
+  Univer,
+  UniverInstanceType,
+  type IWorkbookData,
+} from '@univerjs/core'
 import { FUniver } from '@univerjs/core/facade'
 import { UniverDataValidationPlugin } from '@univerjs/data-validation'
 import DataValidationEnUS from '@univerjs/data-validation/locale/en-US'
@@ -149,6 +158,8 @@ export interface GridReading { workbook: IWorkbookData; sheets: SheetReading[]; 
 
 export interface GridEngine {
   read: () => Promise<GridReading>
+  /** Synchronous workbook snapshot used to flush dirty edits if an open spreadsheet unmounts abruptly. */
+  snapshot: () => GridReading
   /** Bring the sheet at `sheet` into view. */
   show: (sheet: number) => void
   /** Lock the sheet at `sheet` so nothing in it can be changed, or unlock it. */
@@ -167,6 +178,59 @@ export interface GridEngine {
    */
   write: (sheet: number, row: number, cells: readonly (GridCell | undefined)[] | null, fill?: boolean) => Promise<void>
   dispose: () => void
+}
+
+function readOpenedWorkbook(opened: NonNullable<ReturnType<FUniver['getActiveWorkbook']>>): GridReading {
+  const sheets = opened.getSheets()
+  return {
+    workbook: opened.save(),
+    // A sheet's last row and column with content are -1 while it is empty.
+    sheets: sheets.map((sheet) => {
+      const range = sheet.getRange(0, 0, Math.max(1, sheet.getLastRow() + 1), Math.max(1, sheet.getLastColumn() + 1))
+      const cells = range.getCellDatas()
+      return {
+        name: sheet.getSheetName(),
+        formulas: range.getFormulas(),
+        // A boolean the spreadsheet wrote or calculated is kept as 1 or 0 with the boolean type.
+        values: range.getRawValues().map((row, r) => row.map((value, c) => (cells[r]?.[c]?.t === CellValueType.BOOLEAN ? value === 1 || value === true : value))),
+        formats: range.getNumberFormats(),
+        display: range.getDisplayValues(),
+      }
+    }),
+    active: Math.max(0, sheets.findIndex((sheet) => sheet.getSheetId() === opened.getActiveSheet().getSheetId())),
+  }
+}
+
+/**
+ * Headless formula and number-format calculation without `UniverUIPlugin` or an off-screen DOM container.
+ * Registers only the core formula/sheets/numfmt plugins and advances `LifecycleService` directly so
+ * browser builds never deadlock waiting for a UI `Rendered` stage.
+ */
+export async function calculateWorkbook(workbook: Partial<IWorkbookData>): Promise<GridReading> {
+  const univer = new Univer({
+    locale: LocaleType.EN_US,
+    locales: { [LocaleType.EN_US]: LOCALES },
+  })
+  try {
+    univer.registerPlugin(UniverFormulaEnginePlugin)
+    univer.registerPlugin(UniverSheetsPlugin)
+    univer.registerPlugin(UniverSheetsFormulaPlugin)
+    univer.registerPlugin(UniverSheetsNumfmtPlugin)
+    univer.createUnit(UniverInstanceType.UNIVER_SHEET, workbook)
+    const lifecycle = univer.__getInjector().get(LifecycleService)
+    if (lifecycle.stage < LifecycleStages.Rendered) lifecycle.stage = LifecycleStages.Rendered
+    if (lifecycle.stage < LifecycleStages.Steady) lifecycle.stage = LifecycleStages.Steady
+    const api = FUniver.newAPI(univer)
+    const opened = api.getActiveWorkbook()
+    if (!opened) throw new Error('The spreadsheet did not open.')
+    const formula = api.getFormula()
+    const applied = formula.onCalculationResultApplied()
+    formula.executeCalculation()
+    await applied
+    return readOpenedWorkbook(opened)
+  } finally {
+    univer.dispose()
+  }
 }
 
 /** Open `workbook` as a spreadsheet in `container`, in the page's theme; `editable` false opens it to look at, not to change. */
@@ -205,24 +269,12 @@ export function openGrid(container: HTMLElement, workbook: Partial<IWorkbookData
       const applied = formula.onCalculationResultApplied()
       formula.executeCalculation()
       await applied
-      const sheets = opened.getSheets()
-      return {
-        workbook: opened.save(),
-        // A sheet's last row and column with content are -1 while it is empty.
-        sheets: sheets.map((sheet) => {
-          const range = sheet.getRange(0, 0, Math.max(1, sheet.getLastRow() + 1), Math.max(1, sheet.getLastColumn() + 1))
-          const cells = range.getCellDatas()
-          return {
-            name: sheet.getSheetName(),
-            formulas: range.getFormulas(),
-            // A boolean the spreadsheet wrote or calculated is kept as 1 or 0 with the boolean type.
-            values: range.getRawValues().map((row, r) => row.map((value, c) => (cells[r]?.[c]?.t === CellValueType.BOOLEAN ? value === 1 || value === true : value))),
-            formats: range.getNumberFormats(),
-            display: range.getDisplayValues(),
-          }
-        }),
-        active: Math.max(0, sheets.findIndex((sheet) => sheet.getSheetId() === opened.getActiveSheet().getSheetId())),
-      }
+      return readOpenedWorkbook(opened)
+    },
+    snapshot: () => {
+      // `endEditingAsync` synchronously executes `SetCellEditVisibleOperation` before yielding.
+      void opened.endEditingAsync(true)
+      return readOpenedWorkbook(opened)
     },
     show: (index) => {
       const sheet = opened.getSheets()[index]

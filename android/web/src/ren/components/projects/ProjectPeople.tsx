@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { Check, Loader2, LogOut, UserPlus, Users, X } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
-import { openInternalUrl } from '@/components/board/task-detail/editor/extensions/blocks/workspace'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { projectsRequestFor, useProjectsStore } from '@/stores/projectsStore'
 import {
   EMAIL_MAX, emailProblem, initials, inviteMember, isCurrentMember, listMembers, orderMembers, removeMember, withMember,
@@ -82,6 +82,7 @@ const QUIET = 'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] 
  * guest is told that inviting needs an account.
  */
 export function ProjectPeople({ project, people }: { project: Project; people: ProjectMembers }) {
+  const { tabId } = useTabPane()
   const { userId, refreshFromServer } = useProjectsStore()
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState('')
@@ -155,7 +156,7 @@ export function ProjectPeople({ project, people }: { project: Project; people: P
       }
       close()
       // The project left this account: go back to the list and reload it without the project.
-      openInternalUrl('ron://projects')
+      navigateTabByIdOrActive(tabId, 'ron://projects')
       void refreshFromServer()
     } catch (cause) {
       setActionError(messageOf(cause))

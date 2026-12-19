@@ -101,7 +101,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:97d09f6
+    image: ren-api:124c20b
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
@@ -144,6 +144,8 @@ services:
       # Every agent not started on the desktop (phone chats, voice, calls, schedules) browses in Ren's own window on
       # the server (the `browser` service, on this container's loopback), so they browse with the user's computer off.
       RON_BROWSER_DEFAULT: cloud
+      # Memory dreaming runs on this one production server.
+      RON_MEMORY_DREAMING: "1"
     mem_limit: 4g
     volumes:
       - ren_data:/home/ren/data
@@ -159,7 +161,7 @@ services:
         # ren's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:97d09f6
+    image: ren-browser:124c20b
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop

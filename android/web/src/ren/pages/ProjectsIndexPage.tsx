@@ -8,7 +8,7 @@ import { PageBackground } from '@/components/shared/PageBackground'
 import { Marker } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { useElementWidth } from '@/hooks/useElementWidth'
-import { openInternalUrl } from '@/components/board/task-detail/editor/extensions/blocks/workspace'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { isGuestUserId, openSignIn } from '@/lib/sign-in'
 import { isSharedProject } from '@/lib/project-members'
 import {
@@ -51,23 +51,23 @@ function useNow(intervalMs = 60_000) {
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
 
-/** A project opens in this tab; ⌘/Ctrl-click or a middle click opens it in a background tab. */
-const openProject: Opener = (project, background) => {
-  const url = `ron://project/${project.id}`
-  const electron = window.electron
-  if (background && electron?.tabs?.create) {
-    void electron.tabs.create(url)
-    return
-  }
-  openInternalUrl(url)
-}
-
 /**
  * Projects (`ron://projects`): every project the user can see as a card (or a row), with the same
  * open / blocked / overdue numbers the boards show (src/lib/project-index.ts), a lifecycle filter,
  * search, and real loading, empty, no-match and error states.
  */
 export function ProjectsIndexPage() {
+  const { tabId } = useTabPane()
+  /** A project opens in this tab; ⌘/Ctrl-click or a middle click opens it in a background tab. */
+  const openProject: Opener = (project, background) => {
+    const url = `ron://project/${project.id}`
+    const electron = window.electron
+    if (background && electron?.tabs?.create) {
+      void electron.tabs.create(url)
+      return
+    }
+    navigateTabByIdOrActive(tabId, url)
+  }
   const {
     projects, issues, issueLinks, userId, isInitialized, isLoading, pendingSaves, error, initialize, refreshFromServer,
   } = useProjectsStore()

@@ -14,6 +14,7 @@ import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -619,13 +620,13 @@ internal fun DefaultRoleRows(context: Context, refresh: Int, onChanged: () -> Un
 @Composable
 internal fun ScreenAccessRows(context: Context, refresh: Int) {
     val listener = remember(refresh) { notificationAccess(context) || RenNotificationListener.connected }
-    val operator by ScreenOperator.state.collectAsStateWithLifecycle()
-    val texts = remember(refresh) { PermissionGroups.ALL.first { it.name == "Texts" }.permissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED } }
-    val usage = remember(refresh) { AppUsage(context).allowed() }
+    val connected by ScreenOperator.state.collectAsStateWithLifecycle()
+    val operator = connected || remember(refresh) { accessibilityAccess(context) }
+    val restrictedBlocked = remember(refresh, operator, listener) { restrictedSettingsBlocking(context, operator, listener) }
     PermissionRow(Access(Icons.Outlined.TouchApp, "App operator", "Let Ren read the screen and tap and type in other apps: Accessibility › Installed apps › Ren app operator. If Android says Restricted setting, tap OK and do the next step"), operator) {
         context.openSettingsPage(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
     }
-    if (Build.VERSION.SDK_INT >= 33 && !(listener && operator && texts && usage)) {
+    if (restrictedBlocked) {
         PermissionRow(Access(Icons.Outlined.Lock, "Restricted settings", "After Android says Restricted setting: Ren's app info › ⋮ › Allow restricted settings, then turn the App operator on"), false) {
             context.openSettingsPage(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
         }
@@ -665,6 +666,20 @@ private fun notificationAccess(context: Context): Boolean {
     val flat = AndroidSettings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
     val me = ComponentName(context, RenNotificationListener::class.java)
     return flat.split(':').any { ComponentName.unflattenFromString(it) == me }
+}
+
+internal fun accessibilityAccess(context: Context): Boolean {
+    val flat = AndroidSettings.Secure.getString(context.contentResolver, AndroidSettings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+    val me = ComponentName(context, ScreenOperator::class.java)
+    return flat.split(':').any { ComponentName.unflattenFromString(it) == me }
+}
+
+internal fun restrictedSettingsBlocking(context: Context, operator: Boolean, listener: Boolean): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || operator || listener) return false
+    val source = runCatching { context.packageManager.getInstallSourceInfo(context.packageName) }.getOrNull()
+    if (source?.initiatingPackageName == "com.android.shell") return false
+    if (source?.packageSource == PackageInstaller.PACKAGE_SOURCE_STORE) return false
+    return true
 }
 
 /** One thing Ren can use: a quiet glyph, what it is and why, then "On" with a sage dot or an Allow key; a hairline under it. */

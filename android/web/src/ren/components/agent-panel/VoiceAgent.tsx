@@ -5,11 +5,13 @@ import { WebPreview, WebPreviewBody } from '@/components/ai-elements/web-preview
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import { Message, MessageContent } from '@/components/ai-elements/message'
 import { MessageResponse } from '@/components/ai-elements/response'
-import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
+import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
+import { Task, TaskContent, TaskItem, TaskTrigger } from '@/components/ai-elements/task'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ai-elements/accordion'
 import { Button } from '@/components/ai-elements/button'
-import { AudioLinesIcon, ChevronDownIcon, MicIcon, MicOffIcon, MonitorUpIcon, CameraIcon, SquareIcon, PauseIcon, PhoneIcon, RefreshCwIcon } from 'lucide-react'
+import { AudioLinesIcon, ChevronDownIcon, GlobeIcon, ImageIcon, MicIcon, MicOffIcon, MonitorUpIcon, CameraIcon, SearchIcon, SparklesIcon, SquareIcon, PauseIcon, PhoneIcon, RefreshCwIcon } from 'lucide-react'
 import { VoiceSettings } from './VoiceSettings'
+import { extractSearchView, isSearchToolCall } from './AgentPanel'
 import { useVoiceSettingsStore } from '@/stores/voiceSettingsStore'
 import { DUPLEX_LIVE_MODEL, liveModelLabel, micConstraints, isMicUnavailableError, personaState, personaCaption } from '@/lib/voice-settings'
 import type { LiveDuplex } from '@/context/AgentUiContext'
@@ -62,6 +64,8 @@ export interface VoiceAgentProps {
   onExternalPromptConsumed?: (() => void) | undefined
   /** Called by the parent before switching modes; resolves false when tools are still pending. */
   registerHandOff?: ((handOff: (() => Promise<boolean>) | null) => void) | undefined
+  /** Fired whenever a Live tool call settles (`tool_result`), so host workspaces (IssueRonChat) can refresh. */
+  onToolSettled?: (() => void) | undefined
   /** Which view owns this conversation's socket; a second view sees a blocker instead of a second session. */
   owner?: string | undefined
   compact?: boolean | undefined
@@ -73,9 +77,16 @@ export interface VoiceAgentProps {
   onDuplexEnd?: (() => void) | undefined
 }
 
+type LiveToolOutput = {
+  status?: string | undefined
+  output?: unknown
+  structuredContent?: unknown
+}
+
 export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId, issue,
-  externalPrompt, onExternalPromptConsumed, registerHandOff, owner = 'panel', compact = false, duplex, onDuplexEnd }: VoiceAgentProps) {
+  externalPrompt, onExternalPromptConsumed, registerHandOff, onToolSettled, owner = 'panel', compact = false, duplex, onDuplexEnd }: VoiceAgentProps) {
   const [live, setLive] = useState<LiveState>(EMPTY_LIVE_STATE)
+  const [toolOutputs, setToolOutputs] = useState<Record<string, LiveToolOutput>>({})
   // Live always drives the user's own browser; the server moves a thread to the cloud browser only on takeover.
   const browser = 'user' as const
   const conversationId = sessionId
@@ -216,7 +227,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
 
   // Scope/browser/conversation changes end the paired session; the view keeps its turns.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => () => disconnect(), [userId, agentScope, browser, conversationId])
+  useEffect(() => { setToolOutputs({}); return () => disconnect() }, [userId, agentScope, browser, conversationId])
 
   const buildContext = useCallback(async (): Promise<LiveContext> => {
     let page: Record<string, unknown> = {}
@@ -316,8 +327,32 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
       }
       if (frame?.type === 'music_closed') musicSink.stop()
       if (frame?.type === 'tool_result') {
-        const result = (data as { tool_result?: { content?: unknown } }).tool_result
-        if (result) rememberSnapshot(result.content ?? result)
+        const result = (data as {
+          tool_result?: {
+            toolUseId?: unknown
+            status?: unknown
+            content?: unknown
+            structuredContent?: unknown
+            structured_content?: unknown
+          }
+        }).tool_result
+        if (result) {
+          rememberSnapshot(result.content ?? result)
+          if (typeof result.toolUseId === 'string' && result.toolUseId) {
+            const toolId = result.toolUseId
+            const resultStatus = typeof result.status === 'string' ? result.status : undefined
+            const structured = result.structuredContent ?? result.structured_content
+            setToolOutputs((prev) => ({
+              ...prev,
+              [toolId]: {
+                ...(resultStatus ? { status: resultStatus } : {}),
+                output: result.content,
+                ...(structured !== undefined ? { structuredContent: structured } : {}),
+              },
+            }))
+          }
+          onToolSettled?.()
+        }
       }
       const { state: next, effects } = reduceLiveEvent(state.current, data)
       recordFinalTurns(state.current, next)
@@ -595,7 +630,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
               <Conversation className="relative mt-4 min-h-[12rem] border-t border-surface-200 pt-4 dark:border-surface-800">
                 <ConversationContent className="gap-3 p-0">
                   {!turns.length && !live.reasoning && <ConversationEmptyState icon={<AudioLinesIcon className="size-5" aria-hidden />} title="Nothing said yet" description="Talk or type. Every turn lands here." className="py-6 text-xs" />}
-                  <LiveTranscript turns={turns} reasoning={live.reasoning} streaming={live.processing} />
+                  <LiveTranscript turns={turns} toolOutputs={toolOutputs} reasoning={live.reasoning} streaming={live.processing} />
                 </ConversationContent>
                 <ConversationScrollButton />
               </Conversation>
@@ -636,8 +671,23 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
     </div>
 }
 
-function LiveTranscript({ turns, reasoning, streaming }: { turns: LiveTurn[]; reasoning: string; streaming: boolean }) {
-  const tools = turns.filter((turn) => turn.kind === 'tool')
+function LiveTranscript({
+  turns,
+  toolOutputs,
+  reasoning,
+  streaming,
+}: {
+  turns: LiveTurn[]
+  toolOutputs: Record<string, LiveToolOutput>
+  reasoning: string
+  streaming: boolean
+}) {
+  const searchTools = turns.filter(
+    (turn) => turn.kind === 'tool' && isSearchToolCall(turn.toolName ?? '', turn.toolInput),
+  )
+  const tools = turns.filter(
+    (turn) => turn.kind === 'tool' && !isSearchToolCall(turn.toolName ?? '', turn.toolInput),
+  )
   const speech = turns.filter((turn) => turn.kind !== 'tool')
   const showChain = Boolean(reasoning.trim()) || tools.length > 0
   return <>
@@ -646,6 +696,69 @@ function LiveTranscript({ turns, reasoning, streaming }: { turns: LiveTurn[]; re
         <MessageResponse>{turn.text || '…'}</MessageResponse>
       </MessageContent>
     </Message>)}
+    {searchTools.map((turn) => {
+      const result = toolOutputs[turn.id]
+      const failed = result?.status === 'error' || turn.text === 'error'
+      const sv = extractSearchView({
+        name: turn.toolName ?? 'web_search',
+        input: turn.toolInput,
+        output: result?.output,
+        structuredContent: result?.structuredContent,
+        finished: turn.final,
+        status: failed ? 'error' : turn.final ? 'success' : 'running',
+      })
+      const running = sv.status === 'running' || sv.status === 'pending'
+      return (
+        <Task key={turn.id} className="my-3" defaultOpen={running || sv.images.length > 0}>
+          <TaskTrigger title={sv.title} description={sv.description} status={sv.status} />
+          <TaskContent>
+            {sv.queries.length > 0 && (
+              <ChainOfThoughtStep icon={SearchIcon} label="Queries" status={running && !sv.results.length ? 'active' : 'complete'}>
+                <ChainOfThoughtSearchResults>
+                  {sv.queries.map((q) => <ChainOfThoughtSearchResult key={q}>{q}</ChainOfThoughtSearchResult>)}
+                </ChainOfThoughtSearchResults>
+              </ChainOfThoughtStep>
+            )}
+            {sv.results.length > 0 && (
+              <ChainOfThoughtStep icon={GlobeIcon} label={`Sources (${sv.results.length})`} status={running ? 'active' : 'complete'}>
+                <ChainOfThoughtSearchResults>
+                  {sv.results.map((r, i) => (
+                    r.url ? (
+                      <a key={r.url} href={r.url} target="_blank" rel="noopener noreferrer" title={r.hint ?? r.url}>
+                        <ChainOfThoughtSearchResult>{r.label}</ChainOfThoughtSearchResult>
+                      </a>
+                    ) : (
+                      <ChainOfThoughtSearchResult key={`${r.label}-${i}`} title={r.hint}>{r.label}</ChainOfThoughtSearchResult>
+                    )
+                  ))}
+                </ChainOfThoughtSearchResults>
+              </ChainOfThoughtStep>
+            )}
+            {sv.images.length > 0 && (
+              <ChainOfThoughtStep icon={ImageIcon} label={`Images (${sv.images.length})`} status={running ? 'active' : 'complete'}>
+                {sv.images.map((img) => {
+                  const picture = <img src={img.url} alt={img.caption ?? 'Search result'} loading="lazy" referrerPolicy="no-referrer" className="max-h-48 max-w-full object-contain" />
+                  return (
+                    <ChainOfThoughtImage key={img.url} caption={img.caption}>
+                      {img.originUrl ? (
+                        <a href={img.originUrl} target="_blank" rel="noopener noreferrer" className="block max-h-full max-w-full">
+                          {picture}
+                        </a>
+                      ) : picture}
+                    </ChainOfThoughtImage>
+                  )
+                })}
+              </ChainOfThoughtStep>
+            )}
+            {sv.summary && (
+              <ChainOfThoughtStep icon={SparklesIcon} label={sv.status === 'error' ? 'Error' : 'Summary'} status="complete">
+                <TaskItem>{sv.summary}</TaskItem>
+              </ChainOfThoughtStep>
+            )}
+          </TaskContent>
+        </Task>
+      )
+    })}
     {showChain && <ChainOfThought className="my-3 space-y-2 text-xs" defaultOpen={streaming} isStreaming={streaming}>
       <ChainOfThoughtHeader>{streaming ? 'Thinking…' : 'Chain of thought'}</ChainOfThoughtHeader>
       <ChainOfThoughtContent>

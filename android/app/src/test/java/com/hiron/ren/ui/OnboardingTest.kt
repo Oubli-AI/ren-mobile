@@ -142,4 +142,19 @@ class OnboardingTest {
         tap("Done")
         assertEquals(1, finished)
     }
+
+    @Test
+    fun enabledAccessibilityInSecureSettingsHidesRestrictedSettingsRow() {
+        val ctx = compose.activity
+        AndroidSettings.Secure.putString(
+            ctx.contentResolver,
+            AndroidSettings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            "${ctx.packageName}/com.hiron.ren.device.ScreenOperator",
+        )
+        assertEquals(true, accessibilityAccess(ctx))
+        assertEquals(false, restrictedSettingsBlocking(ctx, operator = true, listener = false))
+        assertEquals(false, restrictedSettingsBlocking(ctx, operator = false, listener = true))
+        show()
+        assertEquals(0, compose.onAllNodesWithText("Restricted settings").fetchSemanticsNodes().size)
+    }
 }

@@ -79,6 +79,7 @@ deploy/vm/ the workspace VM: compose.yaml, Caddyfile, computer/ (Desktop Command
            hub), browser/ (Ren's own browser: ren desktop's window on the server desktop, for every agent not started on the desktop), ren/ (ren desktop's backend, the one Ren for the phone and the desktop), laptop/ (OpenCode config, workspace AGENTS.md),
            host/ (the VM's Docker daemon, image prune timer and journald size)
 docs/      design/ (REN_DESIGN.md: Ink & Volt on the phone; ren-logotype.json)
+scripts/   dev-install.sh (install dev builds in place with adb install -r, exempt from restricted settings on updates)
 .github/   CI: android.yml (tests, lint, release build)
 ```
 
@@ -87,6 +88,7 @@ Commands:
 cd android && python3 tools/build_icon.py --check
 JAVA_HOME=<JDK 21> ./gradlew testDebugUnitTest lintDebug assembleRelease   # builds android/web first (npm ci, npm run build)
 cd android/web && npm run build   # the pages alone: hash checks, tsc, Vite
+./scripts/dev-install.sh          # install dev builds in place with adb install -r (exempt from restricted settings on updates)
 uvx --python 3.12 --with fastmcp==4.1.0 --with elevenlabs==2.75.0 mypy --config-file deploy/vm/computer/mypy.ini   # the VM's Python
 uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 mypy --config-file deploy/vm/hub/mypy.ini
 cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 --with pytest --with anyio pytest test_hub.py

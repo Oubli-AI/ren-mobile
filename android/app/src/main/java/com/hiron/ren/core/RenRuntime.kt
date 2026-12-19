@@ -347,7 +347,7 @@ public class RenRuntime(private val app: Context) {
     /** What ElevenLabs UI's Matrix shows for the ElevenLabs voice agent, or null with no voice session with it. */
     public val matrix: StateFlow<MatrixShow?> get() = elevenLabs.matrix.shown
 
-    /** Gemini, NVIDIA NIM, Mistral, Telnyx and xAI in Strands on the workspace VM. */
+    /** Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx and xAI in Strands on the workspace VM. */
     public val strands: StrandsAgent = StrandsAgent(app, settings, http, ::update, scope) {
         contextWidget.account.value.let { if (it.signedIn) it.userId else "" }
     }
@@ -356,7 +356,7 @@ public class RenRuntime(private val app: Context) {
     public val agent: Assistant
         get() = when (settings.provider) {
             Provider.ElevenLabs -> elevenLabs
-            Provider.Gemini, Provider.Nim, Provider.Mistral, Provider.Telnyx, Provider.Xai -> strands
+            Provider.Gemini, Provider.Nim, Provider.Mistral, Provider.DeepSeek, Provider.Telnyx, Provider.Xai -> strands
         }
 
     /** Switches provider; the conversation ends, and the next one starts with [provider]. */
