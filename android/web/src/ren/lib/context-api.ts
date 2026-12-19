@@ -128,6 +128,7 @@ async function failure(response: Response): Promise<Error> {
 /** Lists a page under the account's Applications as `name`: the sidebar and the phone's home open it like an app. */
 export async function pinPage(apiBase: string, userId: string, name: string, documentId: string): Promise<void> {
   const response = await fetch(`${apiBase.replace(/\/$/, '')}/context/applications`, {
+    credentials: 'include',
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ user_id: userId, name, location: `ron://documents/${documentId}` }),
   })
@@ -139,7 +140,7 @@ export function createContextClient(apiBase: string, userId: string, fetcher: ty
   const base = apiBase.replace(/\/$/, '')
   const user = encodeURIComponent(userId)
   const json = async <T>(path: string, init?: RequestInit): Promise<T> => {
-    const response = await fetcher(`${base}${path}`, init)
+    const response = await fetcher(`${base}${path}`, { credentials: 'include', ...init })
     if (!response.ok) throw await failure(response)
     return await response.json() as T
   }
@@ -164,7 +165,7 @@ export function createContextClient(apiBase: string, userId: string, fetcher: ty
     fileUrl: (id: string): string => `${base}/context/items/${encodeURIComponent(id)}/file?user_id=${user}`,
     fileBlob: async (id: string): Promise<Blob> => {
       // Revalidate: a thumbnail <img> may have cached this URL without CORS headers.
-      const response = await fetcher(`${base}/context/items/${encodeURIComponent(id)}/file?user_id=${user}`, { cache: 'no-cache' })
+      const response = await fetcher(`${base}/context/items/${encodeURIComponent(id)}/file?user_id=${user}`, { credentials: 'include', cache: 'no-cache' })
       if (!response.ok) throw await failure(response)
       return await response.blob()
     },

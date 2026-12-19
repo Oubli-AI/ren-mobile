@@ -115,13 +115,14 @@ export function createProfileClient(apiBase: string, userId: string, fetcher: ty
   const base = apiBase.replace(/\/$/, '')
   return {
     read: async (signal?: AbortSignal): Promise<AccountProfile | null> => {
-      const response = await fetcher(`${base}/context/profile?user_id=${encodeURIComponent(userId)}`, signal ? { signal } : {})
+      const response = await fetcher(`${base}/context/profile?user_id=${encodeURIComponent(userId)}`, { credentials: 'include', ...(signal ? { signal } : {}) })
       if (!response.ok) throw await failure(response)
       return (await response.json() as { profile: AccountProfile | null }).profile
     },
     /** Saves `profile`; the account keeps whichever is newer and returns it. */
     save: async (profile: AccountProfile): Promise<AccountProfile> => {
       const response = await fetcher(`${base}/context/profile`, {
+        credentials: 'include',
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId, profile }),
       })
       if (!response.ok) throw await failure(response)

@@ -84,7 +84,7 @@ function voiceOf(value: unknown): ElevenLabs.Voice[] {
 }
 
 async function studio(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(`${STUDIO}${path}`, init)
+  const response = await fetch(`${STUDIO}${path}`, { credentials: "include", ...init })
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) throw new Error(field(record(body) ?? {}, "detail") || `The studio answered ${response.status}`)
   return body
@@ -352,7 +352,7 @@ function Track({ user, item, onForget, onChoose }: { user: string; item: Item; o
   useEffect(() => () => { if (src !== null) URL.revokeObjectURL(src) }, [src])
 
   const load = async () => {
-    const response = await fetch(`${STUDIO}/library/${item.id}?user_id=${encodeURIComponent(user)}`)
+    const response = await fetch(`${STUDIO}/library/${item.id}?user_id=${encodeURIComponent(user)}`, { credentials: "include" })
     if (!response.ok) return
     const url = URL.createObjectURL(await response.blob())
     setSrc(url)

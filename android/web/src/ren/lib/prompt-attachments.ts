@@ -127,6 +127,7 @@ export function uniqueAttachmentName(base: string, existing: Iterable<string | u
 export async function requestPasteTitle(apiBase: string, text: string, signal?: AbortSignal, fetcher: typeof fetch = fetch): Promise<string | null> {
   try {
     const response = await fetcher(`${apiBase.replace(/\/$/, '')}/attachments/title`, {
+      credentials: 'include',
       body: JSON.stringify({ text }),
       headers: { 'Content-Type': 'application/json' },
       method: 'POST',

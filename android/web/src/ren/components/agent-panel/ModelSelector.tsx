@@ -128,7 +128,7 @@ function useResource<T>(url: string | null, parse: (raw: unknown) => T) {
     controller.current = request
     void (async () => {
       try {
-        const response = await fetch(url, { signal: request.signal })
+        const response = await fetch(url, { credentials: 'include', signal: request.signal })
         if (!response.ok) throw new Error(`Request failed (HTTP ${response.status}). Please retry.`)
         const data = parse(await response.json())
         if (!request.signal.aborted) setResult({ key, data })

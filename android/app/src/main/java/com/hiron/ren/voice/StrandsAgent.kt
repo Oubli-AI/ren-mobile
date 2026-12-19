@@ -580,7 +580,7 @@ public class StrandsAgent(
         update { RenStore.note(it.copy(lastError = error, activity = Activity.Failed), System.currentTimeMillis(), "error", error) }
 
     public companion object {
-        /** Ren on the server, the one agent ren desktop talks to, behind Caddy's `X-Ren-Token`. */
+        /** Ren on the server, the one agent ren desktop talks to; it checks Ren's pass in `X-Ren-Token`. */
         public val REN: String = "https://${BuildConfig.WORKSPACE_HOST}"
         private const val REN_TOKEN = "X-Ren-Token"
 

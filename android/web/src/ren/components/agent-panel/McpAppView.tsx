@@ -111,6 +111,7 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
         uri: app.resourceUri,
       })
       const response = await fetch(`${API_BASE_URL}/mcp-apps/resource?${resourceQuery.toString()}`, {
+        credentials: 'include',
         signal: controller.signal,
       })
       if (!response.ok) {
@@ -206,6 +207,7 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
 
       bridge.oncalltool = async (params) => {
         const callResponse = await fetch(`${API_BASE_URL}/mcp-apps/call-tool`, {
+          credentials: 'include',
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

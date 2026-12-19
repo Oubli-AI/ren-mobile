@@ -64,6 +64,7 @@ export function createAssistClient(baseUrl: string, fetcher: Fetcher = fetch): A
   const post = async (path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown> | null> => {
     try {
       const response = await fetcher(`${base}${path}`, {
+        credentials: 'include',
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...(signal ? { signal } : {}),
       })
       if (!response.ok) return null

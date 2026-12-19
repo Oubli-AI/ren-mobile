@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.MutableContextWrapper
 import android.graphics.Color
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -189,7 +190,6 @@ public class ContextWidget(
 
     private fun onMessage(message: JSONObject, reply: JavaScriptReplyProxy) {
         when (message.optString("type")) {
-            "token" -> reply.postMessage(JSONObject().put("type", "token").put("token", token()).toString())
             "theme" -> reply.postMessage(JSONObject().put("type", "theme").put("theme", theme().wire).toString())
             "account" -> {
                 page = reply
@@ -274,6 +274,9 @@ public class ContextWidget(
             val json = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
             if (isMainFrame && json != null) onMessage(json, reply)
         }
+        // Ren's pass as the cookie `ren_token` on the server, which the page's calls carry (`credentials: "include"`).
+        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+        CookieManager.getInstance().setCookie(Applications.API, "ren_token=${token()}; Path=/; Secure; HttpOnly; SameSite=None")
         loadUrl(PAGE)
     }
 

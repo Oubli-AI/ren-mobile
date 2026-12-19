@@ -157,6 +157,7 @@ function TeachingWorkspace({ userId, agentId, apiBaseUrl = LIVE_API_BASE_URL, ch
 
   const request = useCallback(async <T,>(path: string, body?: unknown): Promise<T> => {
     const response = await fetch(`${apiBaseUrl}/teaching${path}`, {
+      credentials: 'include',
       method: body === undefined ? 'GET' : 'POST',
       ...(body !== undefined ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
       ...(controller.current?.signal ? { signal: controller.current.signal } : {}),
