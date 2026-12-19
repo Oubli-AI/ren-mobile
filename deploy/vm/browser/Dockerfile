@@ -19,7 +19,8 @@ RUN curl -fsSLO "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" \
     && tar -xJf "node-v$NODE-linux-x64.tar.xz" -C /usr/local --strip-components=1 \
         --exclude CHANGELOG.md --exclude LICENSE --exclude README.md \
     && rm "node-v$NODE-linux-x64.tar.xz"
-RUN useradd --create-home --uid 1000 ren && install -d -o ren -g ren /opt/app
+# Its profile folder exists, owned by its user, so the browser_profile volume starts out writable for it.
+RUN useradd --create-home --uid 1000 ren && install -d -o ren -g ren /opt/app /home/ren/.config
 USER 1000:1000
 WORKDIR /opt/app
 # ren's package.json takes electron-playwright-mcp from `file:../electron-playwright-mcp`. That package has no remote;
