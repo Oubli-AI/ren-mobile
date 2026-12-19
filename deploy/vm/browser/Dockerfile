@@ -3,7 +3,7 @@
 # server desktop (display :1) instead of xvfb-run, so the user can watch it and sign in to sites at desktop.<REN_HOST>.
 # compose.yaml puts it in ren's network, where ren's `cloud` browser target finds it on loopback (3000, 8931, 9222).
 FROM debian:bookworm-slim
-ARG REN_COMMIT=938757ecf9009821c9aa226f88a497b4b5a4c924
+ARG REN_COMMIT=97d09f60b2b98e8eeb9724faa848bbc8ad0f02e9
 # Electron's Chromium system libraries, and libatomic1 for the Node build below (ren's image has it through build-essential).
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils \
         libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 libatk-bridge2.0-0 libdrm2 libxkbcommon0 \
