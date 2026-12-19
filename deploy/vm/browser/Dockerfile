@@ -8,7 +8,7 @@ ARG REN_COMMIT=124c20b80a1a42c5bcd0587b97ab67384f402fc9
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils \
         libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 libatk-bridge2.0-0 libdrm2 libxkbcommon0 \
         libxcomposite1 libxdamage1 libxrandr2 libcups2 libsecret-1-0 libnotify4 xdg-utils fonts-noto-color-emoji \
-        libatomic1 \
+        libatomic1 libx11-xcb1 \
     && rm -rf /var/lib/apt/lists/*
 # Node 24 LTS: on 26.13.0, Electron's install (extract-zip) stopped after the first file of its zip, so Electron had
 # no program (seen on the server, 2026-12-19).
