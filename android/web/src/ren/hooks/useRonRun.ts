@@ -48,10 +48,10 @@ export function useRonRun(destination: RonDestination) {
         signal: controller.signal,
         onState: setState,
       })
-      if (final.status === 'error') setError(final.error || 'Ren could not finish this request.')
+      if (final.status === 'error') setError(final.error || 'Oubli could not finish this request.')
       return final
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Ren could not be reached.')
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Oubli could not be reached.')
       return null
     } finally {
       if (active.current?.controller === controller) active.current = null

@@ -13,7 +13,7 @@ import type { PromptAttachment } from './prompt-attachments.ts'
 import { normalizeWorkflow, type WorkflowGraph } from './workflow.ts'
 
 /** `ChatRequest.destination`: which scoped agent answers (agent/api/endpoints/chat.py). */
-export type RonDestination = 'panel' | 'search' | 'build' | 'document' | 'context'
+export type RonDestination = 'panel' | 'search' | 'build' | 'vibe' | 'document' | 'context'
 
 export interface RonRunRequest {
   apiBase: string
@@ -70,7 +70,7 @@ export async function runRon({
     const follow = await fetcher(`${apiBase}/sessions/${encodeURIComponent(sessionId)}/events?user_id=${encodeURIComponent(userId)}&after=${state.sequence}`, { credentials: 'include', ...(signal ? { signal } : {}) })
     terminal = await readPanelStream(follow, accept)
   }
-  if (!terminal && !signal?.aborted) throw new Error('Ren’s answer was interrupted. Try again.')
+  if (!terminal && !signal?.aborted) throw new Error('Oubli’s answer was interrupted. Try again.')
   return state
 }
 

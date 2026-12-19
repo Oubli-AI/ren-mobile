@@ -54,7 +54,7 @@ export function DeepResearchApplication({ application, userId }: { application: 
         />
       ) : (
         <p className="px-1 font-sans text-[13px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-          It is listed under Applications on Ren&apos;s home on your phone, and installs from there too.
+          It is listed under Applications on Oubli&apos;s home on your phone, and installs from there too.
         </p>
       )}
     </div>

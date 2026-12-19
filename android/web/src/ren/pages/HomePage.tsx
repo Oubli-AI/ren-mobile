@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, MapPin, Pause, Play, RefreshCw, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { Marker } from '@/components/brand'
+import { PageBackground } from '@/components/shared/PageBackground'
 import { useDiscoverProfile } from '@/stores/discoverProfileStore'
 import { discoverTopics } from '@/lib/context-api'
 import { useContextAgentStore } from '@/stores/contextAgentStore'
@@ -24,7 +25,7 @@ import { CalendarPage } from '@/pages/CalendarPage'
 import { DeepResearchPage } from '@/pages/DeepResearchPage'
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary'
 import { BuildWorkbenchPage } from '@/components/build'
-import { SuperAgentInterface } from '@/components/superagent/SuperAgentInterface'
+import { VibePage } from '@/components/vibe'
 import { cleanTitle, plainDescription, previewArticle, readStoryUrl, youtubeVideoId, type ArticleAttachment, type Story } from '@/lib/articles'
 import {
   ROTATE_EVERY_MS, cardTilt, hashString, nextSlotToRotate, pickAnimation, stickerHue, swapVariants,
@@ -42,7 +43,8 @@ import localData from '../../data/local.json'
 
 export function DiscoverPage() {
   return (
-    <div className="h-full overflow-auto bg-surface-0 text-ink dark:bg-surface-900 dark:text-ink-inverse">
+    <div className="relative h-full overflow-auto bg-surface-0 text-ink dark:bg-surface-900 dark:text-ink-inverse">
+      <PageBackground />
       <ErrorBoundary componentName="Discover"><DiscoverContent /></ErrorBoundary>
     </div>
   )
@@ -52,19 +54,20 @@ export function HomePage() {
   const { isSplitPane } = useTabPane()
   const activeTab = useNavigationStore((state) => state.activeTab)
   const effectiveTab =
-    isSplitPane && (activeTab === 'execute' || activeTab === 'build' || activeTab === 'research' || activeTab === 'documents')
+    isSplitPane && (activeTab === 'execute' || activeTab === 'build' || activeTab === 'vibe' || activeTab === 'research' || activeTab === 'documents')
       ? 'home'
       : activeTab
   // Home is the search page; it has no surface of its own (the content area shows through, Glass included).
   // A leftover 'documents' destination off the library shows it too.
   if (effectiveTab === 'home' || effectiveTab === 'documents') return <ErrorBoundary componentName="SearchHome"><SearchHome /></ErrorBoundary>
   if (effectiveTab === 'research') return <ErrorBoundary componentName="DeepResearchPage"><DeepResearchPage sessionId={null} /></ErrorBoundary>
-  return <div className="h-full overflow-auto bg-surface-0 text-ink dark:bg-surface-900 dark:text-ink-inverse">
+  return <div className="relative h-full overflow-auto bg-surface-0 text-ink dark:bg-surface-900 dark:text-ink-inverse">
+    {effectiveTab === 'discover' && <PageBackground />}
     {effectiveTab === 'discover' && <ErrorBoundary componentName="Discover"><DiscoverContent /></ErrorBoundary>}
     {/* App routes 'execute' to ExecutePage directly; if HomePage is ever shown on that tab it renders the same real view. */}
     {effectiveTab === 'execute' && <ErrorBoundary componentName="ExecutePage"><ExecutePage /></ErrorBoundary>}
     {effectiveTab === 'calendar' && <ErrorBoundary componentName="Calendar"><CalendarPage /></ErrorBoundary>}
-    {effectiveTab === 'vibe' && <ErrorBoundary componentName="SuperAgentInterface"><SuperAgentInterface /></ErrorBoundary>}
+    {effectiveTab === 'vibe' && <ErrorBoundary componentName="VibePage"><VibePage /></ErrorBoundary>}
     {effectiveTab === 'build' && <BuildWorkbenchPage />}
   </div>
 }
@@ -93,8 +96,8 @@ const FALLBACK_GROUPS: Story[][] = [
 type SlotSwap = { name: SwapAnimationName; direction: SwapDirection }
 
 const BUTTON = 'inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-[13px] font-semibold transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-40'
-const BUTTON_PRIMARY = 'bg-blurple-600 text-white enabled:hover:bg-blurple-700 enabled:active:bg-blurple-800 dark:bg-blurple-400 dark:text-ink dark:enabled:hover:bg-blurple-300'
-const BUTTON_SECONDARY = 'border border-surface-200 bg-surface-0 text-ink enabled:hover:bg-surface-50 dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:enabled:hover:bg-surface-850'
+const BUTTON_PRIMARY = 'oubli-cta text-[#101115]'
+const BUTTON_SECONDARY = 'border border-surface-200 bg-surface-0 text-ink enabled:hover:border-surface-300 enabled:hover:bg-surface-50 dark:border-white/[0.09] dark:bg-surface-850/75 dark:text-ink-inverse dark:backdrop-blur-md dark:enabled:hover:border-white/[0.16] dark:enabled:hover:bg-surface-800/80'
 const ICON_BUTTON = 'flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-150 ease-out hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-secondary dark:hover:bg-surface-850 dark:hover:text-ink-inverse'
 const CHIP = 'inline-flex h-6 items-center gap-1 rounded-full bg-surface-100 px-2.5 text-[12px] font-medium text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary'
 const MICRO = 'font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted dark:text-ink-inverse-muted'
@@ -234,7 +237,7 @@ function DiscoverContent() {
     return () => clearInterval(timer)
   }, [paused, hovered, focused, hidden, reducedMotion, groups])
   const status = error ? (error.code === 'not_configured' ? 'Live feed off: BRAVE_SEARCH_API_KEY is not set on the backend.'
-    : error.code === 'unreachable' ? 'Live feed off: the Ren API is not running.' : `Live feed error: ${error.message}`)
+    : error.code === 'unreachable' ? 'Live feed off: the Oubli API is not running.' : `Live feed error: ${error.message}`)
     : loading && !live ? 'Loading your feed…' : live && fetchedAt ? `Updated ${formatRelative(fetchedAt)}` : ''
   return <main className="mx-auto max-w-7xl px-6 pb-24 pt-10 sm:px-10">
     <header className="mb-10 border-b border-surface-200 pb-8 dark:border-surface-800">

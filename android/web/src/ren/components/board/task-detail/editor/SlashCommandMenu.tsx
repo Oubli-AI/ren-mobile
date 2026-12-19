@@ -172,7 +172,7 @@ export const SlashCommandMenu = forwardRef<SlashMenuHandle, MenuProps>((props, r
     <MathField initial="" displayMode={step.display} submitLabel="Insert" onCancel={back}
       // insertContent, not insertInlineMath: that command reads the pre-chain selection, which the "/query" deletion moved.
       onSubmit={(latex) => commit((chain) => step.display ? chain.command(placeBlock((schema) => schema.nodes["blockMath"]?.create({ latex }) ?? null)) : chain.insertContent({ type: 'inlineMath', attrs: { latex } }))} /></div>
-  else if (step?.kind === 'ronButton') content = <div className="overflow-y-auto"><StepHeader title="Ren button" onBack={back} />
+  else if (step?.kind === 'ronButton') content = <div className="overflow-y-auto"><StepHeader title="Oubli button" onBack={back} />
     <div className="px-3 pb-3"><RonButtonForm initial={{ label: '', prompt: '' }} submitLabel="Insert" onCancel={back}
       onSubmit={(value) => commit((chain) => chain.insertRonButton(value))} /></div></div>
   else content = <>

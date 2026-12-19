@@ -180,7 +180,7 @@ export function RonExtraction({
       >
         <img
           src="/ron-extraction-blob.svg"
-          alt="Ren"
+          alt="Oubli"
           className="w-full h-full object-contain"
         />
       </motion.div>
@@ -215,7 +215,7 @@ export function RonExtractionInline({
       >
         <img
           src="/ron-extraction-blob.svg"
-          alt="Ren"
+          alt="Oubli"
           className="w-full h-full object-contain"
         />
       </motion.div>

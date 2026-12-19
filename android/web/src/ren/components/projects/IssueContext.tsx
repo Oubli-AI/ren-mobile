@@ -86,14 +86,14 @@ export function IssueContext({ entries, disabled, onRemove }: {
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <h3 className="font-display text-lg font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">Context</h3>
-        {items.length > 0 && <span className={cn('text-[12px]', MUTED)}><span className="font-mono tabular-nums">{items.length}</span> item{items.length === 1 ? '' : 's'} · Ren reads these with the issue</span>}
+        {items.length > 0 && <span className={cn('text-[12px]', MUTED)}><span className="font-mono tabular-nums">{items.length}</span> item{items.length === 1 ? '' : 's'} · Oubli reads these with the issue</span>}
       </div>
       {!items.length && <div className="mt-5 flex flex-col items-center justify-center rounded-2xl border border-dashed border-surface-300 px-6 py-14 text-center dark:border-surface-700">
         <span className="flex size-11 items-center justify-center rounded-xl bg-surface-100 text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary">
           <Layers className="size-5" strokeWidth={1.75} aria-hidden />
         </span>
         <p className="mt-4 font-display text-base font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">No context yet</p>
-        <p className={cn('mt-1.5 max-w-sm text-[13px] leading-relaxed', MUTED)}>Collect links, searches, highlights, chat threads, pages, screenshots or recordings with the Ren orb, then choose <span className="font-medium text-ink-secondary dark:text-ink-inverse-secondary">Send to issue</span>.</p>
+        <p className={cn('mt-1.5 max-w-sm text-[13px] leading-relaxed', MUTED)}>Collect links, searches, highlights, chat threads, pages, screenshots or recordings with the Oubli orb, then choose <span className="font-medium text-ink-secondary dark:text-ink-inverse-secondary">Send to issue</span>.</p>
       </div>}
       {items.length > 0 && <Accordion type="multiple" className="mt-5 space-y-2">
         {items.map((entry) => {

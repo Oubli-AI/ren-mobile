@@ -121,7 +121,7 @@ export function LibraryPages({ documents, projects, listState, listError, signed
     if (projects.length === 0) {
       return (
         <div className="px-2 py-1.5 text-body-xs text-ink-muted dark:text-ink-inverse-muted">
-          <p>No projects yet. Add a page to a project, or ask Ren to create one from it.</p>
+          <p>No projects yet. Add a page to a project, or ask Oubli to create one from it.</p>
           <button type="button" className="mt-1 inline-flex items-center gap-1 font-medium text-ink underline-offset-2 hover:underline dark:text-ink-inverse"
             onClick={() => navigateTabByIdOrActive(tabId, 'ron://projects')}><FolderOpen className="size-3.5" />Open Projects</button>
         </div>

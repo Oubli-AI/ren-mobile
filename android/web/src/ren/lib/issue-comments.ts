@@ -210,7 +210,7 @@ export function replyOutcome(run: IssueAgentRun): ReplyOutcome {
   return {
     status: ended ? status : 'failed',
     replied: (run.activity ?? []).some((event) => event.name === 'add_comment' && event.status === 'success'),
-    error: ended ? null : run.error?.trim() || 'Ren stopped before it finished.',
+    error: ended ? null : run.error?.trim() || 'Oubli stopped before it finished.',
     output: run.output?.trim() ?? '',
   }
 }
@@ -218,10 +218,10 @@ export function replyOutcome(run: IssueAgentRun): ReplyOutcome {
 /** What the thread says about a finished reply: nothing when Ren replied, else why it did not. */
 export function replyNotice(outcome: ReplyOutcome): { tone: 'error' | 'info'; text: string; output: string } | null {
   if (outcome.status === 'failed') {
-    const text = outcome.replied ? `Ren replied, then stopped with an error: ${outcome.error}` : `Ren couldn’t reply: ${outcome.error}`
+    const text = outcome.replied ? `Oubli replied, then stopped with an error: ${outcome.error}` : `Oubli couldn’t reply: ${outcome.error}`
     return { tone: 'error', text, output: '' }
   }
   if (outcome.replied) return null
-  if (outcome.status === 'cancelled') return { tone: 'info', text: 'Stopped before Ren replied.', output: '' }
-  return { tone: 'info', text: 'Ren finished without replying in the comments.', output: outcome.output }
+  if (outcome.status === 'cancelled') return { tone: 'info', text: 'Stopped before Oubli replied.', output: '' }
+  return { tone: 'info', text: 'Oubli finished without replying in the comments.', output: outcome.output }
 }

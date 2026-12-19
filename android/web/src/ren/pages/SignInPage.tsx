@@ -38,7 +38,7 @@ function MicrosoftIcon({ className }: { className?: string }) {
   )
 }
 
-const inputClass = 'block h-11 w-full rounded-lg border border-surface-200 bg-surface-0 px-3.5 text-[14px] text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-surface-300 focus:border-blurple-500 focus:outline-none dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted dark:hover:border-surface-700 dark:focus:border-blurple-400'
+const inputClass = 'block h-11 w-full rounded-lg border border-surface-200 bg-surface-0 px-3.5 text-[14px] text-ink placeholder:text-ink-muted transition-all duration-150 hover:border-surface-300 focus:border-ember-500 focus:outline-none focus:ring-2 focus:ring-ember-500/15 dark:border-white/[0.1] dark:bg-surface-850/90 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted dark:hover:border-white/[0.18] dark:focus:border-ember-400 dark:focus:ring-ember-400/20'
 
 /** `startOnSignUp` opens the form on Create account, as a fresh install's first screen after the opening does. */
 export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onContinueAsGuest?: () => void; startOnSignUp?: boolean } = {}) {
@@ -180,11 +180,11 @@ export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onCon
           />
         </div>
 
-        {/* Submit button */}
+        {/* Submit button — signature luminous Electric Orange CTA */}
         <button
           type="submit"
           disabled={isLoading}
-          className="!mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blurple-600 px-4 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-blurple-700 active:translate-y-px active:bg-blurple-800 disabled:pointer-events-none disabled:opacity-40 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300"
+          className="oubli-cta !mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-semibold text-[#101115] disabled:pointer-events-none disabled:opacity-40"
         >
           {isLoading ? (
             <span className="flex items-center justify-center gap-2">
@@ -247,7 +247,7 @@ export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onCon
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5, delay: 0.3, ease: EASE }}
       >
-        {isSignUp ? 'Already have an account? ' : 'New to Ren? '}
+        {isSignUp ? 'Already have an account? ' : 'New to Oubli? '}
         <button
           type="button"
           onClick={toggleMode}
@@ -272,7 +272,7 @@ export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onCon
           <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
         </button>
         <p className="mt-2.5 text-center text-[12px] leading-relaxed text-ink-secondary dark:text-ink-inverse-muted">
-          Guests can browse and talk to Ren. Saving songs, playlists and specialists needs an account.
+          Guests can browse and talk to Oubli. Saving songs, playlists and specialists needs an account.
         </p>
       </motion.div>}
     </div>

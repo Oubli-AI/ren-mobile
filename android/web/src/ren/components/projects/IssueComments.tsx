@@ -159,7 +159,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
               </span>
               <p className="mt-4 font-display text-base font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">No comments yet</p>
               <p className={cn('mt-1.5 max-w-md text-[13px] leading-relaxed', MUTED)}>
-                Discuss decisions and blockers with your team, or choose <span className="font-medium text-ink-secondary dark:text-ink-inverse-secondary">Comment &amp; ask Ren</span> to have the issue agent weigh in.
+                Discuss decisions and blockers with your team, or choose <span className="font-medium text-ink-secondary dark:text-ink-inverse-secondary">Comment &amp; ask Oubli</span> to have the issue agent weigh in.
               </p>
             </div>
           )}
@@ -180,7 +180,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
                   <RenMark className="size-3.5" />
                 </span>
                 <Loader2 className="size-3.5 shrink-0 animate-spin text-volt" />
-                <span className="truncate">{renReply.replying.stopping ? 'Stopping Ren’s reply…' : 'Ren is reading the issue and writing a reply…'}</span>
+                <span className="truncate">{renReply.replying.stopping ? 'Stopping Oubli’s reply…' : 'Oubli is reading the issue and writing a reply…'}</span>
               </span>
               {renReply.replying.runId && (
                 <Button type="button" variant="outline" size="sm" disabled={renReply.replying.stopping}
@@ -241,7 +241,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
               <span id={composerHintId} className={cn('text-[11.5px]', length > COMMENT_MAX ? 'font-medium text-red-700 dark:text-red-400' : MUTED)}>
                 {length >= NEAR_LIMIT
                   ? `${length.toLocaleString('en-US')} / ${COMMENT_MAX.toLocaleString('en-US')} characters`
-                  : 'Markdown supported · ⌘↵ to comment · ⇧⌘↵ to comment & ask Ren'}
+                  : 'Markdown supported · ⌘↵ to comment · ⇧⌘↵ to comment & ask Oubli'}
               </span>
               <div className="flex items-center gap-2">
                 <Button type="button" variant="outline" size="sm"
@@ -249,7 +249,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
                   title="Post this comment and ask this issue’s agent to reply in the comments"
                   className={SECONDARY} onClick={() => void submit(true)}>
                   {posting === 'ask' ? <Loader2 className="size-3.5 animate-spin" /> : <RenIcon className="size-3.5" />}
-                  Comment &amp; ask Ren
+                  Comment &amp; ask Oubli
                 </Button>
                 <Button type="submit" size="sm" disabled={!canSubmit} className={PRIMARY}>
                   {posting === 'comment' && <Loader2 className="size-3.5 animate-spin" />}Comment

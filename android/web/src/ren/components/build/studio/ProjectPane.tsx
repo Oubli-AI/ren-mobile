@@ -34,7 +34,7 @@ export function ProjectPane({ workspace, blocked, onRun }: {
             <SnippetInput className="font-mono text-[12px]" aria-label="Workspace folder" />
             <SnippetAddon align="inline-end"><SnippetCopyButton aria-label="Copy the workspace path" /></SnippetAddon>
           </Snippet>
-          <p className="mt-2 text-[12px] text-ink-muted dark:text-ink-inverse-muted">Ren builds here, and only here. Open it in your own editor any time.</p>
+          <p className="mt-2 text-[12px] text-ink-muted dark:text-ink-inverse-muted">Oubli builds here, and only here. Open it in your own editor any time.</p>
         </section>
 
         {pkg ? (
@@ -57,7 +57,7 @@ export function ProjectPane({ workspace, blocked, onRun }: {
                           <SnippetAddon><SnippetText className="font-mono text-[11px] text-ink-muted">$</SnippetText></SnippetAddon>
                           <SnippetInput className="font-mono text-[12px]" aria-label={`npm run ${name}`} />
                           <SnippetAddon align="inline-end">
-                            <button type="button" disabled={Boolean(blocked)} onClick={() => onRun(name)} title={blocked || `Ask Ren to run ${name}`}
+                            <button type="button" disabled={Boolean(blocked)} onClick={() => onRun(name)} title={blocked || `Ask Oubli to run ${name}`}
                               className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11.5px] font-semibold text-volt transition-colors hover:bg-blurple-50 disabled:opacity-40 dark:hover:bg-blurple-950/50">
                               <Play className="h-3 w-3 fill-current" />Run
                             </button>
@@ -81,7 +81,7 @@ export function ProjectPane({ workspace, blocked, onRun }: {
         ) : (
           <div className={`${card} border`}>
             <StudioEmpty icon={Package} title="No package.json" className="min-h-0 py-8">
-              A plain static site needs none. Ren adds one when the build needs packages or scripts.
+              A plain static site needs none. Oubli adds one when the build needs packages or scripts.
             </StudioEmpty>
           </div>
         )}

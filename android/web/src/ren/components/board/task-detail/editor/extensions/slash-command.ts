@@ -64,12 +64,12 @@ export const SLASH_COMMANDS: readonly SlashItem[] = [
   // Offered only by editors that load WorkflowBlockExtension (project documents, issue descriptions).
   { id: 'workflow', label: 'Show a workflow', description: 'Draw a process as a diagram', group: 'advanced', icon: Workflow, keywords: ['workflow', 'diagram', 'flowchart', 'process'], requires: ['workflow'] },
   // Ron / Workspace
-  { id: 'ask-ron', label: 'Ask Ren', description: 'Ren writes or edits this for you', group: 'workspace', icon: RenIcon, keywords: ['ai', 'write', 'draft', 'assistant'] },
-  { id: 'goal', label: 'Goal', description: 'Give Ren a goal to work toward', group: 'workspace', icon: Target, keywords: ['ai', 'objective', 'agent'] },
+  { id: 'ask-ron', label: 'Ask Oubli', description: 'Oubli writes or edits this for you', group: 'workspace', icon: RenIcon, keywords: ['ai', 'write', 'draft', 'assistant'] },
+  { id: 'goal', label: 'Goal', description: 'Give Oubli a goal to work toward', group: 'workspace', icon: Target, keywords: ['ai', 'objective', 'agent'] },
   { id: 'issue', label: 'Embed an issue', description: 'A live card for an issue in your projects', group: 'workspace', icon: SquareKanban, keywords: ['task', 'ticket', 'bug', 'story', 'epic', 'project'], requires: ['issueEmbed'] },
   { id: 'chat', label: 'Reference a chat', description: 'Link a previous Agent Panel conversation', group: 'workspace', icon: MessageSquareText, keywords: ['thread', 'conversation', 'agent', 'history'], requires: ['chatReference'] },
   { id: 'page', label: 'Link to page', description: 'Link another project page', group: 'workspace', icon: FileSymlink, keywords: ['document', 'doc', 'mention', 'reference', 'wiki'], requires: ['pageLink'] },
-  { id: 'ron-button', label: 'Ren button', description: 'A button that sends a saved prompt to Ren', group: 'workspace', icon: MousePointerClick, keywords: ['button', 'action', 'automation', 'prompt'], requires: ['ronButton'] },
+  { id: 'ron-button', label: 'Oubli button', description: 'A button that sends a saved prompt to Oubli', group: 'workspace', icon: MousePointerClick, keywords: ['button', 'action', 'automation', 'prompt'], requires: ['ronButton'] },
 ]
 
 function available(item: SlashItem, editor?: Editor): boolean {

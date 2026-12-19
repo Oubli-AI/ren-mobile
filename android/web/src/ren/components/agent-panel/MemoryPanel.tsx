@@ -103,7 +103,7 @@ export function MemoryPanel({ userId, onClose }: { userId: string; onClose: () =
       {stores.find((store) => store.name === active)?.description &&
         <p className="mb-2 px-1 text-ink-muted dark:text-ink-inverse-muted">{stores.find((store) => store.name === active)?.description}</p>}
       {dream && <p className="mb-2 flex flex-wrap items-center gap-2 px-1 text-ink-muted dark:text-ink-inverse-muted">
-        <span>Ren's last approved dream changed {dream.changed.map((topic) => dreamTopic(topic.key)).join(', ')}.</span>
+        <span>Oubli's last approved dream changed {dream.changed.map((topic) => dreamTopic(topic.key)).join(', ')}.</span>
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void run(() => memoryDreamUndo(request))}>Undo</Button>
       </p>}
       {changes.length > 0 && <details className="mb-2 px-1">
@@ -149,7 +149,7 @@ export function MemoryPanel({ userId, onClose }: { userId: string; onClose: () =
       {adding
         ? <div className="mt-2 space-y-1.5 px-1">
             <Input aria-label="Subject" placeholder="Subject (e.g. Coffee order)" value={subject} onChange={(event) => setSubject(event.target.value)} className="h-8 text-xs" />
-            <Textarea aria-label="Memory" placeholder="What Ren should remember" value={body} onChange={(event) => setBody(event.target.value)} rows={3} className="text-xs" />
+            <Textarea aria-label="Memory" placeholder="What Oubli should remember" value={body} onChange={(event) => setBody(event.target.value)} rows={3} className="text-xs" />
             <div className="flex gap-1">
               <Button type="button" size="sm" disabled={busy} onClick={() => void add()}>Save to {label(active)}</Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>

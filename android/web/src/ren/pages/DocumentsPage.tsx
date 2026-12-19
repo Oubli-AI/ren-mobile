@@ -63,7 +63,7 @@ export function DocumentsPage({ documentId }: { documentId: string | null }) {
             Put it in{' '}<span className="spray-halo inline-block"><Marker>writing.</Marker></span>
           </h1>
           <p className="relative mt-3 max-w-2xl text-[14px] leading-6 text-ink-secondary dark:text-ink-inverse-secondary">
-            Your private pages and every project’s docs in one place. Add a page to a project when it’s ready, or have Ren build a project from it.
+            Your private pages and every project’s docs in one place. Add a page to a project when it’s ready, or have Oubli build a project from it.
           </p>
         </header>
 

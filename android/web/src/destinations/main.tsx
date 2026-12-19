@@ -5,8 +5,8 @@
  * for Research, Documents, a story's reader and the pages Execute opens, by the page its tab's address names
  * (MainContent in App.tsx), with the sign-in page behind `#signin` and the interests interview behind `#onboarding` or,
  * as App.tsx does, for a signed-in account that hasn't finished it, all under what BrowserLayout lays over ren's pages
- * (the agent panel, the music deck; `Shell`). Vibe opens on the phone's studio (src/vibe), with ren desktop's Vibe agent
- * beside it. The app hears which account is signed in (`reportAccount`), for the
+ * (the agent panel, the music deck; `Shell`). Vibe is ren desktop's Vibe page, with the phone's own studio (src/vibe:
+ * live music and Ren's voice) as one more tab of its studio. The app hears which account is signed in (`reportAccount`), for the
  * Context widget; the interview and interest graph follow that account (`useAccountProfileSync`), so one taken on the
  * desktop counts here.
  *
@@ -24,6 +24,8 @@ import { phoneOAuth } from "../oauth"
 import { Shell, followTabs } from "../shell"
 import { applyTheme } from "../theme"
 import { Vibe } from "../vibe/Vibe"
+import { VibePage } from "@/components/vibe"
+import { Smartphone } from "lucide-react"
 import "../page.css"
 import "@/index.css"
 import "../phone.css"
@@ -164,7 +166,7 @@ function Content() {
   if (research) return <DeepResearchPage key={userId} sessionId={research.sessionId} />
   const documents = parseDocumentsLibraryUrl(url)
   if (documents) return <DocumentsPage key={userId} documentId={documents.documentId} />
-  if (shown === "vibe") return <Vibe />
+  if (shown === "vibe") return <VibePage more={[{ id: "phone", label: "Phone studio", icon: Smartphone, pane: <Vibe /> }]} />
   return <HomePage />
 }
 

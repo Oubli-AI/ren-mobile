@@ -24,7 +24,7 @@ export function ConsolePane({ commands, tests, working }: {
   const [follow, setFollow] = useState(true)
   if (!commands.length) return (
     <StudioEmpty icon={SquareTerminal} title="No commands yet">
-      Installs, builds, servers and test runs show up here with their output as Ren runs them.
+      Installs, builds, servers and test runs show up here with their output as Oubli runs them.
     </StudioEmpty>
   )
   const running = working && commands.some((command) => command.state === 'running')

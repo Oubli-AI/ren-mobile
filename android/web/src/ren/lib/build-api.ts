@@ -64,7 +64,7 @@ export function createBuildRequest(baseUrl: string, fetcher: typeof fetch = fetc
           : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body) }),
       })
     } catch {
-      throw new Error('Cannot reach the Build workspace. Is the Ren backend running?')
+      throw new Error('Cannot reach the Build workspace. Is the Oubli backend running?')
     }
     if (response.status === 204) return undefined as T
     const data: unknown = await response.json().catch(() => null)

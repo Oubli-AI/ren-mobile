@@ -25,7 +25,7 @@ export function PlanPane({ todos, changes, run, relative, onOpenFile }: {
 }) {
   if (!todos.length && !changes.length) return (
     <StudioEmpty icon={ListChecks} title="No plan yet">
-      When Ren takes on a build it writes its plan here and ticks steps off as it goes.
+      When Oubli takes on a build it writes its plan here and ticks steps off as it goes.
     </StudioEmpty>
   )
   const done = todos.filter((todo) => todo.status === 'completed').length

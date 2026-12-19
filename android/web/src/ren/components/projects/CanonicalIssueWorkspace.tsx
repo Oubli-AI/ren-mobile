@@ -344,7 +344,7 @@ export function CanonicalIssueWorkspace({ issue, project, onClose, onNavigate }:
           disabled={disabled || conflict} beforeStart={save} onPreview={(value) => edit({ description: value })} onRunning={setDescriptionRunning} />
         <div className="-mx-6 rounded-2xl">
           <NotionEditor canonical content={draft.description ?? ''} readOnly={disabled} extensions={DESCRIPTION_EXTENSIONS} onEditor={setDescriptionEditor}
-            placeholder="Add a description, or type / for headings, tables, a workflow, Ask Ren…"
+            placeholder="Add a description, or type / for headings, tables, a workflow, Ask Oubli…"
             editorClassName="prose prose-base dark:prose-invert max-w-none focus:outline-none min-h-[200px] px-6 py-2"
             onChange={(value) => edit({ description: value })} onSave={() => void save()}
             onAskRon={(goal) => window.dispatchEvent(new CustomEvent('issue-description-ron', { detail: { issueId: issue.id, goal } }))} />

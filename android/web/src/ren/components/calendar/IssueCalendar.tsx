@@ -47,7 +47,6 @@ function BlockedMark() {
 const TODAY_CIRCLE = 'bg-volt text-white shadow-[0_0_0_3px_rgb(var(--ren-volt)/0.16)] dark:text-ink'
 /** A whisper of volt on today's column/cell. */
 const TODAY_TINT = 'bg-[rgb(var(--ren-volt)/0.035)] dark:bg-[rgb(var(--ren-volt)/0.06)]'
-const PREMIUM_CARD = 'shadow-[0_1px_2px_rgb(11_12_23/0.04),0_18px_40px_-20px_rgb(11_12_23/0.18)] dark:shadow-[0_1px_0_rgb(255_255_255/0.04)_inset,0_24px_48px_-24px_rgb(0_0_0/0.6)]'
 const PERIOD_NOUN: Record<CalendarMode, string> = { day: 'day', week: 'week', month: 'month', quarter: 'quarter' }
 
 type KeyFor = (issue: Issue) => string
@@ -97,10 +96,8 @@ export function IssueCalendar({ issues, onIssueSelect, mode: controlledMode, onM
     <section
       aria-label="Issue calendar"
       className={cn(
-        'flex min-h-0 flex-col overflow-hidden rounded-[22px] border',
-        HAIRLINE,
-        'bg-surface-0 dark:bg-surface-850 text-ink dark:text-ink-inverse',
-        PREMIUM_CARD,
+        'oubli-smoke-glass flex min-h-0 flex-col overflow-hidden rounded-[22px]',
+        'text-ink dark:text-ink-inverse',
         className
       )}
     >
@@ -320,11 +317,7 @@ function IssueChip({ issue, keyFor, onSelect, tinted }: { issue: Issue; keyFor: 
 function EmptyState({ noun }: { noun: string }) {
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-      <div className={cn(
-        'pointer-events-auto max-w-[340px] rounded-[18px] border p-5 text-center',
-        HAIRLINE,
-        'bg-surface-0/95 dark:bg-surface-850/95 shadow-medium dark:shadow-dark-medium backdrop-blur-sm'
-      )}>
+      <div className="oubli-smoke-glass pointer-events-auto max-w-[340px] rounded-[18px] p-5 text-center">
         <div className={cn('mx-auto flex h-11 w-11 items-center justify-center rounded-[14px] border bg-surface-50 dark:bg-surface-800', HAIRLINE)}>
           <CalendarDays className="h-5 w-5 text-ink-secondary dark:text-ink-inverse-secondary" strokeWidth={1.5} />
         </div>

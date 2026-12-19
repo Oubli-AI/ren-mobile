@@ -475,7 +475,7 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
       : <div className="min-h-0 flex-1 overflow-y-auto px-4 py-10 text-center text-[13px] text-muted-foreground">
         {count > 0 ? 'No rows match.' : !open ? (columns.length > 0 ? 'This sheet has no rows yet.' : 'This sheet is empty.') : <>
           <p className="font-display text-2xl font-bold tracking-tight text-ink dark:text-ink-inverse">Start with a ready sheet</p>
-          <p className="mt-1.5">Or bring in a file, add a row, or ask Ren to build it.</p>
+          <p className="mt-1.5">Or bring in a file, add a row, or ask Oubli to build it.</p>
         </>}
         {count === 0 && open && (
           <div className="mx-auto mt-6 grid max-w-2xl grid-cols-1 gap-2 text-left min-[420px]:grid-cols-2 sm:grid-cols-3">
@@ -510,7 +510,7 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
             <Button key={index} type="button" size="sm" variant="outline" className={PILL} disabled={!open && !!(action.set || action.to)}
               onClick={() => { run(action, step.row).catch(failed) }}><Zap />{action.name}</Button>
           ))}
-          <Button type="button" size="sm" variant="outline" className={PILL} onClick={() => sendToAgentPanel('', [attached(step.row)])}><Sparkles />Ask Ren</Button>
+          <Button type="button" size="sm" variant="outline" className={PILL} onClick={() => sendToAgentPanel('', [attached(step.row)])}><Sparkles />Ask Oubli</Button>
           <Button type="button" size="sm" variant="outline" className={PILL}
             onClick={() => sendToAgentPanel('Write the document this row calls for (an invoice, a quote or a letter) as a new page in my Documents, and give me its link.', [attached(step.row)])}>
             <FileText />Make a document

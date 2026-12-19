@@ -335,7 +335,7 @@ export function ContextMenu({ x, y, isOpen, onClose, selectedText, pasteTarget }
                 >
                   <ChatBubbleLeftIcon className="h-4 w-4 flex-shrink-0 text-volt" />
                   <span className="text-[13px] font-semibold text-popover-foreground">
-                    Ask Ren
+                    Ask Oubli
                   </span>
                   <span className="ml-auto font-mono text-[11px] text-muted-foreground">
                     {selectedText ? 'with selection · ' : ''}{MOD_KEY}J

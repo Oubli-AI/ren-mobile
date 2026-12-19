@@ -101,7 +101,7 @@ export function useElevenLabsAgents(
     spoken.current = isVoice
     const run = (name: string) => (parameters: Record<string, unknown>) => {
       const browser = window.electron?.agentBrowser
-      if (!browser) throw new Error("Ren's browser isn't available here.")
+      if (!browser) throw new Error("Oubli's browser isn't available here.")
       return browser.run(name, address(parameters))
     }
     const shown = (name: string, call: (parameters: Record<string, unknown>) => Promise<string>) => async (parameters: Record<string, unknown>) => {
@@ -186,7 +186,7 @@ export function AgentMatrix({ show }: { show: MatrixShow }) {
   const frame = show.preset === 'pattern' ? show.pattern : digit
   const frames = show.preset === 'vu' || show.preset === 'digit' || show.preset === 'pattern' ? undefined : PRESETS[show.preset]
   return <div className="elevenlabs-matrix flex justify-center py-6 text-volt-600 dark:text-volt-400">
-    <Matrix rows={7} cols={show.preset === 'digit' ? 5 : 7} size={16} gap={6} ariaLabel="Ren"
+    <Matrix rows={7} cols={show.preset === 'digit' ? 5 : 7} size={16} gap={6} ariaLabel="Oubli"
       mode={show.preset === 'vu' ? 'vu' : 'default'} {...(show.preset === 'vu' && show.levels ? { levels: show.levels } : {})}
       {...(frame ? { pattern: frame } : {})} {...(frames ? { frames } : {})}
       {...(show.brightness !== undefined ? { brightness: show.brightness } : {})}
@@ -197,8 +197,8 @@ export function AgentMatrix({ show }: { show: MatrixShow }) {
 /** `request_approval` as a card: what the agent wants to do, with Approve and Deny. */
 export function ElevenLabsApproval({ agents }: { agents: ElevenLabsAgents }) {
   if (!agents.approval) return null
-  return <div role="alertdialog" aria-label="Ren needs your OK" className="mx-4 mt-3 rounded-xl border border-surface-200 bg-surface-0 p-3 text-xs dark:border-surface-800 dark:bg-surface-900">
-    <p className="font-semibold text-ink dark:text-ink-inverse">Ren needs your OK{agents.approval.action ? `: ${agents.approval.action.replaceAll('_', ' ')}` : ''}</p>
+  return <div role="alertdialog" aria-label="Oubli needs your OK" className="mx-4 mt-3 rounded-xl border border-surface-200 bg-surface-0 p-3 text-xs dark:border-surface-800 dark:bg-surface-900">
+    <p className="font-semibold text-ink dark:text-ink-inverse">Oubli needs your OK{agents.approval.action ? `: ${agents.approval.action.replaceAll('_', ' ')}` : ''}</p>
     {agents.approval.details && <p className="mt-1 whitespace-pre-wrap break-words text-ink-secondary dark:text-ink-inverse-secondary">{agents.approval.details}</p>}
     <div className="mt-2.5 flex justify-end gap-2">
       <button type="button" onClick={() => agents.decide(false)} className="rounded-lg border border-surface-200 px-3 py-1.5 font-medium hover:bg-surface-100 dark:border-surface-700 dark:hover:bg-surface-800">Deny</button>
@@ -216,7 +216,7 @@ export function ElevenLabsVoice({ agents, transcript }: { agents: ElevenLabsAgen
       className={cn('inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-xl text-[13px] font-semibold transition-colors disabled:opacity-40',
         live ? 'bg-surface-100 text-ink hover:bg-surface-200 dark:bg-surface-800 dark:text-ink-inverse' : 'bg-blurple-600 text-white hover:bg-blurple-700 dark:bg-blurple-400 dark:text-ink')}>
       {live ? <PhoneOffIcon className="h-4 w-4" /> : <PhoneIcon className="h-4 w-4" />}
-      {agents.status === 'connecting' && agents.voice ? 'Connecting…' : live ? 'End' : 'Talk to Ren'}
+      {agents.status === 'connecting' && agents.voice ? 'Connecting…' : live ? 'End' : 'Talk to Oubli'}
     </button>
     {agents.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{agents.error}</p>}
     {transcript}

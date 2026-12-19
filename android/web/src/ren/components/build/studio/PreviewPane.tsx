@@ -50,7 +50,7 @@ export function PreviewPane({ staticUrl, servers, version }: {
   if (!source) return (
     <div ref={paneRef} className="h-full">
       <StudioEmpty icon={MonitorPlay} title="Nothing to preview yet">
-        Ren shows the workspace’s <code className="font-mono text-[12px]">index.html</code> here, or the dev server it starts, as soon as one exists.
+        Oubli shows the workspace’s <code className="font-mono text-[12px]">index.html</code> here, or the dev server it starts, as soon as one exists.
       </StudioEmpty>
     </div>
   )

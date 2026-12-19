@@ -87,8 +87,8 @@ export function StoryCard({ story, featured, size = featured ? 'featured' : 'com
               type="button"
               onClick={onAddContext}
               disabled={Boolean(addContextBusy)}
-              aria-label={`Add to Ren context: ${story.title}`}
-              title={addContextBusy || 'Add to Ren context'}
+              aria-label={`Add to Oubli context: ${story.title}`}
+              title={addContextBusy || 'Add to Oubli context'}
               className={cn(
                 'inline-flex h-7 items-center gap-1 rounded-full bg-ink/80 pl-2 pr-2.5 text-[12px] font-semibold text-white backdrop-blur-sm transition-colors duration-150 ease-out hover:bg-ink',
                 addContextBusy && 'cursor-wait bg-ink/50 hover:bg-ink/50',
@@ -106,9 +106,9 @@ export function StoryCard({ story, featured, size = featured ? 'featured' : 'com
         onClick={onRead}
         aria-label={`Read: ${story.title}`}
         className={cn(
-          'group relative flex w-full items-stretch overflow-hidden rounded-xl border text-left transition-colors duration-200 ease-out',
-          'border-surface-200 bg-surface-0 hover:border-surface-300',
-          'dark:border-surface-800 dark:bg-surface-900 dark:hover:border-surface-700',
+          'group relative flex w-full items-stretch overflow-hidden rounded-xl border text-left transition-all duration-200 ease-smooth',
+          'border-surface-200 bg-surface-0 hover:border-ember-500/45 hover:shadow-soft',
+          'dark:border-white/[0.08] dark:bg-surface-850/75 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:backdrop-blur-md dark:hover:border-ember-400/45 dark:hover:bg-surface-850/95',
           STORY_CARD_HEIGHT[size],
           companion && 'xl:flex-col',
         )}

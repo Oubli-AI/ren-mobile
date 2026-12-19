@@ -4,7 +4,7 @@
  * (lib/build-insights); Git reads the workspace's repository. The workspace is re-read whenever one of Ren's tool
  * calls finishes, every few seconds while it works, and after edits made here.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, Code2, GitBranch, ListChecks, Loader2, MonitorPlay, Package, RotateCw, SquareTerminal, type LucideIcon } from 'lucide-react'
 import type { WorkspaceChat } from '@/components/agent-panel/usePanelChat'
 import { API_BASE_URL } from '@/lib/api-base'
@@ -40,17 +40,27 @@ const POLL_MS = 4000
  */
 function askBlockedReason(chat: WorkspaceChat): string {
   if (chat.recoveryRequired) return 'This conversation stopped before it finished. Start a new chat to keep building.'
-  if (chat.status === 'running') return 'Ren is working. You can ask again when this run ends.'
-  if (chat.status === 'interrupted') return 'Ren is waiting for your answer in the chat.'
-  if (chat.status === 'checkpointed') return 'Ren paused at a checkpoint. Resume it in the chat first.'
+  if (chat.status === 'running') return 'Oubli is working. You can ask again when this run ends.'
+  if (chat.status === 'interrupted') return 'Oubli is waiting for your answer in the chat.'
+  if (chat.status === 'checkpointed') return 'Oubli paused at a checkpoint. Resume it in the chat first.'
   return ''
 }
 
-export function BuildStudio({ chat, userId, onAsked }: {
+/** A tab another studio adds to Build's (Vibe's Image, Video, Music, ...), after Preview. */
+export interface StudioExtraTab { id: string; label: string; icon: LucideIcon; pane: ReactNode }
+
+export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabel = 'Preview', previewBar, extraTabs = [] }: {
   chat: WorkspaceChat
   userId: string
   /** A Studio button's message reached Ren: show the chat, where Ren replies (the narrow layout hides it). */
   onAsked?: () => void
+  /** The studio's name, for its label. */
+  name?: string
+  /** What the Preview tab is called (Vibe's games are played there). */
+  previewLabel?: string
+  /** A row over the preview (Vibe's Play Oubli). */
+  previewBar?: ReactNode
+  extraTabs?: StudioExtraTab[]
 }) {
   const request = useMemo(() => createBuildRequest(API_BASE_URL), [])
   const sectionRef = useRef<HTMLElement>(null)
@@ -91,7 +101,7 @@ export function BuildStudio({ chat, userId, onAsked }: {
   const staticUrl = workspace ? buildPreviewUrl(API_BASE_URL, workspace) : null
   const previewable = Boolean(staticUrl) || insights.servers.length > 0
   const autoTab: StudioTab = previewable ? 'preview' : files ? 'code' : insights.todos.length ? 'plan' : insights.commands.length ? 'console' : 'preview'
-  const [picked, setPicked] = useState<StudioTab | null>(null)
+  const [picked, setPicked] = useState<StudioTab | string | null>(null)
   const tab = picked ?? autoTab
   const [openPath, setOpenPath] = useState<string | null>(null)
   // Reloads the static preview only when a file it can load changes (not a README, a test or .ren-dev.log).
@@ -126,13 +136,13 @@ export function BuildStudio({ chat, userId, onAsked }: {
   const ask = useCallback(async (prompt: string) => {
     setAskNotice('')
     const sent = await chat.sendMessage(prompt, 'message', undefined, () => onAsked?.())
-    if (!sent) setAskNotice('Ren couldn’t take that message. Check the chat, then try again.')
+    if (!sent) setAskNotice('Oubli couldn’t take that message. Check the chat, then try again.')
   }, [chat, onAsked])
 
   const running = working && insights.commands.some((command) => command.state === 'running')
   const failed = insights.commands.some((command) => command.state === 'failed') || Boolean(insights.tests?.failed)
   const done = insights.todos.filter((todo) => todo.status === 'completed').length
-  const badge = (id: StudioTab) => {
+  const badge = (id: StudioTab | string) => {
     if (id === 'preview' && previewable) return <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
     if (id === 'console' && running) return <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-volt" />
     if (id === 'console' && failed) return <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-red-500" />
@@ -141,7 +151,7 @@ export function BuildStudio({ chat, userId, onAsked }: {
     return null
   }
   /** What a tab's badge means, for its tooltip (with the tab's name when a compact Studio hides it). */
-  const badgeMeaning = (id: StudioTab) => {
+  const badgeMeaning = (id: StudioTab | string) => {
     if (id === 'preview' && previewable) return 'ready to view'
     if (id === 'console' && running) return 'a command is running'
     if (id === 'console' && failed) return 'a command or test failed'
@@ -149,7 +159,7 @@ export function BuildStudio({ chat, userId, onAsked }: {
     if (id === 'code' && files) return `${files} file${files === 1 ? '' : 's'}`
     return ''
   }
-  const tabTitle = (id: StudioTab, label: string) => {
+  const tabTitle = (id: StudioTab | string, label: string) => {
     const meaning = badgeMeaning(id)
     return (compact && tab !== id) || meaning ? [label, meaning].filter(Boolean).join(' · ') : undefined
   }
@@ -157,10 +167,10 @@ export function BuildStudio({ chat, userId, onAsked }: {
   const needsWorkspace = tab === 'preview' || tab === 'code' || tab === 'git' || tab === 'project'
   return (
     // Shimmer (AI Elements) paints through shadcn v4 colour variables, mapped onto Ren's tokens for the whole Studio.
-    <section ref={sectionRef} aria-label="Build studio" className="ron-glass-panel flex h-full min-h-0 flex-col bg-surface-0 text-ink [--color-background:hsl(var(--background))] [--color-muted-foreground:hsl(var(--muted-foreground))] dark:bg-surface-900 dark:text-ink-inverse">
+    <section ref={sectionRef} aria-label={`${name} studio`} className="ron-glass-panel flex h-full min-h-0 flex-col bg-surface-0 text-ink [--color-background:hsl(var(--background))] [--color-muted-foreground:hsl(var(--muted-foreground))] dark:bg-surface-900 dark:text-ink-inverse">
       <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-surface-200/80 bg-surface-0 px-2.5 dark:border-surface-800 dark:bg-surface-900">
         <nav role="tablist" aria-label="Studio" className="flex min-w-0 items-center gap-0.5 overflow-x-auto scrollbar-none">
-          {TABS.map(({ id, label, icon: Icon }) => (
+          {[{ ...TABS[0]!, label: previewLabel }, ...extraTabs, ...TABS.slice(1)].map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" role="tab" id={`studio-tab-${id}`} aria-selected={tab === id} aria-controls="studio-panel" onClick={() => setPicked(id)}
               title={tabTitle(id, label)}
               className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-semibold transition-colors',
@@ -206,7 +216,9 @@ export function BuildStudio({ chat, userId, onAsked }: {
             <span className="sr-only">Opening the workspace…</span>
           </div>
         ) : tab === 'preview' ? (
-          <PreviewPane staticUrl={staticUrl} servers={insights.servers} version={version} />
+          previewBar ? <div className="flex h-full min-h-0 flex-col">{previewBar}<div className="min-h-0 flex-1">
+            <PreviewPane staticUrl={staticUrl} servers={insights.servers} version={version} /></div></div>
+            : <PreviewPane staticUrl={staticUrl} servers={insights.servers} version={version} />
         ) : tab === 'console' ? (
           <ConsolePane commands={insights.commands} tests={insights.tests} working={working} />
         ) : tab === 'plan' ? (
@@ -217,7 +229,7 @@ export function BuildStudio({ chat, userId, onAsked }: {
         ) : tab === 'project' && workspace ? (
           <ProjectPane workspace={workspace} blocked={askBlocked}
             onRun={(script) => { void ask(`Run \`npm run ${script}\` in the workspace and tell me what happened.`) }} />
-        ) : null}
+        ) : extraTabs.find((extra) => extra.id === tab)?.pane ?? null}
       </div>
     </section>
   )

@@ -2,18 +2,29 @@ import type { ReactNode } from 'react'
 import { cn } from '@/utils/cn'
 
 /**
- * A hand-drawn volt underline under one word of a hero heading (docs/brand.md § Motifs: marker).
- * The stroke draws itself once (`ren-marker-draw` in index.css) and stays put under reduced motion.
+ * Editorial electric-orange accent underline under a single key word of a display headline.
+ * Draws once cleanly along the baseline (`ren-marker-draw`) with a subtle incandescent ember sheen.
  */
 export function Marker({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn('relative inline-block whitespace-nowrap', className)}>
+    <span className={cn('relative inline-block whitespace-nowrap text-ember-600 dark:text-ember-400', className)}>
       <span className="relative z-10">{children}</span>
-      <svg aria-hidden focusable="false" viewBox="0 0 200 16" preserveAspectRatio="none"
-        className="ren-marker pointer-events-none absolute -bottom-[0.1em] left-[-3%] z-0 h-[0.34em] w-[106%] text-volt">
-        <path d="M3 11.5C38 5 82 3.5 122 6.5S182 12 197 5" fill="none" stroke="currentColor" strokeWidth="5"
-          strokeLinecap="round" pathLength={1}
-          style={{ strokeDasharray: 1, animation: 'ren-marker-draw 700ms cubic-bezier(0.19, 1, 0.22, 1) 150ms both' }} />
+      <svg
+        aria-hidden
+        focusable="false"
+        viewBox="0 0 200 12"
+        preserveAspectRatio="none"
+        className="ren-marker pointer-events-none absolute -bottom-[0.06em] left-0 z-0 h-[0.16em] w-full text-ember-500/80 dark:text-ember-400/85"
+      >
+        <path
+          d="M2 7.5 Q 100 3.5, 198 6.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          pathLength={1}
+          style={{ strokeDasharray: 1, animation: 'ren-marker-draw 680ms cubic-bezier(0.19, 1, 0.22, 1) 140ms both' }}
+        />
       </svg>
     </span>
   )

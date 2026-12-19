@@ -130,7 +130,7 @@ export function ContextTray() {
     {form && <form onSubmit={(event) => void submit(event)} className="mx-3 mb-2 space-y-1.5">
       {form === 'link'
         ? <input aria-label="Link URL" className={field} placeholder="https://…" value={url} onChange={(event) => setUrl(event.target.value)} autoFocus />
-        : <textarea aria-label="Note" className={cn(field, 'h-16 resize-none')} placeholder="What should Ren know?" value={text} onChange={(event) => setText(event.target.value)} autoFocus />}
+        : <textarea aria-label="Note" className={cn(field, 'h-16 resize-none')} placeholder="What should Oubli know?" value={text} onChange={(event) => setText(event.target.value)} autoFocus />}
       <div className="flex items-center gap-1.5">
         <input aria-label="Title" className={field} placeholder="Title (optional)" value={title} onChange={(event) => setTitle(event.target.value)} />
         <button type="submit" disabled={Boolean(busy) || (form === 'link' ? !/^https?:\/\//i.test(url.trim()) : !text.trim())} className={primaryButton}>Add</button>
@@ -161,7 +161,7 @@ export function ContextTray() {
           <div className="flex flex-shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
             {item.file && <a href={client.fileUrl(item.id)} target="_blank" rel="noreferrer" className={iconButton} title="Open file" aria-label={`Open ${item.title}`}><ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" /></a>}
             <button type="button" title="Send to an issue" aria-label={`Send ${item.title} to an issue`} onClick={() => setSending([item])} className={iconButton}><ClipboardDocumentListIcon className="h-3.5 w-3.5" /></button>
-            <button type="button" title="Ask Ren about this" aria-label={`Ask Ren about ${item.title}`} onClick={() => void askRon([item])} className={iconButton}><ChatBubbleLeftRightIcon className="h-3.5 w-3.5" /></button>
+            <button type="button" title="Ask Oubli about this" aria-label={`Ask Oubli about ${item.title}`} onClick={() => void askRon([item])} className={iconButton}><ChatBubbleLeftRightIcon className="h-3.5 w-3.5" /></button>
             {/* One element in both states, so focus stays on it between the two clicks. */}
             {confirmDelete === item.id
               ? <button type="button" title="Click again to delete it" onClick={() => { setConfirmDelete(null); void removeContext(item.id) }}
@@ -180,7 +180,7 @@ export function ContextTray() {
       <span className="text-[12px] tabular-nums text-ink-secondary dark:text-ink-inverse-secondary">{chosen.length} selected</span>
       <div className="flex gap-1">
         <button type="button" onClick={() => setSending(chosen)} className={ghostButton}>Send to issue</button>
-        <button type="button" onClick={() => void askRon(chosen)} className={primaryButton}>Ask Ren</button>
+        <button type="button" onClick={() => void askRon(chosen)} className={primaryButton}>Ask Oubli</button>
       </div>
     </div>}
   </div>

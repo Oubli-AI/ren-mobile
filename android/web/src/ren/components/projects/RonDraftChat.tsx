@@ -71,13 +71,13 @@ function TurnView({ turn }: { turn: DraftTurn }) {
       <MessageBubble message={ask} status="completed" onUiAction={noUiAction} superseded={NO_SUPERSEDED} />
       {turn.screenShared && (
         <p className="flex justify-end px-1 text-[11px] text-ink-muted dark:text-ink-inverse-muted">
-          <span className="inline-flex items-center gap-1.5"><Monitor className="size-3 text-emerald-600 dark:text-emerald-400" />Document screen shared with Ren</span>
+          <span className="inline-flex items-center gap-1.5"><Monitor className="size-3 text-emerald-600 dark:text-emerald-400" />Document screen shared with Oubli</span>
         </p>
       )}
       {(tracing.length > 0 || (running && !hasDraft(segments))) && (
         <ChainOfThought open={open} onOpenChange={setOpen} className="rounded-xl border border-surface-200 px-3 py-2 dark:border-surface-700">
           <ChainOfThoughtHeader>
-            {running ? (hasDraft(segments) ? 'Ren is writing…' : 'Ren is working…') : `Ren’s work · ${steps} ${steps === 1 ? 'step' : 'steps'}`}
+            {running ? (hasDraft(segments) ? 'Oubli is writing…' : 'Oubli is working…') : `Oubli’s work · ${steps} ${steps === 1 ? 'step' : 'steps'}`}
           </ChainOfThoughtHeader>
           <ChainOfThoughtContent>
             {tracing.length
@@ -88,9 +88,9 @@ function TurnView({ turn }: { turn: DraftTurn }) {
       )}
       {hasDraft(segments) && <DraftView segments={segments} streaming={running} />}
       {!running && !hasDraft(segments) && turn.status !== 'error' && (
-        <p role="status" className="px-1 text-sm text-ink-muted dark:text-ink-inverse-muted">{turn.status === 'cancelled' ? 'Stopped before Ren wrote a draft.' : 'Ren did not write a draft.'}</p>
+        <p role="status" className="px-1 text-sm text-ink-muted dark:text-ink-inverse-muted">{turn.status === 'cancelled' ? 'Stopped before Oubli wrote a draft.' : 'Oubli did not write a draft.'}</p>
       )}
-      {turn.status === 'error' && <p role="alert" className="px-1 text-sm text-danger">{turn.error || 'Ren could not finish this request.'}</p>}
+      {turn.status === 'error' && <p role="alert" className="px-1 text-sm text-danger">{turn.error || 'Oubli could not finish this request.'}</p>}
     </div>
   )
 }
@@ -214,12 +214,12 @@ export function RonDraftChat({
   }, [autoApply, drafted, agent.running, disabled, editor, latestSegments, onApplied])
 
   return (
-    <section aria-label="Ask Ren to write" className="not-prose rounded-2xl border border-surface-200 bg-surface-0 shadow-subtle dark:border-surface-700 dark:bg-surface-900 dark:shadow-dark-subtle">
+    <section aria-label="Ask Oubli to write" className="not-prose rounded-2xl border border-surface-200 bg-surface-0 shadow-subtle dark:border-surface-700 dark:bg-surface-900 dark:shadow-dark-subtle">
       <header className="flex items-center gap-2 border-b border-surface-200/80 px-3 py-2 dark:border-surface-800">
         <span className="flex size-7 items-center justify-center rounded-lg bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light"><RenIcon className="size-4" /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-ink dark:text-ink-inverse">Ask Ren</p>
-          <p className="truncate text-xs text-ink-muted dark:text-ink-inverse-muted">Ren researches and drafts this {noun}; nothing changes until you insert or overwrite.</p>
+          <p className="text-sm font-semibold text-ink dark:text-ink-inverse">Ask Oubli</p>
+          <p className="truncate text-xs text-ink-muted dark:text-ink-inverse-muted">Oubli researches and drafts this {noun}; nothing changes until you insert or overwrite.</p>
         </div>
         {headerExtra}
         {screenShare && (
@@ -229,7 +229,7 @@ export function RonDraftChat({
             aria-checked={screenShare.enabled}
             onClick={screenShare.onToggle}
             disabled={disabled}
-            title="Share the live document screen with Ren (uses MiniMax M3.1 Flash as visual eyes when the active model has no vision)"
+            title="Share the live document screen with Oubli (uses MiniMax M3.1 Flash as visual eyes when the active model has no vision)"
             className={cn(
               'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50',
               screenShare.enabled
@@ -244,18 +244,18 @@ export function RonDraftChat({
         )}
         {!started && (
           <button type="button" role="switch" aria-checked={goal} onClick={() => setGoal((value) => !value)} disabled={disabled}
-            title="Goal mode: Ren keeps working until a judge agrees the request is met"
+            title="Goal mode: Oubli keeps working until a judge agrees the request is met"
             className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50',
               goal ? 'border-accent/40 bg-accent/10 text-accent dark:border-accent-light/40 dark:bg-accent-light/10 dark:text-accent-light'
                 : 'border-surface-200 text-ink-muted hover:text-ink dark:border-surface-700 dark:text-ink-inverse-muted dark:hover:text-ink-inverse')}>
             <Target className="size-3.5" />Goal
           </button>
         )}
-        {onClose && <Button type="button" variant="ghost" size="icon-sm" aria-label="Close Ask Ren" className="rounded-full" onClick={onClose}><X className="size-4" /></Button>}
+        {onClose && <Button type="button" variant="ghost" size="icon-sm" aria-label="Close Ask Oubli" className="rounded-full" onClick={onClose}><X className="size-4" /></Button>}
       </header>
 
       {started && (
-        <div className="max-h-[640px] space-y-5 overflow-y-auto px-4 py-4" aria-label="Ask Ren conversation">
+        <div className="max-h-[640px] space-y-5 overflow-y-auto px-4 py-4" aria-label="Ask Oubli conversation">
           {agent.turns.map((turn) => <TurnView key={turn.id} turn={turn} />)}
           <div ref={endRef} />
         </div>
@@ -281,7 +281,7 @@ export function RonDraftChat({
               )}
               <AssistField value={prompt} onChange={setPrompt} suggest count={5} className="min-w-0">
                 {(field) => (
-                  <textarea ref={inputRef} aria-label={`What should Ren write in this ${noun}?`} rows={2} maxLength={8000} value={prompt} disabled={disabled}
+                  <textarea ref={inputRef} aria-label={`What should Oubli write in this ${noun}?`} rows={2} maxLength={8000} value={prompt} disabled={disabled}
                     onChange={(event) => setPrompt(event.target.value)} onFocus={field.onFocus} onBlur={field.onBlur}
                     onKeyDown={(event) => {
                       field.onKeyDown(event)
@@ -290,7 +290,7 @@ export function RonDraftChat({
                       // Handled here, so a surrounding dialog (the issue workspace) does not close as well.
                       if (event.key === 'Escape' && onClose) { event.preventDefault(); onClose() }
                     }}
-                    placeholder={goal ? `Describe the outcome; Ren works until the ${noun} meets it` : `What should Ren write? e.g. “an onboarding checklist with the approval workflow”`}
+                    placeholder={goal ? `Describe the outcome; Oubli works until the ${noun} meets it` : `What should Oubli write? e.g. “an onboarding checklist with the approval workflow”`}
                     className={composerInput} />
                 )}
               </AssistField>
@@ -312,7 +312,7 @@ export function RonDraftChat({
 
         {agent.running && (
           <div className="flex items-center justify-between gap-2 px-1">
-            <p role="status" className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><span className="h-2 w-2 rounded-full bg-emerald-500" />Ren is working on your {noun}</p>
+            <p role="status" className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><span className="h-2 w-2 rounded-full bg-emerald-500" />Oubli is working on your {noun}</p>
             <Button type="button" variant="outline" size="sm" className="gap-1.5 rounded-full" onClick={() => void agent.stop()}><Square className="size-3" />Stop</Button>
           </div>
         )}
@@ -329,7 +329,7 @@ export function RonDraftChat({
           <form className={composerClass} onSubmit={(event) => { event.preventDefault(); retry() }}>
             <AssistField value={feedback} onChange={setFeedback} className="min-w-0">
               {(field) => (
-                <textarea ref={feedbackRef} aria-label="What should Ren change?" rows={2} maxLength={4000} value={feedback} disabled={disabled}
+                <textarea ref={feedbackRef} aria-label="What should Oubli change?" rows={2} maxLength={4000} value={feedback} disabled={disabled}
                   onChange={(event) => setFeedback(event.target.value)} onFocus={field.onFocus} onBlur={field.onBlur}
                   onKeyDown={(event) => {
                     field.onKeyDown(event)

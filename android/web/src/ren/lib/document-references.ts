@@ -69,7 +69,7 @@ export function referenceItems(sources: {
   }
   const catalog = sources.catalog
   for (const entry of catalog?.tools ?? []) items.push({ kind: 'tool', ...pick(entry) })
-  for (const entry of catalog?.agents ?? []) items.push({ kind: 'agent', ...pick(entry), group: 'Ren' })
+  for (const entry of catalog?.agents ?? []) items.push({ kind: 'agent', ...pick(entry), group: 'Oubli' })
   for (const agent of sources.specialists ?? []) {
     items.push({ kind: 'agent', id: `specialist/${agent.id}`, label: agent.name, description: agent.description ?? '', group: 'Specialist' })
   }

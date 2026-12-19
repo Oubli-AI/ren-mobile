@@ -119,9 +119,9 @@ function EditorToolbar({ editor, onAskRon }: { editor: Editor; onAskRon?: (() =>
       </DropdownMenu>
 
       {onAskRon && (
-        <Button type="button" variant="ghost" size="sm" onClick={onAskRon} title="Ask Ren to write or draw a workflow"
+        <Button type="button" variant="ghost" size="sm" onClick={onAskRon} title="Ask Oubli to write or draw a workflow"
           className="ml-auto h-8 gap-1.5 rounded-full px-3 text-[13px] font-medium text-accent hover:bg-accent/10 hover:text-accent dark:text-accent-light dark:hover:bg-accent-light/10">
-          <RenIcon className="!size-4" />Ask Ren
+          <RenIcon className="!size-4" />Ask Oubli
         </Button>
       )}
     </div>

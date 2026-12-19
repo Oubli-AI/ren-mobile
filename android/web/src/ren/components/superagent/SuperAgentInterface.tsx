@@ -756,15 +756,13 @@ function VibeAgent() {
                 </div>
               )}
 
-              {/* Command Nexus Input */}
+              {/* Command Nexus Input — unified Oubli smoked-glass composer */}
               <div 
                 className={cn(
-                  "ron-field command-nexus relative rounded-2xl transition-all duration-300",
-                  "bg-surface-50 dark:bg-surface-850",
-                  "border",
-                  input 
-                    ? "border-accent/40 dark:border-accent-light/40 shadow-sm" 
-                    : "border-surface-200 dark:border-surface-700",
+                  "ron-field oubli-smoke-glass relative rounded-2xl transition-all duration-200 ease-smooth",
+                  "focus-within:border-ember-500/75 focus-within:ring-[3px] focus-within:ring-ember-500/15",
+                  "dark:focus-within:border-ember-400/75 dark:focus-within:shadow-[0_18px_48px_-14px_rgba(255,107,26,0.28)] dark:focus-within:ring-ember-400/15",
+                  input ? "border-ember-500/40 dark:border-ember-400/40" : "hover:border-surface-300 dark:hover:border-white/[0.15]",
                 )}
               >
                 <div className="flex items-center gap-2 px-4 py-3">
@@ -785,8 +783,8 @@ function VibeAgent() {
                       "flex-1 resize-none py-1",
                       "bg-transparent",
                       "text-body-md text-ink dark:text-ink-inverse",
-                      "placeholder:text-ink-muted/50 dark:placeholder:text-ink-inverse-muted/50",
-                      "outline-none",
+                      "placeholder:text-ink-muted/60 dark:placeholder:text-ink-inverse-muted/60",
+                      "outline-none focus-visible:ring-0 focus-visible:ring-offset-0",
                       "min-h-[28px] max-h-32",
                     )}
                   />
@@ -797,12 +795,12 @@ function VibeAgent() {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     className={cn(
-                      "flex-shrink-0 w-8 h-8 rounded-xl",
+                      "flex-shrink-0 w-9 h-9 rounded-full",
                       "flex items-center justify-center",
-                      "transition-all duration-300",
+                      "transition-all duration-200",
                       (input.trim() || textAttachments.length > 0) && status === 'ready'
-                        ? "bg-gradient-to-r from-violet-500 to-purple-600 text-white"
-                        : "bg-surface-200 dark:bg-surface-700 text-ink-muted/40"
+                        ? "oubli-cta text-[#101115]"
+                        : "bg-surface-200 dark:bg-white/[0.06] text-ink-muted/50"
                     )}
                   >
                     <ArrowUpIcon className="w-4 h-4" />
@@ -903,7 +901,7 @@ function EmptyState({ onSuggestionClick, orchestrationMode, onModeChange }: Empt
           Spill it.{' '}<span className="spray-halo inline-block"><Marker>I’m listening.</Marker></span>
         </h1>
         <p className="relative mx-auto mt-4 max-w-[34rem] text-[15px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-          Pick how Ren’s agents team up, then say what you’re after.
+          Pick how Oubli’s agents team up, then say what you’re after.
         </p>
         <PlayRen />
       </section>
@@ -957,8 +955,8 @@ const OrchestrationModeSelector = memo(function OrchestrationModeSelector({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.25 }}
       role="group"
-      aria-label="How Ren's agents team up"
-      className="mb-6 inline-flex items-center gap-1 rounded-full border border-surface-200/80 bg-surface-0/80 p-1 shadow-[0_1px_2px_rgb(11_12_23/0.04)] backdrop-blur dark:border-surface-800 dark:bg-surface-900/70"
+      aria-label="How Oubli's agents team up"
+      className="oubli-smoke-glass mb-6 inline-flex items-center gap-1 rounded-full p-1"
     >
       {modes.map((m) => (
         <button
@@ -968,10 +966,10 @@ const OrchestrationModeSelector = memo(function OrchestrationModeSelector({
           title={m.desc}
           onClick={() => onModeChange(m.id)}
           className={cn(
-            "flex h-8 items-center gap-2 rounded-full px-3.5 transition-colors duration-150",
+            "flex h-8 items-center gap-2 rounded-full px-3.5 transition-all duration-200 ease-smooth",
             mode === m.id
-              ? "bg-ink text-surface-0 dark:bg-ink-inverse dark:text-surface-900"
-              : "text-ink-secondary hover:text-ink dark:text-ink-inverse-secondary dark:hover:text-ink-inverse"
+              ? "oubli-cta font-semibold text-[#101115]"
+              : "text-ink-secondary hover:bg-ink/[0.05] hover:text-ink dark:text-ink-inverse-secondary dark:hover:bg-white/[0.06] dark:hover:text-ink-inverse"
           )}
         >
           {m.icon}
