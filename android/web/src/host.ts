@@ -1,13 +1,11 @@
 /*
  * What Electron supplies to ren's pages on the desktop, supplied by the app on the phone.
  *
- * ren desktop reaches its backend on loopback. The phone reaches the same backend on the workspace VM, behind a token
- * the app holds: the page asks for it through the RenHost web message listener (browser/Browser.kt, which answers only
- * the app's bundled pages) and adds it to its requests to that backend as X-Ren-Token, which leaves Authorization to
- * ren's own code (a ren account's session). The same listener carries the
- * favorite links, which the app keeps for its home page and Discover alike.
+ * The phone reaches the server's Ren, which checks Ren's pass: the app keeps it as the cookie `ren_token` on the server
+ * (browser/Browser.kt), which the pages' own calls carry (`credentials: "include"`). The RenHost web message listener
+ * (which answers only the app's bundled pages) carries the favorite links, which the app keeps for its home page and
+ * Discover alike, the theme and the rest below.
  */
-import { API_BASE_URL } from "@/lib/api-base"
 import { APPLICATIONS_CHANGED, type PhoneAction, type PhoneActivity, type PhoneApp, type PhoneCall, type PhoneNotification, type PhoneSms } from "@/lib/context-api"
 import type { ContextAddPayload } from "@/pages/types/electron"
 import type { PromptAttachment } from "@/lib/prompt-attachments"
@@ -19,9 +17,8 @@ import { useOnboardingStore } from "@/stores/onboardingStore"
 /** The voice Ren speaks in, chosen in Vibe and kept by the app. */
 export interface RenVoice { provider: "gemini" | "elevenlabs"; id: string; name: string }
 
-/** What the app answers: `{"type":"token","token":…}`, `{"type":"favorites","favorites":[…]}` or `{"type":"theme","theme":…}`. */
+/** What the app answers: `{"type":"favorites","favorites":[…]}`, `{"type":"theme","theme":…}` and the rest below. */
 type Answer =
-  | { type: "token"; token: string }
   | { type: "vibe"; user: string; voice: RenVoice | null }
   | { type: "favorites"; favorites: Favorite[] }
   | { type: "theme"; theme: ThemeName }
@@ -176,7 +173,6 @@ export function tell(type: string, fields: Record<string, string | number | bool
 function answerOf(data: string): Answer | null {
   const message: unknown = JSON.parse(data)
   if (typeof message !== "object" || message === null || !("type" in message)) return null
-  if (message.type === "token" && "token" in message && typeof message.token === "string") return { type: "token", token: message.token }
   if (message.type === "favorites" && "favorites" in message && Array.isArray(message.favorites)) {
     const favorites: unknown[] = message.favorites
     return { type: "favorites", favorites: favorites.filter(isFavorite) }
@@ -457,23 +453,6 @@ export function saveFavorites(list: Favorite[]) {
 }
 
 /**
- * The app's token for the backend, asked for once; null outside the app, where there is none to add. The app also
- * keeps it as the cookie `ren_token` on the backend, for what can't carry a header: ren's WebSockets
- * (voice, Teach Ren, Live Music) and iframes (Build's live preview).
- */
-const token = ask("token").then((answer) => (answer?.type === "token" ? answer.token : null))
-
-const send = window.fetch.bind(window)
-
-window.fetch = async (input, init) => {
-  const request = new Request(input, init)
-  if (new URL(request.url).origin !== API_BASE_URL) return send(request)
-  const key = await token
-  if (key !== null) request.headers.set("X-Ren-Token", key)
-  return send(request)
-}
-
-/**
  * A file a page makes (a spreadsheet as Excel or CSV, a printed page, a chat) is a link with a `download` name on a
  * `blob:` or `data:` address, clicked by the page or the user. WebView's download listener gets the address without
  * that name, and the page lets go of a blob about a second after the click, before the user has said Save. So the page
@@ -486,7 +465,7 @@ function saves(link: HTMLAnchorElement): boolean {
   reader.onload = () => {
     if (typeof reader.result === "string") tell("download", { name, url: reader.result })
   }
-  void send(link.href).then((file) => file.blob()).then((blob) => reader.readAsDataURL(blob))
+  void fetch(link.href).then((file) => file.blob()).then((blob) => reader.readAsDataURL(blob))
   return true
 }
 

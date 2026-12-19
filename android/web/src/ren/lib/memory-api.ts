@@ -34,6 +34,7 @@ export function createMemoryRequest(baseUrl: string, getSession: () => Promise<S
     let response: Response
     try {
       response = await fetcher(`${baseUrl.replace(/\/$/, '')}/memory${path}`, {
+        credentials: 'include',
         method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       })
     } catch {

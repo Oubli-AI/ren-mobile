@@ -71,7 +71,7 @@ export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
 export async function fetchDiscoverFeed(body: FeedRequestBody, fetcher: Fetcher = fetch, api = DISCOVER_API): Promise<FeedResponse> {
   let response: Response
   try {
-    response = await fetcher(`${api}/discover/feed`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    response = await fetcher(`${api}/discover/feed`, { credentials: 'include', method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   } catch (error) {
     throw new DiscoverFeedError(error instanceof Error ? error.message : 'Backend unreachable', 'unreachable', 0)
   }

@@ -96,6 +96,7 @@ export function ArticleReaderPage({ href }: { href: string }) {
         let streamed = ''
         try {
           const response = await fetch(`${API_BASE_URL}/articles/video-summary`, {
+            credentials: 'include',
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -164,6 +165,7 @@ export function ArticleReaderPage({ href }: { href: string }) {
     }
 
     void fetch(`${API_BASE_URL}/articles/extract`, {
+      credentials: 'include',
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: story.url }), signal: controller.signal,
     }).then(async (response) => {

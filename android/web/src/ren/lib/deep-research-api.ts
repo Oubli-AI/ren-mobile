@@ -1002,6 +1002,7 @@ function resolveBase(baseUrl?: string): string {
 async function request(path: string, options: RequestOptions, init: RequestInit = {}): Promise<unknown> {
   const fetcher = options.fetcher ?? fetch
   const response = await fetcher(`${resolveBase(options.baseUrl)}/deep-research${path}`, {
+    credentials: 'include',
     ...init,
     ...(options.signal ? { signal: options.signal } : {}),
   })
@@ -1134,7 +1135,7 @@ export async function streamDeepResearchEvents(
   const params = new URLSearchParams({ user_id: userId || 'default', after: String(Math.max(0, options.after ?? 0)) })
   const response = await fetcher(
     `${resolveBase(options.baseUrl)}/deep-research/runs/${encodeURIComponent(sessionId)}/events?${params}`,
-    { headers: { Accept: 'text/event-stream' }, ...(options.signal ? { signal: options.signal } : {}) },
+    { credentials: 'include', headers: { Accept: 'text/event-stream' }, ...(options.signal ? { signal: options.signal } : {}) },
   )
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`)
   if (!response.body) throw new Error('Squad SSE response has no body')

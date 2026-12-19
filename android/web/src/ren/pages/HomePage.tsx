@@ -105,6 +105,7 @@ async function lazyExtractStory(story: Story): Promise<ArticleAttachment | null>
   try {
     if (youtubeVideoId(story.url)) {
       const response = await fetch(`${API_BASE_URL}/articles/video-summary`, {
+        credentials: 'include',
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -138,6 +139,7 @@ async function lazyExtractStory(story: Story): Promise<ArticleAttachment | null>
       return streamed.trim() ? { ...base, text: streamed, status: 'extracted' } : null
     }
     const response = await fetch(`${API_BASE_URL}/articles/extract`, {
+      credentials: 'include',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: story.url }),
