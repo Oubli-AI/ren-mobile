@@ -108,7 +108,7 @@ export function HistoryTab({ task }: HistoryTabProps) {
             <p className="text-body-xs text-ink-secondary dark:text-ink-inverse-secondary leading-relaxed">
               This task was created {stats.daysActive} days ago, has been reassigned {stats.statusChanges} times, 
               and currently has {task.subtasks.filter(s => s.completed).length}/{task.subtasks.length} subtasks complete.
-              {stats.aiInteractions > 0 && ` Ren has assisted ${stats.aiInteractions} times.`}
+              {stats.aiInteractions > 0 && ` Oubli has assisted ${stats.aiInteractions} times.`}
             </p>
           </div>
         </motion.div>

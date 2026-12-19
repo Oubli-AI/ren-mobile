@@ -388,8 +388,8 @@ function ActionButton({ variant, className, children, ...props }: ButtonHTMLAttr
       className={cn(
         'inline-flex h-10 items-center gap-2 rounded-xl px-4 text-body-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         variant === 'primary'
-          ? 'bg-blurple-600 text-white shadow-[0_1px_0_rgb(255_255_255/0.18)_inset,0_6px_16px_-6px_rgb(var(--ren-volt)/0.55)] hover:bg-blurple-700 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300'
-          : 'text-ink-muted hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-800 dark:hover:text-ink-inverse',
+          ? 'oubli-cta font-semibold text-[#101115]'
+          : 'text-ink-muted hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-white/[0.06] dark:hover:text-ink-inverse',
         className,
       )}
     >

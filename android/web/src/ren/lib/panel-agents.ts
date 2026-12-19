@@ -19,7 +19,7 @@ export interface AgentChoice {
   model?: string | undefined
 }
 
-export const RON_AGENT: AgentChoice = { kind: 'ron', id: '', name: 'Ren', description: 'Your browser agent, with every tool.' }
+export const RON_AGENT: AgentChoice = { kind: 'ron', id: '', name: 'Oubli', description: 'Your browser agent, with every tool.' }
 
 /** Providers the panel can run (mirrors ModelSelector's list and the backend's PROVIDERS). */
 const PROVIDERS = new Set(['telnyx', 'gemini', 'nim', 'openai', 'anthropic', 'xai', 'mistral', 'deepseek'])
@@ -66,5 +66,5 @@ export function agentFromSelection(selection: unknown, choices: AgentChoice[]): 
 }
 
 export function agentKindLabel(kind: AgentKind): string {
-  return kind === 'specialist' ? 'Specialist' : kind === 'project' ? 'Project agent' : 'Ren'
+  return kind === 'specialist' ? 'Specialist' : kind === 'project' ? 'Project agent' : 'Oubli'
 }

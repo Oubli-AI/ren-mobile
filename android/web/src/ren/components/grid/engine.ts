@@ -113,13 +113,13 @@ import '@univerjs/sheets-crosshair-highlight/lib/index.css'
 
 import { isChoice, isOwnRow, type ColumnType, type GridCell, type SheetReading } from '@/lib/grid'
 
-/** Univer's palette with ren's volt (`blurple` in tailwind.config.ts) as its brand scale. */
+/** Univer's palette with Oubli's Electric Orange as its brand scale. */
 const THEME = {
   ...defaultTheme,
   primary: {
     ...defaultTheme.primary,
-    50: '#F5F6FE', 100: '#E9ECFE', 200: '#D3DAFE', 300: '#B3BDFF', 400: '#8D98FE',
-    500: '#676AFE', 600: '#5543FF', 700: '#4533D8', 800: '#3429A7', 900: '#251F78',
+    50: '#FFF5EC', 100: '#FFE7D1', 200: '#FFCCA0', 300: '#FFA763', 400: '#FF832B',
+    500: '#FF6B1A', 600: '#F05206', 700: '#C93E04', 800: '#9F3108', 900: '#7E2A0C',
   },
 }
 

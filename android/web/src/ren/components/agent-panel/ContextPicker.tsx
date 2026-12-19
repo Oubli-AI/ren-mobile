@@ -367,7 +367,7 @@ export function ContextPicker({ selectedContexts, onContextsChange, className, a
                         </span>
                         <span className="flex-1">
                           <span className="block text-body-sm font-medium text-accent dark:text-accent-light">{upload.busy ? 'Uploading…' : 'Upload a file'}</span>
-                          <span className="block text-body-xs text-ink-muted dark:text-ink-inverse-muted">Saved to your Ren context (up to {formatBytes(100 * 1024 * 1024)})</span>
+                          <span className="block text-body-xs text-ink-muted dark:text-ink-inverse-muted">Saved to your Oubli context (up to {formatBytes(100 * 1024 * 1024)})</span>
                         </span>
                       </button>
                       {upload.error && <p role="alert" className="px-3 pb-2 text-body-xs text-rose-600 dark:text-rose-400">{upload.error}</p>}

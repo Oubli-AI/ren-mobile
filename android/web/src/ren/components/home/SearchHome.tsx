@@ -1,21 +1,20 @@
 /**
- * The home page (`ron://home`, `activeTab === 'home'`): the "ren." logotype, one large search bar with the
- * Agent Panel's context button and the reasoning-level select, the user's favorites underneath and a dock
- * to Ren's other environments.
+ * The Oubli Home page (`ron://home`, `activeTab === 'home'`):
  *
- * No surface of its own: the page sits directly on the content area (so Glass shows through). In dark mode
- * a spotlight falls on the logotype from above.
+ * Editorial smoked-glass start screen inspired by both reference plates:
+ * - Warm electric-orange ambient aura under deep smoked obsidian glass (transparent in Glass mode)
+ * - Four-corner architectural metadata (live clock/date top-left, index tag top-right, vertical rail)
+ * - Monumental sculptural `oubli` logotype with ultra-tracked Panchang editorial sub-caption
+ * - Floating smoked-glass search monolith with ContextPicker, SearchDepthSelector, and luminous
+ *   electric-orange CTA trigger
+ * - Smoked-glass quick-dial favorites and floating editorial Environment Dock
  *
- * Search submits like the sidebar and address bar: a query opens `ron://search?q=…&level=…` in the active
- * tab, an address navigates to it. Context picked with the button (tabs, past conversations, issues,
- * projects, pages, files…) is the panel's own: `useComposerAttachments` + `ContextPicker` +
- * `ComposerAttachmentTray`. At submit it is read into `PromptAttachment`s, kept in `searchAttachmentsStore`
- * under the id the URL carries as `ctx`, and sent with the search (answered by the Search agent).
+ * Search submits identically to the sidebar and URL bar (`ron://search?q=…&level=…&ctx=…`).
  */
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUp, Loader2, Search } from 'lucide-react'
-import { RenWordmark } from '@/components/brand'
+import { OubliWordmark } from '@/components/brand'
 import { FavoriteLinks } from '@/components/home/FavoriteLinks'
 import { TextAssist, handleAssistKey } from '@/components/shared/TextAssist'
 import { buildSearchRonUrl, looksLikeUrl } from '@/components/chrome/UrlBar'
@@ -34,40 +33,84 @@ import { articleDraftKey } from '@/stores/articleDraftStore'
 import { useSearchAttachmentsStore } from '@/stores/searchAttachmentsStore'
 import { cn } from '@/utils/cn'
 
-const EASE = [0.16, 1, 0.3, 1] as const
+const EASE = [0.19, 1, 0.22, 1] as const
 const skipAddresses = (value: string) => looksLikeUrl(value.trim())
 
-/** Dark mode only: a cone of light from the top of the page onto the logotype, and the pool it leaves. */
-function Spotlight() {
+/** Live architectural timestamp for the top-left editorial frame corner (updates on the minute). */
+function useEditorialClock() {
+  const format = () => {
+    const now = new Date()
+    const day = now.toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase()
+    const time = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
+    return { day, time }
+  }
+  const [stamp, setStamp] = useState(format)
+  useEffect(() => {
+    const id = window.setInterval(() => setStamp(format()), 30_000)
+    return () => window.clearInterval(id)
+  }, [])
+  return stamp
+}
+
+/**
+ * Smoked-obsidian atmospheric stage lighting:
+ * - Dark mode: subtle incandescent electric-orange meridian glow kissing the upper horizon &
+ *   warm bottom edge reflection, paired with a razor-thin vertical axis hairline and subtle film grain.
+ * - Light mode: whisper-soft warm ember backlight over alabaster paper.
+ * - Glass mode: stays transparent so native macOS vibrancy shines cleanly through.
+ */
+function AmbientAtmosphere({ compact }: { compact: boolean }) {
   const reduced = useReducedMotion()
   return (
     <motion.div
       aria-hidden
       initial={reduced ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 1.6, ease: EASE, delay: 0.1 }}
-      className="pointer-events-none absolute inset-x-0 top-0 hidden h-[calc(13vh+230px)] overflow-hidden dark:block"
+      transition={{ duration: 1.2, ease: EASE }}
+      className="pointer-events-none absolute inset-0 overflow-hidden [.glass_&]:opacity-35"
     >
-      {/* The blur sits on the wrapper: on the clipped element itself the clip would cut the softened edges. */}
-      <div className="absolute left-1/2 top-0 h-full w-[min(820px,120vw)] -translate-x-1/2 blur-[26px]">
-        <div
-          className="h-full w-full [clip-path:polygon(43%_0,57%_0,90%_100%,10%_100%)]"
-          style={{ background: 'linear-gradient(180deg, rgb(232 233 255 / 0.18) 0%, rgb(214 216 255 / 0.08) 45%, rgb(214 216 255 / 0.03) 78%, transparent 100%)' }}
-        />
-      </div>
+      {/* Top incandescent ember veil */}
       <div
-        className="absolute bottom-2 left-1/2 h-28 w-[min(560px,95vw)] -translate-x-1/2 rounded-[50%] blur-2xl"
-        style={{ background: 'radial-gradient(closest-side, rgb(255 255 255 / 0.08), rgb(200 204 255 / 0.03) 60%, transparent)' }}
+        className="absolute left-1/2 top-[-120px] h-[380px] w-[min(920px,125vw)] -translate-x-1/2 rounded-full blur-[72px] opacity-60 dark:opacity-100"
+        style={{
+          background:
+            'radial-gradient(closest-side, rgb(255 107 26 / 0.16) 0%, rgb(255 131 43 / 0.06) 46%, transparent 78%)',
+        }}
       />
+      {/* Subtle lower-edge warm horizon glow (echoing Motivator's framed ember spill) */}
+      <div
+        className="absolute bottom-[-140px] left-1/2 hidden h-[300px] w-[min(1040px,120vw)] -translate-x-1/2 rounded-full blur-[84px] dark:block"
+        style={{
+          background:
+            'radial-gradient(closest-side, rgb(255 107 26 / 0.13) 0%, rgb(240 82 6 / 0.04) 55%, transparent 80%)',
+        }}
+      />
+      {/* Architectural vertical meridian hairline guiding down to the logotype */}
+      {!compact && (
+        <div
+          className="absolute left-1/2 top-0 h-[12vh] w-px -translate-x-1/2 bg-gradient-to-b from-ember-500/55 via-ink/10 to-transparent dark:from-ember-400/50 dark:via-white/[0.08]"
+        />
+      )}
+      {/* Precision right-edge vertical rail (echoing Motivator's minimalist margin gauge) */}
+      {!compact && (
+        <div className="absolute right-7 top-1/2 hidden -translate-y-1/2 flex-col items-center gap-2 lg:flex">
+          <span className="h-1.5 w-1.5 rounded-full border border-ember-500/80 bg-ember-500/30 shadow-[0_0_8px_rgba(255,107,26,0.6)]" />
+          <span className="h-24 w-px bg-gradient-to-b from-ember-500/50 via-ink/15 to-ink/10 dark:from-ember-400/55 dark:via-white/15 dark:to-white/10" />
+          <span className="h-1 w-1 rounded-full bg-ink/25 dark:bg-white/25" />
+        </div>
+      )}
     </motion.div>
   )
 }
 
-/** Ren's other environments, one click from home. */
+/** Oubli's environments, floating in a smoked-glass editorial capsule dock. */
 function EnvironmentDock({ compact = false }: { compact?: boolean }) {
   const { isSplitPane, tabId } = useTabPane()
   return (
-    <nav aria-label="Environments" className="flex flex-wrap items-center justify-center gap-0.5 rounded-full border border-surface-200/80 bg-surface-0/60 p-1 backdrop-blur-md dark:border-surface-800 dark:bg-surface-850/50">
+    <nav
+      aria-label="Environments"
+      className="oubli-smoke-glass flex max-w-full flex-nowrap items-center justify-center gap-0.5 overflow-x-auto rounded-full p-1 scrollbar-none"
+    >
       {DESTINATIONS.filter((destination) => destination.id !== 'home').map(({ id, label, icon: Icon, hint }) => (
         <button
           key={id}
@@ -76,12 +119,18 @@ function EnvironmentDock({ compact = false }: { compact?: boolean }) {
           aria-label={label}
           title={`${label}: ${hint}`}
           className={cn(
-            'group flex items-center gap-2 rounded-full text-[13px] font-medium text-ink-secondary transition-colors duration-150 ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:ring-offset-0 dark:text-ink-inverse-secondary dark:hover:bg-ink-inverse/[0.08] dark:hover:text-ink-inverse',
-            compact ? 'h-8 px-2.5' : 'h-9 px-3 sm:px-3',
+            'group relative flex shrink-0 items-center gap-1.5 rounded-full text-[12.5px] font-medium tracking-[0.01em] text-ink-secondary transition-all duration-200 ease-smooth',
+            'hover:bg-ink/[0.06] hover:text-ink focus-visible:ring-offset-0',
+            'dark:text-ink-inverse-secondary dark:hover:bg-white/[0.075] dark:hover:text-ink-inverse',
+            compact ? 'h-8 px-2.5' : 'h-8 px-3',
           )}
         >
-          <Icon className="h-4 w-4 shrink-0 transition-colors duration-150 group-hover:text-volt" strokeWidth={1.75} aria-hidden />
-          {!compact && <span className="hidden md:inline">{label}</span>}
+          <Icon
+            className="h-3.5 w-3.5 shrink-0 opacity-80 transition-all duration-200 group-hover:scale-105 group-hover:text-ember-500 group-hover:opacity-100 dark:group-hover:text-ember-400"
+            strokeWidth={1.75}
+            aria-hidden
+          />
+          {!compact && <span className="hidden lg:inline">{label}</span>}
         </button>
       ))}
     </nav>
@@ -91,6 +140,7 @@ function EnvironmentDock({ compact = false }: { compact?: boolean }) {
 export function SearchHome() {
   const { isSplitPane, tabId } = useTabPane()
   const reduced = useReducedMotion()
+  const clock = useEditorialClock()
   const level = useSearchStore((state) => state.level)
   const userId = useAuthStore((state) => state.user?.id || 'default')
   const attachments = useComposerAttachments(articleDraftKey(userId, 'search', tabId ? `home-${tabId}` : 'home'), userId)
@@ -100,9 +150,7 @@ export function SearchHome() {
   const [error, setError] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
-  // The context menu stays inside the search card's right edge.
   const [cardRight, setCardRight] = useState<number>()
-  // Brave Suggest + Spellcheck for queries; an address is not a search phrase.
   const assist = useTextAssist(query, { enabled: focused, count: 8, skip: skipAddresses })
 
   // Take focus on arrival unless something else (the address bar after ⌘T, a dialog, or another split pane) already has it.
@@ -127,7 +175,6 @@ export function SearchHome() {
     if (!trimmed || sending) return
     assist.dismiss()
     setError('')
-    // An address is opened as is; attached context only goes with a search.
     if (looksLikeUrl(trimmed) && !trimmed.startsWith('ron://search') && !attachments.count) {
       navigatePane(trimmed)
       setQuery('')
@@ -137,7 +184,6 @@ export function SearchHome() {
     if (attachments.count) {
       setSending(true)
       try {
-        // Each picked item is read now (the record as it is at send), exactly as the panel sends it.
         contextId = useSearchAttachmentsStore.getState().save(await attachments.forSend())
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause))
@@ -159,43 +205,82 @@ export function SearchHome() {
   const canSubmit = Boolean(query.trim()) && !sending
   const onSubmit = (event: FormEvent) => { event.preventDefault(); void submit(query) }
   const rise = (delay: number) => reduced ? {} : {
-    initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, ease: EASE, delay },
+    initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.65, ease: EASE, delay },
   }
 
   return (
     <div
       className={cn(
-        'relative flex min-h-full flex-col items-center text-ink dark:text-ink-inverse',
-        isSplitPane ? 'px-3 pb-3.5 pt-4' : 'px-4 pb-6 pt-[13vh]',
+        'ron-grain relative flex min-h-full flex-col items-center text-ink dark:text-ink-inverse',
+        isSplitPane ? 'px-3 pb-3.5 pt-4' : 'px-6 pb-8 pt-[14vh]',
       )}
     >
-      <Spotlight />
+      <AmbientAtmosphere compact={isSplitPane} />
 
-      <motion.h1 {...rise(0)} className="relative">
-        <RenWordmark
-          className={cn(
-            'text-ink dark:text-ink-inverse dark:drop-shadow-[0_0_34px_rgb(225_228_255/0.2)]',
-            isSplitPane ? 'text-[44px]' : 'text-[68px] sm:text-[92px]',
-          )}
-        />
-      </motion.h1>
+      {/* Four-corner editorial header strip (hidden inside compact split panes) */}
+      {!isSplitPane && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-7 pt-5 sm:px-9"
+        >
+          <div className="flex items-center gap-3 font-mono text-[10.5px] uppercase tracking-[0.16em] text-ink-muted dark:text-ink-inverse-muted">
+            <span className="h-px w-6 bg-ember-500/75" />
+            <span className="tabular-nums">{clock.day}</span>
+            <span className="opacity-40">·</span>
+            <span className="tabular-nums text-ink-secondary dark:text-ink-inverse-secondary">{clock.time}</span>
+          </div>
+          <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-muted dark:text-ink-inverse-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-ember-500 shadow-[0_0_8px_rgba(255,107,26,0.9)]" />
+            <span>01 // HOME</span>
+          </div>
+        </div>
+      )}
 
+      {/* Monumental thin O U B L I Wordmark + ultra-tracked editorial subtitle */}
+      <motion.div {...rise(0)} className="relative flex flex-col items-center">
+        <h1 className="relative">
+          <OubliWordmark
+            variant="hairline"
+            className={cn(
+              'text-ink dark:text-ink-inverse dark:drop-shadow-[0_10px_36px_rgb(255_107_26/0.16)]',
+              isSplitPane ? 'text-[38px]' : 'text-[58px] sm:text-[78px]',
+            )}
+          />
+        </h1>
+        {!isSplitPane && (
+          <p className="mt-4 font-masthead text-[9.5px] font-light uppercase tracking-[0.46em] text-ink-muted [text-indent:0.46em] dark:text-ink-inverse-muted">
+            Forget the busywork
+          </p>
+        )}
+      </motion.div>
+
+      {/* Smoked-glass search monolith */}
       <motion.form
         {...rise(0.08)}
         role="search"
         onSubmit={onSubmit}
-        className={cn('relative w-full max-w-[680px]', isSplitPane ? 'mt-4' : 'mt-10')}
+        className={cn('relative w-full max-w-[700px]', isSplitPane ? 'mt-4' : 'mt-11')}
       >
-        <div ref={cardRef} className={cn(
-          'ron-field rounded-[24px] border transition-[border-color,box-shadow,background-color] duration-150 ease-out',
-          focused
-            ? 'border-blurple-500/70 bg-surface-0 shadow-soft ring-[3px] ring-blurple-500/10 dark:border-blurple-400/70 dark:bg-surface-850 dark:shadow-dark-soft dark:ring-blurple-400/15'
-            : 'border-surface-200 bg-surface-0 shadow-soft hover:border-surface-300 dark:border-surface-800 dark:bg-surface-850/90 dark:shadow-dark-soft dark:hover:border-surface-700',
-        )}>
+        <div
+          ref={cardRef}
+          className={cn(
+            'ron-field oubli-smoke-glass rounded-[22px] transition-all duration-250 ease-smooth',
+            focused
+              ? 'border-ember-500/75 ring-[3px] ring-ember-500/15 dark:border-ember-400/70 dark:shadow-[0_22px_62px_-18px_rgba(255,107,26,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] dark:ring-ember-400/15'
+              : 'hover:border-surface-300 dark:hover:border-white/[0.15]',
+          )}
+        >
           <ComposerAttachmentTray attachments={attachments} className="px-5 pt-4" />
-          <label className={cn('flex items-center gap-3 px-5 pb-2', isSplitPane ? 'pt-3' : 'pt-4')}>
-            <Search className={cn('h-5 w-5 shrink-0 transition-colors duration-150', focused ? 'text-volt' : 'text-ink-muted dark:text-ink-inverse-muted')} strokeWidth={1.75} aria-hidden />
-            <span className="sr-only">Search the web or ask Ren</span>
+          <label className={cn('flex items-center gap-3.5 px-5 pb-2', isSplitPane ? 'pt-3' : 'pt-4')}>
+            <Search
+              className={cn(
+                'h-[19px] w-[19px] shrink-0 transition-colors duration-200',
+                focused ? 'text-ember-500 dark:text-ember-400' : 'text-ink-muted dark:text-ink-inverse-muted',
+              )}
+              strokeWidth={1.75}
+              aria-hidden
+            />
+            <span className="sr-only">Search the web or ask Oubli</span>
             <input
               ref={inputRef}
               type="text"
@@ -206,19 +291,28 @@ export function SearchHome() {
               onKeyDown={onKeyDown}
               id={isSplitPane && tabId ? `home-search-bar-${tabId}` : 'home-search-bar'}
               data-testid="home-search-input"
-              placeholder="Search the web or ask Ren"
+              placeholder="Search the web or ask Oubli"
               autoComplete="off"
               spellCheck={false}
               className={cn(
                 'min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-muted focus-visible:ring-0 focus-visible:ring-offset-0 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted',
-                isSplitPane ? 'h-9 text-[16px]' : 'h-10 text-[18px]',
+                isSplitPane ? 'h-9 text-[15.5px]' : 'h-11 text-[17px]',
               )}
             />
           </label>
-          <div className="flex items-center gap-1.5 px-3 pb-3">
-            {/* The Agent Panel's context button: tabs, past conversations, issues, projects, dates, interests, pages and files. */}
-            <span onPointerDownCapture={() => setCardRight(cardRef.current?.getBoundingClientRect().right)} onKeyDownCapture={() => setCardRight(cardRef.current?.getBoundingClientRect().right)}>
-              <ContextPicker selectedContexts={attachments.contexts} onContextsChange={attachments.setContexts} anchor="bottom" width={320} maxListHeight={260} boundsRight={cardRight} />
+          <div className="flex items-center gap-1.5 border-t border-ink/[0.05] px-3.5 py-2.5 dark:border-white/[0.06]">
+            <span
+              onPointerDownCapture={() => setCardRight(cardRef.current?.getBoundingClientRect().right)}
+              onKeyDownCapture={() => setCardRight(cardRef.current?.getBoundingClientRect().right)}
+            >
+              <ContextPicker
+                selectedContexts={attachments.contexts}
+                onContextsChange={attachments.setContexts}
+                anchor="bottom"
+                width={320}
+                maxListHeight={260}
+                boundsRight={cardRight}
+              />
             </span>
             <div className="flex-1" />
             <SearchDepthSelector size="md" />
@@ -228,27 +322,35 @@ export function SearchHome() {
               aria-label="Search"
               title="Search"
               className={cn(
-                'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ease-out',
+                'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-200 ease-smooth',
                 canSubmit
-                  ? 'bg-blurple-600 text-white hover:bg-blurple-700 active:bg-blurple-800 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300'
-                  : 'bg-surface-100 text-ink-muted dark:bg-surface-800 dark:text-ink-inverse-muted',
+                  ? 'oubli-cta text-[#101115]'
+                  : 'bg-surface-100 text-ink-muted dark:bg-white/[0.06] dark:text-ink-inverse-muted',
               )}
             >
               {sending ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden /> : <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.25} />}
             </button>
           </div>
         </div>
-        {focused && <TextAssist assist={assist} placement="below" className="z-20"
-          onPick={(text) => void submit(text)}
-          onCorrect={(text) => { setQuery(text); assist.dismiss(); inputRef.current?.focus() }} />}
+        {focused && (
+          <TextAssist
+            assist={assist}
+            placement="below"
+            className="z-20"
+            onPick={(text) => void submit(text)}
+            onCorrect={(text) => { setQuery(text); assist.dismiss(); inputRef.current?.focus() }}
+          />
+        )}
         {error && <p role="alert" className="mt-3 text-center text-[12.5px] text-red-600 dark:text-red-400">{error}</p>}
       </motion.form>
 
-      <motion.div {...rise(0.16)} className={cn('w-full max-w-[680px]', isSplitPane ? 'mt-4' : 'mt-10')}>
+      {/* Smoked-glass Quick Dial favorites */}
+      <motion.div {...rise(0.16)} className={cn('relative w-full max-w-[700px]', isSplitPane ? 'mt-4' : 'mt-10')}>
         <FavoriteLinks variant="dial" />
       </motion.div>
 
-      <motion.div {...rise(0.24)} className={cn('mt-auto', isSplitPane ? 'pt-4' : 'pt-12')}>
+      {/* Floating editorial Environment Dock */}
+      <motion.div {...rise(0.24)} className={cn('relative mt-auto', isSplitPane ? 'pt-4' : 'pt-12')}>
         <EnvironmentDock compact={isSplitPane} />
       </motion.div>
     </div>

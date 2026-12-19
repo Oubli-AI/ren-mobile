@@ -82,13 +82,13 @@ export function SkillPublishBar({ request, documentId, version, isSkill, flush }
               <p className={`mt-0.5 flex items-center gap-1.5 text-body-xs ${stale ? 'text-warning' : 'text-ink-muted dark:text-ink-inverse-muted'}`}>
                 {stale
                   ? <><AlertTriangle className="size-3.5" />The page changed since it was published. Republish to update the skill.</>
-                  : <><Check className="size-3.5 text-success" />{skill.listed ? 'In Ren’s skills: use_skill runs it' : 'Saved, but not yet listed in Ren’s skills'} · updated {new Date(skill.updatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</>}
+                  : <><Check className="size-3.5 text-success" />{skill.listed ? 'In Oubli’s skills: use_skill runs it' : 'Saved, but not yet listed in Oubli’s skills'} · updated {new Date(skill.updatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</>}
               </p>
             </>
           ) : (
             <>
               <p className="text-body-sm font-medium text-ink dark:text-ink-inverse">Agent skill</p>
-              <p className="text-body-xs text-ink-muted dark:text-ink-inverse-muted">Publish this page as a skill Ren can run. The title becomes its name and the Description tells Ren when to use it.</p>
+              <p className="text-body-xs text-ink-muted dark:text-ink-inverse-muted">Publish this page as a skill Oubli can run. The title becomes its name and the Description tells Oubli when to use it.</p>
             </>
           )}
         </div>

@@ -626,7 +626,7 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
                   pageId={async () => { await flushOpenPage(); return savedRef.current.get(page.key)?.id ?? null }} />
                 {editor && (
                   <Button type="button" size="sm" variant="ghost" className="h-8 rounded-full text-ink-muted"
-                    title="Add this page to Ren context as Markdown" aria-label="Add this page to Ren context"
+                    title="Add this page to Oubli context as Markdown" aria-label="Add this page to Oubli context"
                     disabled={isBlank(page.content)}
                     onClick={() => void useContextAgentStore.getState().addContext({
                       kind: 'document', title: pageProject ? `${pageProject.key} · ${page.title || UNTITLED}` : page.title || UNTITLED,
@@ -727,7 +727,7 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
             <div className="mt-2">
               <NotionEditor key={page.key} canonical content={page.content} extensions={DOCUMENT_EXTENSIONS} onAskRon={openRon}
                 onEditor={setEditor} onChange={(content) => edit({ content })} onSave={() => void queueSave()}
-                placeholder="Write, or type / for headings, tables, a workflow, Ask Ren…"
+                placeholder="Write, or type / for headings, tables, a workflow, Ask Oubli…"
                 editorClassName="prose prose-base dark:prose-invert max-w-none focus:outline-none min-h-[420px] px-1 py-6" />
             </div>
           </div>
@@ -744,7 +744,7 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
               </h3>
               <p className="mt-2 text-body-sm text-ink-muted dark:text-ink-inverse-muted">
                 {status === 'error' ? message
-                  : library ? 'Write in My documents, where only you can see a page, then add it to a project when it’s ready, or have Ren build a project from it.'
+                  : library ? 'Write in My documents, where only you can see a page, then add it to a project when it’s ready, or have Oubli build a project from it.'
                     : 'Specs, decisions, meeting notes and runbooks live beside this project’s issues. Add a workflow to show how the work flows.'}
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">

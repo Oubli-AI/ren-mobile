@@ -27,7 +27,7 @@ interface Tab {
 }
 
 const DESCRIPTION_TAB: Tab = { id: 'description', label: 'Description', icon: <FileText className="h-4 w-4" /> }
-const RON_TAB: Tab = { id: 'ron', label: 'Ren', icon: <RenMark className="h-4 w-4" /> }
+const RON_TAB: Tab = { id: 'ron', label: 'Oubli', icon: <RenMark className="h-4 w-4" /> }
 const COMMS_TAB: Tab = { id: 'comms', label: 'Comms', icon: <MessageSquare className="h-4 w-4" /> }
 const HISTORY_TAB: Tab = { id: 'history', label: 'History', icon: <Clock className="h-4 w-4" /> }
 

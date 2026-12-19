@@ -212,7 +212,7 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
                 <div className="w-7 h-7 rounded-lg bg-accent/10 dark:bg-accent-light/10 flex items-center justify-center">
                   <RenIcon size={14} className="text-accent dark:text-accent-light" />
                 </div>
-                <span className="text-sm font-semibold text-ink dark:text-ink-inverse">Ask Ren</span>
+                <span className="text-sm font-semibold text-ink dark:text-ink-inverse">Ask Oubli</span>
               </div>
               <button 
                 onClick={deleteNode} 
@@ -326,7 +326,7 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
                     if(e.key === 'Escape') setMode('menu')
                 }}
                 onPaste={handlePaste}
-                placeholder="Tell Ren what to write..."
+                placeholder="Tell Oubli what to write..."
                 className="flex-1 bg-transparent border-none outline-none text-sm text-ink dark:text-ink-inverse placeholder:text-ink-muted/50"
               />
               

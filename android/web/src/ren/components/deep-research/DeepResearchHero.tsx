@@ -47,6 +47,7 @@ import {
   type ResearchDepth,
   type SquadOutcome,
 } from '@/lib/deep-research-api'
+import { PageBackground } from '@/components/shared/PageBackground'
 import { isGuestUserId } from '@/lib/sign-in'
 import { articleDraftKey, useArticleDraftStore } from '@/stores/articleDraftStore'
 import { useAuthStore } from '@/stores/authStore'
@@ -54,11 +55,11 @@ import { cn } from '@/utils/cn'
 
 /** The outcomes a Squad makes, in the order the picker shows them. */
 const OUTCOME_METADATA: readonly { id: SquadOutcome; label: string; icon: LucideIcon; description: string }[] = [
-  { id: 'report', label: 'Report', icon: FileText, description: 'A cited report as a ren Document, printed to PDF from it.' },
+  { id: 'report', label: 'Report', icon: FileText, description: 'A cited report as an Oubli Document, printed to PDF from it.' },
   { id: 'deck', label: 'Slide Deck', icon: Presentation, description: 'A Slidev deck, written from a cited report.' },
-  { id: 'datagrid', label: 'DataGrid', icon: Sheet, description: 'A spreadsheet of the researched data with formulas, sorting and filters, as a ren Document that downloads as Excel or CSV.' },
-  { id: 'web_app', label: 'Web App', icon: AppWindow, description: 'A web app OpenCode builds from the research and deploys, opened in Ren.' },
-  { id: 'website', label: 'Website', icon: Globe, description: 'A website OpenCode builds from the research and deploys, opened in Ren.' },
+  { id: 'datagrid', label: 'DataGrid', icon: Sheet, description: 'A spreadsheet of the researched data with formulas, sorting and filters, as an Oubli Document that downloads as Excel or CSV.' },
+  { id: 'web_app', label: 'Web App', icon: AppWindow, description: 'A web app OpenCode builds from the research and deploys, opened in Oubli.' },
+  { id: 'website', label: 'Website', icon: Globe, description: 'A website OpenCode builds from the research and deploys, opened in Oubli.' },
   { id: 'mobile_app', label: 'Mobile App', icon: Smartphone, description: 'An Android app OpenCode builds from the research, installed from Applications on your phone.' },
 ]
 
@@ -142,35 +143,9 @@ export const DEEP_RESEARCH_SUGGESTIONS: readonly ResearchPromptSuggestion[] = [
   },
 ]
 
-/** Ambient top cone of light in dark mode, matching `SearchHome.tsx`. */
+/** Unified smoked-obsidian & electric-orange atmosphere matching every Oubli surface. */
 function Spotlight() {
-  const reduced = useReducedMotion()
-  return (
-    <motion.div
-      aria-hidden
-      initial={reduced ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 1.4, ease: EASE, delay: 0.08 }}
-      className="pointer-events-none absolute inset-x-0 top-0 hidden h-[calc(11vh+220px)] overflow-hidden dark:block"
-    >
-      <div className="absolute left-1/2 top-0 h-full w-[min(780px,115vw)] -translate-x-1/2 blur-[26px]">
-        <div
-          className="h-full w-full [clip-path:polygon(43%_0,57%_0,90%_100%,10%_100%)]"
-          style={{
-            background:
-              'linear-gradient(180deg, rgb(232 233 255 / 0.15) 0%, rgb(214 216 255 / 0.07) 45%, rgb(214 216 255 / 0.025) 78%, transparent 100%)',
-          }}
-        />
-      </div>
-      <div
-        className="absolute bottom-2 left-1/2 h-24 w-[min(520px,92vw)] -translate-x-1/2 rounded-[50%] blur-2xl"
-        style={{
-          background:
-            'radial-gradient(closest-side, rgb(255 255 255 / 0.07), rgb(200 204 255 / 0.025) 60%, transparent)',
-        }}
-      />
-    </motion.div>
-  )
+  return <PageBackground />
 }
 
 export interface DeepResearchHeroProps {
@@ -425,7 +400,7 @@ export function DeepResearchHero({
         }
 
   const displayError =
-    (signInNeeded && "Sign in to Ren to have Squad build a mobile app: it installs from your account's Applications.") ||
+    (signInNeeded && "Sign in to Oubli to have Squad build a mobile app: it installs from your account's Applications.") ||
     localError ||
     error
 
@@ -509,10 +484,10 @@ export function DeepResearchHero({
           <div
             ref={cardRef}
             className={cn(
-              'ron-field relative rounded-[24px] border transition-[border-color,box-shadow,background-color] duration-150 ease-out',
+              'ron-field oubli-smoke-glass relative rounded-[22px] transition-all duration-200 ease-smooth',
               focused
-                ? 'border-blurple-500/70 bg-surface-0 shadow-soft ring-[3px] ring-blurple-500/10 dark:border-blurple-400/70 dark:bg-surface-850 dark:shadow-dark-soft dark:ring-blurple-400/15'
-                : 'border-surface-200 bg-surface-0 shadow-soft hover:border-surface-300 dark:border-surface-800 dark:bg-surface-850/90 dark:shadow-dark-soft dark:hover:border-surface-700',
+                ? 'border-ember-500/75 ring-[3px] ring-ember-500/15 dark:border-ember-400/75 dark:shadow-[0_22px_60px_-18px_rgba(255,107,26,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] dark:ring-ember-400/15'
+                : 'hover:border-surface-300 dark:hover:border-white/[0.15]',
             )}
           >
             {mention && (
@@ -623,10 +598,10 @@ export function DeepResearchHero({
                 aria-label="Start Squad"
                 title="Start Squad"
                 className={cn(
-                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ease-out',
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-200 ease-smooth',
                   canLaunch
-                    ? 'bg-blurple-600 text-white hover:bg-blurple-700 active:bg-blurple-800 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300'
-                    : 'bg-surface-100 text-ink-muted dark:bg-surface-800 dark:text-ink-inverse-muted',
+                    ? 'oubli-cta text-[#101115]'
+                    : 'bg-surface-100 text-ink-muted dark:bg-white/[0.06] dark:text-ink-inverse-muted',
                 )}
               >
                 {busy ? (

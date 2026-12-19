@@ -60,7 +60,7 @@ export function useContextSources(open: boolean) {
         .then((list) => { if (!cancelled) setTabs({ items: [...list].sort((a, b) => Number(b.isActive) - Number(a.isActive)).map(tabItem), loading: false }) })
         .catch((error) => { if (!cancelled) setTabs({ items: [], loading: false, note: `Tabs unavailable: ${message(error)}` }) })
     } else {
-      setTabs({ items: [], loading: false, note: 'Open tabs are available in the Ren Browser app.' })
+      setTabs({ items: [], loading: false, note: 'Open tabs are available in the Oubli Browser app.' })
     }
 
     if (isGuestUserId(userId)) {
@@ -121,7 +121,7 @@ export function useContextSources(open: boolean) {
         loading: saved.loading && !contextItems.length,
         ...(contextNote !== undefined ? { note: contextNote } : {}),
       },
-      { id: 'tabs', name: 'Open tabs', description: tabs.items.length ? `${tabs.items.length} open` : 'Pages open in Ren', items: tabs.items, loading: tabs.loading, ...(tabs.note !== undefined ? { note: tabs.note } : {}) },
+      { id: 'tabs', name: 'Open tabs', description: tabs.items.length ? `${tabs.items.length} open` : 'Pages open in Oubli', items: tabs.items, loading: tabs.loading, ...(tabs.note !== undefined ? { note: tabs.note } : {}) },
       { id: 'conversations', name: 'Previous chats', description: threads.items.length ? `${threads.items.length} chats` : 'Reference a past conversation',
         items: threads.items.map((thread) => threadItem(thread, now)), loading: threads.loading, ...(threads.note !== undefined ? { note: threads.note } : {}) },
       { id: 'issues', name: 'Issues', description: liveIssues.length ? `${liveIssues.length} across ${visibleProjects.length} projects` : 'Work items in your projects',

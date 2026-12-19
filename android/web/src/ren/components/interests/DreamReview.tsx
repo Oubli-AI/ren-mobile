@@ -52,9 +52,9 @@ export function DreamReview({ dream }: { dream: Dream }) {
   return (
     <div data-testid="dream-review" className="flex min-h-0 flex-1 flex-col">
       <p className={cn('mt-2', mutedText)}>
-        {dream.checkup ? 'Ren checked its whole memory. ' : ''}Each page shows what Ren's memory reads now and what it
+        {dream.checkup ? 'Oubli checked its whole memory. ' : ''}Each page shows what Oubli's memory reads now and what it
         would read. The checked ones go into its memory when you approve. Uncheck anything wrong and say why: it stays
-        out, and Ren redoes it in its next dream.
+        out, and Oubli redoes it in its next dream.
       </p>
       <ul className="mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto">
         {dream.topics.map((topic, index) => {

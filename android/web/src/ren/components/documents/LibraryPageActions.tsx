@@ -39,7 +39,7 @@ export function LibraryPageActions({ page, project, projects, subpages, blank, d
   const [note, setNote] = useState<{ alert: boolean; text: string } | null>(null)
 
   const createWithRen = async () => {
-    if (blank) { setNote({ alert: true, text: 'Write the page first: Ren builds the project from what it says.' }); return }
+    if (blank) { setNote({ alert: true, text: 'Write the page first: Oubli builds the project from what it says.' }); return }
     setHanding(true); setNote(null)
     try {
       const saved = await savePage()
@@ -47,9 +47,9 @@ export function LibraryPageActions({ page, project, projects, subpages, blank, d
       // A new chat with Ren (not the agent of whatever chat is open), then the request goes to that chat.
       usePanelAgentStore.getState().requestAgent(RON_AGENT)
       sendToAgentPanel(createProjectFromDocumentPrompt(saved, project))
-      setNote({ alert: false, text: 'Ren is creating the project in the Agent Panel. When it’s done, reload documents to see this page in it.' })
+      setNote({ alert: false, text: 'Oubli is creating the project in the Agent Panel. When it’s done, reload documents to see this page in it.' })
     } catch (cause) {
-      setNote({ alert: true, text: documentErrorMessage(cause, 'The page could not be sent to Ren.') })
+      setNote({ alert: true, text: documentErrorMessage(cause, 'The page could not be sent to Oubli.') })
     } finally {
       setHanding(false)
     }
@@ -66,9 +66,9 @@ export function LibraryPageActions({ page, project, projects, subpages, blank, d
           </Button>
         )}
         <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 rounded-full" disabled={disabled || handing}
-          title="Ren reads this page, creates a project and its issues from it, and adds the page to that project"
+          title="Oubli reads this page, creates a project and its issues from it, and adds the page to that project"
           onClick={() => void createWithRen()}>
-          {handing ? <Loader2 className="animate-spin" /> : <RenIcon />}Create project with Ren
+          {handing ? <Loader2 className="animate-spin" /> : <RenIcon />}Create project with Oubli
         </Button>
       </div>
       {note && (
@@ -143,7 +143,7 @@ function MoveToProject({ page, project, projects, subpages, disabled, onMove }: 
               {subpages > 0 && <li>The {plural(subpages, 'page')} under it {subpages === 1 ? 'moves' : 'move'} with it.</li>}
               {page.parentId && <li>It leaves its parent page and becomes a top-level page in {target.key}.</li>}
               <li>{project ? `It leaves ${project.name}. ` : 'It stops being private. '}Everyone in {target.name} can open and edit it.</li>
-              <li>Its linked issues and Ren conversations stay with it.</li>
+              <li>Its linked issues and Oubli conversations stay with it.</li>
             </ul>
             {error && <p role="alert" className="mt-3 text-[12.5px] text-danger">{error}</p>}
             <div className="mt-4 flex justify-end gap-2">
@@ -180,7 +180,7 @@ function MoveToProject({ page, project, projects, subpages, disabled, onMove }: 
             {matches.length === 0 && (
               <p className="px-2.5 py-3 text-[12.5px] text-muted-foreground">
                 {projects.length === 0
-                  ? (project ? 'You have no other projects to move it to.' : 'You have no projects yet. Create project with Ren builds one from this page.')
+                  ? (project ? 'You have no other projects to move it to.' : 'You have no projects yet. Create project with Oubli builds one from this page.')
                   : `No projects match “${query.trim()}”.`}
               </p>
             )}

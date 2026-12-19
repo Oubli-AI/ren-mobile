@@ -133,7 +133,7 @@ export function AgentUiProvider({ children }: { children: ReactNode }) {
     if (selectedText.trim()) setAgentPanelQueuedAttachments((prev) => [...prev, selectionAttachment(selectedText, sourceUrl)])
     setAskRonSelectedText(selectedText)
     setAskRonSourceUrl(sourceUrl)
-    setAskRonThinkingText('Choose what Ren should do')
+    setAskRonThinkingText('Choose what Oubli should do')
     setAskRonOptions([...ASK_RON_OPTIONS])
     setAskRonStepState('options')
     openPanel()

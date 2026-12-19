@@ -56,10 +56,10 @@ export function GitPane({ git, error, loading, askBlocked, onAsk, onRetry }: {
         action={<div className="flex flex-col items-center gap-2">
           <button type="button" className={pillButton} disabled={Boolean(askBlocked)}
             onClick={() => onAsk('Initialise a git repository here and commit what you have so far, then keep committing as you go.')}>
-            Ask Ren to start one</button>
+            Ask Oubli to start one</button>
           {askBlocked && <p className="max-w-[40ch] text-[12px] leading-snug text-ink-muted dark:text-ink-inverse-muted">{askBlocked}</p>}
         </div>}>
-        With git, every step Ren takes is a commit you can read here.
+        With git, every step Oubli takes is a commit you can read here.
       </StudioEmpty>
     </div>
   )

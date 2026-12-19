@@ -343,13 +343,13 @@ export interface EditorPalette {
 /** The editor's colours in the light and dark themes (Glass follows the system appearance through `.dark`). */
 export const EDITOR_PALETTES: Record<'light' | 'dark', EditorPalette> = {
   light: {
-    scheme: 'light', text: '#0B0C17', muted: '#72747E', caret: '#5543FF', selection: 'rgb(85 67 255 / 0.2)',
-    mark: 'rgb(85 67 255 / 0.13)', markEdge: 'rgb(85 67 255 / 0.55)', current: '#5543FF', currentText: '#FFFFFF',
-    scrollbar: 'rgb(11 12 23 / 0.2)',
+    scheme: 'light', text: '#111114', muted: '#76736E', caret: '#F05206', selection: 'rgb(255 107 26 / 0.2)',
+    mark: 'rgb(255 107 26 / 0.14)', markEdge: 'rgb(240 82 6 / 0.55)', current: '#F05206', currentText: '#FFFFFF',
+    scrollbar: 'rgb(17 17 20 / 0.2)',
   },
   dark: {
-    scheme: 'dark', text: '#F5F5FA', muted: '#90929B', caret: '#8D98FE', selection: 'rgb(141 152 254 / 0.32)',
-    mark: 'rgb(141 152 254 / 0.2)', markEdge: 'rgb(141 152 254 / 0.6)', current: '#8D98FE', currentText: '#0B0C17',
+    scheme: 'dark', text: '#F5F3EF', muted: '#81807C', caret: '#FF832B', selection: 'rgb(255 107 26 / 0.30)',
+    mark: 'rgb(255 107 26 / 0.20)', markEdge: 'rgb(255 131 43 / 0.65)', current: '#FF832B', currentText: '#101115',
     scrollbar: 'rgb(255 255 255 / 0.2)',
   },
 }

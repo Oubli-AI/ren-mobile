@@ -54,7 +54,7 @@ function AnswerCard({ streaming, label = 'Writing', children }: { streaming: boo
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-volt">
           <RenMark className="h-4 w-4" />
-          Ren
+          Oubli
         </span>
         {streaming && <LiveText className="font-mono text-[11px]">{label}</LiveText>}
       </div>

@@ -360,7 +360,7 @@ export const SLASH_GROUPS: readonly { id: SlashGroup; label: string }[] = [
   { id: 'embeds', label: 'Embeds' },
   { id: 'layout', label: 'Layout' },
   { id: 'advanced', label: 'Advanced' },
-  { id: 'workspace', label: 'Ren / Workspace' },
+  { id: 'workspace', label: 'Oubli / Workspace' },
 ]
 
 export interface SearchableItem { id: string; label: string; group: SlashGroup; keywords?: readonly string[] }

@@ -59,7 +59,7 @@ export function ThreadsList({ userId, destination, currentId, onOpen, onClose }:
           {thread.browser === 'cloud' && <CloudIcon className="size-3.5 shrink-0 text-amber-600" aria-label="Continued on the cloud browser" />}
           <span className="shrink-0 tabular-nums text-ink-muted dark:text-ink-inverse-muted">{thread.message_count} · {relativeTime(thread.updated_at)}</span>
         </button>
-        <button type="button" title="Add this thread to Ren context" aria-label={`Add ${thread.title || 'thread'} to Ren context`}
+        <button type="button" title="Add this thread to Oubli context" aria-label={`Add ${thread.title || 'thread'} to Oubli context`}
           onClick={() => void addContext({ kind: 'thread', sessionId: thread.session_id, title: thread.title || 'Chat thread' })}
           className="shrink-0 rounded-md px-1.5 py-1 text-[11px] text-ink-muted opacity-0 hover:bg-indigo-50 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 dark:text-ink-inverse-muted dark:hover:bg-surface-800">+ Context</button>
       </li>)}

@@ -9,7 +9,7 @@ import { TEXT_COLORS, type ColorChoice } from '@/lib/editor-blocks'
  */
 export const TABLE_HEADER_COLORS: readonly ColorChoice[] = [
   { id: 'none', label: 'No colour', value: null },
-  { id: 'volt', label: 'Volt', value: '#5543FF' },
+  { id: 'volt', label: 'Ember', value: '#FF6B1A' },
   ...TEXT_COLORS.filter((color) => color.value),
 ]
 

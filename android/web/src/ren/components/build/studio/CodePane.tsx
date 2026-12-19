@@ -265,9 +265,9 @@ export function CodePane({ request, userId, sessionId, workspace, onChanged, ope
             error && !conflict && !stale ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200'
               : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100')}>
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 flex-1">{conflict || stale ? 'Ren changed this file while you were editing it.' : error}</span>
+            <span className="min-w-0 flex-1">{conflict || stale ? 'Oubli changed this file while you were editing it.' : error}</span>
             {(conflict || stale) && selected && <>
-              <button type="button" className={barButton} onClick={() => void load(selected)}>Load Ren’s version</button>
+              <button type="button" className={barButton} onClick={() => void load(selected)}>Load Oubli’s version</button>
               <button type="button" className={primaryButton} onClick={() => void keepMine()} disabled={saving}>Keep mine</button>
             </>}
             {error && !conflict && !stale && <button type="button" className={barIconButton} onClick={() => setError('')} aria-label="Dismiss"><X className="h-3.5 w-3.5" /></button>}
@@ -275,11 +275,11 @@ export function CodePane({ request, userId, sessionId, workspace, onChanged, ope
         )}
         <div ref={editorRef} className="relative min-h-0 flex-1 overflow-hidden">
           {loading && !file ? <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-ink-muted" /></div>
-            : file?.binary ? <StudioEmpty icon={FileImage} title="Binary file">{file.path} · {formatBytes(file.size)}. Open it from the preview or ask Ren about it.</StudioEmpty>
+            : file?.binary ? <StudioEmpty icon={FileImage} title="Binary file">{file.path} · {formatBytes(file.size)}. Open it from the preview or ask Oubli about it.</StudioEmpty>
             : file?.too_large ? <StudioEmpty icon={FileText} title="Too large to edit here">{file.path} is {formatBytes(file.size)}.</StudioEmpty>
             : file ? <CodeEditor key={loadId} autoFocus={focusEditor} path={file.path} value={file.draft} onChange={(draft) => setFile((previous) => previous ? { ...previous, draft } : previous)} onSave={() => void save()} />
             : <StudioEmpty icon={Code2} title={entries.length ? 'Pick a file' : 'No files yet'}>
-                {entries.length ? 'Choose a file on the left to read or edit it. Ren sees your saved edits.' : 'Files appear here the moment Ren writes them.'}
+                {entries.length ? 'Choose a file on the left to read or edit it. Oubli sees your saved edits.' : 'Files appear here the moment Oubli writes them.'}
               </StudioEmpty>}
         </div>
       </section>

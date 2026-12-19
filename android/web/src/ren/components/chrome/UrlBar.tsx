@@ -164,16 +164,16 @@ export function UrlBar() {
   const restingPath = restingHost !== null && restingText.startsWith(restingHost) ? restingText.slice(restingHost.length) : null
   const showIdentity = !isFocused && restingPath !== null
   const isPlainHttp = url.startsWith('http://')
-  const securityHint = isRonProtocol ? 'Ren page' : isSecure ? 'Secure connection (HTTPS)' : isPlainHttp ? 'Not secure: this page uses plain HTTP' : undefined
+  const securityHint = isRonProtocol ? 'Oubli page' : isSecure ? 'Secure connection (HTTPS)' : isPlainHttp ? 'Not secure: this page uses plain HTTP' : undefined
 
   return (
     <div className="relative">
       <div
         className={cn(
-          'ron-field group relative flex h-8 items-center overflow-hidden rounded-full border transition-[background-color,border-color,box-shadow] duration-150 ease-out',
+          'ron-field group relative flex h-8 items-center overflow-hidden rounded-full border transition-[background-color,border-color,box-shadow] duration-200 ease-smooth',
           isFocused
-            ? 'border-blurple-500 bg-surface-0 ring-[3px] ring-blurple-500/15 dark:border-blurple-400 dark:bg-surface-850 dark:ring-blurple-400/20'
-            : 'border-surface-200 bg-surface-0 hover:border-surface-300 dark:border-surface-800 dark:bg-surface-850 dark:hover:border-surface-700',
+            ? 'border-ember-500/80 bg-surface-0 ring-[3px] ring-ember-500/15 dark:border-ember-400/80 dark:bg-surface-850/95 dark:shadow-[0_0_24px_-6px_rgba(255,107,26,0.35),inset_0_1px_0_rgba(255,255,255,0.08)] dark:ring-ember-400/20'
+            : 'border-surface-200 bg-surface-0/90 hover:border-surface-300 dark:border-white/[0.085] dark:bg-surface-850/75 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:backdrop-blur-md dark:hover:border-white/[0.14]',
         )}
       >
         {/* Left — page identity and security */}

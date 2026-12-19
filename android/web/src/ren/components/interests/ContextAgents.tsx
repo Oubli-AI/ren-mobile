@@ -47,7 +47,7 @@ export function ContextAgents() {
 
     <section aria-label="Recommended agents" className="space-y-2">
       <h3 className={sectionLabel}>Recommended</h3>
-      {!recommendations.length && <p className={mutedText}>Ren suggests projects, apps and agents here as it learns what you do often.</p>}
+      {!recommendations.length && <p className={mutedText}>Oubli suggests projects, apps and agents here as it learns what you do often.</p>}
       {recommendations.map((recommendation) => {
         const isProject = recommendation.kind === 'project'
         const actionLabel = isProject ? (building === recommendation.id ? 'Creating…' : 'Create') : (building === recommendation.id ? 'Building…' : 'Build')
@@ -59,7 +59,7 @@ export function ContextAgents() {
             {recommendation.issues.slice(0, 4).map((issue) => <li key={issue}>{issue}</li>)}
           </ul>}
           {recommendation.cadence && <p className="mt-1 text-[11px] font-medium text-ink-secondary dark:text-ink-inverse-secondary">
-            {cadenceLabel(recommendation.cadence)} · runs on Ren's server</p>}
+            {cadenceLabel(recommendation.cadence)} · runs on Oubli's server</p>}
           <p className="mt-1 text-[11px] text-ink-muted dark:text-ink-inverse-muted">{recommendation.rationale}</p>
           <div className="mt-2 flex justify-end gap-1">
             <button type="button" disabled={Boolean(building)} onClick={() => dismiss(recommendation.id)} className={ghostButton}>Not now</button>
@@ -228,7 +228,7 @@ function AgentSchedule({ agent }: { agent: SpecialistAgent }) {
           : 'Runs only when you start it'}
       </p>
       <button type="button" onClick={edit} className={ghostButton}>{schedule ? 'Edit schedule' : 'Schedule'}</button>
-      <button type="button" disabled={starting || running} onClick={() => void runNow(agent)} title={`Run ${agent.name} now; Ren lets you know when it finishes`} className={ghostButton}>
+      <button type="button" disabled={starting || running} onClick={() => void runNow(agent)} title={`Run ${agent.name} now; Oubli lets you know when it finishes`} className={ghostButton}>
         {starting ? 'Starting…' : running ? 'Running…' : 'Run now'}</button>
     </div>}
 

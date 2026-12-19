@@ -538,7 +538,7 @@ export function threadContent(thread: Thread, maxChars = 8000): string {
     if (message.kind !== 'user_prompt' && message.kind !== 'assistant_output') continue
     const text = message.content.map(blockText).filter(Boolean).join('\n').trim()
     if (!text) continue
-    turns.push(`${message.role === 'user' ? 'User' : 'Ren'}: ${text}`)
+    turns.push(`${message.role === 'user' ? 'User' : 'Oubli'}: ${text}`)
   }
   const header = `Previous chat "${thread.title || 'Untitled chat'}" · ${thread.message_count} messages · last active ${formatWhen(thread.updated_at)}`
   const kept: string[] = []

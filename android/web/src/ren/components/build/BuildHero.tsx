@@ -31,10 +31,10 @@ export function BuildHero() {
         <span className="sticker">Local-first</span>
       </div>
       <h1 className="ren-display relative mt-5 text-[clamp(52px,6.4vw,88px)] text-ink dark:text-ink-inverse">
-        Let Ren <span className="spray-halo inline-block"><Marker>cook.</Marker></span>
+        Let Oubli <span className="spray-halo inline-block"><Marker>cook.</Marker></span>
       </h1>
       <p className="relative mt-5 max-w-[34rem] text-[15.5px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-        Say what you want. Ren writes the code, runs it, tests it and shows it live, with every file, command and commit beside the chat.
+        Say what you want. Oubli writes the code, runs it, tests it and shows it live, with every file, command and commit beside the chat.
       </p>
       <ul className="relative mt-6 flex flex-wrap gap-x-5 gap-y-2" aria-label="What the Build studio includes">
         {CAPABILITIES.map(({ label, icon: Icon }) => (
@@ -54,7 +54,7 @@ export function BuildStarters({ pick }: { pick: (prompt: string) => void }) {
       <Suggestions className="gap-2">
         {STARTERS.map((starter) => (
           <Suggestion key={starter} suggestion={starter} onClick={pick}
-            className="h-8 border-surface-200 bg-surface-0/80 px-3.5 text-[12.5px] font-medium text-ink-secondary shadow-none transition-colors hover:border-blurple-300 hover:bg-blurple-50 hover:text-ink dark:border-surface-800 dark:bg-surface-900/80 dark:text-ink-inverse-secondary dark:hover:border-blurple-800 dark:hover:bg-blurple-950/50 dark:hover:text-ink-inverse" />
+            className="oubli-smoke-glass h-8 px-3.5 text-[12.5px] font-medium text-ink-secondary transition-all duration-200 hover:-translate-y-px hover:border-ember-500/45 hover:text-ink dark:text-ink-inverse-secondary dark:hover:border-ember-400/50 dark:hover:text-ink-inverse" />
         ))}
       </Suggestions>
     </div>

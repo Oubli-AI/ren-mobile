@@ -148,7 +148,7 @@ export function LocalResults({ state, onRetry, location, onLocationChange }: {
       <EmptyState
         title="No places found"
         hint={onLocationChange
-          ? 'Add your city or neighborhood for sharper local results. Ren saves it to your profile.'
+          ? 'Add your city or neighborhood for sharper local results. Oubli saves it to your profile.'
           : 'Add a city or neighborhood to your profile for sharper local results'}
       >
         {onLocationChange && <LocationForm initial={location ?? ''} onSubmit={onLocationChange} />}

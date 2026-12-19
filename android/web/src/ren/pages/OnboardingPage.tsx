@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type CSSProperties } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Check, X } from 'lucide-react'
-import { RenWordmark } from '@/components/brand'
+import { OubliMark, RenWordmark } from '@/components/brand'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { useOnboardingStore, INTERVIEW } from '@/stores/onboardingStore'
 import { useAuthStore } from '@/stores/authStore'
@@ -134,9 +134,12 @@ export function OnboardingPage() {
         {/* Halftone texture, top right */}
         <div aria-hidden className="halftone pointer-events-none absolute -right-28 -top-28 h-[520px] w-[520px]" />
 
-        {/* Header: wordmark + mono step counter */}
+        {/* Header: mark + thin architectural wordmark + mono step counter */}
         <div className="relative z-10 flex items-center justify-between px-8 pt-10 sm:px-12">
-          <RenWordmark className="text-[24px] text-ink dark:text-ink-inverse" />
+          <div className="flex items-center gap-3">
+            <OubliMark className="h-7 w-7 shadow-[0_4px_14px_-3px_rgba(0,0,0,0.4)]" />
+            <RenWordmark className="text-[25px] text-ink dark:text-ink-inverse" />
+          </div>
           {currentStep === 'interview' && (
             <span className="font-mono text-[12px] font-medium tabular-nums tracking-[0.08em] text-ink-secondary dark:text-ink-inverse-secondary">
               {twoDigits(currentQuestionIndex + 1)}
@@ -164,7 +167,7 @@ export function OnboardingPage() {
                   <div className="space-y-5">
                     {currentQuestionIndex === 0 && (
                       <p className="text-body-lg text-ink-secondary dark:text-ink-inverse-secondary">
-                        Welcome, {user?.name || 'builder'}. A few quick questions and Ren tunes your home page to you.
+                        Welcome, {user?.name || 'builder'}. A few quick questions and Oubli tunes your home page to you.
                       </p>
                     )}
                     <p className="tag-label tag-label-slash">
@@ -220,7 +223,7 @@ export function OnboardingPage() {
                         <button
                           type="submit"
                           disabled={!inputValue.trim()}
-                          className="group inline-flex h-11 items-center gap-2 rounded-lg bg-blurple-600 px-5 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-blurple-700 active:translate-y-px active:bg-blurple-800 disabled:pointer-events-none disabled:opacity-40 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300"
+                          className="oubli-cta group inline-flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-semibold text-[#101115] disabled:pointer-events-none disabled:opacity-40"
                         >
                           Next
                           <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
@@ -242,7 +245,7 @@ export function OnboardingPage() {
                 >
                   <p className="tag-label tag-label-slash">Tuning</p>
                   <h2 className="font-display text-display-md font-extrabold tracking-[-0.035em] text-ink dark:text-ink-inverse sm:text-display-lg">
-                    Making Ren yours<span className="text-volt">.</span>
+                    Making Oubli yours<span className="text-volt">.</span>
                   </h2>
 
                   {/* Status messages */}

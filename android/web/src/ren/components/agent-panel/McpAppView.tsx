@@ -25,7 +25,7 @@ import {
 } from '@/lib/mcp-app'
 import type { ToolPart } from '@/lib/panel-stream'
 
-const HOST_INFO = { name: 'Ren Browser', version: '1.0.0' }
+const HOST_INFO = { name: 'Oubli Browser', version: '1.0.0' }
 const HOST_CAPABILITIES: McpUiHostCapabilities = {
   openLinks: {},
   serverTools: {},

@@ -331,7 +331,7 @@ export function csvRows(text: string): GridCell[][] {
 export function rowEvent(title: string, notes: string, start: string, end = start): string {
   const day = (iso: string, add: number) => new Date(Date.parse(iso) + add * DAY).toISOString().slice(0, 10).replaceAll('-', '')
   const text = (value: string) => value.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ren//Spreadsheet//EN', 'BEGIN:VEVENT', `UID:${crypto.randomUUID()}`,
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Oubli//Spreadsheet//EN', 'BEGIN:VEVENT', `UID:${crypto.randomUUID()}`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${day(start, 0)}`, `DTEND;VALUE=DATE:${day(end, 1)}`,
     `SUMMARY:${text(title)}`, `DESCRIPTION:${text(notes)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
 }
