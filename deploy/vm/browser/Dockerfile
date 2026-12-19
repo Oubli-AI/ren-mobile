@@ -25,13 +25,14 @@ WORKDIR /opt/app
 # the build context holds a copy of the owner's checkout (as ren's own build context does), built here first.
 COPY --chown=1000:1000 electron-playwright-mcp electron-playwright-mcp
 RUN cd electron-playwright-mcp && npm install --no-audit --no-fund && npm run build --if-present
-# npm runs a dependency's install scripts only when allowed (docs.npmjs.com/cli/v12/commands/npm-approve-scripts):
-# Electron's downloads its program and chrome-sandbox, esbuild's its binary for ren's build.
+# npm runs a dependency's install scripts only when allowed (docs.npmjs.com/cli/v12/commands/npm-approve-scripts), from
+# package.json or .npmrc in a project: Electron's downloads its program and chrome-sandbox, esbuild's its binary.
+RUN npm config set allow-scripts=electron,esbuild --location=user
 # The renderer's Supabase sign-in (ren's publishable values).
 ARG VITE_SUPABASE_URL=
 ARG VITE_SUPABASE_ANON_KEY=
 RUN git clone --filter=blob:none https://github.com/Oubli-AI/ren.git ren && cd ren && git checkout --detach "$REN_COMMIT" \
-    && npm ci --no-audit --no-fund --allow-scripts=electron,esbuild && npm run build
+    && npm ci --no-audit --no-fund && npm run build
 USER root
 # Chromium's sandbox stays on (ren's AGENTS.md): the setuid helper, with compose's SYS_ADMIN for its namespaces.
 RUN chown root:root /opt/app/ren/node_modules/electron/dist/chrome-sandbox \
