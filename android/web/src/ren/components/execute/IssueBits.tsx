@@ -11,7 +11,7 @@ export const STATUS_FILL: Record<IssueStatus, string> = {
   done: 'bg-ink/25 dark:bg-ink-inverse/25',
 }
 
-export const SURFACE = 'rounded-2xl border border-surface-200 bg-surface-0 shadow-soft dark:border-surface-800 dark:bg-surface-900'
+export const SURFACE = 'oubli-smoke-glass rounded-2xl'
 
 /** Short local date; the year only when it is not the current one. */
 export function shortDate(value: string | number, now: number): string {

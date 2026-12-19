@@ -100,7 +100,7 @@ export interface SteeringRecord {
 }
 
 export function agentLabel(agent: string): string {
-  return agent === MAIN_AGENT ? 'Ren' : agent === SUBAGENT ? 'Subagent' : agent
+  return agent === MAIN_AGENT ? 'Oubli' : agent === SUBAGENT ? 'Subagent' : agent
 }
 
 function nodeChange(value: unknown): NodeChange | undefined {
@@ -1052,7 +1052,7 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
     else if (event.type === 'node_event') text = `Node · ${text}`
     else if (event.type.startsWith('steering_')) text = steeringText(event.type, typeof event["agent"] === 'string' ? event["agent"] : MAIN_AGENT, text)
     else if (event.type === 'tool_repair_proposed') text = `Repair proposed · ${displayValue(event["tool"])} keeps failing (${displayValue(event["count"])}× ${displayValue(event["exception_class"]) || 'error'})`
-    else if (event.type === 'tool_repair_investigating') text = `Investigating · ${displayValue(event["tool"])} failed (${displayValue(event["count"])}× ${displayValue(event["exception_class"]) || 'error'}); Ren's fixer is reproducing it in isolation`
+    else if (event.type === 'tool_repair_investigating') text = `Investigating · ${displayValue(event["tool"])} failed (${displayValue(event["count"])}× ${displayValue(event["exception_class"]) || 'error'}); Oubli's fixer is reproducing it in isolation`
     else if (event.type === 'tool_repair_approval') text = `Repair ready for your approval · ${displayValue(event["tool"])} revision ${displayValue(event["rev"])}`
     else if (event.type === 'tool_repair_ready') text = `Repair ${displayValue(event["status"])} · ${displayValue(event["tool"])} revision ${displayValue(event["rev"])}`
     parts.push({ kind: event.type === 'retry' ? 'retry' : 'activity', key, path: event.node_path, text,
@@ -1330,7 +1330,7 @@ export function isChainTool(part: PanelPart): part is ToolPart {
 }
 
 /** The tool fixer, by the name a message to it is addressed to (`user_steering.FIXER_NAME`). */
-export const FIXER_AGENT = 'Ren Tool Fixer'
+export const FIXER_AGENT = 'Oubli Tool Fixer'
 
 /** The fixer's chain id (`repair:<revision>`), the first node_path entry of every event its run streams. */
 export const repairChainId = (rev: string): string => `repair:${rev}`
@@ -1344,7 +1344,7 @@ export function fixerSummary(repair: RepairInvestigation, fixer: PanelMessage | 
   if (repair.state === 'done') {
     if (repair.applied || repair.status === 'active') return 'Fix applied'
     return ({ declined: 'Fix declined', cancelled: 'Repair cancelled', not_reproducible: 'Failure did not repeat',
-      needs_maintainer: 'Needs a Ren fix', blocked: 'Repair blocked' } as Record<string, string>)[repair.status ?? ''] ?? 'Repair failed'
+      needs_maintainer: 'Needs a Oubli fix', blocked: 'Repair blocked' } as Record<string, string>)[repair.status ?? ''] ?? 'Repair failed'
   }
   const parts = fixer?.parts ?? []
   for (let index = parts.length - 1; index >= 0; index--) {

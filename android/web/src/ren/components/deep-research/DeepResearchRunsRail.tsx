@@ -184,7 +184,7 @@ export function DeepResearchRunsRail({
               No Squad runs yet.
             </p>
             <p className="mt-1 font-sans text-[11.5px] leading-relaxed text-ink-muted dark:text-ink-inverse-muted">
-              Runs started here or asynchronously by Ren appear automatically.
+              Runs started here or asynchronously by Oubli appear automatically.
             </p>
           </div>
         ) : (

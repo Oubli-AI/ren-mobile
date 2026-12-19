@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ExternalLink, MapPin, Phone, ShoppingBag, Star, Store } from 'lucide-react'
-import { ResponseMarkdown } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import type { DiscoverItem } from '@/lib/discover-feed'
 import type { AgentImageResult, AgentRunState, AgentSearchResult } from '@/lib/search-api'
 import { AnswerSkeleton, EmptyState, SourceErrorNotice } from './primitives'
@@ -282,7 +282,7 @@ export function ShoppingResults({
             )}
           </p>
           <div className="text-[14px] leading-relaxed text-ink dark:text-ink-inverse [&_img]:my-3 [&_img]:max-h-56 [&_img]:w-auto [&_img]:rounded-lg [&_img]:border [&_img]:border-surface-200/70 [&_img]:bg-white [&_img]:object-contain dark:[&_img]:border-surface-800">
-            <ResponseMarkdown content={stripCitationMarkers(run.text)} isStreaming={streaming} />
+            <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode={streaming ? 'streaming' : 'static'} isAnimating={streaming} parseIncompleteMarkdown={streaming}>{stripCitationMarkers(run.text)}</MessageResponse>
           </div>
         </section>
       )}

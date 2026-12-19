@@ -24,7 +24,7 @@ export function ContextAsk() {
 
   return <div className="flex h-full flex-col">
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-label="Conversation with Context Agent">
-      {!asks.length && <p className={mutedText}>Ask what Ren has learned about you, or for an agent that handles something you do often.</p>}
+      {!asks.length && <p className={mutedText}>Ask what Oubli has learned about you, or for an agent that handles something you do often.</p>}
       {asks.map((turn) => <div key={turn.id} className="space-y-1.5">
         <p className="ml-10 rounded-xl bg-surface-100 px-3 py-1.5 text-[13px] text-ink dark:bg-surface-850 dark:text-ink-inverse">{turn.question}</p>
         {turn.error

@@ -8,12 +8,68 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { SourceData } from '@/components/search-results/SourceCard'
-import type { ReasoningStep, QuickSearchResult } from '@/components/search-results/SearchQuickResults'
 import { DEFAULT_SEARCH_LEVEL, type SearchLevel } from '@/lib/search-api'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
+
+export interface SearchResultItem {
+  id: string
+  title: string
+  url: string
+  snippet?: string
+  favicon?: string
+  thumbnail?: string
+}
+
+export interface ImageResult {
+  id: string
+  src: string
+  alt?: string
+  caption?: string
+}
+
+export interface CodeOutput {
+  code: string
+  language: string
+  output?: string
+  error?: string
+  visualizations?: ImageResult[]
+}
+
+export interface SubagentResult {
+  agentId: string
+  agentName: string
+  type: 'use_agent' | 'batch' | 'swarm' | 'graph' | 'workflow'
+  status: 'pending' | 'running' | 'complete' | 'error'
+  result?: unknown
+}
+
+export interface ReasoningStep {
+  id: string
+  label: string
+  description: string
+  status: 'pending' | 'running' | 'complete'
+  reasoning?: string
+  sources?: string[]
+  searchResults?: SearchResultItem[]
+  codeOutput?: CodeOutput
+  subagentResult?: SubagentResult
+  images?: ImageResult[]
+  toolName?: string
+  toolInput?: unknown
+  toolOutput?: unknown
+}
+
+export interface QuickSearchResult {
+  query: string
+  answer: string
+  isAnswerComplete: boolean
+  reasoning: ReasoningStep[]
+  sources: SourceData[]
+  relatedQueries: string[]
+}
 
 export type SearchPhase = 
   | 'idle'           // No search active

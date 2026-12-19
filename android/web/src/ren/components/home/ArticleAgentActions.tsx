@@ -36,9 +36,9 @@ const ICONS: Record<ArticleActionId, LucideIcon> = {
 
 /** Where each action's request goes, shown under the composer before it is sent. */
 const DESTINATIONS: Record<ArticleActionId, string> = {
-  search: 'Opens Ren Search in a new tab with story context',
+  search: 'Opens Oubli Search in a new tab with story context',
   chat: 'Opens a new chat in the Agent Panel with this context attached',
-  project: 'Ren plans the project and backlog in the Agent Panel',
+  project: 'Oubli plans the project and backlog in the Agent Panel',
   code: 'Opens the Build Workbench in a new tab with this brief attached',
   document: 'Opens Documents with this context attached & live screen sharing',
   issue: 'The project’s agent files it in a new Agent Panel chat',
@@ -139,7 +139,7 @@ const agentKey = (agent: AgentChoice) => `${agent.kind}:${agent.id}`
 
 function AgentSelect({ agents, value, onChange, note }: { agents: AgentChoice[]; value: AgentChoice; onChange: (agent: AgentChoice) => void; note: string }) {
   const groups: { label: string; agents: AgentChoice[] }[] = [
-    { label: 'Ren', agents: agents.filter((agent) => agent.kind === 'ron') },
+    { label: 'Oubli', agents: agents.filter((agent) => agent.kind === 'ron') },
     { label: 'Your specialists', agents: agents.filter((agent) => agent.kind === 'specialist') },
     { label: 'Project agents', agents: agents.filter((agent) => agent.kind === 'project') },
   ].filter((group) => group.agents.length)
@@ -353,8 +353,8 @@ export function ArticleAgentActions({
           <button
             type="button"
             onClick={(event) => event.stopPropagation()}
-            aria-label={`Ask Ren: ${headline}`}
-            title="Ask Ren about this story"
+            aria-label={`Ask Oubli: ${headline}`}
+            title="Ask Oubli about this story"
             className={cn(
               // The logo's volt (#5543FF, RenMark's tile) with white type in Light, Dark and Glass alike.
               'inline-flex h-7 items-center gap-1 rounded-full bg-blurple-600 pl-2 pr-2.5 text-[12px] font-semibold text-white shadow-sm transition-[opacity,background-color] duration-150 ease-out hover:bg-blurple-700 active:bg-blurple-800 focus-visible:opacity-100',
@@ -362,18 +362,18 @@ export function ArticleAgentActions({
             )}
           >
             <RenIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
-            Ask Ren
+            Ask Oubli
           </button>
         ) : (
           <button
             type="button"
-            aria-label="Ask Ren about this article"
+            aria-label="Ask Oubli about this article"
             className={cn(
               'inline-flex h-8 items-center gap-1.5 rounded-full bg-blurple-600 pl-2.5 pr-3 text-[13px] font-semibold text-white shadow-subtle transition-colors duration-150 ease-out hover:bg-blurple-700 active:bg-blurple-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900',
               className,
             )}
           >
-            <RenIcon className="h-4 w-4" strokeWidth={2.5} />Ask Ren
+            <RenIcon className="h-4 w-4" strokeWidth={2.5} />Ask Oubli
           </button>
         )}
       </PopoverTrigger>
@@ -672,9 +672,9 @@ function ActionComposer({
             <RenIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
           </span>
           <div className="min-w-0">
-            <p className="font-display text-[14px] font-bold leading-tight tracking-[-0.01em]">Ask Ren</p>
+            <p className="font-display text-[14px] font-bold leading-tight tracking-[-0.01em]">Ask Oubli</p>
             <p className="truncate text-[11.5px] text-ink-muted dark:text-ink-inverse-muted">
-              Choose an action and tell Ren what you want accomplished
+              Choose an action and tell Oubli what you want accomplished
             </p>
           </div>
         </div>

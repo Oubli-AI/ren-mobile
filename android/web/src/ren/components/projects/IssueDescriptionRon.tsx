@@ -48,7 +48,7 @@ function useIssueAgent(issueId: string, beforeStart: () => Promise<boolean>, onR
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; running.current(false) } }, [])
 
   const request = useCallback(() => {
-    if (!userId) throw new Error('Sign in or open a workspace to ask Ren.')
+    if (!userId) throw new Error('Sign in or open a workspace to ask Oubli.')
     return createProjectsRequest(projectEndpoint(userId, API_BASE_URL), getSession, userId)
   }, [userId])
 
@@ -71,7 +71,7 @@ function useIssueAgent(issueId: string, beforeStart: () => Promise<boolean>, onR
       while (mounted.current) {
         const { runs } = await api<{ runs: IssueAgentRun[] }>(path)
         const found = runs.find((item) => item.id === run.id)
-        if (!found) throw new Error('This run is no longer in recent history. Review it in the Ren tab.')
+        if (!found) throw new Error('This run is no longer in recent history. Review it in the Oubli tab.')
         const next: DraftTurn = { ...turn, message: issueRunMessage(found), status: issueRunStatus(found.status), error: found.error ?? undefined }
         if (next.status !== 'running') { setDone((turns) => [...turns, next]); setCurrent(null); return }
         setCurrent(next)
@@ -163,7 +163,7 @@ export function IssueDescriptionRon({ issueId, issueTitle, currentDescription, e
       const done = await liveHandOff.current()
       if (!done) { setModeNotice('Live is still working. Wait for pending tools or press Stop in Live before switching.'); return }
     }
-    if (next === 'voice' && agent.running) { setModeNotice('Ren is writing. Stop it or wait before switching to Live.'); return }
+    if (next === 'voice' && agent.running) { setModeNotice('Oubli is writing. Stop it or wait before switching to Live.'); return }
     if (next === 'text') setLivePending(null)
     setMode(next)
   }
@@ -198,7 +198,7 @@ export function IssueDescriptionRon({ issueId, issueTitle, currentDescription, e
         <Button type="button" variant="outline" disabled={disabled}
           className="h-8 gap-2 rounded-full border-surface-200 bg-surface-0 px-3.5 text-[13px] font-semibold text-ink shadow-none transition-colors duration-150 ease-out hover:border-blurple-300 hover:bg-blurple-50 hover:text-ink dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:hover:border-blurple-800 dark:hover:bg-blurple-950/40 dark:hover:text-ink-inverse"
           onClick={() => { setGoal(false); setNotice(''); setOpen(true) }}>
-          <RenMark className="size-4" />Ask Ren to write
+          <RenMark className="size-4" />Ask Oubli to write
         </Button>
         {notice && <p role="status" className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-400"><Check className="size-4 shrink-0" />{notice}</p>}
       </div>
@@ -212,32 +212,32 @@ export function IssueDescriptionRon({ issueId, issueTitle, currentDescription, e
         {modeNotice && <p role="status" className={WARNING}>{modeNotice}</p>}
         <RonDraftChat key={chat} agent={agent} editor={editor} noun="description" suggestions={SUGGESTIONS} initialGoal={goal}
           disabled={disabled && !agent.running} headerExtra={modes} onClose={close}
-          idleNote={<p className={cn('mt-2 px-1 text-[12px]', MUTED)}>Uses this issue’s saved Ren conversation. Your current draft is saved before Ren starts.</p>}
-          onApplied={(how) => { close(); setNotice(how === 'inserted' ? 'Inserted Ren’s draft. Save changes to keep it.' : 'Replaced the description with Ren’s draft. Save changes to keep it.') }} />
+          idleNote={<p className={cn('mt-2 px-1 text-[12px]', MUTED)}>Uses this issue’s saved Oubli conversation. Your current draft is saved before Oubli starts.</p>}
+          onApplied={(how) => { close(); setNotice(how === 'inserted' ? 'Inserted Oubli’s draft. Save changes to keep it.' : 'Replaced the description with Oubli’s draft. Save changes to keep it.') }} />
       </div>
     )
   }
 
-  return <section className="space-y-3 rounded-2xl border border-surface-200 p-4 text-ink dark:border-surface-800 dark:text-ink-inverse" aria-label="Ask Ren about this description">
+  return <section className="space-y-3 rounded-2xl border border-surface-200 p-4 text-ink dark:border-surface-800 dark:text-ink-inverse" aria-label="Ask Oubli about this description">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="flex items-center gap-2 text-[13px] font-semibold text-ink dark:text-ink-inverse"><RenMark className="size-5" />Ask Ren · Live</p>
+      <p className="flex items-center gap-2 text-[13px] font-semibold text-ink dark:text-ink-inverse"><RenMark className="size-5" />Ask Oubli · Live</p>
       <div className="flex items-center gap-2">{modes}<Button type="button" variant="ghost" size="sm" className={GHOST} onClick={close}>Close</Button></div>
     </div>
     {modeNotice && <p role="status" className={WARNING}>{modeNotice}</p>}
     <div className="flex flex-wrap gap-2">
       <AssistField value={livePrompt} onChange={setLivePrompt} suggest count={5} className="flex-1 min-w-[min(100%,12rem)]">
-        {(field) => <input className={`${projectInputClass} w-full text-ink placeholder:text-ink-muted dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted`} value={livePrompt} aria-label="What should Ren help you say?"
-          onChange={(event) => setLivePrompt(event.target.value)} placeholder="What should Ren help you say? (handed to Live)" maxLength={16000}
+        {(field) => <input className={`${projectInputClass} w-full text-ink placeholder:text-ink-muted dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted`} value={livePrompt} aria-label="What should Oubli help you say?"
+          onChange={(event) => setLivePrompt(event.target.value)} placeholder="What should Oubli help you say? (handed to Live)" maxLength={16000}
           onFocus={field.onFocus} onBlur={field.onBlur}
           onKeyDown={(event) => { field.onKeyDown(event); if (event.defaultPrevented) return; if (event.key === 'Enter') { event.preventDefault(); void prepareLive() } }} />}
       </AssistField>
       <Button type="button" className={cn(PRIMARY, 'h-9 px-3.5')} disabled={disabled || !livePrompt.trim() || !userId} onClick={() => void prepareLive()}>Prepare for Live</Button>
     </div>
     {livePending && <p role="status" className={cn('break-words text-[12.5px]', MUTED)}>
-      Queued for Live: “{livePending.length > 120 ? `${livePending.slice(0, 120)}…` : livePending}”. Ren receives it when Live connects.
+      Queued for Live: “{livePending.length > 120 ? `${livePending.slice(0, 120)}…` : livePending}”. Oubli receives it when Live connects.
     </p>}
     {userId && <div className="space-y-2.5">
-      <p className={cn('text-[12px] leading-relaxed', MUTED)}>Live uses this issue’s agent scope (same tool limits as the Ren pane). Your draft is saved before the session starts. Ren’s final text is applied to the draft only when you choose to.</p>
+      <p className={cn('text-[12px] leading-relaxed', MUTED)}>Live uses this issue’s agent scope (same tool limits as the Oubli pane). Your draft is saved before the session starts. Oubli’s final text is applied to the draft only when you choose to.</p>
       <div className="flex min-h-[26rem] max-h-[70vh] flex-col overflow-hidden rounded-xl border border-surface-200 dark:border-surface-800">
         <VoiceAgent userId={userId} agentScope={`issue:${issueId}`} sessionId={issueId} owner="issue-description" compact
           issue={{ id: issueId, title: issueTitle, description: currentDescription }} registerHandOff={registerHandOff}

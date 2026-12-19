@@ -153,7 +153,7 @@ export function ProjectsIndexPage() {
         <StatePanel
           icon={<FolderPlus className="h-6 w-6" />}
           title="Start your first project"
-          detail="Projects hold your issues, boards and docs. Ren can plan, track and work on them with you."
+          detail="Projects hold your issues, boards and docs. Oubli can plan, track and work on them with you."
         >
           <Button type="button" className="rounded-xl" onClick={() => setShowCreate(true)}><Plus />New project</Button>
         </StatePanel>

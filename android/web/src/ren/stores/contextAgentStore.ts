@@ -421,7 +421,7 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
 
     captureScreenshot: async (source) => {
       const browser = window.electron?.browser
-      if (!browser?.screenshot) { failed('Screenshots need the Ren desktop app.'); return null }
+      if (!browser?.screenshot) { failed('Screenshots need the Oubli desktop app.'); return null }
       set({ busy: 'Taking a screenshot…', error: '', notice: '' })
       let page = source
       try {
@@ -529,7 +529,7 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
       try {
         const run = await client(get().userId).runNow(agent.id)
         set({ runs: [run, ...get().runs.filter((entry) => entry.id !== run.id)],
-          notice: `${agent.name} is running. Ren lets you know here when it finishes.` })
+          notice: `${agent.name} is running. Oubli lets you know here when it finishes.` })
       } catch (error) {
         set({ error: `${agent.name} did not start: ${messageOf(error)}` })
       } finally {

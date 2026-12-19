@@ -207,7 +207,7 @@ export function useRenReply(issueId: string, onSettled: (outcome: ReplyOutcome |
       try {
         ({ run: { id: runId } } = await request<{ run: { id: string } }>(`${path}/messages`, 'POST', { message: renReplyMessage(commentId) }))
       } catch (cause) {
-        if (live()) setNotice({ tone: 'error', text: `Your comment was posted, but Ren couldn’t start: ${commentErrorMessage(cause, 'the issue agent did not answer.')}`, output: '' })
+        if (live()) setNotice({ tone: 'error', text: `Your comment was posted, but Oubli couldn’t start: ${commentErrorMessage(cause, 'the issue agent did not answer.')}`, output: '' })
         return
       }
       if (!live()) return
@@ -223,7 +223,7 @@ export function useRenReply(issueId: string, onSettled: (outcome: ReplyOutcome |
           // A dropped check is retried; three in a row and the run can't be followed from here.
           if (++failures < 3) continue
           if (live()) {
-            setNotice({ tone: 'error', text: `Lost track of Ren’s reply: ${commentErrorMessage(cause, 'the issue agent did not answer.')} Its reply shows here once it posts one.`, output: '' })
+            setNotice({ tone: 'error', text: `Lost track of Oubli’s reply: ${commentErrorMessage(cause, 'the issue agent did not answer.')} Its reply shows here once it posts one.`, output: '' })
             settled.current(null)
           }
           return
@@ -231,7 +231,7 @@ export function useRenReply(issueId: string, onSettled: (outcome: ReplyOutcome |
         if (!live()) return
         const run = runs.find((item) => item.id === runId)
         if (!run) {
-          setNotice({ tone: 'error', text: 'Ren’s reply is no longer among this issue’s recent agent runs.', output: '' })
+          setNotice({ tone: 'error', text: 'Oubli’s reply is no longer among this issue’s recent agent runs.', output: '' })
           settled.current(null)
           return
         }

@@ -8,7 +8,7 @@ import { useRef, useState } from 'react'
 import type { IWorkbookData } from '@univerjs/core'
 import { ArrowUp, Paperclip, Sparkles, Square, Undo2, X } from 'lucide-react'
 import { nanoid } from 'nanoid'
-import { ResponseMarkdown } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { LiveText } from '@/components/search/primitives'
 import { Button } from '@/components/ui/button'
 import { useRonRun } from '@/hooks/useRonRun'
@@ -84,10 +84,10 @@ export function GridRen({ read, onGrid }: {
             <span className="truncate">{file.name}</span><X className="size-3 shrink-0" />
           </button>
         )}
-        <input aria-label="Ask Ren" value={ask} onChange={(event) => setAsk(event.target.value)} disabled={ren.running}
-          placeholder={ren.running ? '' : file ? 'Say what to do with it, or just send' : 'Ask Ren to build, fill, fix or answer'}
+        <input aria-label="Ask Oubli" value={ask} onChange={(event) => setAsk(event.target.value)} disabled={ren.running}
+          placeholder={ren.running ? '' : file ? 'Say what to do with it, or just send' : 'Ask Oubli to build, fill, fix or answer'}
           className="peer h-full min-w-0 flex-1 bg-transparent text-[13.5px] outline-none focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-ink-muted dark:placeholder:text-ink-inverse-muted" />
-        {ren.running && <span className="pointer-events-none absolute left-9 text-[13.5px]"><LiveText>Ren is working on it</LiveText></span>}
+        {ren.running && <span className="pointer-events-none absolute left-9 text-[13.5px]"><LiveText>Oubli is working on it</LiveText></span>}
         {/* What to ask, under the line while it is empty and has the cursor; a tap asks it. */}
         {!file && (
           <div className="absolute inset-x-0 top-full z-10 hidden gap-1.5 overflow-x-auto border-b border-surface-200 bg-surface-0 px-3 py-2 scrollbar-none peer-focus:peer-placeholder-shown:flex dark:border-surface-800 dark:bg-surface-900">
@@ -101,16 +101,16 @@ export function GridRen({ read, onGrid }: {
         )}
         <input ref={picker} type="file" hidden accept="image/*,.csv,.tsv,.txt,.md,.json"
           onChange={(event) => { setFile(event.target.files?.[0] ?? null); event.target.value = '' }} />
-        <Button type="button" size="icon" variant="ghost" className={ROUND} title="A photo or a file for Ren to read" disabled={ren.running} onClick={() => picker.current?.click()}><Paperclip /></Button>
+        <Button type="button" size="icon" variant="ghost" className={ROUND} title="A photo or a file for Oubli to read" disabled={ren.running} onClick={() => picker.current?.click()}><Paperclip /></Button>
         {ren.running
           ? <Button type="button" size="icon" className={ROUND} title="Stop" onClick={() => void ren.stop()}><Square className="fill-current" /></Button>
-          : <Button type="submit" size="icon" className={ROUND} title="Ask Ren" disabled={!said}><ArrowUp /></Button>}
+          : <Button type="submit" size="icon" className={ROUND} title="Ask Oubli" disabled={!said}><ArrowUp /></Button>}
       </form>
       {(words || before || ren.error) && (
         <div className="flex items-start gap-2 px-3 pb-2.5 pl-9">
           {ren.error
             ? <p role="alert" className="min-w-0 flex-1 text-[13px] text-red-600 dark:text-red-400">{ren.error}</p>
-            : <ResponseMarkdown content={words} className="max-h-44 min-w-0 flex-1 overflow-y-auto text-[13px] scrollbar-thin" />}
+            : <MessageResponse className="prose prose-sm dark:prose-invert max-w-none max-h-44 min-w-0 flex-1 overflow-y-auto text-[13px] scrollbar-thin" mode="static">{words}</MessageResponse>}
           {before && (
             <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 rounded-full" onClick={() => { onGrid(before, before.active); setBefore(null); setWords('') }}>
               <Undo2 className="!size-3.5" />Undo

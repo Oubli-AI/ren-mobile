@@ -1,7 +1,6 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { ReactNodeViewRenderer, NodeViewWrapper } from '@tiptap/react'
-import { TextAttachmentCard } from '@/components/ai-elements/text-attachment-card'
-import type { TextAttachment } from '@/components/ai-elements/types'
+import { Attachments, Attachment, AttachmentPreview, AttachmentInfo, AttachmentRemove, type AttachmentData } from '@/components/ai-elements/attachments'
 
 export const FileAttachmentExtension = Node.create({
   name: 'fileAttachment',
@@ -46,42 +45,26 @@ export const FileAttachmentExtension = Node.create({
 })
 
 function FileAttachmentComponent(props: any) {
-  const { node, deleteNode, updateAttributes } = props
-  const { dataUrl, name, size, type, id } = node.attrs
+  const { node, deleteNode } = props
+  const { dataUrl, name, type, id } = node.attrs
 
-  // Reconstruct TextAttachment object
-  // limited to what TextAttachmentCard likely needs via props
-  const attachment: TextAttachment = {
-    id: id || Math.random().toString(36).substring(7),
-    // Mock the File object since we can't serialize it in Tiptap attributes
-    file: {
-      name,
-      size,
-      type,
-    } as File,
-    dataUrl,
-    preview: dataUrl, // Simplified
-  }
-
-  const handleRemove = () => {
-    deleteNode()
-  }
-
-  const handleUpdate = (_id: string, next: Partial<TextAttachment>) => {
-    // If the card updates the file content (e.g. edit), we need to update attributes
-    if (next.dataUrl) updateAttributes({ dataUrl: next.dataUrl })
-    if (next.file?.name) updateAttributes({ name: next.file.name })
-    if (next.file?.size) updateAttributes({ size: next.file.size })
+  const attachment: AttachmentData = {
+    id: id || Math.random().toString(36).slice(2, 9),
+    type: 'file',
+    mediaType: type || 'text/plain',
+    filename: name || 'attachment.txt',
+    url: dataUrl || '',
   }
 
   return (
     <NodeViewWrapper className="my-4">
-      <TextAttachmentCard
-        attachment={attachment}
-        onRemove={handleRemove}
-        onUpdate={handleUpdate}
-        className="max-w-md"
-      />
+      <Attachments variant="list" className="max-w-md">
+        <Attachment data={attachment} onRemove={() => deleteNode()}>
+          <AttachmentPreview />
+          <AttachmentInfo showMediaType />
+          <AttachmentRemove />
+        </Attachment>
+      </Attachments>
     </NodeViewWrapper>
   )
 }

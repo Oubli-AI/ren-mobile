@@ -7,14 +7,18 @@ import { ThreadsList } from './ThreadsList'
 import { MemoryPanel } from './MemoryPanel'
 import { useAgentUi } from '@/context/AgentUiContext'
 import { usePanelAgentStore } from '@/stores/panelAgentStore'
+import { PageBackground } from '@/components/shared/PageBackground'
 import { cn } from '@/utils/cn'
-import { IDE, type IDEFile } from '@/components/ai-elements/ide'
-import { Message, MessageContent } from '@/components/ai-elements/message'
-import { MessageResponse } from '@/components/ai-elements/response'
+import type { BundledLanguage } from 'shiki'
+import { Artifact, ArtifactContent, ArtifactHeader, ArtifactTitle } from '@/components/ai-elements/artifact'
+import { CodeBlock, CodeBlockCopyButton } from '@/components/ai-elements/code-block'
+import { FileTree, FileTreeFile } from '@/components/ai-elements/file-tree'
+import { Message, MessageContent, MessageResponse } from '@/components/ai-elements/message'
 import { Task, TaskContent, TaskItem, TaskTrigger, type TaskStatus } from '@/components/ai-elements/task'
+import { Terminal, TerminalActions, TerminalContent, TerminalCopyButton, TerminalHeader, TerminalStatus, TerminalTitle } from '@/components/ai-elements/terminal'
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
+import { WebPreview, WebPreviewBody, WebPreviewNavigation, WebPreviewUrl } from '@/components/ai-elements/web-preview'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
-import { detectPreviewUrl, fileFromToolCall, filesFromListDir, getToolView, toolOutputText } from '@/components/ai-elements/ide-tool-mapping'
 import { displayValue, FIXER_AGENT, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type ServerToolCall, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
@@ -61,7 +65,7 @@ const headerIconButton = 'inline-flex h-8 w-8 shrink-0 items-center justify-cent
 const HEADER_TITLES: Partial<Record<AgentDestination, string>> = { build: 'Build', search: 'Search' }
 /** GLM 5.3 Flash on NVIDIA NIM and on Mistral: the Build Agent runs it at max reasoning unless another level is picked. */
 const GLM_53_FLASH = new Set(['z-ai/glm-5.3-flash', 'zai-glm-5-3-flash'])
-const defaultEffort = (destination: AgentDestination, model: string) => destination === 'build' && GLM_53_FLASH.has(model) ? 'max' : ''
+const defaultEffort = (destination: AgentDestination, model: string) => (destination === 'build' || destination === 'vibe') && GLM_53_FLASH.has(model) ? 'max' : ''
 /** Prompt starters for an empty conversation: they fill the composer, they never send on their own. */
 const STARTERS: Partial<Record<AgentDestination, string[]>> = {
   panel: ['Summarize this page', 'Research a topic and cite sources', 'Fill in this form for me', 'Make me a song to focus to'],
@@ -132,7 +136,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
   const [selection, setSelection] = useState<AgentModelSelection>(DEFAULT_SELECTION)
   // In Build they also work on the conversation's project files, which the Studio shows.
   const buildTools = useCallback((sessionId: string) => buildClientTools(createBuildRequest(API_BASE_URL), user, sessionId), [user])
-  const elevenLabs = useElevenLabsAgents(user, destination === 'build' ? buildTools : undefined)
+  const elevenLabs = useElevenLabsAgents(user, destination === 'build' || destination === 'vibe' ? buildTools : undefined)
   // Who the panel talks to. Always Ren, unless a chat was started for a specialist or a project agent elsewhere
   // (Chat in the Context widget, Ask the project agent); the known agents below name such a chat when it reopens.
   const [agentChoice, setAgentChoice] = useState<AgentChoice>(RON_AGENT)
@@ -371,30 +375,58 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
     setInteractionMode(next)
   }
 
-  const ideState = useMemo(() => {
-    const files = new Map<string, IDEFile>()
+  const [workspaceTab, setWorkspaceTab] = useState<'files' | 'terminal' | 'preview'>('files')
+  const [selectedWorkspaceFile, setSelectedWorkspaceFile] = useState<string | undefined>()
+  const workspaceState = useMemo(() => {
+    const files = new Map<string, { path: string; code: string }>()
     let output = ''
     let previewUrl: string | undefined
+    const flatten = (out: unknown) => {
+      if (typeof out === 'string') return out
+      const blocks = (out as { content?: { text?: string }[] } | undefined)?.content
+      return Array.isArray(blocks) ? blocks.map((b) => (typeof b?.text === 'string' ? b.text : '')).filter(Boolean).join('') : ''
+    }
     for (const message of messages) for (const part of message.parts) {
       if (part.kind !== 'tool' || part.path.length) continue
-      const view = getToolView(part.name)
-      const result = part.finished ? { content: part.output } : undefined
-      if (view === 'terminal') {
-        const input = part.input as { command?: string } | undefined
-        if (input?.command) output += `$ ${input.command}\n`
-        if (result !== undefined) output += `${toolOutputText(result)}\n`
-        previewUrl = detectPreviewUrl(output) ?? previewUrl
-      } else if (view === 'ide') {
-        if (part.name.endsWith('list_dir')) {
-          for (const file of filesFromListDir(part.input, result)) if (!files.has(file.path)) files.set(file.path, file)
-        } else {
-          const file = fileFromToolCall(part.name, part.input, result)
-          if (file) files.set(file.path, file)
+      const outText = part.finished ? flatten({ content: part.output }) : ''
+      if (part.name === 'shell' || part.name === 'sandbox_shell') {
+        const cmd = (part.input as { command?: string } | undefined)?.command
+        if (cmd) output += `$ ${cmd}\n`
+        if (outText) output += `${outText}\n`
+        const match = output.match(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?[^\s"'<>]*/)
+        if (match?.[0]) previewUrl = match[0]
+      } else if (part.name.endsWith('list_dir')) {
+        const base = ((part.input as { dir_path?: string } | undefined)?.dir_path ?? '').replace(/\/+$/, '')
+        if (base) for (const line of outText.split('\n')) {
+          const [kind, name] = line.split('\t')
+          if (kind?.trim() === 'file' && name?.trim()) {
+            const path = `${base}/${name.trim()}`
+            if (!files.has(path)) files.set(path, { path, code: '' })
+          }
+        }
+      } else if (part.name.endsWith('write_file') || part.name.endsWith('read_file')) {
+        const args = (part.input ?? {}) as { file_path?: string; content?: string }
+        if (args.file_path) {
+          const code = part.name.endsWith('write_file')
+            ? (args.content ?? '')
+            : outText.split('\n').map((l) => l.replace(/^\s*\d+\t/, '')).join('\n')
+          files.set(args.file_path, { path: args.file_path, code })
         }
       }
     }
     return { files: Array.from(files.values()), output, previewUrl }
   }, [messages])
+  const activeWorkspaceFile = workspaceState.files.find((f) => f.path === selectedWorkspaceFile) ?? workspaceState.files[0]
+  const activeWorkspaceTab =
+    (workspaceTab === 'files' && workspaceState.files.length > 0) ||
+    (workspaceTab === 'terminal' && Boolean(workspaceState.output)) ||
+    (workspaceTab === 'preview' && Boolean(workspaceState.previewUrl))
+      ? workspaceTab
+      : workspaceState.files.length > 0
+        ? 'files'
+        : workspaceState.output
+          ? 'terminal'
+          : 'preview'
 
   // Open an existing thread in the current view. Chat restores it from the server snapshot; Live
   // (VoiceAgent keyed by sessionId) reconnects and its BidiAgent restores the same native session.
@@ -526,8 +558,8 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
       onRemove={() => useArticleDraftStore.getState().remove(draftKey, article.id)} />)}</div>
     {active && attachmentCount > 0 && <p className="mb-2 text-xs text-ink-muted dark:text-ink-inverse-muted">Your attachments are saved for the next message. Wait for this run to finish or stop it.</p>}
     <PanelComposer composer={composer} active={active} large={heroMode} onPaste={attachments.onPaste}
-      label={active ? 'Steer the active run' : 'Message Ren'}
-      placeholder={paused ? 'Resume the run above…' : active ? 'Steer Ren while it works…' : heroMode ? 'Describe what you want to build…' : 'Ask Ren anything…'}
+      label={active ? 'Steer the active run' : 'Message Oubli'}
+      placeholder={paused ? 'Resume the run above…' : active ? 'Steer Oubli while it works…' : heroMode ? 'Describe what you want to build…' : 'Ask Oubli anything…'}
       disabled={paused || chat.recoveryRequired} onSend={handleSend} sendDisabled={!message.trim() || unavailable || (active && attachmentCount > 0)}
       onStop={() => void chat.stop()} stopDisabled={chat.controlBusy}
       before={<ComposerAttachmentTray attachments={attachments} className="pb-2.5" />}
@@ -550,7 +582,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
           enter="transform transition ease-smooth duration-400" enterFrom="translate-x-full" enterTo="translate-x-0"
           leave="transform transition ease-smooth duration-400" leaveFrom="translate-x-0" leaveTo="translate-x-full">
           <section ref={sectionRef} data-agent-panel="true" aria-label={AGENT_LABELS[destination]} className="relative ml-auto h-full max-w-full pointer-events-auto transition-all duration-300 ease-in-out" style={{ width: embedded ? '100%' : panelWidth }}>
-            <div className="ron-glass-panel h-full flex flex-col bg-surface-0 dark:bg-surface-900 text-ink dark:text-ink-inverse border-l border-surface-200 dark:border-surface-800 shadow-[-24px_0_48px_-32px_rgb(26_25_23/0.25)]">
+            <div className="ron-glass-panel h-full flex flex-col bg-surface-0/95 dark:bg-surface-900/90 dark:backdrop-blur-xl text-ink dark:text-ink-inverse border-l border-surface-200 dark:border-white/[0.08] shadow-[-24px_0_54px_-24px_rgb(6_7_10/0.65)]">
               <header className="flex-shrink-0 border-b border-surface-200/80 bg-surface-0 px-3.5 dark:border-surface-800 dark:bg-surface-900">
                 <div className="flex h-[52px] items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -560,7 +592,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                     <div className="min-w-0 leading-none">
                       <h2 className="truncate font-display text-[15px] font-bold tracking-[-0.015em]"
                         title={destination === 'panel' && currentAgent.kind !== 'ron' ? `${currentAgent.name}: ${currentAgent.description}` : undefined}>
-                        {destination === 'panel' ? currentAgent.kind !== 'ron' ? currentAgent.name : 'Ren' : HEADER_TITLES[destination] ?? AGENT_LABELS[destination]}
+                        {destination === 'panel' ? currentAgent.kind !== 'ron' ? currentAgent.name : 'Oubli' : HEADER_TITLES[destination] ?? AGENT_LABELS[destination]}
                       </h2>
                       <p role="status" className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-ink-muted dark:text-ink-inverse-muted">
                         <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-full', eleven ? elevenLabsDotClass(elevenLabs.status) : statusDotClass(chat.connection, status))} />
@@ -577,8 +609,8 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                       type="button"
                       onClick={() => void handleToggleTakeover()}
                       aria-pressed={takeoverState.active}
-                      aria-label={takeoverState.active ? 'Give the browser back to Ren' : 'Take over the browser'}
-                      title={takeoverState.active ? 'Give browser control back to Ren and tell it what you did' : 'Pause Ren and drive the browser yourself'}
+                      aria-label={takeoverState.active ? 'Give the browser back to Oubli' : 'Take over the browser'}
+                      title={takeoverState.active ? 'Give browser control back to Oubli and tell it what you did' : 'Pause Oubli and drive the browser yourself'}
                       className={takeoverState.active
                         ? 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-amber-400 px-3 text-[12px] font-semibold text-ink transition-colors hover:bg-amber-300'
                         : iconButton}
@@ -589,7 +621,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                     {voice && <button onClick={() => setMemoryOpen((open) => !open)} aria-pressed={memoryOpen} className={cn(iconButton, memoryOpen && 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse')} title="Memory" aria-label="Memory"><LightBulbIcon className="h-[18px] w-[18px]" /></button>}
                     <button onClick={() => setThreadsOpen((open) => !open)} aria-pressed={threadsOpen} className={cn(iconButton, threadsOpen && 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse')} title="Threads" aria-label="Threads"><QueueListIcon className="h-[18px] w-[18px]" /></button>
                     {chat.messages.length > 0 && <button onClick={() => void useContextAgentStore.getState().addContext({ kind: 'thread', sessionId: chat.sessionId, title: messageTitle(chat.messages.find((message) => message.role === 'user')?.parts.flatMap((part) => part.kind === 'text' ? [part.text] : []) ?? []).slice(0, 80) || 'Chat thread' })}
-                      className={iconButton} title="Add this conversation to Ren's context" aria-label="Add this conversation to Ren's context"><BookmarkIcon className="h-[18px] w-[18px]" /></button>}
+                      className={iconButton} title="Add this conversation to Oubli's context" aria-label="Add this conversation to Oubli's context"><BookmarkIcon className="h-[18px] w-[18px]" /></button>}
                     <button onClick={() => void handleNewChat()} className={iconButton} title="New chat" aria-label="New chat"><PlusIcon className="h-[18px] w-[18px]" /></button>
                     {!embedded && <button onClick={closePanel} className={iconButton} title="Close" aria-label="Close agent panel"><XMarkIcon className="h-[18px] w-[18px]" /></button>}
                   </div>
@@ -604,7 +636,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                 <div role="status" className="mx-4 mt-3 rounded-xl border border-amber-300/70 bg-amber-50/80 dark:border-amber-800 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-200">
                   <p className="font-semibold">You have taken over the browser</p>
                   <p className="mt-1 text-amber-800/90 dark:text-amber-300/90">
-                    Ren is paused while you interact with the tab. Click <strong>Give Back</strong> above when you are ready to hand control back.
+                    Oubli is paused while you interact with the tab. Click <strong>Give Back</strong> above when you are ready to hand control back.
                   </p>
                 </div>
               )}
@@ -617,7 +649,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold text-ink dark:text-ink-inverse">Hand back to Ren</p>
+                    <p className="font-semibold text-ink dark:text-ink-inverse">Hand back to Oubli</p>
                     <button
                       type="button"
                       onClick={() => setGiveBackPromptOpen(false)}
@@ -669,26 +701,27 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                   externalPrompt={duplex ? null : liveExternalPrompt} onExternalPromptConsumed={consumeLiveExternal} />
               </div> : <>
               {fixerOpen && chat.repair && <FixerView chat={chat} onBack={() => setFixerOpen(false)} />}
-              <div ref={scrollRef} className={cn('flex-1 min-h-0 overflow-y-auto scrollbar-thin', heroMode ? 'flex flex-col px-6 py-10' : 'space-y-5 px-4 py-5', fixerOpen && chat.repair && 'hidden')} onScroll={() => {
+              <div ref={scrollRef} className={cn('relative flex-1 min-h-0 overflow-y-auto scrollbar-thin', heroMode ? 'flex flex-col px-6 py-10' : 'space-y-5 px-4 py-5', fixerOpen && chat.repair && 'hidden')} onScroll={() => {
                 const element = scrollRef.current
                 if (element) followOutput.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100
               }}>
-                {heroMode ? <div className="m-auto w-full max-w-[720px]">
+                {heroMode && <PageBackground />}
+                {heroMode ? <div className="relative m-auto w-full max-w-[720px]">
                   {hero?.(pickStarter)}
                   <div className="mt-9">{composerBlock}</div>
                   {heroFooter?.(pickStarter)}
                 </div> : <>
                 {!messages.length && !active && <div className="flex h-full min-h-40 flex-col justify-center px-1.5 pb-4">
-                  <p className="tag-label tag-label-slash">{destination === 'search' ? 'Search' : 'Ask Ren'}</p>
+                  <p className="tag-label tag-label-slash">{destination === 'search' ? 'Search' : 'Ask Oubli'}</p>
                   <h3 className="mt-3 font-display text-[30px] font-extrabold leading-[1.02] tracking-[-0.035em]">What’s the move?</h3>
                   <p className="mt-2.5 max-w-[36ch] text-[14px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-                    {destination === 'search' ? 'Ask a question. Ren searches, reads the sources and cites every claim.' : 'Ask about this page, search the web, or hand Ren a task. Ren can drive this browser for you.'}
+                    {destination === 'search' ? 'Ask a question. Oubli searches, reads the sources and cites every claim.' : 'Ask about this page, search the web, or hand Oubli a task. Oubli can drive this browser for you.'}
                   </p>
-                  {(STARTERS[destination] ?? []).length > 0 && <div className="mt-6 grid gap-1.5">
+                  {(STARTERS[destination] ?? []).length > 0 && <div className="mt-6 grid gap-2">
                     {(STARTERS[destination] ?? []).map((starter) => <button key={starter} type="button" onClick={() => pickStarter(starter)}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-surface-200 bg-surface-0 px-3.5 py-2.5 text-left text-[13px] font-medium text-ink transition-colors duration-150 hover:border-blurple-300 hover:bg-blurple-50/70 dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:hover:border-blurple-800 dark:hover:bg-blurple-950/40">
+                      className="oubli-smoke-glass group flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-[13px] font-medium text-ink transition-all duration-200 ease-smooth hover:-translate-y-px hover:border-ember-500/45 dark:text-ink-inverse dark:hover:border-ember-400/50">
                       <span className="truncate">{starter}</span>
-                      <ArrowUpRight aria-hidden className="h-4 w-4 shrink-0 text-ink-muted transition-colors group-hover:text-volt dark:text-ink-inverse-muted" />
+                      <ArrowUpRight aria-hidden className="h-4 w-4 shrink-0 text-ink-muted transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ember-500 dark:text-ink-inverse-muted dark:group-hover:text-ember-400" />
                     </button>)}
                   </div>}
                 </div>}
@@ -696,11 +729,57 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                   {messages.map((message) => <MessageBubble key={message.id} message={message} status={!eleven && message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} onSendMessage={onMcpMessage} superseded={supersededViews} />)}
                   {eleven && elevenLabs.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{elevenLabs.error}</p>}
                 </PanelSteering>
-                {!hero && (ideState.files.length > 0 || ideState.output) && <details className="rounded-xl border border-surface-200 dark:border-surface-700 p-3">
+                {!hero && (workspaceState.files.length > 0 || workspaceState.output) && <details className="rounded-xl border border-surface-200 dark:border-surface-700 p-3">
                   <summary className="cursor-pointer text-xs font-medium">Workspace · files and terminal</summary>
-                  <IDE className="mt-3 max-h-[420px]" files={ideState.files} output={ideState.output} isStreaming={active} previewUrl={ideState.previewUrl} title="Workspace" />
+                  <Artifact className="mt-3 max-h-[420px]">
+                    <ArtifactHeader className="px-3 py-2">
+                      <ArtifactTitle className="text-xs">Workspace</ArtifactTitle>
+                      <div className="flex items-center gap-1 text-xs">
+                        {workspaceState.files.length > 0 && <button type="button" onClick={() => setWorkspaceTab('files')} className={cn('rounded px-2 py-0.5', activeWorkspaceTab === 'files' ? 'bg-surface-200 font-medium dark:bg-surface-700' : 'text-muted-foreground')}>Files</button>}
+                        {workspaceState.output && <button type="button" onClick={() => setWorkspaceTab('terminal')} className={cn('rounded px-2 py-0.5', activeWorkspaceTab === 'terminal' ? 'bg-surface-200 font-medium dark:bg-surface-700' : 'text-muted-foreground')}>Terminal</button>}
+                        {workspaceState.previewUrl && <button type="button" onClick={() => setWorkspaceTab('preview')} className={cn('rounded px-2 py-0.5', activeWorkspaceTab === 'preview' ? 'bg-surface-200 font-medium dark:bg-surface-700' : 'text-muted-foreground')}>Preview</button>}
+                      </div>
+                    </ArtifactHeader>
+                    <ArtifactContent className="p-2">
+                      {activeWorkspaceTab === 'files' ? (
+                        <div className="grid gap-2 md:grid-cols-[160px_1fr]">
+                          <FileTree selectedPath={activeWorkspaceFile?.path} onSelect={setSelectedWorkspaceFile} className="max-h-[320px] overflow-auto">
+                            {workspaceState.files.map((file) => (
+                              <FileTreeFile key={file.path} path={file.path} name={file.path.split('/').pop() || file.path} />
+                            ))}
+                          </FileTree>
+                          {activeWorkspaceFile && (
+                            <CodeBlock
+                              code={activeWorkspaceFile.code}
+                              language={((activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'py' ? 'python' : activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'ts' ? 'typescript' : activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'tsx' ? 'tsx' : activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'js' ? 'javascript' : activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'json' ? 'json' : 'text') as BundledLanguage)}
+                              showLineNumbers
+                              className="max-h-[320px] overflow-auto"
+                            >
+                              <CodeBlockCopyButton />
+                            </CodeBlock>
+                          )}
+                        </div>
+                      ) : activeWorkspaceTab === 'preview' && workspaceState.previewUrl ? (
+                        <WebPreview defaultUrl={workspaceState.previewUrl} className="h-[320px]">
+                          <WebPreviewNavigation><WebPreviewUrl /></WebPreviewNavigation>
+                          <WebPreviewBody />
+                        </WebPreview>
+                      ) : (
+                        <Terminal output={workspaceState.output} isStreaming={active} className="max-h-[320px]">
+                          <TerminalHeader>
+                            <TerminalTitle />
+                            <div className="flex items-center gap-1">
+                              <TerminalStatus />
+                              <TerminalActions><TerminalCopyButton /></TerminalActions>
+                            </div>
+                          </TerminalHeader>
+                          <TerminalContent />
+                        </Terminal>
+                      )}
+                    </ArtifactContent>
+                  </Artifact>
                 </details>}
-                {active && <div role="status" className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><span className="h-1.5 w-1.5 rounded-full bg-volt" />Ren is working · send a message to steer</div>}
+                {active && <div role="status" className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><span className="h-1.5 w-1.5 rounded-full bg-volt" />Oubli is working · send a message to steer</div>}
                 <div ref={messagesEndRef} />
                 </>}
               </div>
@@ -851,10 +930,10 @@ export function PanelComposer({ composer, active, label, placeholder, disabled, 
 }) {
   const { input, setInput, inputRef, assist, commandSuggestions, selectedCommand } = composer
   return <>
-    <div className={cn('ron-field relative rounded-2xl border bg-surface-0 px-3.5 pb-2.5 pt-3 transition-[border-color,box-shadow] duration-200 dark:bg-surface-850',
-      'focus-within:border-blurple-400 focus-within:ring-[3px] focus-within:ring-blurple-500/15 dark:focus-within:border-blurple-500/70 dark:focus-within:ring-blurple-400/15',
+    <div className={cn('ron-field oubli-smoke-glass relative rounded-2xl px-3.5 pb-2.5 pt-3 transition-all duration-200 ease-smooth',
+      'focus-within:border-ember-500/75 focus-within:ring-[3px] focus-within:ring-ember-500/15 dark:focus-within:border-ember-400/75 dark:focus-within:shadow-[0_18px_48px_-16px_rgba(255,107,26,0.28)] dark:focus-within:ring-ember-400/15',
       large ? 'shadow-float' : 'shadow-sm',
-      input ? 'border-blurple-300 dark:border-blurple-800' : 'border-surface-200 dark:border-surface-700/80')}>
+      input ? 'border-ember-500/45 dark:border-ember-400/45' : 'hover:border-surface-300 dark:hover:border-white/[0.15]')}>
       {composer.mention && <ContextMentionList query={composer.mention.query} results={composer.mentionResults}
         activeIndex={composer.selectedMention} loading={composer.mentionLoading} selectedIds={composer.mentionSelectedIds}
         onPick={composer.chooseMention} onHover={composer.setMentionIndex} />}
@@ -882,8 +961,11 @@ export function PanelComposer({ composer, active, label, placeholder, disabled, 
           {active && onStop && <button type="button" onClick={onStop} disabled={stopDisabled} aria-label="Stop agent run" title="Stop"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink text-surface-0 transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-ink-inverse dark:text-ink"><Square aria-hidden className="h-3 w-3 fill-current" /></button>}
           <button type="button" onClick={onSend} disabled={sendDisabled} aria-label={active ? 'Send steering' : 'Send message'} title={active ? 'Steer' : 'Send'}
-            className={cn('inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blurple-600 text-white transition-colors hover:bg-blurple-700 dark:bg-blurple-500 dark:hover:bg-blurple-400',
-              'disabled:bg-surface-200 disabled:text-ink-muted dark:disabled:bg-surface-800 dark:disabled:text-ink-inverse-muted', active ? 'px-3 text-[12px] font-semibold' : 'w-8')}>
+            className={cn('inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full transition-all duration-200 ease-smooth',
+              sendDisabled
+                ? 'bg-surface-200 text-ink-muted dark:bg-white/[0.06] dark:text-ink-inverse-muted'
+                : 'oubli-cta text-[#101115]',
+              active ? 'px-3 text-[12px] font-semibold' : 'w-8')}>
             {active && 'Steer'}<ArrowUp aria-hidden className="h-4 w-4" strokeWidth={2.25} />
           </button>
         </div>

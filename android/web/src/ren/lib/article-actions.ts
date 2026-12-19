@@ -27,17 +27,17 @@ export interface ArticleAction {
 
 export const ARTICLE_ACTIONS: readonly ArticleAction[] = [
   {
-    id: 'search', group: 'Ask', label: 'Search the web', description: 'Ren Search researches the story across sources.',
+    id: 'search', group: 'Ask', label: 'Search the web', description: 'Oubli Search researches the story across sources.',
     keywords: ['research', 'find', 'sources', 'more'], submit: 'Search',
     prompt: { label: 'Search for', placeholder: 'What to search for', optional: false },
   },
   {
-    id: 'chat', group: 'Ask', label: 'Start a conversation', description: 'Talk it through with Ren or another agent.',
+    id: 'chat', group: 'Ask', label: 'Start a conversation', description: 'Talk it through with Oubli or another agent.',
     keywords: ['chat', 'ask', 'discuss', 'agent', 'specialist', 'question'], submit: 'Start chat',
     prompt: { label: 'Your message', placeholder: 'Ask anything about this article…', optional: true },
   },
   {
-    id: 'project', group: 'Create', label: 'Start a project', description: 'Ren plans a project and its backlog from it.',
+    id: 'project', group: 'Create', label: 'Start a project', description: 'Oubli plans a project and its backlog from it.',
     keywords: ['plan', 'backlog', 'workspace', 'new project'], submit: 'Start project',
     prompt: { label: 'What the project should achieve', placeholder: 'e.g. Track how this policy affects our customers', optional: true },
   },
@@ -47,9 +47,9 @@ export const ARTICLE_ACTIONS: readonly ArticleAction[] = [
     prompt: { label: 'What to build', placeholder: 'e.g. An interactive page that charts the numbers in this story', optional: true },
   },
   {
-    id: 'document', group: 'Create', label: 'Document with Ren', description: 'Create a new page or add this context to an existing document.',
+    id: 'document', group: 'Create', label: 'Document with Oubli', description: 'Create a new page or add this context to an existing document.',
     keywords: ['page', 'doc', 'write', 'brief', 'summary', 'notes', 'existing', 'document'], submit: 'Open in Documents',
-    prompt: { label: 'What should Ren document or update?', placeholder: 'e.g. Summarize the architectural findings and add recommended next steps', optional: true },
+    prompt: { label: 'What should Oubli document or update?', placeholder: 'e.g. Summarize the architectural findings and add recommended next steps', optional: true },
   },
   {
     id: 'issue', group: 'Create', label: 'Create an issue', description: 'A project’s agent files the work as an issue.',

@@ -19,7 +19,7 @@ import {
   PromptInputTools,
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input'
-import { ResponseMarkdown } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { RenMark } from '@/components/brand'
 import type { AgentRunState, Citation, SearchConversationTurn } from '@/lib/search-api'
 import { cn } from '@/utils/cn'
@@ -54,7 +54,7 @@ function AnswerCard({ streaming, label = 'Writing', children }: { streaming: boo
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-volt">
           <RenMark className="h-4 w-4" />
-          Ren
+          Oubli
         </span>
         {streaming && <LiveText className="font-mono text-[11px]">{label}</LiveText>}
       </div>
@@ -190,7 +190,7 @@ export function AgentAnswer({
                 <ReasoningDisclosure reasoning={turn.reasoning} streaming={false} />
                 {turn.text && (
                   <div className={PROSE}>
-                    <ResponseMarkdown content={stripCitationMarkers(turn.text)} isStreaming={false} />
+                    <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode="static" isAnimating={false} parseIncompleteMarkdown={false}>{stripCitationMarkers(turn.text)}</MessageResponse>
                   </div>
                 )}
                 {turn.error && <div className="mt-4"><SourceErrorNotice error={turn.error} /></div>}
@@ -210,7 +210,7 @@ export function AgentAnswer({
           <AnswerSkeleton />
         ) : (
           <div className={PROSE}>
-            <ResponseMarkdown content={stripCitationMarkers(run.text)} isStreaming={streaming} />
+            <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode={streaming ? 'streaming' : 'static'} isAnimating={streaming} parseIncompleteMarkdown={streaming}>{stripCitationMarkers(run.text)}</MessageResponse>
             {streaming && <Caret />}
           </div>
         )}

@@ -4,9 +4,9 @@
 .teaching-launch-button strong { @apply text-xs font-semibold; }
 .teaching-launch-button small { @apply text-label text-ink-secondary dark:text-surface-400; }
 .teaching-studio {
-  @apply flex h-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-y-0 border-r-0 border-l border-indigo-200/50 bg-white/95 p-0 text-ink shadow-2xl backdrop-blur-xl dark:border-indigo-900/50 dark:bg-surface-900/95 dark:text-ink-inverse;
+  @apply flex h-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-y-0 border-r-0 border-l border-surface-200 bg-surface-0/95 p-0 text-ink shadow-2xl backdrop-blur-xl dark:border-white/[0.08] dark:bg-surface-900/90 dark:text-ink-inverse;
 }
-.teaching-header { @apply flex items-start gap-3 border-b border-indigo-100/50 bg-gradient-to-r from-white/50 via-indigo-50/30 to-white/50 px-4 py-4 dark:border-surface-800 dark:from-surface-900/50 dark:via-indigo-950/20 dark:to-surface-900/50; }
+.teaching-header { @apply flex items-start gap-3 border-b border-surface-200/80 bg-gradient-to-r from-surface-0/50 via-ember-50/40 to-surface-0/50 px-4 py-4 dark:border-white/[0.07] dark:from-surface-900/50 dark:via-ember-950/20 dark:to-surface-900/50; }
 .teaching-mark { @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-700 font-display text-white shadow-lg shadow-indigo-600/30; }
 .teaching-meta { @apply inline-flex items-center gap-2 font-mono text-label font-normal uppercase tracking-[0.1em] text-ink-secondary dark:text-surface-400; }
 .teaching-title.teaching-title { @apply mt-0.5 text-lg font-semibold leading-tight tracking-normal; }

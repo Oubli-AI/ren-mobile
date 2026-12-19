@@ -233,7 +233,7 @@ export function ArticleReaderPage({ href }: { href: string }) {
     </header>
     <div className="px-5 pb-24 pt-12 sm:px-8">
       <NewsArticle story={story} article={article} meta={meta} loading={loading} notice={notice} onRetry={() => setAttempt((value) => value + 1)} />
-      <section aria-label="Ask Ren about this article" className="mx-auto mt-12 flex max-w-[68ch] flex-col items-center gap-4 border-t border-surface-200 pt-8 dark:border-surface-800">
+      <section aria-label="Ask Oubli about this article" className="mx-auto mt-12 flex max-w-[68ch] flex-col items-center gap-4 border-t border-surface-200 pt-8 dark:border-surface-800">
         <ArticleAgentActions {...askRen} variant="inline" />
       </section>
     </div>

@@ -252,7 +252,7 @@ export function ProjectPeople({ project, people }: { project: Project; people: P
             <div className="border-t border-border p-3">
               {guest ? (
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-[12.5px] leading-snug text-ink-secondary dark:text-ink-inverse-secondary">Inviting people needs a Ren account.</p>
+                  <p className="text-[12.5px] leading-snug text-ink-secondary dark:text-ink-inverse-secondary">Inviting people needs a Oubli account.</p>
                   <button type="button" className={PRIMARY} onClick={() => { close(); openSignIn() }}>Sign in</button>
                 </div>
               ) : owner ? (
@@ -278,7 +278,7 @@ export function ProjectPeople({ project, people }: { project: Project; people: P
                         <Check className="size-3.5 shrink-0 text-success" />{notice}
                       </p>
                     ) : (
-                      <p className="text-ink-muted dark:text-ink-inverse-muted">They need a Ren account. The project then appears in their Projects list.</p>
+                      <p className="text-ink-muted dark:text-ink-inverse-muted">They need a Oubli account. The project then appears in their Projects list.</p>
                     )}
                   </div>
                 </form>

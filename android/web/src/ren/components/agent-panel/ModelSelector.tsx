@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  ModelSelector as AiModelSelector,
+  ModelSelectorContent as AiModelSelectorContent,
+  ModelSelectorEmpty as AiModelSelectorEmpty,
+  ModelSelectorGroup as AiModelSelectorGroup,
+  ModelSelectorInput as AiModelSelectorInput,
+  ModelSelectorItem as AiModelSelectorItem,
+  ModelSelectorList as AiModelSelectorList,
+  ModelSelectorName as AiModelSelectorName,
+  ModelSelectorSeparator as AiModelSelectorSeparator,
+  ModelSelectorTrigger as AiModelSelectorTrigger,
+} from '@/components/ai-elements/model-selector'
 import { API_BASE_URL } from '@/lib/api-base'
 import { cn } from '@/utils/cn'
 import { ELEVENLABS_MODEL, ELEVENLABS_PROVIDER } from '@/lib/elevenlabs-agents'
@@ -226,7 +237,6 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [selectedProvider, setSelectedProvider] = useState<string | null>(null)
-  const searchBox = useRef<HTMLInputElement>(null)
   const capabilities = useModelEfforts(value, provider, open && !disabled && Boolean(value && provider) && provider !== ELEVENLABS_PROVIDER)
   const modelName = value ? readableModelName(value) : 'Default model'
   const level = effort && (!capabilities.ready || capabilities.efforts.includes(effort)) ? effort : ''
@@ -239,7 +249,7 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
       ...item,
       error: providerErrors[item.id] ?? '',
       models: models.filter((model) => model.provider === item.id &&
-        (!query || `${model.id} ${readableModelName(model.id)}`.toLowerCase().includes(query))),
+        (!query || `${model.id} ${readableModelName(model.id)} ${item.label}`.toLowerCase().includes(query))),
     })).filter((section) => section.models.length || (section.error && !query))
   }, [models, providers, providerErrors, query])
 
@@ -251,12 +261,12 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
     if (disabled) setOpen(false)
   }, [disabled])
 
-  return <Popover modal open={open && !disabled} onOpenChange={(next) => {
+  return <AiModelSelector open={open && !disabled} onOpenChange={(next) => {
     if (next && disabled) return
     if (next) { setSearch(''); setSelectedProvider(null); onOpen?.() }
     setOpen(next)
   }}>
-    <PopoverTrigger asChild>
+    <AiModelSelectorTrigger asChild>
       <button type="button" disabled={disabled}
         title={`${providerLabel(provider)}${value ? ` · ${value}` : ''}${disabled ? '\nLocked for this conversation' : ''}`}
         aria-label={`Model: ${summary}${disabled ? '. Locked for this conversation' : ''}`}
@@ -264,63 +274,89 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
         <span className="min-w-0 flex-1 truncate text-left">{summary}</span>
         <ChevronDownIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-60" />
       </button>
-    </PopoverTrigger>
-    <PopoverContent align="start" sideOffset={8} collisionPadding={12} aria-label="Choose a model"
-      onOpenAutoFocus={(event) => { event.preventDefault(); searchBox.current?.focus() }}
-      className="z-[100] flex w-[300px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border-surface-200 bg-white p-0 text-ink shadow-xl dark:border-surface-700 dark:bg-surface-900 dark:text-ink-inverse motion-reduce:animate-none"
-      style={{ maxHeight: 'min(440px, var(--radix-popover-content-available-height))' }}>
-      <input ref={searchBox} type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-        onKeyDown={(event) => {
-          const first = visibleSections[0]?.models[0]
-          if (event.key === 'Enter' && showModels && first?.provider) { event.preventDefault(); onChange(first.id, first.provider, '') }
-        }}
-        aria-label="Search models" placeholder={selectedProvider ? `Search ${providerLabel(selectedProvider)} models…` : 'Search models…'}
-        className="ron-field shrink-0 border-b border-surface-200 bg-transparent px-3.5 py-2.5 text-xs outline-none placeholder:text-ink-muted/70 dark:border-surface-700 dark:placeholder:text-ink-inverse-muted/70" />
+    </AiModelSelectorTrigger>
+    <AiModelSelectorContent title="Choose a model" showCloseButton={false}
+      className="z-[100] w-[340px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl bg-white text-ink shadow-xl dark:bg-surface-900 dark:text-ink-inverse">
+      <AiModelSelectorInput
+        value={search}
+        onValueChange={setSearch}
+        aria-label="Search models"
+        placeholder={selectedProvider ? `Search ${providerLabel(selectedProvider)} models…` : 'Search models…'}
+      />
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
-        {selectedProvider && <button type="button"
-          onClick={() => { setSelectedProvider(null); setSearch(''); searchBox.current?.focus() }}
-          className={cn('mb-1 flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-medium transition-colors hover:bg-surface-100 dark:hover:bg-surface-800', muted, focus)}>
+      {selectedProvider && <div className="border-b border-surface-200 px-2 py-1 dark:border-surface-700">
+        <button type="button"
+          onClick={() => { setSelectedProvider(null); setSearch('') }}
+          className={cn('flex w-full items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs font-medium transition-colors hover:bg-surface-100 dark:hover:bg-surface-800', muted, focus)}>
           <ChevronLeftIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           <span>All providers</span>
-        </button>}
-        {/* The model in use leads the list, so it is in view however long the catalogue is. */}
-        {value && !query && !selectedProvider && <div title={value} className="mb-1 flex items-center gap-2 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-200">
-          <span className="min-w-0 flex-1 truncate">{modelName}</span>
-          <span className="shrink-0 text-[10px] font-medium opacity-70">{providerLabel(provider)}</span>
-          <CheckIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-        </div>}
-        {loading && !sections.length && <p role="status" className={cn('px-2.5 py-2 text-xs', muted)}>Loading models…</p>}
-        {failure && <RequestError message={failure} onRetry={onOpen} />}
-        {!loading && !failure && !visibleSections.length && <p role="status" className={cn('px-2.5 py-2 text-xs', muted)}>
-          {query ? 'No models match.' : 'No model provider is configured.'}</p>}
-        {!showModels ? sections.map((section) => {
-          const isCurrentProvider = section.id === provider
-          return <button type="button" key={section.id}
-            onClick={() => { setSelectedProvider(section.id); setSearch(''); searchBox.current?.focus() }}
-            className={cn('flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:bg-surface-100 dark:hover:bg-surface-800', focus,
-              isCurrentProvider && 'bg-indigo-50/70 font-semibold text-indigo-700 hover:bg-indigo-50 dark:bg-indigo-950/30 dark:text-indigo-200 dark:hover:bg-indigo-950/40')}>
-            <span className="min-w-0 flex-1 truncate">{section.label}</span>
-            <span className={cn('shrink-0 text-[10px] font-normal', muted)}>
-              {section.error && !section.models.length ? 'Error' : section.models.length}
-            </span>
-            <ChevronRightIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-60" />
-          </button>
-        }) : visibleSections.map((section) => <div key={section.id} role="group" aria-label={section.label}>
-          <p className={cn('px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider', muted)}>{section.label}</p>
-          {section.error && <RequestError message={section.error} onRetry={onOpen} />}
-          {section.models.map((model) => {
-            const current = model.id === value && model.provider === provider
-            return <button type="button" key={modelOptionValue(model)} title={model.id} aria-pressed={current}
-              onClick={() => { if (!current) onChange(model.id, section.id, '') }}
-              className={cn('flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-surface-100 dark:hover:bg-surface-800', focus,
-                current && 'bg-indigo-50 font-semibold text-indigo-700 hover:bg-indigo-50 dark:bg-indigo-950/40 dark:text-indigo-200 dark:hover:bg-indigo-950/40')}>
-              <span className="min-w-0 flex-1 truncate">{readableModelName(model.id)}</span>
-              {current && <CheckIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
-            </button>
-          })}
-        </div>)}
-      </div>
+        </button>
+      </div>}
+
+      {/* The model in use leads the list, so it is in view however long the catalogue is. */}
+      {value && !query && !selectedProvider && <div title={value} className="mx-2 mt-2 flex items-center gap-2 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-200">
+        <span className="min-w-0 flex-1 truncate">{modelName}</span>
+        <span className="shrink-0 text-[10px] font-medium opacity-70">{providerLabel(provider)}</span>
+        <CheckIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+      </div>}
+
+      {loading && !sections.length && <p role="status" className={cn('px-3 py-2 text-xs', muted)}>Loading models…</p>}
+      {failure && <RequestError message={failure} onRetry={onOpen} />}
+      {selectedProvider && providerErrors[selectedProvider] && (
+        <RequestError message={providerErrors[selectedProvider]} onRetry={onOpen} />
+      )}
+
+      <AiModelSelectorList className="max-h-[280px] p-1">
+        {!loading && !failure && !(selectedProvider && providerErrors[selectedProvider]) && (
+          <AiModelSelectorEmpty className={cn('py-4 text-center text-xs', muted)}>
+            {query ? 'No models match.' : 'No model provider is configured.'}
+          </AiModelSelectorEmpty>
+        )}
+        {!showModels ? (
+          <AiModelSelectorGroup heading="Providers">
+            {sections.map((section) => {
+              const isCurrentProvider = section.id === provider
+              return (
+                <AiModelSelectorItem
+                  key={section.id}
+                  value={`${section.id} ${section.label}`}
+                  onSelect={() => { setSelectedProvider(section.id); setSearch('') }}
+                  className={cn('flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium',
+                    isCurrentProvider && 'bg-indigo-50/70 font-semibold text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-200')}
+                >
+                  <AiModelSelectorName>{section.label}</AiModelSelectorName>
+                  <span className={cn('shrink-0 text-[10px] font-normal', muted)}>
+                    {section.error && !section.models.length ? 'Error' : section.models.length}
+                  </span>
+                  <ChevronRightIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                </AiModelSelectorItem>
+              )
+            })}
+          </AiModelSelectorGroup>
+        ) : visibleSections.filter((section) => section.models.length > 0).map((section, idx) => (
+          <div key={section.id}>
+            {idx > 0 && <AiModelSelectorSeparator />}
+            <AiModelSelectorGroup heading={section.label}>
+              {section.models.map((model) => {
+                const current = model.id === value && model.provider === provider
+                return (
+                  <AiModelSelectorItem
+                    key={modelOptionValue(model)}
+                    value={`${model.id} ${readableModelName(model.id)} ${section.label}`}
+                    title={model.id}
+                    onSelect={() => { if (!current) onChange(model.id, section.id, '') }}
+                    className={cn('flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs',
+                      current && 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-200')}
+                  >
+                    <AiModelSelectorName>{readableModelName(model.id)}</AiModelSelectorName>
+                    {current && <CheckIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+                  </AiModelSelectorItem>
+                )
+              })}
+            </AiModelSelectorGroup>
+          </div>
+        ))}
+      </AiModelSelectorList>
 
       {capabilities.error && <RequestError message={`Reasoning levels unavailable. ${capabilities.error}`} onRetry={capabilities.refresh} />}
       {capabilities.efforts.length > 0 && <div role="radiogroup" aria-label={`Reasoning for ${modelName}`}
@@ -334,8 +370,8 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
         </button>)}
       </div>}
       {footer}
-    </PopoverContent>
-  </Popover>
+    </AiModelSelectorContent>
+  </AiModelSelector>
 }
 
 function RequestError({ message, onRetry }: { message: string; onRetry?: (() => void) | undefined }) {

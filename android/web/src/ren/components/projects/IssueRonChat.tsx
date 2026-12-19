@@ -396,14 +396,14 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
     })
   }
 
-  return <section aria-label={`Ren · ${issueKey}`} className="flex h-full min-h-0 min-w-0 flex-col text-ink dark:text-ink-inverse">
+  return <section aria-label={`Oubli · ${issueKey}`} className="flex h-full min-h-0 min-w-0 flex-col text-ink dark:text-ink-inverse">
     <header className="flex-shrink-0 border-b border-surface-200 px-4 py-3 dark:border-surface-800">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <RenMark className="size-7" />
           <div className="min-w-0">
             <h2 className="truncate font-sans text-[14px] font-semibold leading-tight tracking-normal text-ink dark:text-ink-inverse" title={`${issueKey} · ${issue.title}`}>
-              Ren <span className={`font-normal ${MUTED}`}>· <span className="font-mono text-[12px] tracking-[0.02em]">{issueKey}</span> · {issue.title}</span>
+              Oubli <span className={`font-normal ${MUTED}`}>· <span className="font-mono text-[12px] tracking-[0.02em]">{issueKey}</span> · {issue.title}</span>
             </h2>
             <p role="status" className={`mt-0.5 truncate text-[11.5px] ${MUTED}`}>
               {eleven ? elevenLabsStatusText(elevenLabs.status) : panelStatusText({ connection: chat.connection, status, background: runtimeOptions.background })}
@@ -453,7 +453,7 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
         {eleven && elevenLabs.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{elevenLabs.error}</p>}
         {liveTurns.length > 0 && <section aria-label="Live turns (read-only)" className="rounded-xl border border-blurple-200 bg-blurple-50/60 p-3.5 text-[12.5px] text-ink dark:border-blurple-900 dark:bg-blurple-950/30 dark:text-ink-inverse">
           <p className="mb-2.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-secondary dark:text-ink-inverse-secondary">Live · {liveTurns.length} turn{liveTurns.length === 1 ? '' : 's'} · not part of this chat</p>
-          <ul className="space-y-2">{liveTurns.map((turn) => <li key={turn.id} className="flex gap-2.5"><span className="w-8 shrink-0 font-semibold">{turn.role === 'user' ? 'You' : 'Ren'}</span><span className="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{turn.text}</span></li>)}</ul>
+          <ul className="space-y-2">{liveTurns.map((turn) => <li key={turn.id} className="flex gap-2.5"><span className="w-8 shrink-0 font-semibold">{turn.role === 'user' ? 'You' : 'Oubli'}</span><span className="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{turn.text}</span></li>)}</ul>
         </section>}
         {active && <div role="status" className={`flex items-center gap-2 text-[12px] ${MUTED}`}><span className="size-1.5 rounded-full bg-volt" aria-hidden />Run in progress · send a message to steer</div>}
       </div>
@@ -461,11 +461,11 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
       <PanelRunNotices chat={chat} />
 
       <footer className="flex-shrink-0 border-t border-surface-200 px-4 pb-4 pt-3 dark:border-surface-800">
-        {hasUnsavedChanges && <p role="status" className={`mb-2 ${WARNING}`}>Save your issue draft before sending to Ren. Ren only sees saved data.</p>}
+        {hasUnsavedChanges && <p role="status" className={`mb-2 ${WARNING}`}>Save your issue draft before sending to Oubli. Oubli only sees saved data.</p>}
         {active && attachments.count > 0 && <p className={`mb-2 text-xs ${MUTED}`}>Your attachments are saved for the next message. Wait for this run to finish or stop it.</p>}
         <PanelComposer composer={composer} active={active} onPaste={attachments.onPaste}
-          label={active ? 'Steer the active run' : `Message Ren about ${issueKey}`}
-          placeholder={paused ? 'Resume the run above…' : active ? 'Guide the active run…' : 'What should Ren do for this issue? / for commands · @ for context'}
+          label={active ? 'Steer the active run' : `Message Oubli about ${issueKey}`}
+          placeholder={paused ? 'Resume the run above…' : active ? 'Guide the active run…' : 'What should Oubli do for this issue? / for commands · @ for context'}
           disabled={paused || chat.recoveryRequired} onSend={handleSend} sendDisabled={!message.trim() || unavailable || hasUnsavedChanges || (active && attachments.count > 0)}
           onStop={() => void chat.stop()} stopDisabled={chat.controlBusy}
           before={<ComposerAttachmentTray attachments={attachments} className="pb-2.5" />}

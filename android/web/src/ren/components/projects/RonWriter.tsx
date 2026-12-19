@@ -12,7 +12,7 @@ import { RonDraftChat, type DraftAgent } from './RonDraftChat'
 
 const SUGGESTIONS = ['Draft this page from its title', 'Add a workflow of the process', 'Summarize this page', 'Turn this into action items']
 
-const failure = (cause: unknown) => (cause instanceof Error ? cause.message : 'Ren could not be reached.')
+const failure = (cause: unknown) => (cause instanceof Error ? cause.message : 'Oubli could not be reached.')
 
 async function captureDocumentScreen(): Promise<string | undefined> {
   if (typeof window === 'undefined' || !window.electron?.browser?.screenshot) return undefined
@@ -58,7 +58,7 @@ function useDocumentAgent(
         let conversation: DocumentConversation | null = null
         if (conversations) {
           const pageId = conversations.documentId ?? await conversations.ensureDocumentId()
-          if (!pageId) throw new Error('This page could not be saved, so Ren’s conversation could not be saved with it.')
+          if (!pageId) throw new Error('This page could not be saved, so Oubli’s conversation could not be saved with it.')
           conversation = await createDocumentConversation(conversations.request, pageId, ask, goal)
         }
         session.current = { sessionId: conversation?.sessionId ?? ronSessionId('doc', nanoid(12)), conversation }

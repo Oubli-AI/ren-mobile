@@ -31,7 +31,7 @@ export const RonButton = Node.create({
 
   addAttributes() {
     return {
-      label: { default: 'Ask Ren', parseHTML: (element) => element.getAttribute('data-label') || 'Ask Ren', renderHTML: (attributes) => ({ 'data-label': attributes["label"] }) },
+      label: { default: 'Ask Oubli', parseHTML: (element) => element.getAttribute('data-label') || 'Ask Oubli', renderHTML: (attributes) => ({ 'data-label': attributes["label"] }) },
       prompt: { default: '', parseHTML: (element) => element.getAttribute('data-prompt') ?? '', renderHTML: (attributes) => ({ 'data-prompt': attributes["prompt"] }) },
     }
   },
@@ -44,12 +44,12 @@ export const RonButton = Node.create({
     return ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'ron-button' }), `Button "${node.attrs["label"]}": ${node.attrs["prompt"]}`]
   },
 
-  renderMarkdown: (node) => `Button "${node.attrs?.["label"] ?? 'Ask Ren'}" (asks Ren: ${String(node.attrs?.["prompt"] ?? '').replace(/\s+/g, ' ').trim()})`,
+  renderMarkdown: (node) => `Button "${node.attrs?.["label"] ?? 'Ask Oubli'}" (asks Oubli: ${String(node.attrs?.["prompt"] ?? '').replace(/\s+/g, ' ').trim()})`,
 
   addCommands() {
     return {
       insertRonButton: (button) => placeBlock((schema) => button.prompt.trim()
-        ? schema.nodes["ronButton"]?.create({ label: button.label.trim().slice(0, RON_BUTTON_LIMITS.label) || 'Ask Ren', prompt: button.prompt.trim().slice(0, RON_BUTTON_LIMITS.prompt) }) ?? null
+        ? schema.nodes["ronButton"]?.create({ label: button.label.trim().slice(0, RON_BUTTON_LIMITS.label) || 'Ask Oubli', prompt: button.prompt.trim().slice(0, RON_BUTTON_LIMITS.prompt) }) ?? null
         : null),
     }
   },
@@ -70,8 +70,8 @@ export function RonButtonForm({ initial, submitLabel, onSubmit, onCancel }: {
   const [prompt, setPrompt] = useState(initial.prompt)
   const [error, setError] = useState('')
   const submit = () => {
-    if (!prompt.trim()) { setError('Write what Ren should do when the button is pressed.'); return }
-    onSubmit({ label: label.trim() || 'Ask Ren', prompt: prompt.trim() })
+    if (!prompt.trim()) { setError('Write what Oubli should do when the button is pressed.'); return }
+    onSubmit({ label: label.trim() || 'Ask Oubli', prompt: prompt.trim() })
   }
   const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onCancel() } }
   const field = 'mt-1 block w-full rounded-md border border-surface-200 bg-surface-0 px-2 py-1.5 text-[13px] normal-case tracking-normal text-ink outline-none focus:border-accent dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse'
@@ -80,7 +80,7 @@ export function RonButtonForm({ initial, submitLabel, onSubmit, onCancel }: {
       <input autoFocus value={label} maxLength={RON_BUTTON_LIMITS.label} onChange={(event) => setLabel(event.target.value)} onKeyDown={escape}
         placeholder="e.g. Summarize this page" aria-label="Button label" className={field} />
     </label>
-    <label className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-inverse-muted">Prompt Ren receives
+    <label className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-inverse-muted">Prompt Oubli receives
       <textarea value={prompt} rows={3} maxLength={RON_BUTTON_LIMITS.prompt} aria-label="Prompt"
         onChange={(event) => { setPrompt(event.target.value); setError('') }}
         onKeyDown={(event) => { escape(event); if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); submit() } }}
@@ -97,14 +97,14 @@ export function RonButtonForm({ initial, submitLabel, onSubmit, onCancel }: {
 function RonButtonView({ node, editor, selected, updateAttributes, deleteNode }: NodeViewProps) {
   const { sendToAgentPanel } = useAgentUi()
   const [editing, setEditing] = useState(false)
-  const label = String(node.attrs["label"] || 'Ask Ren')
+  const label = String(node.attrs["label"] || 'Ask Oubli')
   const prompt = String(node.attrs["prompt"] || '')
   return <BlockFrame selected={selected} className="group/button border-dashed bg-transparent dark:bg-transparent">
     {editing
       ? <div className="p-3"><RonButtonForm initial={{ label, prompt }} submitLabel="Save"
           onSubmit={(value) => { updateAttributes(value); setEditing(false) }} onCancel={() => setEditing(false)} /></div>
       : <div className="flex items-center gap-2 px-3 py-2.5">
-          <button type="button" disabled={!prompt} onClick={() => sendToAgentPanel(prompt)} title={prompt ? `Ask Ren: ${prompt}` : 'This button has no prompt'}
+          <button type="button" disabled={!prompt} onClick={() => sendToAgentPanel(prompt)} title={prompt ? `Ask Oubli: ${prompt}` : 'This button has no prompt'}
             className="inline-flex min-w-0 items-center gap-2 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white shadow-sm hover:opacity-90 disabled:opacity-40">
             <RenIcon className="size-3.5 shrink-0" /><span className="truncate">{label}</span>
           </button>

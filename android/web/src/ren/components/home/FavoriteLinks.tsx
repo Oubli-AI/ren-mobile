@@ -38,9 +38,9 @@ function FavoriteTile({ favorite, onOpen, onRemove }: FavoriteBadgeProps) {
         className="flex w-[72px] flex-col items-center gap-2 rounded-xl p-1 text-center focus-visible:ring-offset-0"
       >
         <span className={cn(
-          'ron-field flex h-12 w-12 items-center justify-center rounded-xl border border-surface-200 bg-surface-0 transition-colors duration-150 ease-out',
-          'group-hover:border-surface-300 group-hover:bg-surface-50',
-          'dark:border-surface-800 dark:bg-surface-850/80 dark:group-hover:border-surface-700 dark:group-hover:bg-surface-800',
+          'ron-field flex h-12 w-12 items-center justify-center rounded-2xl border border-surface-200 bg-surface-0/90 transition-all duration-200 ease-smooth',
+          'group-hover:-translate-y-0.5 group-hover:border-ember-500/45 group-hover:bg-surface-0 group-hover:shadow-soft',
+          'dark:border-white/[0.08] dark:bg-surface-850/75 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:backdrop-blur-md dark:group-hover:border-ember-400/50 dark:group-hover:bg-surface-800/90 dark:group-hover:shadow-[0_10px_28px_-10px_rgba(255,107,26,0.3)]',
         )}>
           {iconOk ? (
             <img src={faviconFor(url)} alt="" className="h-5 w-5 object-contain" onError={() => setIconOk(false)} />
@@ -141,7 +141,7 @@ function AddFavorite({ onAdd, variant }: AddFavoriteProps) {
             aria-label="Add a favorite"
             className="group flex w-[72px] flex-col items-center gap-2 rounded-xl p-1 text-center focus-visible:ring-offset-0"
           >
-            <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed border-surface-300 text-ink-muted transition-colors duration-150 ease-out group-hover:border-blurple-500 group-hover:text-blurple-700 dark:border-surface-700 dark:text-ink-inverse-muted dark:group-hover:border-blurple-400 dark:group-hover:text-blurple-300">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-dashed border-surface-300 text-ink-muted transition-all duration-200 ease-smooth group-hover:-translate-y-0.5 group-hover:border-ember-500 group-hover:text-ember-600 dark:border-white/[0.14] dark:text-ink-inverse-muted dark:group-hover:border-ember-400 dark:group-hover:text-ember-400">
               <Plus className="h-4 w-4" />
             </span>
             <span className="text-[12px] font-medium text-ink-muted group-hover:text-ink dark:text-ink-inverse-muted dark:group-hover:text-ink-inverse">Add</span>

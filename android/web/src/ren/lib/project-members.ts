@@ -60,7 +60,7 @@ export const listMembers = async (request: ProjectsRequest, projectId: string) =
 /** Why `email` can't be invited, or null for a plain address the API will look up. */
 export function emailProblem(email: string): string | null {
   const address = email.trim()
-  if (!address) return 'Enter the email address of their Ren account.'
+  if (!address) return 'Enter the email address of their Oubli account.'
   if (address.length > EMAIL_MAX) return `An email address is at most ${EMAIL_MAX} characters.`
   if (!EMAIL_PATTERN.test(address)) return 'Enter a full email address, like name@example.com.'
   return null

@@ -36,7 +36,7 @@ import {
   Presentation,
   Wrench,
 } from 'lucide-react'
-import { MARKDOWN_COMPONENTS, MessageResponse } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { RenMark } from '@/components/brand'
 import { GridView } from '@/components/grid/GridView'
 import { useElementWidth } from '@/hooks/useElementWidth'
@@ -75,7 +75,6 @@ const REPORT_PROSE = [
 ].join(' ')
 
 const REPORT_MARKDOWN_COMPONENTS: NonNullable<ComponentProps<typeof MessageResponse>['components']> = {
-  ...MARKDOWN_COMPONENTS,
   a: ({ href, children, className, ...props }) => (
     <a
       {...props}
@@ -613,7 +612,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                   type="button"
                   disabled={saveState === 'saving'}
                   onClick={() => void handleSaveToContext()}
-                  title="Save dossier to Ren Context"
+                  title="Save dossier to Oubli Context"
                   className={cn(
                     'inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-sans text-[11.5px] font-medium transition-colors',
                     saveState === 'saved'
@@ -779,7 +778,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                   <div className="flex items-center gap-2">
                     <RenMark className="h-4 w-4 shrink-0" />
                     <span className="font-sans text-[12.5px] font-semibold text-ink dark:text-ink-inverse">
-                      Ren Research Dossier
+                      Oubli Research Dossier
                     </span>
                   </div>
                   {isStreamingReport ? (
@@ -819,7 +818,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                   {snapshot.outcome === 'datagrid'
                     ? 'The research swarm researches and checks the sources, then the grid swarm builds the spreadsheet from them, every result a formula and every row with its source, and checks it.'
                     : made
-                      ? "The research swarm researches and checks the sources, then the build swarm has OpenCode build it on Ren's workspace computer, checks it and lists it under Applications."
+                      ? "The research swarm researches and checks the sources, then the build swarm has OpenCode build it on Oubli's workspace computer, checks it and lists it under Applications."
                       : 'The research swarm researches and checks the sources, the data analysis graph builds the charts, the writing swarm writes the report and the deck, and the production graph publishes the PDF and the Slidev deck.'}
                 </p>
 

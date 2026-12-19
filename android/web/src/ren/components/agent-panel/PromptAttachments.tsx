@@ -46,8 +46,8 @@ function useEditorPalette() {
 function AttachmentTile({ attachment, favicon, dot, size = 'md' }: { attachment: PromptAttachment; favicon?: string | undefined; dot?: string | undefined; size?: 'md' | 'lg' | undefined }) {
   const box = size === 'lg' ? 'size-9 rounded-[11px]' : 'size-8 rounded-[10px]'
   if (attachment.kind === 'pasted') {
-    return <span aria-hidden className={cn(box, 'relative flex shrink-0 items-center justify-center overflow-hidden text-white',
-      'bg-[linear-gradient(140deg,#8D98FE_0%,#5543FF_48%,#3429A7_100%)] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_8px_16px_-8px_rgb(85_67_255/0.8)]')}>
+    return <span aria-hidden className={cn(box, 'relative flex shrink-0 items-center justify-center overflow-hidden text-[#101115]',
+      'bg-[linear-gradient(140deg,#FF9933_0%,#FF6B1A_52%,#C93E04_100%)] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_8px_18px_-8px_rgb(255_107_26/0.75)]')}>
       <span className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgb(255_255_255/0.35),transparent_55%)]" />
       <TextQuoteIcon className="relative size-4" strokeWidth={2.25} />
     </span>

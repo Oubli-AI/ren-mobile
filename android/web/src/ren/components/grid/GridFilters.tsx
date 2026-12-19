@@ -93,7 +93,7 @@ function botLine(bot: GridBot): string {
 function actionLine(action: GridAction): string {
   return [
     ...Object.entries(action.set ?? {}).map(([column, value]) => `Sets ${column} to ${shownValue(undefined, value ?? '') || 'nothing'}`),
-    ...(action.to ? [`${action.move ? 'Moves' : 'Copies'} the row to ${action.to}`] : []), ...(action.link ? ['Opens a link'] : []), ...(action.ask ? ['Asks Ren'] : []),
+    ...(action.to ? [`${action.move ? 'Moves' : 'Copies'} the row to ${action.to}`] : []), ...(action.link ? ['Opens a link'] : []), ...(action.ask ? ['Asks Oubli'] : []),
   ].join(' · ')
 }
 
@@ -209,7 +209,7 @@ export function SheetFilters({ sheet, columns, sheets, onSlice, onRule, onBot, o
       <section className="space-y-2">
         <h3 className="text-[13px] font-semibold">Bots</h3>
         <p className="text-[12.5px] text-muted-foreground">
-          A bot hands Ren rows to work on: the rows you add or change, or all of them on a schedule. Ren's report comes as a notification.
+          A bot hands Oubli rows to work on: the rows you add or change, or all of them on a schedule. Oubli's report comes as a notification.
           Bots run in Documents, for a signed-in account.
         </p>
         <ul className="space-y-2">
@@ -426,7 +426,7 @@ export function BotForm({ slices, bots, index, onSave, onCancel }: {
     const named = name.trim().slice(0, 60).trim()
     if (!named) return setError('Give the bot a name.')
     if (bots.some((each, i) => i !== index && each.name.toLowerCase() === named.toLowerCase())) return setError('Another bot has that name.')
-    if (!ask.trim()) return setError('Say what Ren does with the rows.')
+    if (!ask.trim()) return setError('Say what Oubli does with the rows.')
     onSave({ name: named, ask: ask.trim().slice(0, 2000), ...(isEvent(when) ? { on: when } : { schedule: { ...cadence, every: when } }), ...(slice ? { slice } : {}) })
   }
   const label = 'mb-1 block text-[12px] font-medium text-muted-foreground'
@@ -458,7 +458,7 @@ export function BotForm({ slices, bots, index, onSave, onCancel }: {
         <input type="time" aria-label="Time of day" required className={projectInputClass} value={cadence.time} onChange={(event) => patch({ time: event.target.value })} />
       )}
       <p className="text-[12px] text-muted-foreground">
-        {isEvent(when) ? 'Ren gets the rows when the page saves, after you close the spreadsheet.' : `Your time zone: ${cadence.timezone}`}
+        {isEvent(when) ? 'Oubli gets the rows when the page saves, after you close the spreadsheet.' : `Your time zone: ${cadence.timezone}`}
       </p>
     </div>
     <div>
@@ -470,7 +470,7 @@ export function BotForm({ slices, bots, index, onSave, onCancel }: {
       </select>
     </div>
     <div>
-      <label htmlFor={`${id}-ask`} className={label}>What Ren does with them</label>
+      <label htmlFor={`${id}-ask`} className={label}>What Oubli does with them</label>
       <Textarea id={`${id}-ask`} rows={4} maxLength={2000} value={ask} placeholder="Find tickets for each new plan, with prices and links."
         onChange={(event) => setAsk(event.target.value)} />
     </div>
@@ -555,9 +555,9 @@ export function ActionForm({ columns, sheets, actions, index, onSave, onCancel }
       <p className="mt-1 text-[12px] text-muted-foreground">A column's name in braces stands for the row's cell. A link that starts with mailto: or sms: opens a message ready to send.</p>
     </div>
     <div>
-      <label htmlFor={`${id}-ask`} className={label}>Ask Ren</label>
+      <label htmlFor={`${id}-ask`} className={label}>Ask Oubli</label>
       <Textarea id={`${id}-ask`} rows={3} maxLength={2000} value={ask} placeholder="Find the best price for {Name}." onChange={(event) => setAsk(event.target.value)} />
-      <p className="mt-1 text-[12px] text-muted-foreground">Ren gets this with the row, in the agent panel.</p>
+      <p className="mt-1 text-[12px] text-muted-foreground">Oubli gets this with the row, in the agent panel.</p>
     </div>
   </Form>
 }

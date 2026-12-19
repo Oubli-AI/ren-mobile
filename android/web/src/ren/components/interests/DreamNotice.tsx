@@ -26,7 +26,7 @@ function DreamCard({ dream }: { dream: Dream }) {
   const { setReviewingDream, hideDream } = useContextAgentStore.getState()
   const labels = dream.topics.map(dreamTopicLabel)
   const count = `${dream.topics.length} page${dream.topics.length === 1 ? '' : 's'}`
-  const title = dream.checkup ? 'Ren checked its memory' : 'Ren filed new memories'
+  const title = dream.checkup ? 'Oubli checked its memory' : 'Oubli filed new memories'
 
   return (
     <motion.div
@@ -41,12 +41,12 @@ function DreamCard({ dream }: { dream: Dream }) {
       transition={{ duration: 0.22, ease: EASE }}
       className={cn('max-w-full', reviewing ? 'w-[560px]' : 'w-[300px]')}
     >
-      <div className={cn('ron-glass-panel flex flex-col rounded-xl border border-surface-200 bg-surface-0 p-3 text-ink shadow-float dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse',
+      <div className={cn('ron-glass-panel oubli-smoke-glass flex flex-col rounded-2xl p-3.5 text-ink dark:text-ink-inverse',
         reviewing && 'max-h-[560px]')}>
         <div className="flex items-start gap-2.5">
           <RenMark className="mt-0.5 h-6 w-6 flex-shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold">{reviewing ? 'Check what Ren wants to remember' : title}</p>
+            <p className="truncate text-[13px] font-semibold">{reviewing ? 'Check what Oubli wants to remember' : title}</p>
             <p className="text-[12px] text-ink-secondary dark:text-ink-inverse-secondary">{count} · {agoLabel(dreamTime(dream.version), Date.now())}</p>
           </div>
           <button type="button" onClick={hideDream} aria-label="Hide notification" title="Hide until later" className={cn(iconButton, '-mr-1 -mt-1')}>
@@ -56,7 +56,7 @@ function DreamCard({ dream }: { dream: Dream }) {
         {reviewing ? <DreamReview dream={dream} /> : <>
           <p className={cn('mt-2 line-clamp-2', mutedText)}>{labels.map((label) => label.title).join(', ')}</p>
           <div className="mt-2.5 flex justify-end">
-            <button type="button" onClick={() => setReviewingDream(true)} title="Check what Ren wants to remember" className={primaryButton}>Review</button>
+            <button type="button" onClick={() => setReviewingDream(true)} title="Check what Oubli wants to remember" className={primaryButton}>Review</button>
           </div>
         </>}
       </div>

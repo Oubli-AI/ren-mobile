@@ -357,7 +357,7 @@ export function browsingTurn(
   }
   if (chats.length) {
     const lines = chats.map((item) => `- ${clock(item.at)} [${item.channel}] User: ${item.user.trim().slice(0, 300)}`
-      + (item.assistant?.trim() ? ` | Ren: ${item.assistant.trim().slice(0, 240)}` : ''))
+      + (item.assistant?.trim() ? ` | Oubli: ${item.assistant.trim().slice(0, 240)}` : ''))
     sections.push(`Chats and user responses:\n${lines.join('\n')}`)
   }
   sections.push(`Current interest graph: ${graphLine(graph)}`)
@@ -387,7 +387,7 @@ export function phoneTurn(activity: PhoneActivity, graph: { label: string; weigh
   const sections = [
     `[phone]\nThe user's phone from ${moment(activity.since)} to ${moment(activity.until)} UTC.`,
     `Apps they used (time on screen):\n${apps.join('\n') || '(none)'}`,
-    `What Ren did on the phone for them:\n${actions.join('\n') || '(nothing)'}`,
+    `What Oubli did on the phone for them:\n${actions.join('\n') || '(nothing)'}`,
   ]
   if (activity.calls.length) {
     const calls = activity.calls.map((call) =>
@@ -603,7 +603,7 @@ export function searchMarkdown(search: {
 }): string {
   const lines = [`Search: ${search.query}`]
   for (const turn of search.turns) if (turn.text.trim()) lines.push('', `## ${turn.question}`, '', turn.text.trim())
-  if (search.answer.trim()) lines.push('', "## Ren's answer", '', search.answer.trim())
+  if (search.answer.trim()) lines.push('', "## Oubli's answer", '', search.answer.trim())
   if (search.citations.length) lines.push('', '## Citations', '', ...search.citations.map((item) => `- [${item.title || item.url}](${item.url})`))
   if (search.results.length) {
     lines.push('', '## Top results', '')

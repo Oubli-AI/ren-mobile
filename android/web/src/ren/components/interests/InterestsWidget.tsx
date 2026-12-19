@@ -325,7 +325,7 @@ function ExpandedPanel({ onClose }: { onClose: () => void }) {
         )}
       >
         {/* The surface lives on an inner layer: `ron-glass-panel` positions itself relatively in Glass. */}
-        <div className="ron-glass-panel flex h-full w-full flex-col overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 text-ink shadow-float dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse">
+        <div className="ron-glass-panel flex h-full w-full flex-col overflow-hidden rounded-2xl border border-surface-200 bg-surface-0/95 text-ink shadow-float dark:border-white/[0.09] dark:bg-surface-900/90 dark:text-ink-inverse dark:backdrop-blur-xl">
           <div
             className="flex h-12 flex-shrink-0 cursor-grab select-none items-center justify-between gap-3 pl-4 pr-2.5 active:cursor-grabbing"
             onPointerDown={onHeaderPointerDown}
@@ -408,7 +408,7 @@ function InterestsTab() {
             </span>
             <h3 className="mt-4 font-display text-lg font-bold tracking-tight text-ink dark:text-ink-inverse">Nothing mapped yet</h3>
             <p className="mt-1.5 max-w-xs text-[13px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-              Ren builds your interest graph from the pages you visit and the context you save. Browse for a while, or add something in Context.
+              Oubli builds your interest graph from the pages you visit and the context you save. Browse for a while, or add something in Context.
             </p>
           </div>
         )}

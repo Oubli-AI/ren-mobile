@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, Check, Loader2, MessageSquare, Pencil, RefreshCw, Square, Trash2, X } from 'lucide-react'
 import { RenIcon, RenMark } from '@/components/brand'
-import { ResponseMarkdown } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { AssistField } from '@/components/shared/TextAssist'
 import { Button } from '@/components/ui/button'
 import {
@@ -159,7 +159,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
               </span>
               <p className="mt-4 font-display text-base font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">No comments yet</p>
               <p className={cn('mt-1.5 max-w-md text-[13px] leading-relaxed', MUTED)}>
-                Discuss decisions and blockers with your team, or choose <span className="font-medium text-ink-secondary dark:text-ink-inverse-secondary">Comment &amp; ask Ren</span> to have the issue agent weigh in.
+                Discuss decisions and blockers with your team, or choose <span className="font-medium text-ink-secondary dark:text-ink-inverse-secondary">Comment &amp; ask Oubli</span> to have the issue agent weigh in.
               </p>
             </div>
           )}
@@ -180,7 +180,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
                   <RenMark className="size-3.5" />
                 </span>
                 <Loader2 className="size-3.5 shrink-0 animate-spin text-volt" />
-                <span className="truncate">{renReply.replying.stopping ? 'Stopping Ren’s reply…' : 'Ren is reading the issue and writing a reply…'}</span>
+                <span className="truncate">{renReply.replying.stopping ? 'Stopping Oubli’s reply…' : 'Oubli is reading the issue and writing a reply…'}</span>
               </span>
               {renReply.replying.runId && (
                 <Button type="button" variant="outline" size="sm" disabled={renReply.replying.stopping}
@@ -206,7 +206,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
               </div>
               {renReply.notice.output && (
                 <div className="max-h-60 overflow-y-auto rounded-lg border border-surface-200 bg-surface-0 px-3 py-2 text-ink dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse">
-                  <ResponseMarkdown content={renReply.notice.output} />
+                  <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode="static">{renReply.notice.output}</MessageResponse>
                 </div>
               )}
             </div>
@@ -241,7 +241,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
               <span id={composerHintId} className={cn('text-[11.5px]', length > COMMENT_MAX ? 'font-medium text-red-700 dark:text-red-400' : MUTED)}>
                 {length >= NEAR_LIMIT
                   ? `${length.toLocaleString('en-US')} / ${COMMENT_MAX.toLocaleString('en-US')} characters`
-                  : 'Markdown supported · ⌘↵ to comment · ⇧⌘↵ to comment & ask Ren'}
+                  : 'Markdown supported · ⌘↵ to comment · ⇧⌘↵ to comment & ask Oubli'}
               </span>
               <div className="flex items-center gap-2">
                 <Button type="button" variant="outline" size="sm"
@@ -249,7 +249,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
                   title="Post this comment and ask this issue’s agent to reply in the comments"
                   className={SECONDARY} onClick={() => void submit(true)}>
                   {posting === 'ask' ? <Loader2 className="size-3.5 animate-spin" /> : <RenIcon className="size-3.5" />}
-                  Comment &amp; ask Ren
+                  Comment &amp; ask Oubli
                 </Button>
                 <Button type="submit" size="sm" disabled={!canSubmit} className={PRIMARY}>
                   {posting === 'comment' && <Loader2 className="size-3.5 animate-spin" />}Comment
@@ -450,7 +450,7 @@ function CommentItem({ comment, viewer, now, onEdit, onDelete }: {
         </div>
       ) : (
         <div className="mt-2.5 pl-9 text-[13.5px] leading-relaxed text-ink dark:text-ink-inverse">
-          <ResponseMarkdown content={comment.body} />
+          <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode="static">{comment.body}</MessageResponse>
         </div>
       )}
 

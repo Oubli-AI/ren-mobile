@@ -205,11 +205,11 @@ export function SearchResultsPage({ query, level, contextId = null, onBack }: Se
           type="button"
           onClick={saveSearch}
           disabled={(isRunning && !run.agent.text) || Boolean(contextBusy)}
-          title="Save this search, its answer and top results to Ren’s context"
+          title="Save this search, its answer and top results to Oubli’s context"
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-surface-200 bg-surface-0 px-3 text-[12.5px] font-medium text-ink-secondary transition-colors duration-150 hover:border-surface-300 hover:text-ink disabled:pointer-events-none disabled:opacity-40 dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse-secondary dark:hover:border-surface-700 dark:hover:text-ink-inverse"
         >
           <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-          Add search to Ren context
+          Add search to Oubli context
         </button>
         {attachments && attachments.length > 0 && (
           <div aria-label="Attached context" className="ml-3 flex min-w-0 flex-wrap items-center gap-1.5">

@@ -11,7 +11,7 @@ export type ThreadAgent = 'chat' | 'live'
 export interface ThreadSummary {
   id: string
   session_id: string
-  destination: 'panel' | 'search' | 'build'
+  destination: 'panel' | 'search' | 'build' | 'vibe'
   title: string
   last_agent: ThreadAgent
   browser: 'user' | 'cloud'

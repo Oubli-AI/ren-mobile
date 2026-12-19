@@ -262,7 +262,7 @@ const normalizeTaskInput = (input: any, _existingTasks: Task[] = []): Partial<Ta
           return { id: 'user', name: 'User', initials: 'ME', role: 'Owner' }
         }
         if (id.toLowerCase() === 'agent' || id.toLowerCase() === 'ron' || id.toLowerCase() === 'ai') {
-          return { id: 'agent', name: 'Ren', initials: 'AI', role: 'Assistant' }
+          return { id: 'agent', name: 'Oubli', initials: 'AI', role: 'Assistant' }
         }
         // Try to find existing assignee in other tasks? For now just skip unknown IDs 
         // or create a placeholder if it looks like a name

@@ -20,7 +20,7 @@ export function LifeStream() {
 
   return <div className="h-full space-y-1 overflow-y-auto px-2 py-3" aria-label="Life stream" aria-live="polite">
     {now && <p className="px-2 pb-1 text-[13px] text-ink-secondary dark:text-ink-inverse-secondary"><Shimmer as="span">{now}</Shimmer></p>}
-    {!life.length && !now && <p className={`px-2 ${mutedText}`}>What you do on your phone, in your apps and in the browser shows up here as Ren reads it.</p>}
+    {!life.length && !now && <p className={`px-2 ${mutedText}`}>What you do on your phone, in your apps and in the browser shows up here as Oubli reads it.</p>}
     {life.map((entry) => <button key={entry.id} type="button" onClick={() => open(entry.reply, entry.activity)}
       className="block w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-100 dark:hover:bg-surface-850">
       <span className="flex items-baseline justify-between gap-2 text-[11px] text-ink-muted dark:text-ink-inverse-muted">
