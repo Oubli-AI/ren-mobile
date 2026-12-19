@@ -15,7 +15,7 @@ export function CalendarPage() {
   }, [userId, initialize])
 
   return (
-    <div className="relative isolate flex h-full min-h-[680px] flex-col bg-surface-50 dark:bg-surface-900">
+    <div className="relative isolate flex h-full min-h-0 flex-col overflow-y-auto bg-surface-50 dark:bg-surface-900">
       <PageBackground />
       <div className="relative mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col gap-4 px-4 pb-8 pt-8 sm:px-6 sm:pt-10 lg:px-10">
       <header className="relative mb-2 min-w-0">

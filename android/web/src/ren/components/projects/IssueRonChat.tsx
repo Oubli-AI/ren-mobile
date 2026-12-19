@@ -18,8 +18,10 @@ import { TeachSkill } from '@/components/agent-panel/TeachSkill'
 import { VoiceAgent } from '@/components/agent-panel/VoiceAgent'
 import { RenMark } from '@/components/brand'
 import { DEFAULT_RUNTIME_OPTIONS, panelStatusText } from '@/lib/panel-chat'
+import { allProjectPages } from '@/lib/projects-api'
 import { parsePanelCommand } from '@/lib/panel-commands'
 import { supersededUiParts, uiActionText, type RuntimeOptions } from '@/lib/panel-stream'
+import { normalizeWorkflow } from '@/lib/workflow'
 import { articleDraftKey, useArticleDraftStore } from '@/stores/articleDraftStore'
 import { liveKey, liveTurnsFor, useLiveSessionStore } from '@/stores/liveSessionStore'
 
@@ -37,6 +39,33 @@ const iconButton = 'flex size-8 items-center justify-center rounded-lg text-ink-
 const MUTED = 'text-ink-muted dark:text-ink-inverse-muted'
 /** Warnings read in yellow-brown on paper and signal yellow on ink (AA in both). */
 const WARNING = 'text-[12px] font-medium text-amber-800 dark:text-amber-300'
+
+const ISSUE_LINK_TYPES = new Set(['blocks', 'enables', 'implements', 'fixes', 'duplicates', 'discovers', 'relates'])
+const ISSUE_FORBIDDEN_FIELDS = new Set(['id', 'project_id', 'parent_id', 'assignees', 'type', 'rank', 'links', 'relationships'])
+type IssueRec = Record<string, unknown>
+
+const isIssueRec = (v: unknown): v is IssueRec => v !== null && typeof v === 'object' && !Array.isArray(v)
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+function reqStr(v: unknown, field: string): string {
+  if (typeof v !== 'string' || !v.trim()) throw new Error(`${field} is required`)
+  return v.trim()
+}
+
+function reqInt(v: unknown, field: string): number {
+  const n = typeof v === 'number' ? v : Number(v)
+  if (!Number.isInteger(n) || n < 1) throw new Error(`${field} must be a positive integer`)
+  return n
+}
+
+function isHttpsUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname)
+  } catch {
+    return false
+  }
+}
 
 /**
  * The issue workspace's Ron tab: a chat with this issue's own agent (`destination: 'issue'`, one session per user
@@ -84,7 +113,164 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
   // Opens on the backend's default model (Mistral 5 Flash); the owner's ElevenLabs agents stay a choice.
   const [selection, setSelection] = useState<AgentModelSelection>(DEFAULT_SELECTION)
   const [options, setOptions] = useState<RuntimeOptions>(DEFAULT_RUNTIME_OPTIONS)
-  const elevenLabs = useElevenLabsAgents(user)
+
+  // Ron edits the saved issue (content, child issues, links, work products, comments): reload when a tool or run mutates it.
+  const { refreshFromServer } = useProjectsStore()
+  const [reloadError, setReloadError] = useState('')
+  const reloadIssue = useCallback(() => {
+    void refreshFromServer().then((result) => setReloadError(result.error ? `Issue changes could not be reloaded: ${result.error}` : ''))
+  }, [refreshFromServer])
+  const refreshComments = useCallback(() => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('focus'))
+  }, [])
+  const handleLiveToolSettled = useCallback(() => {
+    reloadIssue()
+    refreshComments()
+  }, [reloadIssue, refreshComments])
+
+  const issueContextText = useMemo(
+    () => `Active canonical issue context: issueId=${issueId}, issueKey=${issueKey}, title=${JSON.stringify(issue.title)}. Your client tools are already bound to this issue.`,
+    [issueId, issueKey, issue.title],
+  )
+  const lastSentContext = useRef('')
+
+  const elevenIssueTools = useCallback((): Record<string, (params: IssueRec) => Promise<string>> => {
+    const idEnc = encodeURIComponent(issueId)
+    const req = projectsRequestFor(projectsUser)
+    const readCur = () => req<IssueRec & { id: string; project_id: string; version: number }>(`/issues/${idEnc}`)
+    const done = (comments: boolean, res: unknown) => {
+      reloadIssue()
+      if (comments) refreshComments()
+      return JSON.stringify(res)
+    }
+    return {
+      read_issue: async () => JSON.stringify(await readCur()),
+      read_issue_context: async () => JSON.stringify(await req<IssueRec>(`/issues/${idEnc}/context`)),
+      update_issue: async (params) => {
+        const version = reqInt(params['version'], 'version')
+        const raw = isIssueRec(params['values'])
+          ? params['values']
+          : Object.fromEntries(Object.entries(params).filter(([k]) => k !== 'version'))
+        if ('status' in raw || params['status'] !== undefined) {
+          throw new Error('Only a human can change issue status')
+        }
+        const patch: IssueRec = { version }
+        for (const [k, v] of Object.entries(raw)) {
+          if (ISSUE_FORBIDDEN_FIELDS.has(k)) {
+            throw new Error('Issue agents cannot change identity, hierarchy, assignees or relationships')
+          }
+          const field = k === 'description' && typeof v === 'string' && !v.trim().startsWith('<')
+            ? 'description_markdown'
+            : k
+          patch[field] = v
+        }
+        return done(false, await req<IssueRec>(`/issues/${idEnc}`, 'PATCH', patch))
+      },
+      create_child: async (params) => {
+        const cur = await readCur()
+        return done(false, await req<IssueRec>('/issues', 'POST', {
+          project_id: cur.project_id,
+          parent_id: issueId,
+          type: reqStr(params['type'], 'type'),
+          title: reqStr(params['title'], 'title'),
+          description: typeof params['description'] === 'string' ? params['description'] : '',
+        }))
+      },
+      link_issue: async (params) => {
+        const targetId = reqStr(params['target_id'], 'target_id')
+        const type = typeof params['type'] === 'string' && params['type'].trim() ? params['type'].trim() : 'relates'
+        if (!ISSUE_LINK_TYPES.has(type)) throw new Error(`Invalid link type: ${type}`)
+        const [cur, target] = await Promise.all([
+          readCur(),
+          req<{ project_id: string }>(`/issues/${encodeURIComponent(targetId)}`),
+        ])
+        if (target.project_id !== cur.project_id) throw new Error('Relationships are limited to this project')
+        return done(false, await req<IssueRec>('/links', 'POST', { source_id: issueId, target_id: targetId, type }))
+      },
+      save_work_product: async (params) => {
+        const version = reqInt(params['version'], 'version')
+        const title = typeof params['title'] === 'string' ? params['title'].trim() : ''
+        const content = typeof params['content'] === 'string' ? params['content'] : ''
+        const sourceUrl = typeof params['source_url'] === 'string' ? params['source_url'].trim() : ''
+        const imgs = Array.isArray(params['image_urls']) ? params['image_urls'].map((u) => String(u).trim()) : []
+        if (!title || title.length > 500 || content.length > 500_000) {
+          throw new Error('Attachment needs a title (<=500) and content (<=500000)')
+        }
+        if (imgs.length > 20 || [...imgs, ...(sourceUrl ? [sourceUrl] : [])].some((u) => !isHttpsUrl(u))) {
+          throw new Error('Attachment references must be HTTPS URLs (at most 20 images)')
+        }
+        const cur = await readCur()
+        if (cur.version !== version) throw new Error('Issue changed; reread before adding an attachment')
+        const product = {
+          id: crypto.randomUUID(),
+          title,
+          content,
+          mediaType: typeof params['media_type'] === 'string' && params['media_type'].trim() ? params['media_type'].trim() : 'text/plain',
+          url: sourceUrl,
+          images: imgs.map((url) => ({ url })),
+        }
+        const existing = Array.isArray(cur['work_products']) ? cur['work_products'] : []
+        return done(false, await req<IssueRec>(`/issues/${idEnc}`, 'PATCH', { version, work_products: [...existing, product] }))
+      },
+      add_workflow_to_description: async (params) => {
+        const version = reqInt(params['version'], 'version')
+        const title = reqStr(params['title'], 'title').slice(0, 120)
+        const steps = Array.isArray(params['steps']) ? params['steps'] : []
+        const ids = steps
+          .map((s) => (isIssueRec(s) && typeof s['id'] === 'string' ? s['id'].trim() : ''))
+          .filter(Boolean)
+        const graph = normalizeWorkflow({
+          steps,
+          connections: params['connections'] ?? ids.slice(0, -1).map((source, i) => ({ source, target: ids[i + 1], type: 'animated' })),
+        })
+        if (!graph.steps.length) throw new Error('steps must contain at least one valid step')
+        const block = `<workflow-block data-id="${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}" data-title="${escHtml(title)}" data-graph="${escHtml(JSON.stringify(graph))}"><ol>${graph.steps.map((s) => `<li>${escHtml(s.label)}</li>`).join('')}</ol></workflow-block>`
+        const cur = await readCur()
+        if (cur.version !== version) throw new Error('Issue changed; reread before adding a workflow')
+        const existingDescription = typeof cur['description'] === 'string' ? cur['description'] : ''
+        return done(false, await req<IssueRec>(`/issues/${idEnc}`, 'PATCH', { version, description: `${existingDescription}${block}` }))
+      },
+      read_comments: async () => {
+        const rows = await allProjectPages<IssueRec>(req, `/issues/${idEnc}/comments`)
+        return JSON.stringify(rows.map((r) => ({
+          id: r['id'],
+          author: r['author_name'] || 'Someone',
+          author_kind: r['author_kind'] ?? 'user',
+          agent_name: r['agent_name'] ?? null,
+          body: r['body'] || '',
+          created_at: r['created_at'],
+          edited: Boolean(r['edited_at']),
+        })))
+      },
+      add_comment: async (params) => {
+        const body = String(params['body_markdown'] ?? params['body'] ?? '').trim()
+        if (!body || [...body].length > 20_000) {
+          throw new Error('Comment body_markdown must be 1 to 20,000 characters')
+        }
+        const c = await req<{ id: string; created_at: string; body: string }>(`/issues/${idEnc}/comments`, 'POST', {
+          body,
+          agent_name: 'Issue agent',
+        })
+        return done(true, { id: c.id, created_at: c.created_at, body: c.body })
+      },
+    }
+  }, [projectsUser, issueId, reloadIssue, refreshComments])
+
+  const elevenLabs = useElevenLabsAgents(user, elevenIssueTools, () => {
+    lastSentContext.current = issueContextText
+    return issueContextText
+  })
+
+  useEffect(() => {
+    if (elevenLabs.status !== 'connected') {
+      lastSentContext.current = ''
+      return
+    }
+    if (lastSentContext.current !== issueContextText) {
+      lastSentContext.current = issueContextText
+      elevenLabs.sendContextualUpdate(issueContextText)
+    }
+  }, [elevenLabs.status, elevenLabs.sendContextualUpdate, issueContextText])
 
   // The draft survives closing the issue (session storage), one per user and issue.
   const draftKey = articleDraftKey(user, 'issue', issueId)
@@ -118,23 +304,20 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
   // user turn (steering while a run is active), held back like any message while the issue has unsaved edits.
   const supersededViews = useMemo(() => supersededUiParts(messages), [messages])
   const onUiAction = useCallback((viewId: string, action: unknown, payload: unknown) => {
-    if (!hasUnsavedChanges) void sendMessage(uiActionText(viewId, action, payload))
-  }, [sendMessage, hasUnsavedChanges])
+    if (hasUnsavedChanges) return
+    const text = uiActionText(viewId, action, payload)
+    if (eleven) { elevenLabs.send(text); return }
+    void sendMessage(text)
+  }, [eleven, elevenLabs.send, sendMessage, hasUnsavedChanges])
 
-  // Ron edits the saved issue (content, child issues, links, work products): reload it when a run ends so the
-  // workspace shows those changes. The workspace keeps unsaved edits and offers its review flow on a conflict.
-  const { refreshFromServer } = useProjectsStore()
-  const [reloadError, setReloadError] = useState('')
-  const reloadIssue = useCallback(() => {
-    void refreshFromServer().then((result) => setReloadError(result.error ? `Issue changes could not be reloaded: ${result.error}` : ''))
-  }, [refreshFromServer])
   const wasRunning = useRef(false)
   useEffect(() => {
     if (active) { wasRunning.current = true; return }
     if (!wasRunning.current) return
     wasRunning.current = false
     reloadIssue()
-  }, [active, reloadIssue])
+    refreshComments()
+  }, [active, reloadIssue, refreshComments])
 
   // Follow new output in this log only (scrollIntoView would also scroll the issue drawer around it), including
   // when the tab becomes visible or the drawer is resized.
@@ -247,7 +430,8 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
     </div> : mode === 'voice' ? <div className="flex min-h-0 flex-1">
       {owner.id
         ? <VoiceAgent userId={projectsUser} agentScope={`issue:${issueId}`} sessionId={issueId} owner="issue-pane"
-            issue={{ id: issueId, title: issue.title, description: issue.description }} registerHandOff={registerHandOff} />
+            issue={{ id: issueId, title: issue.title, description: issue.description }}
+            registerHandOff={registerHandOff} onToolSettled={handleLiveToolSettled} />
         : <p className={`p-6 text-[13px] ${MUTED}`}>{owner.error ? `Live is unavailable: ${owner.error}` : 'Checking your access to this issue…'}</p>}
     </div> : <>
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin px-4 py-4 space-y-4" onScroll={() => {

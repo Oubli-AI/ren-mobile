@@ -20,8 +20,9 @@ import {
   DeepResearchRunsRail,
   madeOutcome,
 } from '@/components/deep-research'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { useElementWidth } from '@/hooks/useElementWidth'
-import { DEFAULT_SQUAD_OUTCOME, emptyDeepResearchSnapshot } from '@/lib/deep-research-api'
+import { DEFAULT_SQUAD_OUTCOME, emptyDeepResearchSnapshot, researchUrl } from '@/lib/deep-research-api'
 import { useDeepResearchStore, useResearchUserId } from '@/stores/deepResearchStore'
 import { cn } from '@/utils/cn'
 
@@ -30,6 +31,7 @@ const DOCK_RAIL_MIN_WIDTH = 1160
 const POLL_RUNS_MS = 5000
 
 export function DeepResearchPage({ sessionId = null }: { sessionId?: string | null }) {
+  const { tabId, isSplitPane } = useTabPane()
   const userId = useResearchUserId()
   const {
     available,
@@ -41,7 +43,6 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
     outcomes,
     preferredOutcome,
     runs,
-    activeSessionId,
     snapshotsBySession,
     starting,
     error,
@@ -65,7 +66,6 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
 
   const [railOpen, setRailOpen] = useState(false)
   const [pane, setPane] = useState<'formation' | 'studio'>('formation')
-  const prevRouteSessionRef = useRef<string | null | undefined>(undefined)
 
   // Initial status + runs fetch, plus periodic 5s poll for background agent-started runs.
   useEffect(() => {
@@ -78,18 +78,13 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
     return () => window.clearInterval(timer)
   }, [userId, init, refreshRuns])
 
-  // Synchronize URL route `ron://research/<sessionId>` <-> store `activeSessionId`.
+  // Render directly from this pane's route `sessionId` prop so sibling split panes never overwrite one shared session.
+  const effectiveSessionId = sessionId ?? null
   useEffect(() => {
-    const prev = prevRouteSessionRef.current
-    prevRouteSessionRef.current = sessionId
-    if (sessionId) {
-      void openRun(sessionId, userId, { syncUrl: false })
-    } else if (prev && sessionId === null) {
-      setActiveSession(null, false)
+    if (effectiveSessionId) {
+      void openRun(effectiveSessionId, userId, { syncUrl: false })
     }
-  }, [sessionId, userId, openRun, setActiveSession])
-
-  const effectiveSessionId = sessionId ?? activeSessionId
+  }, [effectiveSessionId, userId, openRun])
   const activeSnapshot = effectiveSessionId
     ? (snapshotsBySession[effectiveSessionId] ??
       emptyDeepResearchSnapshot(effectiveSessionId, {
@@ -124,17 +119,23 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
   const isCompactHeader = pageWidth > 0 && pageWidth < 560
 
   const handleNewResearch = () => {
-    setActiveSession(null, true)
+    if (!isSplitPane) setActiveSession(null, false)
+    navigateTabByIdOrActive(tabId, researchUrl(null))
     if (overlayRail) setRailOpen(false)
   }
 
   const handleSelectRun = (id: string) => {
-    void openRun(id, userId, { syncUrl: true })
+    void openRun(id, userId, { syncUrl: false })
+    navigateTabByIdOrActive(tabId, researchUrl(id))
     if (overlayRail) setRailOpen(false)
   }
 
   const handleDeleteRun = (id: string) => {
-    void deleteRun(id, userId)
+    void deleteRun(id, userId).then(() => {
+      if (effectiveSessionId === id) {
+        navigateTabByIdOrActive(tabId, researchUrl(null))
+      }
+    })
   }
 
   return (
@@ -204,7 +205,11 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
                   provider,
                   modelId,
                   reasoningEffort,
-                  navigate: true,
+                  navigate: false,
+                }).then((started) => {
+                  if (started) {
+                    navigateTabByIdOrActive(tabId, researchUrl(started.session_id))
+                  }
                 })
               }}
             />

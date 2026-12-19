@@ -13,6 +13,7 @@ export type RenDestination =
   | 'vibe'
   | 'build'
   | 'research'
+  | 'library'
 
 export function urlForDestination(destination: RenDestination): string {
   switch (destination) {
@@ -23,6 +24,7 @@ export function urlForDestination(destination: RenDestination): string {
     case 'vibe': return 'ron://vibe'
     case 'build': return 'ron://build'
     case 'research': return 'ron://research'
+    case 'library': return 'ron://library'
     case 'home':
     default:
       return 'ron://home'
@@ -54,6 +56,8 @@ export function destinationForUrl(url: string | undefined): RenDestination | nul
       return 'vibe'
     case 'build':
       return 'build'
+    case 'library':
+      return 'library'
     default:
       return null
   }
@@ -66,6 +70,7 @@ export function internalTitleForUrl(url: string): string {
   if (url.startsWith('ron://documents')) return 'Documents'
   if (url.startsWith('ron://execute')) return 'Execute'
   if (url.startsWith('ron://build')) return 'Build'
+  if (url.startsWith('ron://library')) return 'Library'
   if (url.startsWith('ron://discover')) return 'Discover'
   if (url.startsWith('ron://calendar')) return 'Calendar'
   if (url.startsWith('ron://vibe')) return 'Vibe'

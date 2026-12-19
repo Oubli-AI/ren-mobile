@@ -49,7 +49,7 @@
 	}
 	# Deep research, MCP Apps, the tool fixer's decisions, Build's workbench, memory and music are loopback-only in ren
 	# desktop; they go through the container's own loopback, where Ren still checks the pass on what this proxy sends.
-	@research path /deep-research /deep-research/* /tools/repairs /tools/repairs/* /mcp-apps /mcp-apps/* /build /build/* /memory /memory/* /music /music/*
+	@research path /deep-research /deep-research/* /tools/repairs /tools/repairs/* /mcp-apps /mcp-apps/* /build /build/* /memory /memory/* /music /music/* /library /library/*
 	handle @research {
 		reverse_proxy ren:8766 {
 			flush_interval -1

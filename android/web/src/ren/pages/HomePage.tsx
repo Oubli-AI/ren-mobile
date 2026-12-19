@@ -17,7 +17,7 @@ import { StoryCard, STORY_CARD_HEIGHT, type StoryCardSize } from '@/components/h
 import { FavoriteLinks } from '@/components/home/FavoriteLinks'
 import { SearchHome } from '@/components/home/SearchHome'
 import { API_BASE_URL } from '@/lib/api-base'
-import { useTabPane } from '@/context/TabPaneContext'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { useNavigationStore } from '@/stores/navigationStore'
 import { ExecutePage } from '@/pages/ExecutePage'
 import { CalendarPage } from '@/pages/CalendarPage'
@@ -166,6 +166,7 @@ function SectionRule({ label }: { label: string }) {
 }
 
 function DiscoverContent() {
+  const { tabId } = useTabPane()
   const reducedMotion = useReducedMotion()
   const savedProfile = useDiscoverProfile()
   // Interests the Context Agent learned from browsing and saved context lead the feed (a string selector:
@@ -210,8 +211,9 @@ function DiscoverContent() {
     recordInteraction(item.topic.replace(/ · Video$/, ''), 0.05)
     const target = readStoryUrl(item)
     const tabs = useTabStore.getState()
-    if (tabs.activeTabId) tabs.updateTab(tabs.activeTabId, { url: target, title: item.title })
-    void window.electron?.browser?.navigate(target)
+    const targetTabId = tabId ?? tabs.activeTabId
+    if (targetTabId) tabs.updateTab(targetTabId, { title: item.title })
+    navigateTabByIdOrActive(tabId, target)
   }
   useEffect(() => { setIndices([]); setSwaps({}) }, [groups])
   useEffect(() => {

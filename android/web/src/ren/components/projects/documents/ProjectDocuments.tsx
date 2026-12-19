@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { NotionEditor } from '@/components/board/task-detail/editor/NotionEditor'
 import { WorkflowBlockExtension } from '@/components/board/task-detail/editor/extensions/WorkflowBlockExtension'
-import { openInternalUrl } from '@/components/board/task-detail/editor/extensions/blocks/workspace'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { Markdown } from '@tiptap/markdown'
 import { RonWriter } from '@/components/projects/RonWriter'
 import { Button } from '@/components/ui/button'
@@ -99,6 +99,7 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
   /** Little room (a narrow window, the agent panel open): the page list sits above the page instead of beside it. */
   stacked?: boolean | undefined
 }) {
+  const { tabId } = useTabPane()
   const { userId, people, projects, refreshFromServer } = useProjectsStore()
   const request = useMemo(() => (userId ? projectsRequestFor(userId) : null), [userId])
   const library = scope.kind === 'library'
@@ -463,10 +464,10 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
   const openInProject = async () => {
     const open = pageRef.current
     if (!open?.projectId) return
-    if (!open.id && !open.title.trim() && isBlank(open.content)) { openInternalUrl(`ron://project/${open.projectId}`); return }
+    if (!open.id && !open.title.trim() && isBlank(open.content)) { navigateTabByIdOrActive(tabId, `ron://project/${open.projectId}`); return }
     const id = await ensurePageId()
     if (!id || pageRef.current?.key !== open.key || !(await flushOpenPage())) return
-    openInternalUrl(documentSource({ id, projectId: pageRef.current?.projectId ?? open.projectId }))
+    navigateTabByIdOrActive(tabId, documentSource({ id, projectId: pageRef.current?.projectId ?? open.projectId }))
   }
 
   /**

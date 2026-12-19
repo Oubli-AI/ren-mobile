@@ -1,11 +1,12 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import { FileText } from 'lucide-react'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { pageHref } from '@/lib/editor-blocks'
 import { UNTITLED } from '@/lib/project-documents'
 import { cn } from '@/lib/utils'
 import { useProjectsStore } from '@/stores/projectsStore'
-import { openInternalUrl, useProjectPages } from './workspace'
+import { useProjectPages } from './workspace'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -62,6 +63,7 @@ export const PageLink = Node.create({
 })
 
 function PageLinkView({ node, selected }: NodeViewProps) {
+  const { tabId } = useTabPane()
   const { userId } = useProjectsStore()
   const pages = useProjectPages(userId)
   const page = pages.data.find((item) => item.id === node.attrs["documentId"])
@@ -69,7 +71,7 @@ function PageLinkView({ node, selected }: NodeViewProps) {
   const title = page ? page.title || UNTITLED : String(node.attrs["title"] || UNTITLED)
   return <NodeViewWrapper as="span" data-type="page-link">
     <button type="button" contentEditable={false} disabled={missing}
-      onClick={() => openInternalUrl(pageHref(node.attrs["projectId"], node.attrs["documentId"]))}
+      onClick={() => navigateTabByIdOrActive(tabId, pageHref(node.attrs["projectId"], node.attrs["documentId"]))}
       title={missing ? 'This page was deleted or you no longer have access to it' : `Open ${title}`}
       className={cn('ron-page-link mx-px inline-flex items-baseline gap-1 rounded px-0.5 align-baseline font-medium text-ink underline decoration-surface-300 underline-offset-[3px] hover:bg-surface-100 hover:decoration-ink-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 dark:text-ink-inverse dark:decoration-surface-600 dark:hover:bg-surface-800',
         selected && 'ring-2 ring-accent/40')}>

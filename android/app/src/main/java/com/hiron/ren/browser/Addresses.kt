@@ -53,6 +53,7 @@ public enum class Destination(public val tab: String) {
     Squad("research"),
     Execute("execute"),
     Documents("documents"),
+    Library("library"),
     Calendar("calendar"),
     Vibe("vibe"),
     Build("build"),

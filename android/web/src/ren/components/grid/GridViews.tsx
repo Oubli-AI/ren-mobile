@@ -66,7 +66,7 @@ export const TONES: Record<RuleColor, string> = {
 export const toneClass = (tone: CellTone | null): string | undefined => (tone ? cn(TONES[tone.color], tone.bold && 'font-bold') : undefined)
 
 /** A step over the open spreadsheet (a row, a form) and its bar. */
-export const STEP = 'fixed inset-0 z-10 flex flex-col bg-surface-0 font-sans text-ink dark:bg-surface-900 dark:text-ink-inverse'
+export const STEP = 'absolute inset-0 z-10 flex flex-col bg-surface-0 font-sans text-ink dark:bg-surface-900 dark:text-ink-inverse'
 export const BAR = 'flex h-12 shrink-0 items-center gap-1 border-b border-surface-200 px-2 dark:border-surface-800'
 export const CARD = 'rounded-2xl border border-surface-200 bg-surface-0 transition duration-150 hover:border-surface-300 hover:shadow-soft dark:border-surface-800 dark:bg-surface-850 dark:hover:border-surface-700 dark:hover:shadow-none'
 export const ICON = 'flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-150 hover:bg-surface-100 hover:text-ink disabled:pointer-events-none disabled:opacity-40 dark:text-ink-inverse-secondary dark:hover:bg-surface-850 dark:hover:text-ink-inverse [&_svg]:size-4'

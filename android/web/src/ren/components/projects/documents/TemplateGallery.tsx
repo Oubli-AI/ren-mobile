@@ -6,6 +6,7 @@ import { NotionEditor } from '@/components/board/task-detail/editor/NotionEditor
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { useTabPane } from '@/context/TabPaneContext'
 import {
   DOCUMENT_TEMPLATES, TEMPLATE_CATEGORIES, instantiateTemplate, searchTemplates, type DocumentTemplate, type TemplateIcon,
 } from '@/lib/document-templates'
@@ -32,6 +33,8 @@ export function TemplateGallery({ open, onOpenChange, onChoose, mode, extensions
   extensions: Extensions
 }) {
   const id = useId()
+  const { paneRoot } = useTabPane()
+  const inPane = Boolean(paneRoot)
   const [query, setQuery] = useState('')
   const defaultTemplateId = (m: 'new' | 'apply') => (m === 'apply' ? DOCUMENT_TEMPLATES[1]?.id : DOCUMENT_TEMPLATES[0]?.id) ?? 'blank'
   const [selectedId, setSelectedId] = useState(() => defaultTemplateId(mode))
@@ -64,8 +67,14 @@ export function TemplateGallery({ open, onOpenChange, onChoose, mode, extensions
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent overlayClassName="z-[220] bg-surface-900/50 backdrop-blur-sm"
-        className="z-[221] flex h-[min(760px,calc(100vh-2rem))] w-[calc(100%-2rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl bg-surface-0 p-0 text-ink dark:bg-surface-900 dark:text-ink-inverse">
+      <DialogContent
+        container={paneRoot ?? undefined}
+        overlayClassName={cn('z-[220] bg-surface-900/50 backdrop-blur-sm', inPane && 'absolute')}
+        className={cn(
+          'z-[221] flex w-[calc(100%-2rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl bg-surface-0 p-0 text-ink dark:bg-surface-900 dark:text-ink-inverse',
+          inPane ? 'absolute h-[min(760px,calc(100%-1.5rem))]' : 'h-[min(760px,calc(100vh-2rem))]',
+        )}
+      >
         <div className="border-b border-surface-200/70 px-6 pb-4 pt-5 dark:border-surface-700/70">
           <DialogTitle className="font-display text-xl">{mode === 'new' ? 'New page' : 'Use a template'}</DialogTitle>
           <DialogDescription className="mt-1 text-body-sm text-ink-secondary dark:text-ink-inverse-secondary">

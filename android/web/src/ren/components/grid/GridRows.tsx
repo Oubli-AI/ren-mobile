@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useAgentUi } from '@/context/AgentUiContext'
+import { useTabPane } from '@/context/TabPaneContext'
 import {
   GRID_TEMPLATES, cellChanges, cellDay, csvRows, dayNumber, durationDays, durationText, fold, gridColumns, isChoice, isDay, isFormula, isYesNo, labelColumn, movedDay, nextId, personOf, pushed, rowEvent, rowMatches,
   rowTones, rowViews, sheetStats, tagsOf, temporalSerial, temporalText,
@@ -161,11 +162,16 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
   const [wanted, setWanted] = useState<{ sheet: number; row: number } | null>(null)
 
   // A row and the form are steps in the tab's history, as the open spreadsheet is, so Back leaves them first.
+  const { isSplitPane } = useTabPane()
   const [steps, setSteps] = useState<Step[]>([])
   const step = steps.at(-1)
   const enter = (next: Step) => {
-    window.history.pushState(null, '')
+    if (!isSplitPane) window.history.pushState(null, '')
     setSteps((all) => [...all, next])
+  }
+  const stepBack = () => {
+    if (isSplitPane) setSteps((all) => all.slice(0, -1))
+    else window.history.back()
   }
   const turn = (next: Step) => setSteps((all) => [...all.slice(0, -1), next])
   leave.current = () => {
@@ -288,7 +294,7 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
       else window.location.assign(url)
     }
     if (action.ask) sendToAgentPanel(filled(action.ask, false), [attached(r)])
-    if (action.move && top.current?.kind === 'row') window.history.back()
+    if (action.move && top.current?.kind === 'row') stepBack()
   }
   /** Do one thing to every row picked, from the last up, so a row that leaves doesn't move the ones still to do. */
   const each = (act: (r: number) => Promise<void>) => {
@@ -526,19 +532,21 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
         </>}
         onEdit={() => enter({ kind: 'form', row: step.row, from: step.row })}
         onCopy={() => enter({ kind: 'form', row: null, from: step.row })}
+        onBack={stepBack}
         onRemove={async () => {
           await onWrite(step.row, null)
-          if (top.current === step) window.history.back()
+          if (top.current === step) stepBack()
         }} />
     )}
     {step?.kind === 'form' && (
       <RowForm columns={columns} chosen={sheet?.fields ?? {}} who={who} written={written} results={results ?? []} shown={shown} row={step.row} from={step.from}
+        onCancel={stepBack}
         onSave={async (cells) => {
           // A changed row is the step under the form. A new row goes under the last one, filled down from it (a
           // sheet's first row of data is typed in whole), and takes the form's place.
           if (step.row !== null) {
             await onWrite(step.row, cells)
-            if (top.current === step) window.history.back()
+            if (top.current === step) stepBack()
           } else {
             await onWrite(written.length, cells, written.length > 1)
             if (top.current === step) turn({ kind: 'row', row: written.length })
@@ -549,42 +557,42 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
       <SheetFilters sheet={sheet} columns={columns} sheets={value.grid.sheets.flatMap((each) => (each === sheet ? [] : [each.name]))}
         onSlice={(index) => enter({ kind: 'slice', index })} onRule={(index) => enter({ kind: 'rule', index })}
         onBot={(index) => enter({ kind: 'bot', index })} onAction={(index) => enter({ kind: 'action', index })} onField={(index) => enter({ kind: 'field', index })}
-        onChange={onSheet} />
+        onChange={onSheet} onBack={stepBack} />
     )}
     {step?.kind === 'action' && sheet && (
-      <ActionForm columns={columns} sheets={value.grid.sheets.flatMap((each) => (each === sheet ? [] : [each.name]))} actions={buttons} index={step.index} onSave={(made) => {
+      <ActionForm columns={columns} sheets={value.grid.sheets.flatMap((each) => (each === sheet ? [] : [each.name]))} actions={buttons} index={step.index} onCancel={stepBack} onSave={(made) => {
         const old = step.index === null ? undefined : buttons[step.index]
         onSheet({ ...sheet, actions: old ? buttons.map((one) => (one === old ? made : one)) : [...buttons, made] })
-        window.history.back()
+        stepBack()
       }} />
     )}
     {step?.kind === 'field' && sheet && (
-      <FieldForm columns={columns} fields={sheet.fields ?? {}} index={step.index} onSave={(fields) => {
+      <FieldForm columns={columns} fields={sheet.fields ?? {}} index={step.index} onCancel={stepBack} onSave={(fields) => {
         onSheet({ ...sheet, fields })
-        window.history.back()
+        stepBack()
       }} />
     )}
     {step?.kind === 'slice' && sheet && (
-      <SliceForm columns={columns} slices={slices} index={step.index} onSave={(made) => {
+      <SliceForm columns={columns} slices={slices} index={step.index} onCancel={stepBack} onSave={(made) => {
         const old = step.index === null ? undefined : slices[step.index]
         onSheet({ ...sheet, slices: old ? slices.map((each) => (each === old ? made : each)) : [...slices, made] })
         // The rows show the slice just made, or keep showing the one just changed.
         if (!old || picked === old.name) setPicked(made.name)
-        window.history.back()
+        stepBack()
       }} />
     )}
     {step?.kind === 'rule' && sheet && (
-      <RuleForm columns={columns} rules={rules} index={step.index} onSave={(made) => {
+      <RuleForm columns={columns} rules={rules} index={step.index} onCancel={stepBack} onSave={(made) => {
         const old = step.index === null ? undefined : rules[step.index]
         onSheet({ ...sheet, rules: old ? rules.map((each) => (each === old ? made : each)) : [...rules, made] })
-        window.history.back()
+        stepBack()
       }} />
     )}
     {step?.kind === 'bot' && sheet && (
-      <BotForm slices={slices} bots={bots} index={step.index} onSave={(made) => {
+      <BotForm slices={slices} bots={bots} index={step.index} onCancel={stepBack} onSave={(made) => {
         const old = step.index === null ? undefined : bots[step.index]
         onSheet({ ...sheet, bots: old ? bots.map((each) => (each === old ? made : each)) : [...bots, made] })
-        window.history.back()
+        stepBack()
       }} />
     )}
   </>
@@ -595,7 +603,7 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
 const said = ({ was, by, at }: CellChange) =>
   `Was ${was === null ? 'empty' : was === true ? 'yes' : was === false ? 'no' : was} · ${new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${by && ` · ${by}`}`
 
-function Row({ columns, title, picture, text, value, changes, tone, order, row, editable, buttons, linked, onTurn, onEdit, onCopy, onRemove }: {
+function Row({ columns, title, picture, text, value, changes, tone, order, row, editable, buttons, linked, onTurn, onEdit, onCopy, onBack, onRemove }: {
   columns: readonly GridColumn[]
   title: string
   picture: string
@@ -616,6 +624,7 @@ function Row({ columns, title, picture, text, value, changes, tone, order, row, 
   onTurn: (row: number) => void
   onEdit: () => void
   onCopy: () => void
+  onBack: () => void
   onRemove: () => Promise<void>
 }) {
   const at = order.indexOf(row)
@@ -633,7 +642,7 @@ function Row({ columns, title, picture, text, value, changes, tone, order, row, 
 
   return <div role="dialog" aria-modal="true" aria-label={title} className={STEP}>
     <div className={BAR}>
-      <button type="button" aria-label="Back" className={ICON} onClick={() => window.history.back()}><ArrowLeft /></button>
+      <button type="button" aria-label="Back" className={ICON} onClick={onBack}><ArrowLeft /></button>
       <p className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</p>
       <p className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{at + 1} of {order.length}</p>
       <button type="button" aria-label="Previous row" className={ICON} disabled={previous === undefined} onClick={() => previous !== undefined && onTurn(previous)}><ChevronLeft /></button>
@@ -697,7 +706,7 @@ function Row({ columns, title, picture, text, value, changes, tone, order, row, 
  * isn't shown, and one with tests (`GridField.when`) is asked for only while what is entered passes them, as
  * AppSheet's Show_If does (https://support.google.com/appsheet/answer/10106435).
  */
-function RowForm({ columns, chosen, who, written, results, shown, row, from, onSave }: {
+function RowForm({ columns, chosen, who, written, results, shown, row, from, onCancel, onSave }: {
   columns: readonly GridColumn[]
   /** What the person chose for each column, by its header. */
   chosen: Readonly<Record<string, GridField>>
@@ -710,6 +719,7 @@ function RowForm({ columns, chosen, who, written, results, shown, row, from, onS
   row: number | null
   /** The row the form starts from, or null for an empty form. */
   from: number | null
+  onCancel: () => void
   onSave: (cells: RowCells) => Promise<void>
 }) {
   const id = useId()
@@ -774,7 +784,7 @@ function RowForm({ columns, chosen, who, written, results, shown, row, from, onS
 
   return <form role="dialog" aria-modal="true" aria-label={row === null ? 'New row' : 'Edit row'} className={STEP} onSubmit={save}>
     <div className={BAR}>
-      <button type="button" aria-label="Cancel" className={ICON} disabled={busy} onClick={() => window.history.back()}><ArrowLeft /></button>
+      <button type="button" aria-label="Cancel" className={ICON} disabled={busy} onClick={onCancel}><ArrowLeft /></button>
       <p className="min-w-0 flex-1 truncate text-sm font-semibold">{row === null ? 'New row' : 'Edit row'}</p>
       {error && <p role="alert" className="min-w-0 truncate text-[12px] text-red-600 dark:text-red-400">{error}</p>}
       <Button type="submit" size="sm" className="mr-1 h-8 gap-1.5 rounded-full" disabled={busy}>{busy && <Loader2 className="animate-spin" />}Save</Button>

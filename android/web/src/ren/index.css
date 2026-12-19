@@ -1408,3 +1408,10 @@ html.glass .ron-field .kbd {
   font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
   line-height: 1.65;
 }
+
+/* Univer mounts its floating portal container (`div[dir]`) directly on `document.body`; keep its dropdowns,
+   notes, and comments layered cleanly above full-screen and split-pane spreadsheet dialogs. */
+body > div[dir] {
+  position: relative;
+  z-index: 1001;
+}

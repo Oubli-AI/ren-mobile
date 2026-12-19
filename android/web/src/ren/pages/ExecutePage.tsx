@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ButtonHTMLAttributes, type ReactNode
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, Filter, FolderKanban, Loader2, Plus, RefreshCw, Search, X } from 'lucide-react'
 import { useNavigationStore } from '@/stores/navigationStore'
-import { useTabPane } from '@/context/TabPaneContext'
+import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { useProjectsStore } from '@/stores/projectsStore'
 import { IssueCalendar } from '@/components/calendar/IssueCalendar'
 import { IssueDrawer } from '@/components/projects/IssueDrawer'
@@ -19,7 +19,6 @@ import {
   DEFAULT_FILTERS, ISSUE_PRIORITIES, ISSUE_STATUSES, activeFilterCount, assigneeOptions, filterIssues, projectOptions, summarize, typeOptions,
   type DueFilter, type ExecuteFilters,
 } from '@/lib/execute-issues'
-import { openInternalUrl } from '@/components/board/task-detail/editor/extensions/blocks/workspace'
 import { isGuestUserId, openSignIn } from '@/lib/sign-in'
 import { cn } from '@/utils/cn'
 
@@ -52,7 +51,7 @@ function useNow(intervalMs = 60_000) {
  * store. Kanban moves call `moveIssueStatus`; any issue opens the real issue workspace (`IssueDrawer`).
  */
 export function ExecutePage() {
-  const { isSplitPane } = useTabPane()
+  const { tabId, isSplitPane } = useTabPane()
   const { setActiveTab } = useNavigationStore()
   const { projects, issues, people, userId, isInitialized, isLoading, pendingSaves, error, initialize, refreshFromServer } = useProjectsStore()
   const now = useNow()
@@ -259,7 +258,7 @@ export function ExecutePage() {
 
               <button
                 type="button"
-                onClick={() => openInternalUrl('ron://projects')}
+                onClick={() => navigateTabByIdOrActive(tabId, 'ron://projects')}
                 className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-body-sm font-medium text-ink-muted transition-colors hover:bg-blurple-500/5 hover:text-blurple-600 dark:text-ink-inverse-muted dark:hover:text-blurple-400"
               >
                 <FolderKanban className="h-4 w-4" />

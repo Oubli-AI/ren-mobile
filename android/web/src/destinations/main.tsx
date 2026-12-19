@@ -43,6 +43,7 @@ import { DeepResearchPage } from "@/pages/DeepResearchPage"
 import { ArticleReaderPage } from "@/pages/ArticleReaderPage"
 import { DocumentsPage } from "@/pages/DocumentsPage"
 import { HomePage } from "@/pages/HomePage"
+import { LibraryPage } from "@/pages/LibraryPage"
 import { OnboardingPage } from "@/pages/OnboardingPage"
 import { ProjectHomePage } from "@/pages/ProjectHomePage"
 import { ProjectsIndexPage } from "@/pages/ProjectsIndexPage"
@@ -75,15 +76,16 @@ applyTheme()
 
 /** A destination ren's pages open by its address (`ron://build`), drawn here on its tab. */
 function destinationOf(url: string): HomeTab | null {
-  return PAGES.find((it) => url === `ron://${it.id}` && it.id !== "research" && it.id !== "documents")?.id ?? null
+  const id = PAGES.find((it) => url === `ron://${it.id}` && it.id !== "research" && it.id !== "documents" && it.id !== "library")?.id
+  return id === undefined || id === "library" ? null : id
 }
 
-useNavigationStore.getState().setActiveTab(tab.id)
+if (tab.id !== "library") useNavigationStore.getState().setActiveTab(tab.id)
 useTabStore.getState().setTabs([], null)
 // ren://documents#<page>, a pinned spreadsheet's page: Documents opens on it and its spreadsheet opens at once.
 const page = tab.id === "documents" && window.location.hash.length > 1 ? documentsLibraryUrl(window.location.hash.slice(1)) : null
 if (page !== null) opening.page = page
-useTabStore.getState().createTab(page ?? (tab.id === "documents" ? documentsLibraryUrl() : tab.id === "research" ? researchUrl() : "ron://home"), true)
+useTabStore.getState().createTab(page ?? (tab.id === "documents" ? documentsLibraryUrl() : tab.id === "research" ? researchUrl() : tab.id === "library" ? "ron://library" : "ron://home"), true)
 reportAccount()
 phoneOAuth()
 followTabs((url) => !url.startsWith("ron://search"))
@@ -115,7 +117,9 @@ const holdFocus = (el: HTMLDivElement | null) => el?.focus({ preventScroll: true
 
 /** ren desktop's destinations side by side as words (Home is the app's page), the one on show underlined and in view. */
 function Destinations() {
-  const shown = useNavigationStore((state) => state.activeTab)
+  const url = useTabStore((state) => state.tabs.find((it) => it.id === state.activeTabId)?.url)
+  const activeTab = useNavigationStore((state) => state.activeTab)
+  const shown = url === "ron://library" || url === "ron://library/" ? "library" : activeTab
   const current = useRef<HTMLSpanElement>(null)
   useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "center" }), [shown])
   const item = "inline-flex h-11 shrink-0 items-center gap-2 border-b-2 text-[14px] font-semibold"
@@ -145,6 +149,7 @@ function Content() {
   const url = useTabStore((state) => state.tabs.find((it) => it.id === state.activeTabId)?.url)
   const userId = useAuthStore((state) => state.user?.id)
   const shown = useNavigationStore((state) => state.activeTab)
+  if (url === "ron://library" || url === "ron://library/") return <LibraryPage key={userId} />
   if (url === "ron://projects" || url === "ron://projects/") return <ProjectsIndexPage key={userId} />
   const project = url?.match(/^ron:\/\/project\/([^/?#]+)(?:\/docs\/([^/?#]+))?\/?$/)
   const projectKey = project?.[1]

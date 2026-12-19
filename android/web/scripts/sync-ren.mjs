@@ -7,7 +7,7 @@ import path from "node:path"
 const [desktop, web] = process.argv.slice(2)
 const entries = [
   "src/pages/SearchResultsPage.tsx", "src/pages/HomePage.tsx", "src/pages/OnboardingPage.tsx", "src/pages/SignInPage.tsx",
-  "src/pages/DocumentsPage.tsx", "src/pages/ProjectsIndexPage.tsx", "src/pages/ProjectHomePage.tsx", "src/pages/DeepResearchPage.tsx",
+  "src/pages/DocumentsPage.tsx", "src/pages/LibraryPage.tsx", "src/pages/ProjectsIndexPage.tsx", "src/pages/ProjectHomePage.tsx", "src/pages/DeepResearchPage.tsx",
   "src/layouts/AuthPageLayout.tsx", "src/components/interests/InterestsWidget.tsx", "src/components/interests/ContextBridge.tsx", "src/components/navigation/destinations.ts",
   "src/components/ai-elements/conversation.tsx", "src/components/ai-elements/message.tsx", "src/components/ai-elements/response.tsx",
   "src/components/ai-elements/chain-of-thought.tsx", "src/components/ai-elements/task.tsx", "src/components/ai-elements/tool.tsx", "src/components/ai-elements/shimmer.tsx",

@@ -31,6 +31,7 @@ const PROVIDERS = [
   { id: 'anthropic', label: 'Anthropic' },
   { id: 'xai', label: 'xAI' },
   { id: 'mistral', label: 'Mistral' },
+  { id: 'deepseek', label: 'DeepSeek' },
 ] as const
 
 function providerLabel(provider: string): string {
@@ -46,17 +47,24 @@ export function parseModelOptionValue(value: string): { provider: string; id: st
   return sep <= 0 ? { provider: '', id: value } : { provider: value.slice(0, sep), id: value.slice(sep + 2) }
 }
 
+const SPECIAL_WORDS: Record<string, string> = {
+  deepseek: 'DeepSeek',
+  gpt: 'GPT',
+  glm: 'GLM',
+}
+
 function readableModelName(id: string): string {
   const rawName = id.includes('/') ? id.split('/').slice(1).join('/') : id
   const words = rawName.split('-')
   const formatted: string[] = []
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index] ?? ''
+    const special = SPECIAL_WORDS[word.toLowerCase()]
     if (/^\d+$/.test(word) && /^\d+$/.test(words[index + 1] ?? '')) {
       const numericParts = [word]
       while (/^\d+$/.test(words[index + 1] ?? '')) numericParts.push(words[++index] ?? '')
       formatted.push(numericParts.join('.'))
-    } else if (['gpt', 'glm'].includes(word.toLowerCase())) formatted.push(word.toUpperCase())
+    } else if (special) formatted.push(special)
     else formatted.push(word.charAt(0).toUpperCase() + word.slice(1))
   }
   return formatted.join(' ')

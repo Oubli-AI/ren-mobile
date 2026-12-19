@@ -6,28 +6,32 @@ export interface TabPaneContextValue {
   tabId: string | null
   url: string | null
   isSplitPane: boolean
+  paneRoot: HTMLElement | null
 }
 
 const TabPaneContext = createContext<TabPaneContextValue>({
   tabId: null,
   url: null,
   isSplitPane: false,
+  paneRoot: null,
 })
 
 export function TabPaneProvider({
   tabId,
   url,
   isSplitPane,
+  paneRoot = null,
   children,
 }: {
   tabId: string | null
   url: string | null
   isSplitPane: boolean
+  paneRoot?: HTMLElement | null
   children: ReactNode
 }) {
   const value = useMemo<TabPaneContextValue>(
-    () => ({ tabId, url, isSplitPane }),
-    [tabId, url, isSplitPane],
+    () => ({ tabId, url, isSplitPane, paneRoot }),
+    [tabId, url, isSplitPane, paneRoot],
   )
   return <TabPaneContext.Provider value={value}>{children}</TabPaneContext.Provider>
 }

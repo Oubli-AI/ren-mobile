@@ -3,13 +3,14 @@
  * (`engine.ts`, which loads then), as its rows in a view its data gives it (`GridRows`) or as the sheet. Documents'
  * grid block and a Squad DataGrid run's page both draw it.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { IWorkbookData } from '@univerjs/core'
 import { Download, Loader2, Maximize2, Pin, Sheet } from 'lucide-react'
 import { BlockHeader } from '@/components/board/task-detail/editor/extensions/blocks/ui'
 import { Button } from '@/components/ui/button'
 import { useAgentUi } from '@/context/AgentUiContext'
+import { useTabPane } from '@/context/TabPaneContext'
 import { API_BASE_URL } from '@/lib/api-base'
 import { pinPage } from '@/lib/context-api'
 import { NEXT, changedWorkbook, gridColumns, gridDisplay, gridWorkbook, isYesNo, normalizeGrid, opening, readGrid, recordChanges, rowViews, sheetCsv, withParts, type Grid, type GridValue, type RowView } from '@/lib/grid'
@@ -36,25 +37,14 @@ const numeric = (shown: string | undefined) => !!shown && /\d/.test(shown) && !/
 type View = RowView | 'sheet'
 const VIEWS: Record<View, { label: string; icon: typeof Sheet }> = { ...ROW_VIEWS, sheet: { label: 'Sheet', icon: Sheet } }
 
-/** One spreadsheet at a time calculates off screen. */
+/** One spreadsheet at a time calculates headlessly. */
 let calculating: Promise<unknown> = Promise.resolve()
 
-/** `workbook` once its formulas have calculated, read from a spreadsheet opened off screen. */
+/** `workbook` once its formulas have calculated headlessly without mounting `UniverUIPlugin`. */
 function calculate(workbook: Partial<IWorkbookData>): Promise<GridReading> {
   const reading = calculating.then(async () => {
-    const { openGrid } = await import('./engine')
-    const host = document.createElement('div')
-    host.inert = true
-    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:600px'
-    document.body.appendChild(host)
-    let engine: GridEngine | null = null
-    try {
-      engine = openGrid(host, workbook, false)
-      return await engine.read()
-    } finally {
-      engine?.dispose()
-      host.remove()
-    }
+    const { calculateWorkbook } = await import('./engine')
+    return await calculateWorkbook(workbook)
   })
   calculating = reading.catch(() => undefined)
   return reading
@@ -69,6 +59,7 @@ export function GridView({ value, editable, onChange, children }: {
   /** The block's own actions, beside the title. */
   children?: ReactNode
 }) {
+  const { tabId, url: paneUrl, isSplitPane } = useTabPane()
   const [current, setCurrent] = useState(value)
   const who = useAuthStore((state) => state.user?.name ?? '')
   useEffect(() => setCurrent(value), [value])
@@ -78,6 +69,10 @@ export function GridView({ value, editable, onChange, children }: {
   const [tab, setTab] = useState(0)
   const changed = useRef(onChange)
   changed.current = onChange
+  const currentRef = useRef(current)
+  currentRef.current = current
+  const whoRef = useRef(who)
+  whoRef.current = who
 
   // A grid as an agent wrote it shows as written until a spreadsheet has calculated it: formulas as their results,
   // numbers in their formats.
@@ -102,18 +97,29 @@ export function GridView({ value, editable, onChange, children }: {
   const more = rows.length - PREVIEW_ROWS
   // A header sits with its column's first cell.
   const right = (rows[1] ?? []).map(numeric)
-  // The open spreadsheet is a step in the tab's history, so Back closes it.
+  // The open spreadsheet is a step in the tab's history in single-pane mode; split panes close locally without shared popstate.
   const show = () => {
-    window.history.pushState(null, '')
+    if (!isSplitPane) window.history.pushState(null, '')
     setOpen(true)
+  }
+  const commitReading = (reading: GridReading, nextTitle: string, kept: Grid, updateLocalState: boolean) => {
+    const { grid, display } = readGrid(nextTitle, reading.sheets)
+    const base = currentRef.current
+    const next = { grid: withParts(grid, kept), display, workbook: recordChanges(reading.workbook, base, grid, whoRef.current, new Date().toISOString()) }
+    currentRef.current = next
+    if (updateLocalState) setCurrent(next)
+    changed.current?.(next, true)
   }
   // A pinned spreadsheet, opened from Applications, and a page just made as a spreadsheet open at once.
   useEffect(() => {
     const tabs = useTabStore.getState()
-    if (opening.page !== NEXT && (!opening.page || opening.page !== tabs.tabs.find((each) => each.id === tabs.activeTabId)?.url)) return
+    const targetTabId = tabId ?? tabs.activeTabId
+    const currentUrl = paneUrl ?? tabs.tabs.find((each) => each.id === targetTabId)?.url
+    if (opening.page !== NEXT && (!opening.page || opening.page !== currentUrl)) return
     fresh.current = opening.page === NEXT
     opening.page = ''
     show()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inspect opening.page once on mount for this pane
   }, [])
 
   return <>
@@ -154,15 +160,20 @@ export function GridView({ value, editable, onChange, children }: {
       </Button>
     </div>
     {open && (
-      <OpenGrid value={current} editable={editable} cards={fresh.current} onClose={(reading, title, kept) => {
-        setOpen(false)
-        fresh.current = false
-        if (!reading) return
-        const { grid, display } = readGrid(title, reading.sheets)
-        const next = { grid: withParts(grid, kept), display, workbook: recordChanges(reading.workbook, current, grid, who, new Date().toISOString()) }
-        setCurrent(next)
-        changed.current?.(next, true)
-      }} />
+      <OpenGrid
+        value={current}
+        editable={editable}
+        cards={fresh.current}
+        onFlush={(reading, nextTitle, kept) => {
+          commitReading(reading, nextTitle, kept, false)
+        }}
+        onClose={(reading, nextTitle, kept) => {
+          setOpen(false)
+          fresh.current = false
+          if (!reading) return
+          commitReading(reading, nextTitle, kept, true)
+        }}
+      />
     )}
   </>
 }
@@ -176,18 +187,28 @@ export function GridView({ value, editable, onChange, children }: {
  * while the panel is open, so Ren shows beside the row it was asked about. Ren is asked from a line under the title
  * (`GridRen`), and a spreadsheet it answers with opens in this one's place.
  */
-function OpenGrid({ value, editable, cards, onClose }: {
+function OpenGrid({ value, editable, cards, onClose, onFlush }: {
   value: GridValue
   editable: boolean
   /** Starts on its rows' cards even with no rows yet. */
   cards: boolean
   onClose: (reading: GridReading | null, title: string, kept: Grid) => void
+  onFlush: (reading: GridReading, title: string, kept: Grid) => void
 }) {
+  const { tabId, url: paneUrl, isSplitPane, paneRoot } = useTabPane()
+  const inPane = Boolean(isSplitPane && paneRoot)
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<GridEngine | null>(null)
   // What is open: the page's spreadsheet, then each one Ren answered with or Undo put back.
   const [source, setSource] = useState<GridValue & { active?: number }>(value)
   const [title, setTitle] = useState(value.grid.title)
+  const titleRef = useRef(title)
+  titleRef.current = title
+  const initialGridJsonRef = useRef(JSON.stringify(value.grid))
+  const dirtyRef = useRef(false)
+  const flushedRef = useRef(false)
+  const flushRef = useRef(onFlush)
+  flushRef.current = onFlush
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState<'csv' | 'xlsx' | 'closing' | null>(null)
   const [error, setError] = useState('')
@@ -207,10 +228,29 @@ function OpenGrid({ value, editable, cards, onClose }: {
   // A signed-in account pins the spreadsheet of the page its tab names.
   const userId = useAuthStore((state) => state.isAuthenticated ? state.user?.id ?? '' : '')
   const page = useTabStore((state) => {
-    const url = state.tabs.find((each) => each.id === state.activeTabId)?.url ?? ''
-    return parseDocumentsLibraryUrl(url)?.documentId ?? pageFromSource(url)?.documentId ?? null
+    const targetId = tabId ?? state.activeTabId
+    const currentUrl = paneUrl ?? state.tabs.find((each) => each.id === targetId)?.url ?? ''
+    return parseDocumentsLibraryUrl(currentUrl)?.documentId ?? pageFromSource(currentUrl)?.documentId ?? null
   })
   const [kept, setKept] = useState(false)
+
+  // Flush any dirty unsaved edits synchronously if this open spreadsheet unmounts abruptly (e.g. closing/unsplitting its pane).
+  useLayoutEffect(() => {
+    return () => {
+      if (flushedRef.current || !editable || !engine.current) return
+      try {
+        const reading = engine.current.snapshot()
+        const { grid } = readGrid(titleRef.current, reading.sheets)
+        const nextGrid = withParts(grid, parts.current)
+        if (dirtyRef.current || JSON.stringify(nextGrid) !== initialGridJsonRef.current) {
+          flushedRef.current = true
+          flushRef.current(reading, titleRef.current, parts.current)
+        }
+      } catch {
+        // Ignore if Univer was still booting when unmounted.
+      }
+    }
+  }, [editable])
 
   useEffect(() => {
     let closed = false
@@ -262,6 +302,7 @@ function OpenGrid({ value, editable, cards, onClose }: {
   }
   /** Open another spreadsheet in this one's place, on the sheet that was in view. */
   const reopen = (next: GridValue, active: number) => {
+    dirtyRef.current = true
     parts.current = next.grid
     setTitle(next.grid.title)
     setReady(false)
@@ -270,23 +311,36 @@ function OpenGrid({ value, editable, cards, onClose }: {
 
   const close = useRef(onClose)
   close.current = onClose
-  useEffect(() => {
-    const back = () => {
-      // A row or the form over the cards closes first.
-      if (leave.current()) return
-      const opened = engine.current
-      if (!editable || !opened) return close.current(null, title, parts.current)
-      setBusy('closing')
-      opened.read().then((reading) => close.current(reading, title, parts.current), () => {
+  const requestClose = useCallback((fromPopstate = false) => {
+    // A row or the form over the cards closes first.
+    if (leave.current()) return
+    const opened = engine.current
+    if (!editable || !opened) {
+      flushedRef.current = true
+      close.current(null, titleRef.current, parts.current)
+      return
+    }
+    setBusy('closing')
+    opened.read().then(
+      (reading) => {
+        flushedRef.current = true
+        close.current(reading, titleRef.current, parts.current)
+      },
+      () => {
         // What the spreadsheet holds is not in the page yet, so it stays open.
-        window.history.pushState(null, '')
+        if (fromPopstate && !isSplitPane) window.history.pushState(null, '')
         setBusy(null)
         setError('The spreadsheet could not be saved to the page.')
-      })
-    }
+      },
+    )
+  }, [editable, isSplitPane])
+
+  useEffect(() => {
+    if (isSplitPane) return undefined
+    const back = () => requestClose(true)
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
-  }, [editable, title])
+  }, [isSplitPane, requestClose])
 
   const download = async (format: 'csv' | 'xlsx') => {
     const opened = engine.current
@@ -314,13 +368,21 @@ function OpenGrid({ value, editable, cards, onClose }: {
   }
 
   // Univer floats its cards (a comment, a note, a dropdown) in a layer of its own that it adds to the end of the page
-  // (`portalContainer` in its workbench), stacked from 90 up; that layer goes above this one.
+  // (`portalContainer` in its workbench), stacked from 90 up; `body > div[dir]` in `index.css` layers above this one.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} style={{ right: isPanelOpen ? panelWidth : 0 }}
-      className="no-drag fixed inset-0 z-[1000] flex flex-col bg-surface-0 font-sans text-ink dark:bg-surface-900 dark:text-ink-inverse [&~div[dir]]:relative [&~div[dir]]:z-[1001]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      style={{ right: inPane ? 0 : isPanelOpen ? panelWidth : 0 }}
+      className={cn(
+        'no-drag flex flex-col bg-surface-0 font-sans text-ink dark:bg-surface-900 dark:text-ink-inverse [&~div[dir]]:relative [&~div[dir]]:z-[1001]',
+        inPane ? 'absolute inset-0 z-30' : 'fixed inset-0 z-[1000]',
+      )}
+    >
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-surface-200 px-2 dark:border-surface-800">
         {editable
-          ? <input aria-label="Spreadsheet title" value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)}
+          ? <input aria-label="Spreadsheet title" value={title} maxLength={120} onChange={(event) => { dirtyRef.current = true; setTitle(event.target.value) }}
               className="min-w-0 flex-1 truncate rounded-md bg-transparent px-1.5 py-1 font-display text-lg font-bold tracking-tight outline-none focus:bg-surface-100 dark:focus:bg-surface-800" />
           : <p className="min-w-0 flex-1 truncate px-1.5 font-display text-lg font-bold tracking-tight">{title}</p>}
         {error && <p role="alert" className="min-w-0 truncate text-[12px] text-red-600 dark:text-red-400">{error}</p>}
@@ -339,7 +401,8 @@ function OpenGrid({ value, editable, cards, onClose }: {
             {busy === format ? <Loader2 className="animate-spin" /> : <Download />}{format === 'csv' ? 'CSV' : 'Excel'}
           </Button>
         ))}
-        <Button type="button" size="sm" className="h-8 rounded-full" disabled={busy !== null} onClick={() => window.history.back()}>
+        <Button type="button" size="sm" className="h-8 rounded-full" disabled={busy !== null}
+          onClick={() => (isSplitPane ? requestClose(false) : window.history.back())}>
           {busy === 'closing' ? <Loader2 className="animate-spin" /> : null}{editable ? 'Done' : 'Close'}
         </Button>
       </div>
@@ -371,6 +434,7 @@ function OpenGrid({ value, editable, cards, onClose }: {
                   read().catch(() => setError('The spreadsheet could not be read.'))
                 }}
                 onWrite={async (row, cells, fill, sheet = held.active) => {
+                  dirtyRef.current = true
                   await engine.current?.write(sheet, row, cells, fill)
                   await read()
                 }}
@@ -379,6 +443,7 @@ function OpenGrid({ value, editable, cards, onClose }: {
                   if (open && grid) reopen({ grid, display: null, workbook: changedWorkbook(grid, open.grid, open.workbook) }, open.active)
                 })}
                 onSheet={(sheet) => {
+                  dirtyRef.current = true
                   const grid = { ...held.grid, sheets: held.grid.sheets.map((each, index) => (index === held.active ? sheet : each)) }
                   const before = held.grid.sheets[held.active]
                   const was = before ? gridColumns(before, held.values[held.active], held.grid.sheets) : []
@@ -396,6 +461,6 @@ function OpenGrid({ value, editable, cards, onClose }: {
         {(!ready || (rows && !held)) && !error && <Loader2 className="absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 animate-spin text-muted-foreground" />}
       </div>
     </div>,
-    document.body,
+    inPane && paneRoot ? paneRoot : document.body,
   )
 }

@@ -43,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Build
@@ -174,6 +175,7 @@ private fun Destinations(onGo: (String) -> Unit) {
                     val tag = if (destination == Destination.Discover) Modifier.testTag(HOME_DISCOVER_TAG) else Modifier
                     DestinationTile(destination.icon, destination.name, { onGo(destination.address) }, Modifier.weight(1f).then(tag))
                 }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -189,6 +191,7 @@ private val Destination.icon: ImageVector
         Destination.Squad -> Icons.Outlined.Groups
         Destination.Execute -> Icons.Outlined.ViewWeek
         Destination.Documents -> Icons.Outlined.Description
+        Destination.Library -> Icons.Outlined.CollectionsBookmark
         Destination.Calendar -> Icons.Outlined.CalendarToday
         Destination.Vibe -> Icons.Outlined.MusicNote
         Destination.Build -> Icons.Outlined.Build
