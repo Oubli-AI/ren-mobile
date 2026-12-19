@@ -1,16 +1,17 @@
 /*
- * The conversation the way ren desktop's agent panel draws it (src/components/agent-panel/AgentPanel.tsx at b112adf:
- * `MessageBubble`, `PartView`, `ReasoningChain` and `SearchNativeCard`), on its own components in src/ren.
+ * The conversation the way ren desktop's agent panel draws it, rendering search tools and provider server-side
+ * search with native AI Elements `<Task>` and `<ChainOfThought>` subcomponents from src/ren.
  */
 import { useMemo } from "react"
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from "@/components/ai-elements/chain-of-thought"
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
 import { Message, MessageContent } from "@/components/ai-elements/message"
 import { MessageResponse } from "@/components/ai-elements/response"
+import { Task, TaskContent, TaskTrigger } from "@/components/ai-elements/task"
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@/components/ai-elements/tool"
 import { SentAttachments } from "@/components/agent-panel/PromptAttachments"
-import { cn } from "@/utils/cn"
 import { type ChainPart, type Message as ChatMessage, type Reasoning, type Step, splitAttachments, tell, useChat } from "./model"
+import { isSearchStep, parseSearchStep, parseXaiChain } from "./search"
 
 export function PanelChat() {
   const chat = useChat()
@@ -54,10 +55,10 @@ function Bubble({ message }: { message: ChatMessage }) {
                 </div>
               ) : part.type === "chain" ? (
                 <ChainCard key={part.id} chain={part} />
-              ) : part.kind === "tool" ? (
-                <ToolCard key={part.id} step={part} />
-              ) : (
+              ) : isSearchStep(part) ? (
                 <SearchCard key={part.id} step={part} />
+              ) : (
+                <ToolCard key={part.id} step={part} />
               ),
             )}
           </MessageContent>
@@ -150,95 +151,112 @@ function parsed(input: string): unknown {
   }
 }
 
-/** A model call's server-side tool calls (name, arguments) and the sources it cited, as AI Elements' Chain of Thought. */
+/** A model call's server-side search tool calls and web citations, rendered directly with `<Task>` + `<ChainOfThought>` subcomponents. */
 function ChainCard({ chain }: { chain: ChainPart }) {
+  const parsedChain = useMemo(() => parseXaiChain(chain), [chain])
+  const count = parsedChain.citations.length
   return (
-    <ChainOfThought className="my-3 space-y-2 text-xs">
-      <ChainOfThoughtHeader />
-      <ChainOfThoughtContent>
-        {chain.serverToolCalls.map((call) => (
-          <ChainOfThoughtStep key={call.id} label={call.name} description={call.arguments} status="complete" />
+    <Task className="my-3" defaultOpen={count > 0}>
+      <TaskTrigger
+        title="Web & X Research"
+        description={count > 0 ? `${count} cited sources` : `${parsedChain.steps.length} search steps`}
+        status="success"
+      />
+      <TaskContent>
+        {parsedChain.steps.map((step) => (
+          <ChainOfThoughtStep key={step.id} label={step.label} status="complete">
+            {step.pills.length > 0 && (
+              <ChainOfThoughtSearchResults>
+                {step.pills.map((pill) => <ChainOfThoughtSearchResult key={pill}>{pill}</ChainOfThoughtSearchResult>)}
+              </ChainOfThoughtSearchResults>
+            )}
+            {step.imageUrl !== undefined && (
+              <ChainOfThoughtImage caption={step.label}>
+                <a href={step.imageUrl} className="block max-h-full max-w-full">
+                  <img src={step.imageUrl} alt={step.label} loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
+                </a>
+              </ChainOfThoughtImage>
+            )}
+          </ChainOfThoughtStep>
         ))}
-        {chain.citations.length > 0 && (
-          <ChainOfThoughtStep label={`Sources (${chain.citations.length})`} status="complete">
+        {parsedChain.citations.length > 0 && (
+          <ChainOfThoughtStep label={`Sources (${parsedChain.citations.length})`} status="complete">
             <ChainOfThoughtSearchResults>
-              {chain.citations.map((citation) => (
-                <ChainOfThoughtSearchResult key={citation.url}>
-                  <a href={citation.url} className="hover:underline">
-                    {citation.title ?? citation.url}
-                  </a>
+              {parsedChain.citations.map((pill) => (
+                <ChainOfThoughtSearchResult key={pill.url ?? pill.label} title={pill.title}>
+                  {pill.url ? <a href={pill.url} className="hover:underline">{pill.label}</a> : pill.label}
                 </ChainOfThoughtSearchResult>
               ))}
             </ChainOfThoughtSearchResults>
           </ChainOfThoughtStep>
         )}
-      </ChainOfThoughtContent>
-    </ChainOfThought>
+      </TaskContent>
+    </Task>
   )
 }
 
-/** A search, as ren's `SearchNativeCard`: what it searched for, the sources it found, and its pictures. */
+/** Any search tool (`brave_*`, `exa_*`, `search_engine`, `places_search`, phone search tools), rendered directly with `<Task>` + `<ChainOfThought>` subcomponents. */
 function SearchCard({ step }: { step: Step }) {
+  const search = useMemo(() => parseSearchStep(step), [step])
   const pending = step.state === "running"
   const failed = step.state === "failed"
-  const found = step.links.length + step.pictures.length + step.videos.length
+  const hasBody = search.queries.length > 0 || search.pills.length > 0 || search.pictures.length > 0 || Boolean(search.summary) || failed
   return (
-    <ChainOfThought className="my-3 space-y-2 text-xs" defaultOpen={pending || found > 0} isStreaming={pending}>
-      <ChainOfThoughtHeader>{pending && found === 0 ? `${step.label}…` : failed ? `${step.label} · failed` : step.label}</ChainOfThoughtHeader>
-      <ChainOfThoughtContent>
-        {step.detail !== null && !failed && (
-          <ChainOfThoughtStep label="Searching for" status={pending && found === 0 ? "active" : "complete"}>
-            <ChainOfThoughtSearchResults>
-              <ChainOfThoughtSearchResult>{step.detail}</ChainOfThoughtSearchResult>
-            </ChainOfThoughtSearchResults>
-          </ChainOfThoughtStep>
-        )}
-        {step.links.length > 0 && (
-          <ChainOfThoughtStep label={`Sources (${step.links.length})`} status={pending ? "active" : "complete"}>
-            <ChainOfThoughtSearchResults>
-              {step.links.map((link) => (
-                <ChainOfThoughtSearchResult key={link.url} title={link.title}>
-                  <a href={link.url} className="hover:underline">
-                    {link.name}
-                  </a>
-                </ChainOfThoughtSearchResult>
-              ))}
-            </ChainOfThoughtSearchResults>
-          </ChainOfThoughtStep>
-        )}
-        {step.pictures.length > 0 && (
-          <ChainOfThoughtStep label="Images" status={pending ? "active" : "complete"}>
-            <div className="grid grid-cols-2 gap-3">
-              {step.pictures.map((picture) => (
-                <ChainOfThoughtImage key={picture.n} caption={picture.title}>
-                  <button type="button" aria-label={picture.title} className="block max-h-full max-w-full" onClick={() => tell({ type: "image", step: step.id, n: picture.n })}>
-                    <img src={picture.thumbnail} alt={picture.title} loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
-                  </button>
-                </ChainOfThoughtImage>
-              ))}
-            </div>
-          </ChainOfThoughtStep>
-        )}
-        {step.videos.length > 0 && (
-          <ChainOfThoughtStep label="Videos" status={pending ? "active" : "complete"}>
-            <div className="grid grid-cols-2 gap-3">
-              {step.videos.map((video) => (
-                <ChainOfThoughtImage key={video.url} caption={video.title}>
-                  <a href={video.url} aria-label={video.title} className={cn("relative block max-h-full max-w-full", video.thumbnail === null && "aspect-video w-full")}>
-                    {video.thumbnail !== null && (
-                      <img src={video.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
+    <Task className="my-3" defaultOpen={pending || search.pictures.length > 0 || failed}>
+      <TaskTrigger title={search.title} description={search.description} status={search.status} />
+      {hasBody && (
+        <TaskContent>
+          {search.queries.length > 0 && (
+            <ChainOfThoughtStep label="Searching for" status={pending && search.pills.length === 0 ? "active" : "complete"}>
+              <ChainOfThoughtSearchResults>
+                {search.queries.map((q) => <ChainOfThoughtSearchResult key={q}>{q}</ChainOfThoughtSearchResult>)}
+              </ChainOfThoughtSearchResults>
+            </ChainOfThoughtStep>
+          )}
+          {search.pills.length > 0 && (
+            <ChainOfThoughtStep label={`Sources (${search.pills.length})`} status={pending ? "active" : "complete"}>
+              <ChainOfThoughtSearchResults>
+                {search.pills.map((pill) => (
+                  <ChainOfThoughtSearchResult key={pill.url ?? pill.label} title={pill.title}>
+                    {pill.url ? <a href={pill.url} className="hover:underline">{pill.label}</a> : pill.label}
+                  </ChainOfThoughtSearchResult>
+                ))}
+              </ChainOfThoughtSearchResults>
+            </ChainOfThoughtStep>
+          )}
+          {search.pictures.length > 0 && (
+            <ChainOfThoughtStep label="Visual results" status={pending ? "active" : "complete"}>
+              <div className="grid grid-cols-2 gap-3">
+                {search.pictures.map((pic, idx) => (
+                  <ChainOfThoughtImage key={`${pic.imageUrl}-${idx}`} caption={pic.title}>
+                    {pic.localIndex !== undefined ? (
+                      <button
+                        type="button"
+                        aria-label={pic.title ?? "Image result"}
+                        className="block max-h-full max-w-full"
+                        onClick={() => tell({ type: "image", step: step.id, n: pic.localIndex ?? 1 })}
+                      >
+                        <img src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
+                      </button>
+                    ) : (
+                      <a href={pic.originUrl ?? pic.imageUrl} aria-label={pic.title ?? "Visual result"} className="relative block max-h-full max-w-full">
+                        <img src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
+                        {pic.duration !== undefined && (
+                          <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-xs text-white">{pic.duration}</span>
+                        )}
+                      </a>
                     )}
-                    {video.duration !== null && (
-                      <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-xs text-white">{video.duration}</span>
-                    )}
-                  </a>
-                </ChainOfThoughtImage>
-              ))}
-            </div>
-          </ChainOfThoughtStep>
-        )}
-        {failed && <p className="text-xs text-red-600 dark:text-red-400">{step.detail ?? `${step.label} failed.`}</p>}
-      </ChainOfThoughtContent>
-    </ChainOfThought>
+                  </ChainOfThoughtImage>
+                ))}
+              </div>
+            </ChainOfThoughtStep>
+          )}
+          {search.summary !== undefined && (
+            <p className="whitespace-pre-wrap break-words text-xs text-ink-muted dark:text-ink-inverse-muted">{search.summary}</p>
+          )}
+          {failed && <p className="text-xs text-red-600 dark:text-red-400">{step.output ?? step.detail ?? `${search.title} failed.`}</p>}
+        </TaskContent>
+      )}
+    </Task>
   )
 }

@@ -152,8 +152,8 @@ public class Settings(context: Context) {
         set(value) = prefs.edit().putBoolean("hey_ren", value).apply()
 
     /**
-     * Who runs Ren's agents: Mistral (the default, on Mistral 5 Flash, owner 2026-12-17), Gemini, NVIDIA NIM, Telnyx or
-     * xAI on the workspace VM, or the ElevenLabs agents.
+     * Who runs Ren's agents: Mistral (the default, on Mistral 5 Flash, owner 2026-12-17), Gemini, NVIDIA NIM, DeepSeek,
+     * Telnyx or xAI on the workspace VM, or the ElevenLabs agents.
      */
     public var provider: Provider
         get() = runCatching { Provider.valueOf(prefs.getString("provider", null).orEmpty()) }.getOrDefault(Provider.Mistral)

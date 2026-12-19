@@ -10,7 +10,7 @@ const entries = [
   "src/pages/DocumentsPage.tsx", "src/pages/ProjectsIndexPage.tsx", "src/pages/ProjectHomePage.tsx", "src/pages/DeepResearchPage.tsx",
   "src/layouts/AuthPageLayout.tsx", "src/components/interests/InterestsWidget.tsx", "src/components/interests/ContextBridge.tsx", "src/components/navigation/destinations.ts",
   "src/components/ai-elements/conversation.tsx", "src/components/ai-elements/message.tsx", "src/components/ai-elements/response.tsx",
-  "src/components/ai-elements/chain-of-thought.tsx", "src/components/ai-elements/tool.tsx", "src/components/ai-elements/shimmer.tsx",
+  "src/components/ai-elements/chain-of-thought.tsx", "src/components/ai-elements/task.tsx", "src/components/ai-elements/tool.tsx", "src/components/ai-elements/shimmer.tsx",
   "src/components/chrome/UrlBar.tsx", "src/context/AgentUiContext.tsx", "src/lib/api-base.ts", "src/lib/project-documents.ts",
   "src/lib/search-api.ts", "src/lib/sign-in.ts", "src/stores/authStore.ts", "src/stores/favoritesStore.ts",
   "src/stores/navigationStore.ts", "src/stores/tabStore.ts", "src/stores/onboardingStore.ts", "src/stores/contextAgentStore.ts",

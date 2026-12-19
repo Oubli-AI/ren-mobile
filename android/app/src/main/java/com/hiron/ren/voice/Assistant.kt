@@ -31,6 +31,7 @@ public enum class Provider(public val label: String, public val strands: String?
     Gemini("Gemini", "gemini"),
     Nim("NVIDIA NIM", "nim"),
     Mistral("Mistral", "mistral"),
+    DeepSeek("DeepSeek", "deepseek"),
     Telnyx("Telnyx", "telnyx"),
     Xai("xAI", "xai"),
 }
