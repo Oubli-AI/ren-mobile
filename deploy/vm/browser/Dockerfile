@@ -4,10 +4,11 @@
 # compose.yaml puts it in ren's network, where ren's `cloud` browser target finds it on loopback (3000, 8931, 9222).
 FROM debian:bookworm-slim
 ARG REN_COMMIT=938757ecf9009821c9aa226f88a497b4b5a4c924
-# Electron's Chromium system libraries.
+# Electron's Chromium system libraries, and libatomic1 for the Node build below (ren's image has it through build-essential).
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils \
         libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 libatk-bridge2.0-0 libdrm2 libxkbcommon0 \
         libxcomposite1 libxdamage1 libxrandr2 libcups2 libsecret-1-0 libnotify4 xdg-utils fonts-noto-color-emoji \
+        libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 # The Node of ren's own image (deploy/vm/ren/Dockerfile).
 ARG NODE=26.13.0
