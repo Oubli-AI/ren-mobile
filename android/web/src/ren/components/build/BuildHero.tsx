@@ -51,7 +51,7 @@ export function BuildStarters({ pick }: { pick: (prompt: string) => void }) {
   return (
     <div className="mt-5">
       <p className="tag-label mb-2.5 px-0.5">Or start from</p>
-      <Suggestions className="w-full flex-wrap gap-2">
+      <Suggestions className="gap-2">
         {STARTERS.map((starter) => (
           <Suggestion key={starter} suggestion={starter} onClick={pick}
             className="h-8 border-surface-200 bg-surface-0/80 px-3.5 text-[12.5px] font-medium text-ink-secondary shadow-none transition-colors hover:border-blurple-300 hover:bg-blurple-50 hover:text-ink dark:border-surface-800 dark:bg-surface-900/80 dark:text-ink-inverse-secondary dark:hover:border-blurple-800 dark:hover:bg-blurple-950/50 dark:hover:text-ink-inverse" />
