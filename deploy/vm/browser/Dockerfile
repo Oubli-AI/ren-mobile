@@ -10,9 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
         libxcomposite1 libxdamage1 libxrandr2 libcups2 libsecret-1-0 libnotify4 xdg-utils fonts-noto-color-emoji \
         libatomic1 \
     && rm -rf /var/lib/apt/lists/*
-# The Node of ren's own image (deploy/vm/ren/Dockerfile).
-ARG NODE=26.13.0
-ARG NODE_SHA256=d28a96af6c38596f6d9d97c0ee531c13d238d757742387d1928de822d959e997
+# Node 24 LTS: on 26.13.0, Electron's install (extract-zip) stopped after the first file of its zip, so Electron had
+# no program (seen on the server, 2026-12-19).
+ARG NODE=24.24.0
+ARG NODE_SHA256=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
 RUN curl -fsSLO "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" \
     && echo "$NODE_SHA256  node-v$NODE-linux-x64.tar.xz" | sha256sum -c - \
     && tar -xJf "node-v$NODE-linux-x64.tar.xz" -C /usr/local --strip-components=1 \
