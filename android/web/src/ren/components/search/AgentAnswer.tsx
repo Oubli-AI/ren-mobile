@@ -19,7 +19,7 @@ import {
   PromptInputTools,
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input'
-import { ResponseMarkdown } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { RenMark } from '@/components/brand'
 import type { AgentRunState, Citation, SearchConversationTurn } from '@/lib/search-api'
 import { cn } from '@/utils/cn'
@@ -190,7 +190,7 @@ export function AgentAnswer({
                 <ReasoningDisclosure reasoning={turn.reasoning} streaming={false} />
                 {turn.text && (
                   <div className={PROSE}>
-                    <ResponseMarkdown content={stripCitationMarkers(turn.text)} isStreaming={false} />
+                    <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode="static" isAnimating={false} parseIncompleteMarkdown={false}>{stripCitationMarkers(turn.text)}</MessageResponse>
                   </div>
                 )}
                 {turn.error && <div className="mt-4"><SourceErrorNotice error={turn.error} /></div>}
@@ -210,7 +210,7 @@ export function AgentAnswer({
           <AnswerSkeleton />
         ) : (
           <div className={PROSE}>
-            <ResponseMarkdown content={stripCitationMarkers(run.text)} isStreaming={streaming} />
+            <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode={streaming ? 'streaming' : 'static'} isAnimating={streaming} parseIncompleteMarkdown={streaming}>{stripCitationMarkers(run.text)}</MessageResponse>
             {streaming && <Caret />}
           </div>
         )}

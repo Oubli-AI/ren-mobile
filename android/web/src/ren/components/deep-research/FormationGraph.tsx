@@ -47,7 +47,7 @@ import {
   NodeTitle,
 } from '@/components/ai-elements/node'
 import { Panel } from '@/components/ai-elements/panel'
-import { MessageResponse } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import {
   Task,

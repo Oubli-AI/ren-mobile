@@ -40,7 +40,6 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@\/components\/ui\/(orb|audio-player|waveform|voice-picker|matrix)$/, replacement: path.resolve(__dirname, "src/elevenlabs/components/ui/$1") },
-      { find: "@catalyst", replacement: path.resolve(__dirname, "src/ren/components/catalyst") },
       { find: "@", replacement: path.resolve(__dirname, "src/ren") },
     ],
   },

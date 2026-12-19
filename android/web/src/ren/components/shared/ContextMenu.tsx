@@ -2,9 +2,12 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAgentUi } from '@/context/AgentUiContext'
 import { useTabStore } from '@/stores/tabStore'
-import { AskRonOptions } from '@/components/ai-elements/ask-ron-options'
-import { AskRonPrompt } from '@/components/ai-elements/ask-ron-prompt'
+import { Loader } from '@/components/ai-elements/loader'
+import { Suggestions, Suggestion } from '@/components/ai-elements/suggestion'
+import { PromptInput, PromptInputTextarea, PromptInputFooter, PromptInputTools, PromptInputSubmit } from '@/components/ai-elements/prompt-input'
+import { SpeechInput } from '@/components/ai-elements/speech-input'
 import { InterestsContextItems } from '@/components/interests/InterestsContextItems'
+import { ArrowLeft, X } from 'lucide-react'
 import { MOD_KEY } from '@/lib/shortcuts'
 import {
   ClipboardDocumentIcon,
@@ -52,6 +55,7 @@ export function ContextMenu({ x, y, isOpen, onClose, selectedText, pasteTarget }
   } = useAgentUi()
   const { getActiveTab } = useTabStore()
   const [copiedFeedback, setCopiedFeedback] = useState<string | null>(null)
+  const [customPrompt, setCustomPrompt] = useState('')
   const menuRef = useRef<HTMLDivElement>(null)
 
   // Adjust position to keep menu within viewport
@@ -177,6 +181,7 @@ export function ContextMenu({ x, y, isOpen, onClose, selectedText, pasteTarget }
   }
 
   const handleCloseAskRon = () => {
+    setCustomPrompt('')
     closeAskRon()
     onClose()
   }
@@ -217,42 +222,102 @@ export function ContextMenu({ x, y, isOpen, onClose, selectedText, pasteTarget }
               }}
             >
               <AnimatePresence mode="wait">
-                {(askRonStep === 'loading' || askRonStep === 'options') && askRonSelectedText && askRonSourceUrl && (
-                  <AskRonOptions
-                    key="options"
-                    selectedText={askRonSelectedText}
-                    sourceUrl={askRonSourceUrl}
-                    isLoading={askRonStep === 'loading'}
-                    thinkingText={askRonThinkingText}
-                    options={askRonOptions}
-                    onSelectOption={selectAskRonOption}
-                    onSelectSomethingElse={() => setAskRonStep('custom-prompt')}
-                    onClose={handleCloseAskRon}
-                  />
+                {(askRonStep === 'loading' || askRonStep === 'options' || askRonStep === 'executing') && askRonSelectedText && askRonSourceUrl && (
+                  <div key="options" className="w-full overflow-hidden rounded-xl border border-surface-200 bg-surface-50 dark:border-surface-700 dark:bg-surface-850">
+                    <div className="flex items-center justify-between border-b border-surface-100 px-3 py-2 dark:border-surface-700">
+                      <span className="text-body-xs font-medium text-ink dark:text-ink-inverse">
+                        {askRonStep === 'options' ? 'Ask Oubli' : askRonThinkingText}
+                      </span>
+                      <button type="button" onClick={handleCloseAskRon} aria-label="Close" className="rounded-md p-1 text-ink-muted hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-800 dark:hover:text-ink-inverse">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="border-b border-surface-100 px-3 py-2 dark:border-surface-700">
+                      <p className="mb-0.5 text-[10px] text-ink-muted dark:text-ink-inverse-muted">
+                        From {(() => { try { return new URL(askRonSourceUrl).hostname } catch { return 'this page' } })()}
+                      </p>
+                      <p className="line-clamp-1 text-body-xs italic text-ink-secondary dark:text-ink-inverse-secondary">
+                        "{askRonSelectedText}"
+                      </p>
+                    </div>
+                    <div className="p-2">
+                      {askRonStep !== 'options' ? (
+                        <div className="flex items-center justify-center gap-2 py-3">
+                          <Loader size={16} />
+                          <p className="text-body-xs text-ink-muted dark:text-ink-inverse-muted">{askRonThinkingText}</p>
+                        </div>
+                      ) : (
+                        <Suggestions className="w-full flex-col items-stretch gap-1.5">
+                          {askRonOptions.map((option) => (
+                            <Suggestion
+                              key={option.id}
+                              suggestion={option.label}
+                              onClick={() => void selectAskRonOption(option)}
+                              variant="ghost"
+                              className="w-full justify-start rounded-lg px-2.5 text-left text-body-xs"
+                            />
+                          ))}
+                          <Suggestion
+                            suggestion="Something else..."
+                            onClick={() => setAskRonStep('custom-prompt')}
+                            variant="outline"
+                            className="w-full justify-start rounded-lg px-2.5 text-left text-body-xs text-muted-foreground"
+                          />
+                        </Suggestions>
+                      )}
+                    </div>
+                  </div>
                 )}
                 {askRonStep === 'custom-prompt' && askRonSelectedText && askRonSourceUrl && (
-                  <AskRonPrompt
-                    key="prompt"
-                    selectedText={askRonSelectedText}
-                    sourceUrl={askRonSourceUrl}
-                    onSubmit={submitCustomAskRon}
-                    onBack={() => setAskRonStep('options')}
-                    onClose={handleCloseAskRon}
-                    isSubmitting={false}
-                  />
-                )}
-                {askRonStep === 'executing' && askRonSelectedText && askRonSourceUrl && (
-                  <AskRonOptions
-                    key="executing"
-                    selectedText={askRonSelectedText}
-                    sourceUrl={askRonSourceUrl}
-                    isLoading={true}
-                    thinkingText={askRonThinkingText}
-                    options={[]}
-                    onSelectOption={() => {}}
-                    onSelectSomethingElse={() => {}}
-                    onClose={handleCloseAskRon}
-                  />
+                  <div key="prompt" className="w-full overflow-hidden rounded-xl border border-surface-200 bg-surface-0 shadow-lg dark:border-surface-700 dark:bg-surface-900">
+                    <div className="flex items-center justify-between border-b border-surface-100 px-3 py-2 dark:border-surface-700">
+                      <div className="flex items-center gap-1.5">
+                        <button type="button" onClick={() => setAskRonStep('options')} aria-label="Go back" className="rounded-md p-1 text-ink-muted hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-800 dark:hover:text-ink-inverse">
+                          <ArrowLeft className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="text-body-xs font-medium text-ink dark:text-ink-inverse">What would you like?</span>
+                      </div>
+                      <button type="button" onClick={handleCloseAskRon} aria-label="Close" className="rounded-md p-1 text-ink-muted hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-800 dark:hover:text-ink-inverse">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="border-b border-surface-100 px-3 py-2 dark:border-surface-700">
+                      <p className="mb-0.5 text-[10px] text-ink-muted dark:text-ink-inverse-muted">
+                        Selected from {(() => { try { return new URL(askRonSourceUrl).hostname } catch { return 'this page' } })()}
+                      </p>
+                      <p className="line-clamp-1 text-body-xs italic text-ink-secondary dark:text-ink-inverse-secondary">
+                        "{askRonSelectedText}"
+                      </p>
+                    </div>
+                    <div className="p-2.5">
+                      <PromptInput
+                        onSubmit={({ text }) => {
+                          const trimmed = text.trim()
+                          if (!trimmed) return
+                          setCustomPrompt('')
+                          void submitCustomAskRon(trimmed)
+                        }}
+                      >
+                        <PromptInputTextarea
+                          autoFocus
+                          value={customPrompt}
+                          onChange={(e) => setCustomPrompt(e.target.value)}
+                          placeholder="Tell Oubli what you want to do with this text..."
+                        />
+                        <PromptInputFooter>
+                          <PromptInputTools>
+                            <SpeechInput
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7"
+                              onTranscriptionChange={(transcript) => setCustomPrompt((prev) => `${prev}${prev ? ' ' : ''}${transcript}`)}
+                            />
+                          </PromptInputTools>
+                          <PromptInputSubmit disabled={!customPrompt.trim()} />
+                        </PromptInputFooter>
+                      </PromptInput>
+                    </div>
+                  </div>
                 )}
               </AnimatePresence>
             </motion.div>

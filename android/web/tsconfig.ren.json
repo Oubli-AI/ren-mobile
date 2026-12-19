@@ -35,8 +35,7 @@
       "@/components/ui/waveform": ["./src/elevenlabs/components/ui/waveform"],
       "@/components/ui/voice-picker": ["./src/elevenlabs/components/ui/voice-picker"],
       "@/components/ui/matrix": ["./src/elevenlabs/components/ui/matrix"],
-      "@/*": ["./src/ren/*"],
-      "@catalyst/*": ["./src/ren/components/catalyst/*"]
+      "@/*": ["./src/ren/*"]
     }
   },
   "include": ["src/ren", "src/elevenlabs", "src/data/*.json"]

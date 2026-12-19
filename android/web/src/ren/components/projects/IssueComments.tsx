@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, Check, Loader2, MessageSquare, Pencil, RefreshCw, Square, Trash2, X } from 'lucide-react'
 import { RenIcon, RenMark } from '@/components/brand'
-import { ResponseMarkdown } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { AssistField } from '@/components/shared/TextAssist'
 import { Button } from '@/components/ui/button'
 import {
@@ -206,7 +206,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
               </div>
               {renReply.notice.output && (
                 <div className="max-h-60 overflow-y-auto rounded-lg border border-surface-200 bg-surface-0 px-3 py-2 text-ink dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse">
-                  <ResponseMarkdown content={renReply.notice.output} />
+                  <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode="static">{renReply.notice.output}</MessageResponse>
                 </div>
               )}
             </div>
@@ -450,7 +450,7 @@ function CommentItem({ comment, viewer, now, onEdit, onDelete }: {
         </div>
       ) : (
         <div className="mt-2.5 pl-9 text-[13.5px] leading-relaxed text-ink dark:text-ink-inverse">
-          <ResponseMarkdown content={comment.body} />
+          <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode="static">{comment.body}</MessageResponse>
         </div>
       )}
 

@@ -9,13 +9,16 @@ import { useAgentUi } from '@/context/AgentUiContext'
 import { usePanelAgentStore } from '@/stores/panelAgentStore'
 import { PageBackground } from '@/components/shared/PageBackground'
 import { cn } from '@/utils/cn'
-import { IDE, type IDEFile } from '@/components/ai-elements/ide'
-import { Message, MessageContent } from '@/components/ai-elements/message'
-import { MessageResponse } from '@/components/ai-elements/response'
+import type { BundledLanguage } from 'shiki'
+import { Artifact, ArtifactContent, ArtifactHeader, ArtifactTitle } from '@/components/ai-elements/artifact'
+import { CodeBlock, CodeBlockCopyButton } from '@/components/ai-elements/code-block'
+import { FileTree, FileTreeFile } from '@/components/ai-elements/file-tree'
+import { Message, MessageContent, MessageResponse } from '@/components/ai-elements/message'
 import { Task, TaskContent, TaskItem, TaskTrigger, type TaskStatus } from '@/components/ai-elements/task'
+import { Terminal, TerminalActions, TerminalContent, TerminalCopyButton, TerminalHeader, TerminalStatus, TerminalTitle } from '@/components/ai-elements/terminal'
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
+import { WebPreview, WebPreviewBody, WebPreviewNavigation, WebPreviewUrl } from '@/components/ai-elements/web-preview'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
-import { detectPreviewUrl, fileFromToolCall, filesFromListDir, getToolView, toolOutputText } from '@/components/ai-elements/ide-tool-mapping'
 import { displayValue, FIXER_AGENT, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type ServerToolCall, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
@@ -372,30 +375,58 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
     setInteractionMode(next)
   }
 
-  const ideState = useMemo(() => {
-    const files = new Map<string, IDEFile>()
+  const [workspaceTab, setWorkspaceTab] = useState<'files' | 'terminal' | 'preview'>('files')
+  const [selectedWorkspaceFile, setSelectedWorkspaceFile] = useState<string | undefined>()
+  const workspaceState = useMemo(() => {
+    const files = new Map<string, { path: string; code: string }>()
     let output = ''
     let previewUrl: string | undefined
+    const flatten = (out: unknown) => {
+      if (typeof out === 'string') return out
+      const blocks = (out as { content?: { text?: string }[] } | undefined)?.content
+      return Array.isArray(blocks) ? blocks.map((b) => (typeof b?.text === 'string' ? b.text : '')).filter(Boolean).join('') : ''
+    }
     for (const message of messages) for (const part of message.parts) {
       if (part.kind !== 'tool' || part.path.length) continue
-      const view = getToolView(part.name)
-      const result = part.finished ? { content: part.output } : undefined
-      if (view === 'terminal') {
-        const input = part.input as { command?: string } | undefined
-        if (input?.command) output += `$ ${input.command}\n`
-        if (result !== undefined) output += `${toolOutputText(result)}\n`
-        previewUrl = detectPreviewUrl(output) ?? previewUrl
-      } else if (view === 'ide') {
-        if (part.name.endsWith('list_dir')) {
-          for (const file of filesFromListDir(part.input, result)) if (!files.has(file.path)) files.set(file.path, file)
-        } else {
-          const file = fileFromToolCall(part.name, part.input, result)
-          if (file) files.set(file.path, file)
+      const outText = part.finished ? flatten({ content: part.output }) : ''
+      if (part.name === 'shell' || part.name === 'sandbox_shell') {
+        const cmd = (part.input as { command?: string } | undefined)?.command
+        if (cmd) output += `$ ${cmd}\n`
+        if (outText) output += `${outText}\n`
+        const match = output.match(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?[^\s"'<>]*/)
+        if (match?.[0]) previewUrl = match[0]
+      } else if (part.name.endsWith('list_dir')) {
+        const base = ((part.input as { dir_path?: string } | undefined)?.dir_path ?? '').replace(/\/+$/, '')
+        if (base) for (const line of outText.split('\n')) {
+          const [kind, name] = line.split('\t')
+          if (kind?.trim() === 'file' && name?.trim()) {
+            const path = `${base}/${name.trim()}`
+            if (!files.has(path)) files.set(path, { path, code: '' })
+          }
+        }
+      } else if (part.name.endsWith('write_file') || part.name.endsWith('read_file')) {
+        const args = (part.input ?? {}) as { file_path?: string; content?: string }
+        if (args.file_path) {
+          const code = part.name.endsWith('write_file')
+            ? (args.content ?? '')
+            : outText.split('\n').map((l) => l.replace(/^\s*\d+\t/, '')).join('\n')
+          files.set(args.file_path, { path: args.file_path, code })
         }
       }
     }
     return { files: Array.from(files.values()), output, previewUrl }
   }, [messages])
+  const activeWorkspaceFile = workspaceState.files.find((f) => f.path === selectedWorkspaceFile) ?? workspaceState.files[0]
+  const activeWorkspaceTab =
+    (workspaceTab === 'files' && workspaceState.files.length > 0) ||
+    (workspaceTab === 'terminal' && Boolean(workspaceState.output)) ||
+    (workspaceTab === 'preview' && Boolean(workspaceState.previewUrl))
+      ? workspaceTab
+      : workspaceState.files.length > 0
+        ? 'files'
+        : workspaceState.output
+          ? 'terminal'
+          : 'preview'
 
   // Open an existing thread in the current view. Chat restores it from the server snapshot; Live
   // (VoiceAgent keyed by sessionId) reconnects and its BidiAgent restores the same native session.
@@ -698,9 +729,55 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                   {messages.map((message) => <MessageBubble key={message.id} message={message} status={!eleven && message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} onSendMessage={onMcpMessage} superseded={supersededViews} />)}
                   {eleven && elevenLabs.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{elevenLabs.error}</p>}
                 </PanelSteering>
-                {!hero && (ideState.files.length > 0 || ideState.output) && <details className="rounded-xl border border-surface-200 dark:border-surface-700 p-3">
+                {!hero && (workspaceState.files.length > 0 || workspaceState.output) && <details className="rounded-xl border border-surface-200 dark:border-surface-700 p-3">
                   <summary className="cursor-pointer text-xs font-medium">Workspace · files and terminal</summary>
-                  <IDE className="mt-3 max-h-[420px]" files={ideState.files} output={ideState.output} isStreaming={active} previewUrl={ideState.previewUrl} title="Workspace" />
+                  <Artifact className="mt-3 max-h-[420px]">
+                    <ArtifactHeader className="px-3 py-2">
+                      <ArtifactTitle className="text-xs">Workspace</ArtifactTitle>
+                      <div className="flex items-center gap-1 text-xs">
+                        {workspaceState.files.length > 0 && <button type="button" onClick={() => setWorkspaceTab('files')} className={cn('rounded px-2 py-0.5', activeWorkspaceTab === 'files' ? 'bg-surface-200 font-medium dark:bg-surface-700' : 'text-muted-foreground')}>Files</button>}
+                        {workspaceState.output && <button type="button" onClick={() => setWorkspaceTab('terminal')} className={cn('rounded px-2 py-0.5', activeWorkspaceTab === 'terminal' ? 'bg-surface-200 font-medium dark:bg-surface-700' : 'text-muted-foreground')}>Terminal</button>}
+                        {workspaceState.previewUrl && <button type="button" onClick={() => setWorkspaceTab('preview')} className={cn('rounded px-2 py-0.5', activeWorkspaceTab === 'preview' ? 'bg-surface-200 font-medium dark:bg-surface-700' : 'text-muted-foreground')}>Preview</button>}
+                      </div>
+                    </ArtifactHeader>
+                    <ArtifactContent className="p-2">
+                      {activeWorkspaceTab === 'files' ? (
+                        <div className="grid gap-2 md:grid-cols-[160px_1fr]">
+                          <FileTree selectedPath={activeWorkspaceFile?.path} onSelect={setSelectedWorkspaceFile} className="max-h-[320px] overflow-auto">
+                            {workspaceState.files.map((file) => (
+                              <FileTreeFile key={file.path} path={file.path} name={file.path.split('/').pop() || file.path} />
+                            ))}
+                          </FileTree>
+                          {activeWorkspaceFile && (
+                            <CodeBlock
+                              code={activeWorkspaceFile.code}
+                              language={((activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'py' ? 'python' : activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'ts' ? 'typescript' : activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'tsx' ? 'tsx' : activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'js' ? 'javascript' : activeWorkspaceFile.path.split('.').pop()?.toLowerCase() === 'json' ? 'json' : 'text') as BundledLanguage)}
+                              showLineNumbers
+                              className="max-h-[320px] overflow-auto"
+                            >
+                              <CodeBlockCopyButton />
+                            </CodeBlock>
+                          )}
+                        </div>
+                      ) : activeWorkspaceTab === 'preview' && workspaceState.previewUrl ? (
+                        <WebPreview defaultUrl={workspaceState.previewUrl} className="h-[320px]">
+                          <WebPreviewNavigation><WebPreviewUrl /></WebPreviewNavigation>
+                          <WebPreviewBody />
+                        </WebPreview>
+                      ) : (
+                        <Terminal output={workspaceState.output} isStreaming={active} className="max-h-[320px]">
+                          <TerminalHeader>
+                            <TerminalTitle />
+                            <div className="flex items-center gap-1">
+                              <TerminalStatus />
+                              <TerminalActions><TerminalCopyButton /></TerminalActions>
+                            </div>
+                          </TerminalHeader>
+                          <TerminalContent />
+                        </Terminal>
+                      )}
+                    </ArtifactContent>
+                  </Artifact>
                 </details>}
                 {active && <div role="status" className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><span className="h-1.5 w-1.5 rounded-full bg-volt" />Oubli is working · send a message to steer</div>}
                 <div ref={messagesEndRef} />

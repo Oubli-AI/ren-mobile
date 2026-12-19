@@ -6,6 +6,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Loader2, Pin, Trash2, Upload, Wand2, X, type LucideIcon } from 'lucide-react'
+import { Artifact, ArtifactAction, ArtifactActions, ArtifactContent, ArtifactDescription, ArtifactHeader, ArtifactTitle } from '@/components/ai-elements/artifact'
+import { AudioPlayer, AudioPlayerControlBar, AudioPlayerDurationDisplay, AudioPlayerElement, AudioPlayerMuteButton, AudioPlayerPlayButton, AudioPlayerTimeDisplay, AudioPlayerTimeRange } from '@/components/ai-elements/audio-player'
+import { Image } from '@/components/ai-elements/image'
 import { dialogueLines, vibeTab, type VibeClient, type VibeItem, type VibeKind, type VibeMake, type VibeModels, type VibeProvider, type VibeVoice } from '@/lib/vibe-api'
 import { cn } from '@/utils/cn'
 import { PaneBar, StudioEmpty, StudioNotice, barButton, barIconButton, primaryButton } from '@/components/build/studio/shared'
@@ -153,29 +156,31 @@ export function VibeMedia({ tab, client, items, models, onMade, icon }: {
         ) : (
           <ul className={cn('grid gap-3', tab === 'image' || tab === 'video' || tab === 'library' ? 'grid-cols-[repeat(auto-fill,minmax(180px,1fr))]' : 'grid-cols-1')}>
             {shown.map((item) => (
-              <li key={item.id} className={cn('group overflow-hidden rounded-xl border bg-surface-0 dark:bg-surface-900',
-                source === item.id ? 'border-volt ring-2 ring-volt/30' : 'border-surface-200 dark:border-surface-800')}>
-                <Media item={item} url={client.fileUrl(item.id)} />
-                <div className="flex items-center gap-1 px-2 py-1.5">
-                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSource(source === item.id ? null : item.id)}
-                    title={source === item.id ? 'Stop changing this one' : 'Change this one'}>
-                    <span className="block truncate text-[12.5px] font-semibold text-ink dark:text-ink-inverse">{item.title}</span>
-                    <span className="block truncate font-mono text-[10.5px] text-ink-muted dark:text-ink-inverse-muted">{item.model ?? item.provider} · {item.kind}</span>
-                  </button>
-                  {tab !== 'library' && (
-                    <button type="button" className={cn(barIconButton, references.includes(item.id) && 'text-volt')} aria-pressed={references.includes(item.id)}
-                      title="Use as a reference" aria-label="Use as a reference"
-                      onClick={() => setReferences(references.includes(item.id) ? references.filter((id) => id !== item.id) : [...references, item.id])}>
-                      <Pin className="h-3.5 w-3.5" />
+              <li key={item.id}>
+                <Artifact className={cn('group rounded-xl', source === item.id && 'border-volt ring-2 ring-volt/30')}>
+                  <ArtifactContent className="p-0">
+                    <Media item={item} url={client.fileUrl(item.id)} />
+                  </ArtifactContent>
+                  <ArtifactHeader className="gap-1 border-b-0 border-t px-2 py-1.5">
+                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSource(source === item.id ? null : item.id)}
+                      title={source === item.id ? 'Stop changing this one' : 'Change this one'}>
+                      <ArtifactTitle className="truncate text-[12.5px] font-semibold">{item.title}</ArtifactTitle>
+                      <ArtifactDescription className="truncate font-mono text-[10.5px]">{item.model ?? item.provider} · {item.kind}</ArtifactDescription>
                     </button>
-                  )}
-                  <a className={barIconButton} href={client.fileUrl(item.id)} download={item.title} title="Download" aria-label="Download"><Download className="h-3.5 w-3.5" /></a>
-                  <button type="button" className={barIconButton} title="Delete" aria-label="Delete"
-                    onClick={() => { client.forget(item.id).then(onMade, (reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason))) }}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                {item.text && item.kind === 'song' && <p className="max-h-24 overflow-y-auto whitespace-pre-wrap px-2 pb-2 text-[11.5px] text-ink-muted dark:text-ink-inverse-muted">{item.text}</p>}
+                    <ArtifactActions>
+                      {tab !== 'library' && (
+                        <ArtifactAction icon={Pin} label="Use as a reference" tooltip="Use as a reference"
+                          aria-pressed={references.includes(item.id)}
+                          className={cn('size-7', references.includes(item.id) && 'text-volt')}
+                          onClick={() => setReferences(references.includes(item.id) ? references.filter((id) => id !== item.id) : [...references, item.id])} />
+                      )}
+                      <a className={barIconButton} href={client.fileUrl(item.id)} download={item.title} title="Download" aria-label="Download"><Download className="h-3.5 w-3.5" /></a>
+                      <ArtifactAction icon={Trash2} label="Delete" tooltip="Delete" className="size-7"
+                        onClick={() => { client.forget(item.id).then(onMade, (reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason))) }} />
+                    </ArtifactActions>
+                  </ArtifactHeader>
+                  {item.text && item.kind === 'song' && <p className="max-h-24 overflow-y-auto whitespace-pre-wrap px-2 pb-2 text-[11.5px] text-ink-muted dark:text-ink-inverse-muted">{item.text}</p>}
+                </Artifact>
               </li>
             ))}
           </ul>
@@ -213,8 +218,21 @@ export function VibeMedia({ tab, client, items, models, onMade, icon }: {
 }
 
 function Media({ item, url }: { item: VibeItem; url: string }) {
-  if (item.mime.startsWith('image/')) return <img src={url} alt={item.title} loading="lazy" className="aspect-square w-full bg-surface-100 object-contain dark:bg-surface-850" />
+  if (item.mime.startsWith('image/')) return <Image src={url} alt={item.title} className="aspect-square w-full rounded-none bg-surface-100 object-contain dark:bg-surface-850" />
   if (item.mime.startsWith('video/')) return <video src={url} controls playsInline className="aspect-video w-full bg-black" />
-  if (item.mime.startsWith('audio/')) return <audio src={url} controls className="w-full px-2 pt-2" />
+  if (item.mime.startsWith('audio/')) return (
+    <div className="p-2">
+      <AudioPlayer className="w-full">
+        <AudioPlayerElement src={url} />
+        <AudioPlayerControlBar className="w-full">
+          <AudioPlayerPlayButton />
+          <AudioPlayerTimeDisplay />
+          <AudioPlayerTimeRange />
+          <AudioPlayerDurationDisplay />
+          <AudioPlayerMuteButton />
+        </AudioPlayerControlBar>
+      </AudioPlayer>
+    </div>
+  )
   return <p className="px-2 pt-2 text-[12px] text-ink-muted dark:text-ink-inverse-muted">{item.mime === 'application/zip' ? 'Stems, as a zip to download' : item.mime}</p>
 }

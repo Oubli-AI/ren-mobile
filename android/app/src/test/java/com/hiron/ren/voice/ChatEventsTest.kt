@@ -6,6 +6,8 @@ import com.hiron.ren.core.Reply
 import com.hiron.ren.core.ToolState
 import com.hiron.ren.core.ToolStep
 import com.hiron.ren.ui.ChatPage
+import io.elevenlabs.models.ConversationEvent
+import io.elevenlabs.network.ConversationEventParser
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +27,14 @@ class ChatEventsTest {
     private fun replay(file: String, voice: Boolean): RenState {
         val lines = checkNotNull(javaClass.getResource("/chat/$file")).readText().lines().filter { it.isNotBlank() }
         return lines.map(::JSONObject).filter { it.getString("source") == "ai" }.fold(RenState()) { state, line ->
-            ChatEvents.apply(state, JSONObject(line.getString("message")), line.getLong("t"), voice)
+            val raw = line.getString("message")
+            when (val parsed = ConversationEventParser.parseIncomingEvent(raw)) {
+                is ConversationEvent.UserTranscript -> ChatEvents.userTranscript(state, parsed.userTranscript, voice)
+                is ConversationEvent.AgentResponseCorrection -> ChatEvents.agentResponseCorrection(state, parsed.correctedAgentResponse)
+                is ConversationEvent.AgentToolRequest -> ChatEvents.toolRequested(state, parsed.toolCallId, parsed.toolName, parsed.toolType)
+                is ConversationEvent.AgentToolResponse -> ChatEvents.toolResponded(state, parsed.toolCallId, parsed.toolName, parsed.toolType, parsed.isError)
+                else -> ChatEvents.apply(state, JSONObject(raw), line.getLong("t"))
+            }
         }
     }
 

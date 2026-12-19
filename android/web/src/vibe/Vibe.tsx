@@ -20,7 +20,7 @@ import {
   PromptInputTools,
   type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input"
-import { SuperAgentInterface } from "@/components/superagent/SuperAgentInterface"
+import { AgentWorkspace } from "@/components/agent-panel/AgentPanel"
 import {
   AudioPlayerButton,
   AudioPlayerDuration,
@@ -182,7 +182,7 @@ export function Vibe() {
       </nav>
       {mode === "agent" ? (
         <div className="h-[calc(100%-44px)]">
-          <SuperAgentInterface />
+          <AgentWorkspace destination="panel" />
         </div>
       ) : (
         <AudioPlayerProvider>

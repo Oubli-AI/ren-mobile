@@ -1,10 +1,10 @@
 import { memo, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
-import { Streamdown, parseMarkdownIntoBlocks } from 'streamdown'
-import { MARKDOWN_COMPONENTS } from '@/components/ai-elements/response'
+import { parseMarkdownIntoBlocks } from 'streamdown'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { classifyBlock, planAdSlots, type AdSlot, type ArticleBlock } from '@/lib/article-body'
 import { cn } from '@/utils/cn'
 
-type Components = NonNullable<ComponentProps<typeof Streamdown>['components']>
+type Components = NonNullable<ComponentProps<typeof MessageResponse>['components']>
 
 /** Top-level blocks of the article Markdown, split by the same parser that renders them. */
 export function articleBlocks(markdown: string): ArticleBlock[] {
@@ -41,7 +41,6 @@ const SAFE_LINK = /^(https?:|mailto:)/i
  * client, and anything else is shown as plain text.
  */
 const ARTICLE_COMPONENTS: Components = {
-  ...MARKDOWN_COMPONENTS,
   h1: ({ children }) => <h2 className="!mt-12 font-display text-2xl font-bold leading-[1.15] tracking-[-0.025em] text-ink dark:text-ink-inverse">{children}</h2>,
   h2: ({ children }) => <h2 className="!mt-12 font-display text-2xl font-bold leading-[1.15] tracking-[-0.025em] text-ink dark:text-ink-inverse">{children}</h2>,
   h3: ({ children }) => <h3 className="!mt-9 font-display text-xl font-bold leading-[1.2] tracking-[-0.02em] text-ink dark:text-ink-inverse">{children}</h3>,
@@ -87,10 +86,10 @@ const DROP_CAP = '[&>p:first-child]:first-letter:float-left [&>p:first-child]:fi
 const RHYTHM = 'space-y-6 [&>:is(h2,h3,h4,h5,h6)+*]:!mt-3 [&>figure+*]:!mt-8 [&>blockquote+*]:!mt-8 [&>div+*]:!mt-8'
 
 const Markdown = memo(function Markdown({ children, dropCap }: { children: string; dropCap: boolean }) {
-  return <Streamdown
+  return <MessageResponse
     mode="static" controls={false} components={ARTICLE_COMPONENTS}
     className={cn(RHYTHM, dropCap && DROP_CAP)}
-  >{children}</Streamdown>
+  >{children}</MessageResponse>
 })
 
 /**

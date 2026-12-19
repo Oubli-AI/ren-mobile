@@ -6,7 +6,7 @@ import { CornerDownRight, Loader2, Monitor, Replace, RotateCcw, Square, Target, 
 import { Button } from '@/components/ui/button'
 import { Attachments } from '@/components/ai-elements/attachments'
 import { Message, MessageContent } from '@/components/ai-elements/message'
-import { MessageResponse } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from '@/components/ai-elements/chain-of-thought'
 import { MessageBubble } from '@/components/agent-panel/AgentPanel'
 import { PromptAttachmentCard, SentAttachments } from '@/components/agent-panel/PromptAttachments'

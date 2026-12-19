@@ -17,18 +17,15 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Builds the chat from the Strands events Ren on the server sends (ren's `/bidi` and `/sessions/{id}/events`), in the order they
- * arrive. Text: the model's reasoning as it streams (`reasoning`), the reply as it streams (`data`), each finished message (`message`, a Strands `Message`: the reply's
- * text and tool uses, then the tool results), and how the turn ended (`stop_reason`, with the `handoff_to_user`
- * messages as `interrupts`). Voice: Strands' bidi events, whose transcripts are what the user and Ren said, plus
- * the same tool result `message`. A provider's own hosted tool calls (`native_tool`) are steps
- * too. Every step keeps the tool's whole input and output. It makes the same chat changes as [ChatEvents].
+ * Builds the chat from the Strands events Ren on the server sends (`PanelRuntimeManager` v1 SSE envelopes on
+ * `/chat` and `/sessions/{id}/events`, plus `/bidi` WebSocket events and tool result `message` blocks).
+ * Every step keeps the tool's whole input and output.
  */
 public object GeminiEvents {
-    /** The tools that run on the phone, which the chat shows as the phone's own. */
-    /** A turn the model's provider failed (`{"error": …}`, its own words after this). */
+    /** A turn the model's provider failed (its own words after this). */
     public const val TURN_FAILED: String = "The agent couldn't answer: "
 
+    /** The tools that run on the phone, which the chat shows as the phone's own. */
     private val PHONE = AgentTools.NAMES.toSet() + AgentTools.REQUEST_APPROVAL + SearchTools.NAMES.keys
 
     /** The agents' private journal (ren's `journal` tool), which the chat never shows. */
@@ -38,12 +35,7 @@ public object GeminiEvents {
     public fun apply(state: RenState, event: JSONObject, now: Long = System.currentTimeMillis()): RenState = when {
         event.optInt("version", 0) == 1 && event.has("type") -> panel(state, event, now)
         event.has("type") -> bidi(state, event)
-        event.has("reasoning") -> thought(state, event.optString("reasoning"), now)
-        event.has("data") -> streamed(settled(state, now), event.optString("data"))
         event.has("message") -> message(settled(state, now), event.optJSONObject("message") ?: return state)
-        event.has("native_tool") -> native(settled(state, now), event.optJSONObject("native_tool") ?: return state)
-        event.has("stop_reason") -> ended(settled(state, now), event.optJSONArray("interrupts"))
-        event.has("error") -> state.copy(lastError = TURN_FAILED + event.optString("error"), activity = Activity.Failed)
         else -> state
     }
 
@@ -300,24 +292,12 @@ public object GeminiEvents {
         return finished(state, id, result.optString("status") == "error", output)
     }
 
-    /** A CLI agent's own tool: a step when it starts (with its input), done or failed when it ends (with its output). */
-    private fun native(state: RenState, tool: JSONObject): RenState {
-        val id = tool.optString("id").ifEmpty { return state }
-        val status = tool.optString("status")
-        if (status != "running") return finished(state, id, status == "error", tool.optString("output"), tool.optString("input"))
-        val name = tool.optString("name").ifEmpty { return state }
-        return RenStore.turn(state.copy(activity = Activity.Working)) { m ->
-            if (m.parts.any { it is ToolStep && it.id == id }) m
-            else m.copy(parts = m.parts + ToolStep(id, name, "native", ToolState.Running, input = tool.optString("input")))
-        }
-    }
-
-    /** A tool step's end; [input] replaces the step's when given (an ACP tool call may fill its input after it starts). */
-    private fun finished(state: RenState, id: String, failed: Boolean, output: String, input: String = ""): RenState = RenStore.turn(state) { m ->
+    /** A tool step's end. */
+    private fun finished(state: RenState, id: String, failed: Boolean, output: String): RenState = RenStore.turn(state) { m ->
         val at = m.parts.indexOfFirst { it is ToolStep && it.id == id }
         if (at < 0) m else {
             val step = m.parts[at] as ToolStep
-            m.copy(parts = m.parts.replaced(at, step.copy(state = if (failed) ToolState.Failed else ToolState.Done, output = output, input = input.ifEmpty { step.input })))
+            m.copy(parts = m.parts.replaced(at, step.copy(state = if (failed) ToolState.Failed else ToolState.Done, output = output)))
         }
     }
 

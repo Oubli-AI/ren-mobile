@@ -92,7 +92,7 @@ services:
     image: ren-hub:3.4.0
     restart: unless-stopped
     mem_limit: 1g
-    # The pages the browser tools read go in ren-pages here, where the agents' file tools read them.
+    # Inbound texts to Ren's number go in ren-texts here, where the agents' file tools read them.
     volumes:
       - laptop_home:/config
 
@@ -101,7 +101,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:b294b25
+    image: ren-api:b3f0c0c
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
@@ -161,7 +161,7 @@ services:
         # ren's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:124c20b
+    image: ren-browser:b3f0c0c
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop

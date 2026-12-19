@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, FileText, Layers, Loader2 } from 'lucide-react'
 import { Markdown } from '@tiptap/markdown'
-import { MessageResponse } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { NotionEditor } from '@/components/board/task-detail/editor/NotionEditor'
 import { WorkflowBlockExtension } from '@/components/board/task-detail/editor/extensions/WorkflowBlockExtension'

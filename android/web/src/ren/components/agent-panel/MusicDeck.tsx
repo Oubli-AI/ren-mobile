@@ -6,7 +6,7 @@ import {
   AudioPlayer, AudioPlayerControlBar, AudioPlayerDurationDisplay, AudioPlayerElement, AudioPlayerMuteButton,
   AudioPlayerPlayButton, AudioPlayerTimeDisplay, AudioPlayerTimeRange,
 } from '@/components/ai-elements/audio-player'
-import { Badge } from '@/components/ai-elements/badge'
+import { Badge } from '@/components/ui/badge'
 import { getSession } from '@/api/supabase'
 import { LIVE_API_BASE_URL } from '@/pages/types/api'
 import {

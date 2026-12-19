@@ -36,7 +36,7 @@ import {
   Presentation,
   Wrench,
 } from 'lucide-react'
-import { MARKDOWN_COMPONENTS, MessageResponse } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { RenMark } from '@/components/brand'
 import { GridView } from '@/components/grid/GridView'
 import { useElementWidth } from '@/hooks/useElementWidth'
@@ -75,7 +75,6 @@ const REPORT_PROSE = [
 ].join(' ')
 
 const REPORT_MARKDOWN_COMPONENTS: NonNullable<ComponentProps<typeof MessageResponse>['components']> = {
-  ...MARKDOWN_COMPONENTS,
   a: ({ href, children, className, ...props }) => (
     <a
       {...props}

@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import type { RepairInvestigation } from '@/lib/panel-stream'
 import { plainText } from '@/lib/panel-stream'
-import { Alert, AlertActions, AlertBody, AlertDescription, AlertTitle } from '@catalyst/alert'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@catalyst/table'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 const smallButton = 'rounded-lg border border-surface-200 dark:border-surface-700 px-3 py-1.5 text-xs font-medium hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-50'
 const primaryButton = `${smallButton} bg-ink text-surface-0 hover:bg-ink/85 dark:bg-ink-inverse dark:text-surface-900`
@@ -52,19 +51,29 @@ function description(repair: RepairInvestigation): string {
 }
 
 function Demonstrations({ repair }: { repair: RepairInvestigation }) {
-  return <Table dense className="text-xs">
-    <TableHead><TableRow><TableHeader>Kind</TableHeader><TableHeader>Input</TableHeader><TableHeader>Status</TableHeader><TableHeader>Dry run</TableHeader><TableHeader>Source</TableHeader></TableRow></TableHead>
-    <TableBody>
-      {repair.demonstrations.map((demo, index) => <TableRow key={index}>
-        <TableCell>{demo.kind}</TableCell>
-        <TableCell className="max-w-xs truncate" title={plainText(demo.input)}>{plainText(demo.input).slice(0, 80)}</TableCell>
-        <TableCell className={demo.status === 'passed' ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}>{demo.status}</TableCell>
-        <TableCell>{demo.dry_run ? 'yes' : 'no'}</TableCell>
-        <TableCell>{demo.source ?? ''}</TableCell>
-      </TableRow>)}
-      {!repair.demonstrations.length && <TableRow><TableCell colSpan={5} className="text-ink-muted">No demonstrations were recorded.</TableCell></TableRow>}
-    </TableBody>
-  </Table>
+  return <div className="overflow-x-auto">
+    <table className="min-w-full text-left text-xs">
+      <thead className="border-b border-surface-200 text-ink-muted dark:border-surface-800 dark:text-ink-inverse-muted">
+        <tr>
+          <th className="py-1.5 pr-3 font-medium">Kind</th>
+          <th className="py-1.5 pr-3 font-medium">Input</th>
+          <th className="py-1.5 pr-3 font-medium">Status</th>
+          <th className="py-1.5 pr-3 font-medium">Dry run</th>
+          <th className="py-1.5 font-medium">Source</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-surface-200/70 dark:divide-surface-800/70">
+        {repair.demonstrations.map((demo, index) => <tr key={index}>
+          <td className="py-1.5 pr-3">{demo.kind}</td>
+          <td className="max-w-xs truncate py-1.5 pr-3" title={plainText(demo.input)}>{plainText(demo.input).slice(0, 80)}</td>
+          <td className={`py-1.5 pr-3 ${demo.status === 'passed' ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}`}>{demo.status}</td>
+          <td className="py-1.5 pr-3">{demo.dry_run ? 'yes' : 'no'}</td>
+          <td className="py-1.5">{demo.source ?? ''}</td>
+        </tr>)}
+        {!repair.demonstrations.length && <tr><td colSpan={5} className="py-2 text-ink-muted">No demonstrations were recorded.</td></tr>}
+      </tbody>
+    </table>
+  </div>
 }
 
 function Actions({ repair, busy, onApprove, onDecline, onCancel, onRollback, onDismiss }: RepairPanelProps) {
@@ -122,13 +131,20 @@ export function RepairPanel(props: RepairPanelProps) {
       {close}
     </div>
   }
-  return <Alert open onClose={repair.state === 'approval' ? onDecline : onDismiss} size="2xl" data-tool-repair data-state={repair.state} data-status={repair.status}>
-    <div className="flex items-start gap-2"><AlertTitle className="min-w-0 flex-1 [overflow-wrap:anywhere]">{repairHeadline(repair)}</AlertTitle>{close}</div>
-    <AlertDescription>{description(repair)}</AlertDescription>
-    <AlertBody>
-      {repair.diff && <pre className="mb-3 max-h-48 overflow-auto rounded-lg bg-surface-100 dark:bg-surface-800 p-2 text-[11px] leading-snug" data-repair-diff>{repair.diff}</pre>}
-      <Demonstrations repair={repair} />
-    </AlertBody>
-    <AlertActions><Actions {...props} /></AlertActions>
-  </Alert>
+  return <Dialog open onOpenChange={(open) => { if (!open) (repair.state === 'approval' ? onDecline : onDismiss)() }}>
+    <DialogContent showCloseButton={false} className="max-w-2xl" data-tool-repair data-state={repair.state} data-status={repair.status}>
+      <DialogHeader>
+        <div className="flex items-start gap-2">
+          <DialogTitle className="min-w-0 flex-1 text-base [overflow-wrap:anywhere]">{repairHeadline(repair)}</DialogTitle>
+          {close}
+        </div>
+        <DialogDescription>{description(repair)}</DialogDescription>
+      </DialogHeader>
+      <div className="min-w-0">
+        {repair.diff && <pre className="mb-3 max-h-48 overflow-auto rounded-lg bg-surface-100 p-2 text-[11px] leading-snug dark:bg-surface-800" data-repair-diff>{repair.diff}</pre>}
+        <Demonstrations repair={repair} />
+      </div>
+      <DialogFooter className="gap-2"><Actions {...props} /></DialogFooter>
+    </DialogContent>
+  </Dialog>
 }

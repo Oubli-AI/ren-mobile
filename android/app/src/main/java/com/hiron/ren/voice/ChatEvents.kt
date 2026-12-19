@@ -16,36 +16,63 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Builds the chat from the agent's raw server messages (`ConversationConfig.onMessage`), in the order they arrive:
- * the user's spoken words, Ren's replies as they stream, its reasoning summary, and every tool call with its state
- * and, for the searches, what was found. The event shapes are the ElevenLabs client events, as both agents send them.
+ * Builds the chat from the ElevenLabs Android SDK's typed callbacks ([userTranscript], [agentResponseCorrection],
+ * [toolRequested], [toolResponded]) plus raw `onMessage` events for fields/types `elevenlabs-android:0.13.0` does not
+ * parse natively (`agent_reasoning_response_part`, `mcp_tool_call`, `agent_tool_response_full_payload`,
+ * `client_tool_call`, and `response_id` on streaming/final replies).
  */
 public object ChatEvents {
     /** The search tools, by their tool name; webhooks send Brave's response as the full result. */
     private val SEARCHES = SearchTools.NAMES
 
-    /** [state] after the server message [event]; messages the chat doesn't show leave it unchanged. */
-    public fun apply(state: RenState, event: JSONObject, now: Long, voice: Boolean): RenState = when (event.optString("type")) {
-        "user_transcript" -> heard(state, event.optJSONObject("user_transcription_event"), voice)
+    /** [state] after a raw server message [event] not covered by the SDK's typed callbacks. */
+    public fun apply(state: RenState, event: JSONObject, now: Long): RenState = when (event.optString("type")) {
         "agent_chat_response_part" -> part(state, event.optJSONObject("text_response_part") ?: return state)
         "agent_response" -> response(state, event.optJSONObject("agent_response_event") ?: return state)
-        "agent_response_correction" -> correction(state, event.optJSONObject("agent_response_correction_event") ?: return state)
         "agent_reasoning_response_part" -> reasoning(state, event.optJSONObject("reasoning_response_part") ?: return state, now)
-        "client_tool_call" -> event.optJSONObject("client_tool_call")?.let { requested(state, it, "client") } ?: state
-        "agent_tool_request" -> event.optJSONObject("agent_tool_request")?.let { requested(state, it, it.optString("tool_type")) } ?: state
+        "client_tool_call" -> event.optJSONObject("client_tool_call")?.let {
+            toolRequested(state, it.optString("tool_call_id"), it.optString("tool_name"), "client")
+        } ?: state
         "mcp_tool_call" -> mcp(state, event.optJSONObject("mcp_tool_call") ?: return state)
-        "agent_tool_response" -> answered(state, event.optJSONObject("agent_tool_response") ?: return state)
         "agent_tool_response_full_payload" -> payload(state, event.optJSONObject("agent_tool_response_full_payload") ?: return state)
         else -> state
     }
 
-    /** What the user said in a voice session; typed messages are already in the chat. */
-    private fun heard(state: RenState, event: JSONObject?, voice: Boolean): RenState {
-        val text = event?.optString("user_transcript").orEmpty()
+    /** What the user said in a voice session (`ConversationConfig.onUserTranscriptEvent`); typed messages are already in the chat. */
+    public fun userTranscript(state: RenState, text: String, voice: Boolean): RenState {
         if (!voice || text.isBlank()) return state
         val message = ChatMessage("agent:" + UUID.randomUUID().toString().take(12), true, text)
         return state.copy(messages = state.messages + message, activity = Activity.Thinking, lastError = null)
     }
+
+    /** The voice was interrupted (`ConversationConfig.onAgentResponseCorrectionEvent`): the last reply becomes what was spoken. */
+    public fun agentResponseCorrection(state: RenState, corrected: String): RenState {
+        val turn = state.messages.lastOrNull()?.takeIf { !it.fromUser && !it.system } ?: return state
+        val at = turn.parts.indexOfLast { it is Reply }
+        if (at < 0) return state
+        val old = turn.parts[at] as Reply
+        return RenStore.turn(state) { it.copy(parts = it.parts.replaced(at, reply(old.id, corrected, streaming = false))) }
+    }
+
+    /** A tool call started (`ConversationConfig.onAgentToolRequest` or `client_tool_call`). */
+    public fun toolRequested(state: RenState, id: String, name: String, type: String): RenState {
+        if (id.isEmpty() || name.isEmpty()) return state
+        val activity = if (name in SEARCHES) Activity.Searching else Activity.Working
+        return RenStore.turn(state.copy(activity = activity)) { m ->
+            val at = m.parts.indexOfFirst { it is ToolStep && it.id == id }
+            // A step the phone's own search already made for this tool takes the call's id.
+            val early = m.parts.indexOfLast { it is ToolStep && it.name == name && it.id.startsWith(RenStore.PHONE_STEP) }
+            when {
+                at >= 0 -> m
+                early >= 0 -> m.copy(parts = m.parts.replaced(early, (m.parts[early] as ToolStep).copy(id = id)))
+                else -> m.copy(parts = m.parts + ToolStep(id, name, type.ifEmpty { "client" }, ToolState.Running))
+            }
+        }
+    }
+
+    /** A tool call finished (`ConversationConfig.onAgentToolResponse`). */
+    public fun toolResponded(state: RenState, id: String, name: String, type: String, isError: Boolean): RenState =
+        changeStep(state, id, name, type) { it.copy(state = if (isError) ToolState.Failed else ToolState.Done) }
 
     private fun part(state: RenState, part: JSONObject): RenState {
         val id = part.optString("response_id").ifEmpty { return state }
@@ -77,17 +104,6 @@ public object ChatEvents {
         }
     }
 
-    /** The voice was interrupted: the reply that said [original] becomes what was actually spoken. */
-    private fun correction(state: RenState, event: JSONObject): RenState {
-        val original = event.optString("original_agent_response")
-        val corrected = event.optString("corrected_agent_response")
-        val turn = state.messages.lastOrNull()?.takeIf { !it.fromUser && !it.system } ?: return state
-        val at = turn.parts.indexOfLast { it is Reply && it.raw == original }.takeIf { it >= 0 } ?: turn.parts.indexOfLast { it is Reply }
-        if (at < 0) return state
-        val old = turn.parts[at] as Reply
-        return RenStore.turn(state) { it.copy(parts = it.parts.replaced(at, reply(old.id, corrected, streaming = false))) }
-    }
-
     /** Each reasoning segment adds to the turn's one reasoning block, a paragraph apart. */
     private fun reasoning(state: RenState, part: JSONObject, now: Long): RenState {
         val text = part.optString("text")
@@ -107,23 +123,6 @@ public object ChatEvents {
                 m.copy(reasoning = r.copy(spentMs = r.spentMs + (now - opened).coerceAtLeast(0), openedAt = null))
             }
             else -> state
-        }
-    }
-
-    /** A tool call starts: one step per call id, so the agent's and the phone's events for one call meet. */
-    private fun requested(state: RenState, event: JSONObject, type: String): RenState {
-        val id = event.optString("tool_call_id").ifEmpty { return state }
-        val name = event.optString("tool_name").ifEmpty { return state }
-        val activity = if (name in SEARCHES) Activity.Searching else Activity.Working
-        return RenStore.turn(state.copy(activity = activity)) { m ->
-            val at = m.parts.indexOfFirst { it is ToolStep && it.id == id }
-            // A step the phone's own search already made for this tool takes the call's id.
-            val early = m.parts.indexOfLast { it is ToolStep && it.name == name && it.id.startsWith(RenStore.PHONE_STEP) }
-            when {
-                at >= 0 -> m
-                early >= 0 -> m.copy(parts = m.parts.replaced(early, (m.parts[early] as ToolStep).copy(id = id)))
-                else -> m.copy(parts = m.parts + ToolStep(id, name, type.ifEmpty { "client" }, ToolState.Running))
-            }
         }
     }
 
@@ -151,17 +150,12 @@ public object ChatEvents {
         }
     }
 
-    private fun answered(state: RenState, event: JSONObject): RenState {
-        val failed = event.optBoolean("is_error") || event.optBoolean("is_blocked") || event.optString("status", "success") != "success"
-        return changeStep(state, event) { it.copy(state = if (failed) ToolState.Failed else ToolState.Done) }
-    }
-
     /** A webhook search's full result is Brave's own response, which becomes the step's results. */
     private fun payload(state: RenState, event: JSONObject): RenState {
         val kind = SEARCHES[event.optString("tool_name")]
         val failed = event.optBoolean("is_error") || event.optBoolean("is_blocked")
         val results = if (kind == null || failed) null else results(kind, event.optString("full_tool_result"))
-        return changeStep(state, event) { step ->
+        return changeStep(state, event.optString("tool_call_id"), event.optString("tool_name"), event.optString("tool_type")) { step ->
             step.copy(state = if (failed) ToolState.Failed else ToolState.Done, search = step.search ?: results)
         }
     }
@@ -173,11 +167,11 @@ public object ChatEvents {
         return BraveCodec.results(kind, "", data).takeIf { it.items.isNotEmpty() || it.query.isNotEmpty() }
     }
 
-    private fun changeStep(state: RenState, event: JSONObject, change: (ToolStep) -> ToolStep): RenState {
-        val id = event.optString("tool_call_id").ifEmpty { return state }
+    private fun changeStep(state: RenState, id: String, name: String, type: String, change: (ToolStep) -> ToolStep): RenState {
+        if (id.isEmpty()) return state
         val turn = state.messages.lastOrNull()?.takeIf { !it.fromUser && !it.system }
         val known = turn?.parts?.any { it is ToolStep && it.id == id } == true
-        val started = if (known) state else requested(state, event, event.optString("tool_type"))
+        val started = if (known) state else toolRequested(state, id, name, type)
         return RenStore.turn(started) { m ->
             val at = m.parts.indexOfFirst { it is ToolStep && it.id == id }
             if (at < 0) m else m.copy(parts = m.parts.replaced(at, change(m.parts[at] as ToolStep)))

@@ -210,17 +210,6 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-def test_a_page_is_kept_for_the_agents_until_it_is_deleted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(hub_app, "PAGES", tmp_path / "ren-pages")
-    with TestClient(hub_app.app) as client:
-        assert client.put("/pages/conv_1/phone-1", content="# Title\n").status_code == 204
-        assert (tmp_path / "ren-pages" / "conv_1" / "phone-1.md").read_text() == "# Title\n"
-        assert client.delete("/pages/conv_1/phone-1").status_code == 204
-        assert not (tmp_path / "ren-pages" / "conv_1" / "phone-1.md").exists()
-        assert client.put("/pages/../phone-1", content="x").status_code in (400, 404)
-        assert client.put("/pages/conv_1/..", content="x").status_code in (400, 404)
-
-
 def test_a_text_to_rens_number_is_kept_and_read_back(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(hub_app, "TEXTS", tmp_path / "ren-texts" / "texts.jsonl")
     received = {"data": {"event_type": "message.received", "payload": {

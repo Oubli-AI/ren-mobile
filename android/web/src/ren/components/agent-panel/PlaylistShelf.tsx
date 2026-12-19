@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group'
-import { Badge } from '@/components/ai-elements/badge'
+import { Badge } from '@/components/ui/badge'
 import {
   formatSeconds, musicAddPlaylistSongs, musicCreatePlaylist, musicDeletePlaylist, musicPlaylist, musicPlaylists, musicRemovePlaylistSong,
   musicReorderPlaylist, type MusicRequest, type Playlist, type PlaylistKind, type PlaylistSummary, type SavedSong,

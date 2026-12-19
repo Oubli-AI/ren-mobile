@@ -7,18 +7,13 @@ import { useState, useEffect } from 'react'
 import { RenIcon } from '@/components/brand'
 import { NodeViewWrapper } from '@tiptap/react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useChat } from '@ai-sdk/react'
-import { DefaultChatTransport } from 'ai'
 import { ArrowRight, X, Check, FileText, MessageSquare, Languages, Code, Maximize2, MoreHorizontal } from 'lucide-react'
 import { cn } from '@/utils/cn'
 import { ContextPicker, SelectedContexts, ContextItem } from '@/components/agent-panel/ContextPicker'
-import { TextAttachmentCard } from '@/components/ai-elements/text-attachment-card'
+import { Attachments, Attachment, AttachmentPreview, AttachmentInfo, AttachmentRemove, type AttachmentData } from '@/components/ai-elements/attachments'
+import { useRonRun } from '@/hooks/useRonRun'
 import { fileToDataUrl, makePastedTextFilename } from '@/utils/file-utils'
-import type { TextAttachment } from '@/components/ai-elements/types'
 
-import { API_BASE_URL } from '@/lib/api-base'
-
-const TASK_AGENT_API = `${API_BASE_URL}/agents/task/stream`
 const LARGE_PASTE_THRESHOLD_CHARS = 2000
 
 // Options for the menu
@@ -58,36 +53,8 @@ export function AskRonMenu({ node, deleteNode, editor, getPos }: AskRonMenuProps
   const [customPrompt, setCustomPrompt] = useState('')
   const [loadingQuote, setLoadingQuote] = useState(FUNNY_QUOTES[0] ?? 'Consulting the oracle...')
   const [selectedContexts, setSelectedContexts] = useState<ContextItem[]>([])
-  const [textAttachments, setTextAttachments] = useState<TextAttachment[]>([])
-
-  const { sendMessage, status } = useChat({
-    transport: new DefaultChatTransport({
-      api: TASK_AGENT_API,
-      body: () => ({
-        session_id: node.attrs.taskId || 'default-ask-ron'
-      }),
-    }),
-    onFinish: (message: any) => {
-        setTimeout(() => {
-             let text = ''
-             if (message.content) {
-                 text = message.content
-             } else if (message.parts) {
-                 text = message.parts
-                    .filter((p: any) => p.type === 'text')
-                    .map((p: any) => p.text)
-                    .join('')
-             }
-             replaceNodeWithResult(text)
-        }, 800)
-    }
-  })
-
-  useEffect(() => {
-    if (status === 'streaming') {
-        setMode('loading')
-    }
-  }, [status])
+  const [textAttachments, setTextAttachments] = useState<{ data: AttachmentData; text: string }[]>([])
+  const ron = useRonRun('panel')
 
   // Rotate quotes during loading
   useEffect(() => {
@@ -103,66 +70,58 @@ export function AskRonMenu({ node, deleteNode, editor, getPos }: AskRonMenuProps
   // Handle auto-action if provided
   useEffect(() => {
     if (node.attrs.defaultAction && mode === 'menu') {
-        const action = node.attrs.defaultAction
-        if (action === 'fix') triggerRequest("Fix spelling and grammar in the preceding text.")
-        else if (action === 'expand') triggerRequest("Expand on the preceding text with more detail.")
+      const action = node.attrs.defaultAction
+      if (action === 'fix') void triggerRequest("Fix spelling and grammar in the preceding text.")
+      else if (action === 'expand') void triggerRequest("Expand on the preceding text with more detail.")
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const triggerRequest = (prompt: string) => {
+  const triggerRequest = async (prompt: string) => {
     setMode('loading')
-    
+
     const pos = getPos() ?? 0
     const docBefore = editor.state.doc.textBetween(Math.max(0, pos - 1500), pos, '\n')
-    
-    // Build context from selected items
-    const contextStr = selectedContexts.length > 0 
+
+    const contextStr = selectedContexts.length > 0
       ? `\n\nAdditional Context:\n${selectedContexts.map(c => `- ${c.type}: ${c.name}${c.description ? ` (${c.description})` : ''}`).join('\n')}`
       : ''
-    
-    // Build attachment info for prompt (for context)
+
     const attachmentStr = textAttachments.length > 0
-      ? `\n\nAttached Files:\n${textAttachments.map(a => `- ${a.file.name}: [content attached below]`).join('\n')}`
+      ? `\n\nAttached Files:\n${textAttachments.map(a => `--- ${a.data.type === 'file' ? (a.data.filename ?? 'attachment.txt') : a.data.title} ---\n${a.text}`).join('\n\n')}`
       : ''
-    
-    const systemContent = `[System] Task ID: "${node.attrs.taskId}".
+
+    const message = `[System] Task ID: "${node.attrs.taskId ?? ''}".
 The user is asking for an edit or generation based on the following context (text preceding the cursor):
-"${docBefore}"
-${contextStr}${attachmentStr}
+"${docBefore}"${contextStr}${attachmentStr}
 
 Instruction: ${prompt}
 
 Return ONLY the result text. Do not include "Here is the text" or quotes.`
 
-    // AI SDK v6: Convert attachments to FileUIPart format for sendMessage
-    // FileUIPart = { type: 'file', mediaType: string, filename?: string, url: string (data URL) }
-    let files: { type: 'file'; mediaType: string; filename: string; url: string }[] | undefined
-    
-    if (textAttachments.length > 0) {
-      files = textAttachments.map((item) => ({
-        type: 'file' as const,
-        mediaType: item.file.type || 'text/plain',
-        filename: item.file.name,
-        url: item.dataUrl,  // Already a data URL from handlePaste
-      }))
-    }
-
-    // Send message with files array in AI SDK v6 format
-    sendMessage({ 
-      text: systemContent,
-      files,
-    } as any)
-    
-    // Clear attachments after sending
     setTextAttachments([])
+    const final = await ron.start({
+      sessionId: `ask-ron-${node.attrs.taskId || 'editor'}-${Date.now()}`,
+      message,
+    })
+    const reply = final?.messages
+      .filter((m) => m.role === 'assistant')
+      .at(-1)
+      ?.parts.flatMap((p) => (p.kind === 'text' ? [p.text] : []))
+      .join('')
+      .trim()
+    if (reply) {
+      replaceNodeWithResult(reply)
+    } else {
+      setMode('menu')
+    }
   }
 
   const replaceNodeWithResult = (text: string) => {
     const pos = getPos() ?? 0
     editor.chain()
       .focus()
-      .deleteRange({ from: pos, to: pos + 1 }) 
+      .deleteRange({ from: pos, to: pos + 1 })
       .insertContent(text)
       .run()
   }
@@ -170,7 +129,7 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
   const handleCustomSubmit = (e?: React.FormEvent) => {
     e?.preventDefault()
     if (!customPrompt.trim()) return
-    triggerRequest(customPrompt)
+    void triggerRequest(customPrompt)
   }
 
   // Handle paste for large text attachments
@@ -179,19 +138,20 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
     if (text && text.length >= LARGE_PASTE_THRESHOLD_CHARS) {
       e.preventDefault()
       const file = new File([text], makePastedTextFilename(), { type: 'text/plain' })
-      const dataUrl = await fileToDataUrl(file)
-      const newAttachment: TextAttachment = {
-        id: Math.random().toString(36).substr(2, 9),
-        file,
-        dataUrl,
-        preview: dataUrl,
+      const url = await fileToDataUrl(file)
+      const data: AttachmentData = {
+        id: Math.random().toString(36).slice(2, 11),
+        type: 'file',
+        mediaType: file.type || 'text/plain',
+        filename: file.name,
+        url,
       }
-      setTextAttachments(prev => [...prev, newAttachment])
+      setTextAttachments(prev => [...prev, { data, text }])
     }
   }
 
   const handleAttachmentRemove = (id: string) => {
-    setTextAttachments(prev => prev.filter(a => a.id !== id))
+    setTextAttachments(prev => prev.filter(a => a.data.id !== id))
   }
 
   return (
@@ -298,16 +258,15 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
             
             {/* Text Attachments */}
             {textAttachments.length > 0 && (
-              <div className="px-3 pt-2 flex flex-wrap gap-2">
-                {textAttachments.map(att => (
-                  <TextAttachmentCard 
-                    key={att.id} 
-                    attachment={att} 
-                    onRemove={handleAttachmentRemove}
-                    className="max-w-[120px]"
-                  />
+              <Attachments variant="inline" className="px-3 pt-2">
+                {textAttachments.map(({ data }) => (
+                  <Attachment key={data.id} data={data} onRemove={() => handleAttachmentRemove(data.id)} className="max-w-[160px]">
+                    <AttachmentPreview />
+                    <AttachmentInfo />
+                    <AttachmentRemove />
+                  </Attachment>
                 ))}
-              </div>
+              </Attachments>
             )}
             
             {/* Input Row */}

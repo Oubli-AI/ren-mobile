@@ -8,7 +8,7 @@ import { useRef, useState } from 'react'
 import type { IWorkbookData } from '@univerjs/core'
 import { ArrowUp, Paperclip, Sparkles, Square, Undo2, X } from 'lucide-react'
 import { nanoid } from 'nanoid'
-import { ResponseMarkdown } from '@/components/ai-elements/response'
+import { MessageResponse } from '@/components/ai-elements/message'
 import { LiveText } from '@/components/search/primitives'
 import { Button } from '@/components/ui/button'
 import { useRonRun } from '@/hooks/useRonRun'
@@ -110,7 +110,7 @@ export function GridRen({ read, onGrid }: {
         <div className="flex items-start gap-2 px-3 pb-2.5 pl-9">
           {ren.error
             ? <p role="alert" className="min-w-0 flex-1 text-[13px] text-red-600 dark:text-red-400">{ren.error}</p>
-            : <ResponseMarkdown content={words} className="max-h-44 min-w-0 flex-1 overflow-y-auto text-[13px] scrollbar-thin" />}
+            : <MessageResponse className="prose prose-sm dark:prose-invert max-w-none max-h-44 min-w-0 flex-1 overflow-y-auto text-[13px] scrollbar-thin" mode="static">{words}</MessageResponse>}
           {before && (
             <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 gap-1.5 rounded-full" onClick={() => { onGrid(before, before.active); setBefore(null); setWords('') }}>
               <Undo2 className="!size-3.5" />Undo

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useConversation, type ClientTools } from '@elevenlabs/react'
+import { useConversation, useConversationClientTool, type ClientTools } from '@elevenlabs/react'
 import { PhoneIcon, PhoneOffIcon } from 'lucide-react'
 import { Matrix, chevronLeft, chevronRight, digits, loader, pulse, snake, wave, type Frame } from '@/elevenlabs/components/ui/matrix'
+import { Confirmation, ConfirmationAction, ConfirmationActions, ConfirmationRequest, ConfirmationTitle } from '@/components/ai-elements/confirmation'
 import { buildSearchRonUrl, looksLikeUrl } from '@/components/chrome/UrlBar'
 import { toNavigableUrl } from '@/lib/navigable-url'
 import { useVoiceAwake } from '@/lib/voice-awake'
@@ -95,16 +96,8 @@ export function useElevenLabsAgents(
   sendContextRef.current = conversation.sendContextualUpdate
   const { status, isSpeaking, getOutputByteFrequencyData, startSession, endSession, sendContextualUpdate } = conversation
 
-  const start = useCallback((isVoice: boolean) => {
-    setError('')
-    setVoice(isVoice)
-    spoken.current = isVoice
-    const run = (name: string) => (parameters: Record<string, unknown>) => {
-      const browser = window.electron?.agentBrowser
-      if (!browser) throw new Error("Oubli's browser isn't available here.")
-      return browser.run(name, address(parameters))
-    }
-    const shown = (name: string, call: (parameters: Record<string, unknown>) => Promise<string>) => async (parameters: Record<string, unknown>) => {
+  const shown = useCallback(
+    (name: string, call: (parameters: Record<string, unknown>) => Promise<string>) => async (parameters: Record<string, unknown>) => {
       const part: ToolPart = { kind: 'tool', key: crypto.randomUUID(), id: crypto.randomUUID(), name, path: [], input: parameters, progress: [], finished: false }
       const settle = (done: Partial<ToolPart>) => setMessages((list) => list.map((item) => item.id === toolMessage(part).id ? toolMessage({ ...part, ...done, finished: true }) : item))
       setMessages((list) => [...list, toolMessage(part)])
@@ -116,29 +109,45 @@ export function useElevenLabsAgents(
         settle({ status: 'error', output: failure instanceof Error ? failure.message : String(failure) })
         throw failure
       }
-    }
-    const clientTools: ClientTools = {
-      ...Object.fromEntries(BROWSER_TOOLS.map((name) => [name, shown(name, run(name))])),
-      ...Object.fromEntries(Object.entries(tools?.(sessionId) ?? {}).map(([name, call]) => [name, shown(name, call)])),
-      request_approval: (parameters) => new Promise<string>((resolve) => {
-        answer.current?.(false)
-        answer.current = (approved) => resolve(approvalResult(approved))
-        setApproval({ action: words(parameters['action_type']), details: words(parameters['details']) })
-      }),
-      ...(isVoice ? {
-        matrix_show: (parameters: Record<string, unknown>) => {
-          const result = chosenMatrix(parameters)
-          if ('error' in result) throw new Error(result.error)
-          setChosen(result.show)
-          return 'Shown.'
-        },
-      } : {}),
-    }
+    },
+    [],
+  )
+
+  const runBrowser = useCallback((name: string) => shown(name, (parameters) => {
+    const browser = window.electron?.agentBrowser
+    if (!browser) throw new Error("Oubli's browser isn't available here.")
+    return browser.run(name, address(parameters))
+  }), [shown])
+
+  // Register every built-in desktop client tool natively with @elevenlabs/react's registry.
+  for (const name of BROWSER_TOOLS) {
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- BROWSER_TOOLS is a static 12-item constant tuple
+    useConversationClientTool(name, runBrowser(name))
+  }
+  useConversationClientTool('request_approval', (parameters: Record<string, unknown>) => new Promise<string>((resolve) => {
+    answer.current?.(false)
+    answer.current = (approved) => resolve(approvalResult(approved))
+    setApproval({ action: words(parameters['action_type']), details: words(parameters['details']) })
+  }))
+  useConversationClientTool('matrix_show', (parameters: Record<string, unknown>) => {
+    if (!spoken.current) throw new Error('matrix_show is only available in voice sessions.')
+    const result = chosenMatrix(parameters)
+    if ('error' in result) throw new Error(result.error)
+    setChosen(result.show)
+    return 'Shown.'
+  })
+
+  const start = useCallback((isVoice: boolean) => {
+    setError('')
+    setVoice(isVoice)
+    spoken.current = isVoice
+    const extraEntries = Object.entries(tools?.(sessionId) ?? {}).map(([name, call]) => [name, shown(name, call)] as const)
+    const clientTools: ClientTools | undefined = extraEntries.length ? Object.fromEntries(extraEntries) : undefined
     startSession({
       agentId: isVoice ? VOICE_AGENT_ID : TEXT_AGENT_ID, textOnly: !isVoice, userId, dynamicVariables: sessionVariables(userId),
-      clientTools, stripAudioTags: true,
+      ...(clientTools ? { clientTools } : {}), stripAudioTags: true,
     })
-  }, [startSession, userId, tools, sessionId])
+  }, [startSession, userId, tools, sessionId, shown])
 
   /** Sends a typed message to the active ElevenLabs session (voice or text), opening a text session when none is open. */
   const send = useCallback((text: string) => {
@@ -197,14 +206,32 @@ export function AgentMatrix({ show }: { show: MatrixShow }) {
 /** `request_approval` as a card: what the agent wants to do, with Approve and Deny. */
 export function ElevenLabsApproval({ agents }: { agents: ElevenLabsAgents }) {
   if (!agents.approval) return null
-  return <div role="alertdialog" aria-label="Oubli needs your OK" className="mx-4 mt-3 rounded-xl border border-surface-200 bg-surface-0 p-3 text-xs dark:border-surface-800 dark:bg-surface-900">
-    <p className="font-semibold text-ink dark:text-ink-inverse">Oubli needs your OK{agents.approval.action ? `: ${agents.approval.action.replaceAll('_', ' ')}` : ''}</p>
-    {agents.approval.details && <p className="mt-1 whitespace-pre-wrap break-words text-ink-secondary dark:text-ink-inverse-secondary">{agents.approval.details}</p>}
-    <div className="mt-2.5 flex justify-end gap-2">
-      <button type="button" onClick={() => agents.decide(false)} className="rounded-lg border border-surface-200 px-3 py-1.5 font-medium hover:bg-surface-100 dark:border-surface-700 dark:hover:bg-surface-800">Deny</button>
-      <button type="button" onClick={() => agents.decide(true)} className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-white hover:opacity-90 dark:bg-ink-inverse dark:text-surface-900">Approve</button>
-    </div>
-  </div>
+  return (
+    <Confirmation
+      approval={{ id: 'elevenlabs-approval' }}
+      state="approval-requested"
+      role="alertdialog"
+      aria-label="Oubli needs your OK"
+      className="mx-4 mt-3 text-xs"
+    >
+      <ConfirmationRequest>
+        <ConfirmationTitle className="block">
+          <p className="font-semibold text-ink dark:text-ink-inverse">
+            Oubli needs your OK{agents.approval.action ? `: ${agents.approval.action.replaceAll('_', ' ')}` : ''}
+          </p>
+          {agents.approval.details && (
+            <p className="mt-1 whitespace-pre-wrap break-words text-ink-secondary dark:text-ink-inverse-secondary">
+              {agents.approval.details}
+            </p>
+          )}
+        </ConfirmationTitle>
+      </ConfirmationRequest>
+      <ConfirmationActions>
+        <ConfirmationAction variant="outline" onClick={() => agents.decide(false)}>Deny</ConfirmationAction>
+        <ConfirmationAction onClick={() => agents.decide(true)}>Approve</ConfirmationAction>
+      </ConfirmationActions>
+    </Confirmation>
+  )
 }
 
 /** The voice view for the ElevenLabs voice agent: the Matrix, what was said, and Talk or End. */

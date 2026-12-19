@@ -5,7 +5,7 @@ import {
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ai-elements/badge'
+import { Badge } from '@/components/ui/badge'
 import { formatPosition, musicEditMessage, type MusicPosition } from '@/lib/music-position'
 import type { WeightedPrompt } from '@/lib/voice-events'
 import { cn } from '@/utils/cn'

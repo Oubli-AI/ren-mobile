@@ -11,7 +11,6 @@ import { AgentWorkspace } from '@/components/agent-panel/AgentPanel'
 import type { WorkspaceChat } from '@/components/agent-panel/usePanelChat'
 import { BuildStudio, type StudioExtraTab } from '@/components/build/BuildStudio'
 import { PaneBar, barButton } from '@/components/build/studio/shared'
-import { SuperAgentInterface } from '@/components/superagent/SuperAgentInterface'
 import { useAgentUi } from '@/context/AgentUiContext'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import { API_BASE_URL } from '@/lib/api-base'
@@ -50,7 +49,7 @@ export function VibeStudio({ chat, userId, more = [] }: { chat: WorkspaceChat; u
     { id: 'world', label: 'Worlds', icon: Globe2, pane: <VibeWorld client={client} pictures={items.filter((item) => item.kind === 'image')} /> },
     ...MEDIA.map(({ id, label, icon }) => ({ id, label, icon, pane: <VibeMedia tab={id} client={client} items={items} models={models} onMade={refresh} icon={icon} /> })),
     ...more,
-    { id: 'talk', label: 'Talk', icon: MessagesSquare, pane: <div className="h-full overflow-auto"><SuperAgentInterface /></div> },
+    { id: 'talk', label: 'Talk', icon: MessagesSquare, pane: <div className="h-full overflow-hidden"><AgentWorkspace destination="panel" /></div> },
   ]
   const playBar = (
     <PaneBar>
