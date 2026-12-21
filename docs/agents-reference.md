@@ -438,8 +438,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   `agent_reasoning_response_part`.
 - **One phone on the hub**: two devices can attach as `phone` (the owner's phone and a test emulator). The newest
   is used, and when it goes the hub falls back to the one still open. On 2026-11-13 the emulator's link made the
-  agents read the emulator's 21 apps instead of the owner's phone; keep Remote tools off on test devices while the
-  owner is using his phone.
+  agents read the emulator's 21 apps instead of the owner's phone. Every device with Ren open joins the hub (owner,
+  2026-12-21: no switch), so close Ren on a test device when it is done, and the hub goes back to the owner's phone.
 - **Screen access** (2026-11-14): Android starts Ren's process in the background to bind the App operator
   (`ScreenOperator`) and the notification listener, after a reboot, an update or a reclaim. Starting `HubService` from
   `RenApp.onCreate` there threw `ForegroundServiceStartNotAllowedException` (Android 12+, "Background started FGS:
@@ -505,7 +505,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   `local_` tools on both endpoints, `local_start_process` ran a command, every schema declarable on Gemini Live, and it
   attached again after the hub restarted). Not run live.
 - **The phone on the hub** (`mcp/HubLink.kt`, `mcp/HubService.kt`, `mcp/PhoneMcpServer.kt`, `mcp/BrowserTools.kt`;
-  Settings › Remote tools): a foreground service keeps the phone attached with the Kotlin MCP SDK 0.16.0
+  Settings › Remote tools shows the link): whenever Ren opens, and after a reboot or an update, a foreground service
+  keeps the phone attached, with no switch (owner, 2026-12-21: the phone joins on its own), with the Kotlin MCP SDK 0.16.0
   (`Server.createSession(WebSocketClientTransport)`), proves the link with a ping every 20 s and retries from 2 s to
   60 s. It serves the 20 phone tools, `request_approval`, the seven searches and 13 browser tools (`browser_tabs`,
   `browser_open`, `browser_navigate`, `browser_back`, `browser_forward`, `browser_reload`, `browser_select`,

@@ -13,8 +13,8 @@ import com.hiron.ren.service.Notifications
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the phone attached to Ren's hub while Remote tools is on, so the agents and ren desktop can use the phone's
- * tools with the app in the background. Its notification says where the link stands.
+ * Keeps the phone attached to Ren's hub, so the agents and ren desktop can use the phone's tools with the app in the
+ * background. Its notification says where the link stands.
  *
  * Android 12 and later refuse a foreground service started from the background, so it is started only where Android
  * allows it: from Ren on screen ([start] in MainActivity), and after a reboot or an update of Ren ([Starter]). Ren's
@@ -51,9 +51,9 @@ public class HubService : LifecycleService() {
     public companion object {
         public const val NOTIFICATION_ID: Int = 996
 
-        /** Starts the link if Remote tools is on. */
+        /** Starts the link. */
         public fun start(context: Context) {
-            if (context.ren.settings.hubEnabled) ContextCompat.startForegroundService(context, Intent(context, HubService::class.java))
+            ContextCompat.startForegroundService(context, Intent(context, HubService::class.java))
         }
     }
 }

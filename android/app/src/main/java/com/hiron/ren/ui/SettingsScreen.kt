@@ -102,7 +102,6 @@ import com.hiron.ren.device.CallForwarding
 import com.hiron.ren.device.RenNotificationListener
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.mcp.HubLink
-import com.hiron.ren.mcp.HubService
 import com.hiron.ren.mcp.HubState
 import com.hiron.ren.service.Notifications
 import kotlinx.coroutines.launch
@@ -169,7 +168,7 @@ public fun SettingsScreen(runtime: RenRuntime, onClose: () -> Unit, modifier: Mo
                             SettingsPage.Connections -> ConnectionsSettings(runtime.connections, runtime.browser, refresh)
                             SettingsPage.Calls -> CallAnswering(runtime, refresh)
                             SettingsPage.Access -> Permissions(context, refresh) { refresh++ }
-                            SettingsPage.Remote -> RemoteTools(runtime, refresh)
+                            SettingsPage.Remote -> RemoteTools(runtime)
                             SettingsPage.About -> About()
                         }
                     }
@@ -431,12 +430,9 @@ private fun AgentPermissions(runtime: RenRuntime, refresh: Int) {
     InfoStrip("On: Ren does it without asking. Off: it asks you first. Changes apply from the next conversation.")
 }
 
-/** The link to Ren's hub: on or off, where it stands, and whether ren desktop is on the hub too. */
+/** The link to Ren's hub: where it stands, and whether ren desktop is on the hub too. */
 @Composable
-private fun RemoteTools(runtime: RenRuntime, refresh: Int) {
-    val context = LocalContext.current
-    val s = runtime.settings
-    var on by remember(refresh) { mutableStateOf(s.hubEnabled) }
+private fun RemoteTools(runtime: RenRuntime) {
     val state by runtime.hub.state.collectAsStateWithLifecycle()
     var desktop by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state) {
@@ -445,18 +441,13 @@ private fun RemoteTools(runtime: RenRuntime, refresh: Int) {
         }.getOrElse { it.message ?: "Couldn't ask the hub" }
     }
     RenCard(padding = PaddingValues(0.dp)) {
-        Toggle("Connect to Ren's hub", on, detail = if (on) Notifications.hubStatus(state) else "Off") { value ->
-            on = value
-            s.hubEnabled = value
-            val service = Intent(context, HubService::class.java)
-            if (value) ContextCompat.startForegroundService(context, service) else context.stopService(service)
-        }
-        Readout("Hub", s.hubUrl.substringAfter("://"), Modifier.padding(horizontal = RowInset, vertical = 14.dp), mono = true)
+        Readout("Ren's hub", Notifications.hubStatus(state), Modifier.padding(horizontal = RowInset, vertical = 14.dp))
+        Readout("Hub", runtime.settings.hubUrl.substringAfter("://"), Modifier.padding(horizontal = RowInset, vertical = 14.dp), mono = true)
         desktop?.let {
             Readout("ren desktop", it, Modifier.padding(horizontal = RowInset, vertical = 14.dp))
         }
     }
-    InfoStrip("While this is on, Ren's agents and ren desktop can use this phone's tools and its browser through the hub, and Ren can use ren desktop's.")
+    InfoStrip("Whenever Ren is open, this phone joins Ren's hub and stays on it in the background, so Ren's agents and ren desktop can use this phone's tools and its browser, and Ren can use ren desktop's.")
 }
 
 /**
