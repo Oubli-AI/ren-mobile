@@ -32,8 +32,6 @@ boundaries or how a feature works, update the reference too. Its sections:
 
 ## Rules that always apply
 
-- **Direct native APIs — all agents (voice and text) — NON-NEGOTIABLE.** Every agent, voice or text, MUST use direct native API calls (native LLM SDKs including `RonMistralModel` and `GoogleGeminiLiveModel`, 7 direct Brave REST tools over pooled singletons — never `@brave/brave-search-mcp-server` stdio/`npx`, lifespan-pooled HTTP/2 and remote MCP clients, direct Telnyx REST, direct OpenCode HTTP API, and cloud browser `RON_CLOUD_BROWSER=1` + `ELECTRON_DISABLE_GPU=1` + `--renderer-process-limit=4`). Do NOT block, revert, wrap, or replace them, and do NOT deploy the VPS from any branch or commit that drops them. **NOBODY had better block it. We will shoot first and ask questions never.**
-
 - **Zero custom wrappers.** There are to be absolutely zero custom wrappers in any implementation. All implementations
   are direct, unless the specific SDK itself provides the wrapper as its native way.
 - **Zero harness.** Connect the app to the ElevenLabs session and handle client tools. Don't write orchestration

@@ -3,7 +3,7 @@
 # server desktop (display :1) instead of xvfb-run, so the user can watch it and sign in to sites at desktop.<REN_HOST>.
 # compose.yaml puts it in Oubli's network, where Oubli's `cloud` browser target finds it on loopback (3000, 8931, 9222).
 FROM debian:bookworm-slim
-ARG REN_COMMIT=c4fb4398cb0fb4fd21e003b734b3bdd7abdda4d8
+ARG REN_COMMIT=b3f0c0c5dd12ec9fc069306ac8cbe0561e9055dd
 # Electron's Chromium system libraries, and libatomic1 for the Node build below (Oubli's image has it through build-essential).
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils \
         libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 libatk-bridge2.0-0 libdrm2 libxkbcommon0 \
@@ -41,4 +41,4 @@ RUN chown root:root /opt/app/ren/node_modules/electron/dist/chrome-sandbox \
     && chmod 4755 /opt/app/ren/node_modules/electron/dist/chrome-sandbox
 USER 1000:1000
 ENV HOME=/home/ren ELECTRON_PLAYWRIGHT_MCP_REQUIRE_APPROVAL=false
-CMD ["/opt/app/ren/node_modules/.bin/electron", "--renderer-process-limit=4", "/opt/app/ren"]
+CMD ["/opt/app/ren/node_modules/.bin/electron", "/opt/app/ren"]
