@@ -57,7 +57,7 @@ export function RelatedDocumentsField({ docs, projectName, disabled, onRelate, o
   return <div className="space-y-0.5">
     {related.map(({ link, doc }) => (
       <div key={link.id} className="group/doc flex min-h-8 items-center gap-2 rounded-lg px-2 py-1 transition-colors duration-150 ease-out hover:bg-surface-100 dark:hover:bg-surface-850">
-        <FileText className="size-3.5 shrink-0 text-volt" />
+        <FileText className="size-3.5 shrink-0 text-blurple-700 dark:text-blurple-300" />
         <button type="button" disabled={!doc} title={doc ? `Open ${doc.title}` : undefined} onClick={() => doc && onOpen(doc)}
           className="min-w-0 flex-1 truncate rounded-sm text-left text-[13px] font-medium text-ink underline-offset-2 hover:underline disabled:cursor-default disabled:font-normal disabled:text-ink-muted disabled:no-underline dark:text-ink-inverse dark:disabled:text-ink-inverse-muted">
           {doc ? doc.title || UNTITLED : 'Page not available'}
@@ -107,7 +107,7 @@ export function RelatedDocumentsField({ docs, projectName, disabled, onRelate, o
                   <FileText className="size-3.5 shrink-0 text-ink-muted dark:text-ink-inverse-muted" />
                   <span className="min-w-0 flex-1 truncate">{doc.title || UNTITLED}</span>
                   <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-muted dark:text-ink-inverse-muted">{updated(doc.updatedAt)}</span>
-                  <Check className={cn('size-3.5 shrink-0 text-volt', linked ? 'opacity-100' : 'opacity-0')} />
+                  <Check className={cn('size-3.5 shrink-0 text-blurple-700 dark:text-blurple-300', linked ? 'opacity-100' : 'opacity-0')} />
                 </button>
               </li>
             })}

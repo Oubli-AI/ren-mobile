@@ -106,7 +106,7 @@ export function IssueContext({ entries, disabled, onRemove }: {
             <AccordionTrigger className="gap-3 py-3 font-sans hover:no-underline">
               <span className="flex min-w-0 flex-1 items-center gap-3">
                 <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-surface-100 px-1.5 font-mono text-[11px] font-medium text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary">
-                  {page && <FileText className="size-3 text-volt" />}{kindLabel(entry.kind)}
+                  {page && <FileText className="size-3 text-blurple-700 dark:text-blurple-300" />}{kindLabel(entry.kind)}
                 </span>
                 {addedAt && <time dateTime={entry.attachedAt || entry.added} className={cn('shrink-0 font-mono text-[11px] font-normal tabular-nums', MUTED)}>{addedAt}</time>}
                 <span className="min-w-0 truncate text-[13.5px] font-semibold text-ink dark:text-ink-inverse">{entry.title}</span>

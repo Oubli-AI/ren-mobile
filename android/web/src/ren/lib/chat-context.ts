@@ -71,10 +71,10 @@ export interface ContextCategory {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const STATUS_DOT: Record<IssueStatus, string> = {
-  backlog: 'bg-surface-400', 'in-progress': 'bg-indigo-500', review: 'bg-violet-500', blocked: 'bg-rose-500', done: 'bg-emerald-500',
+  backlog: 'bg-surface-400', 'in-progress': 'bg-blurple-600 dark:bg-blurple-400', review: 'bg-blurple-600 dark:bg-blurple-400', blocked: 'bg-rose-500', done: 'bg-emerald-500',
 }
 const LIFECYCLE_DOT: Record<Project['lifecycle'], string> = {
-  active: 'bg-emerald-500', paused: 'bg-amber-500', completed: 'bg-indigo-500', archived: 'bg-surface-400',
+  active: 'bg-emerald-500', paused: 'bg-amber-500', completed: 'bg-blurple-600 dark:bg-blurple-400', archived: 'bg-surface-400',
 }
 
 const statusLabel = (status: IssueStatus) => ISSUE_STATUS_CONFIG[status]?.label ?? status
@@ -374,7 +374,7 @@ export function todayItem(now = Date.now(), timeZone = Intl.DateTimeFormat().res
   const iso = new Date(now).toISOString()
   return {
     id: 'event:today', type: 'event', name: `Today · ${new Date(now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}`,
-    description: timeZone, meta: 'Now', color: 'bg-accent', ref: { at: iso, dateKind: 'today' },
+    description: timeZone, meta: 'Now', color: 'bg-blurple-600 dark:bg-blurple-400', ref: { at: iso, dateKind: 'today' },
   }
 }
 

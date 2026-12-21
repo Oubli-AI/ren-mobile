@@ -36,7 +36,7 @@ function Tile({ image, index }: { image: MergedImage; index: number }) {
         className="h-auto w-full object-cover transition-transform duration-500 ease-smooth motion-safe:group-hover:scale-[1.03]"
       />
       {image.origin === 'agent' && (
-        <span className="absolute left-2 top-2 h-2 w-2 rounded-full bg-accent ring-2 ring-white/80 dark:bg-accent-light dark:ring-black/40" title="Agent find" aria-label="Agent find" role="img" />
+        <span className="absolute left-2 top-2 h-2 w-2 rounded-full bg-blurple-600 ring-2 ring-white/80 dark:bg-blurple-400 dark:ring-black/40" title="Agent find" aria-label="Agent find" role="img" />
       )}
       <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-black/0 to-black/0 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100" />
       <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 px-2.5 pb-2 pt-6 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">

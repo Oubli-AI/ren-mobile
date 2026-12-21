@@ -72,7 +72,7 @@ export function DeepResearchHeaderBar({
               : 'border-ink/[0.08] bg-surface-0/70 text-ink-secondary hover:bg-surface-100/80 hover:text-ink dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-ink-inverse-secondary dark:hover:bg-white/[0.08] dark:hover:text-ink-inverse',
           )}
         >
-          <History className={cn('h-3.5 w-3.5', railOpen && 'text-volt')} aria-hidden />
+          <History className={cn('h-3.5 w-3.5', railOpen && 'text-blurple-700 dark:text-blurple-300')} aria-hidden />
           <span>Runs</span>
           {runs.length > 0 && (
             <span className="rounded-full bg-ink/[0.06] px-1.5 py-px font-sans text-[11px] font-medium tabular-nums text-ink-secondary dark:bg-white/[0.08] dark:text-ink-inverse-secondary">
@@ -161,7 +161,7 @@ export function DeepResearchRunsRail({
           <button
             type="button"
             onClick={onNewResearch}
-            className="inline-flex h-6 items-center gap-1 rounded-md px-2 font-sans text-[12px] font-medium text-volt transition-colors hover:bg-blurple-600/10 dark:hover:bg-blurple-400/15"
+            className="inline-flex h-6 items-center gap-1 rounded-md px-2 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300 transition-colors hover:bg-blurple-600/10 dark:hover:bg-blurple-400/15"
           >
             <Plus className="h-3 w-3" aria-hidden />
             New

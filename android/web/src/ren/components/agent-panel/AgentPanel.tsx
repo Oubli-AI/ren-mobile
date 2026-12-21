@@ -642,7 +642,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
               )}
               {giveBackPromptOpen && !takeoverState.active && (
                 <form
-                  className="mx-4 mt-3 rounded-xl border border-accent/40 bg-surface-50/95 dark:border-accent-light/40 dark:bg-surface-850/95 p-3 text-xs shadow-sm"
+                  className="mx-4 mt-3 rounded-xl border border-blurple-600/40 bg-surface-50/95 dark:border-blurple-400/40 dark:bg-surface-850/95 p-3 text-xs shadow-sm"
                   onSubmit={(event) => {
                     event.preventDefault()
                     handleSendGiveBack()

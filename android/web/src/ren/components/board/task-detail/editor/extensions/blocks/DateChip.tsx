@@ -75,8 +75,8 @@ function DateView({ node, editor, selected, updateAttributes }: NodeViewProps) {
     <button type="button" contentEditable={false} disabled={!editable} onClick={open}
       title={date ? formatLongDate(date) : 'Pick a date'} aria-label={date ? `Date ${formatLongDate(date)}${editable ? ', change date' : ''}` : 'Pick a date'}
       className={cn('ron-date mx-px inline-flex items-baseline gap-1 rounded-md px-1 py-px align-baseline text-[0.92em] font-medium transition-colors disabled:cursor-text',
-        days !== null && days < 0 ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : days === 0 ? 'bg-accent/10 text-accent dark:text-accent-light' : 'bg-surface-100 text-ink-secondary dark:bg-surface-800 dark:text-ink-inverse-secondary',
-        editable && 'hover:bg-surface-200 dark:hover:bg-surface-700', selected && 'ring-2 ring-accent/40')}>
+        days !== null && days < 0 ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : days === 0 ? 'bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/15 dark:text-blurple-300' : 'bg-surface-100 text-ink-secondary dark:bg-surface-800 dark:text-ink-inverse-secondary',
+        editable && 'hover:bg-surface-200 dark:hover:bg-surface-700', selected && 'ring-2 ring-blurple-600/40 dark:ring-blurple-400/40')}>
       <CalendarDays className="size-[0.85em] self-center" aria-hidden="true" />
       {date ? <>{relativeDayLabel(date)}<span className="font-normal opacity-70">{formatLongDate(date)}</span></> : 'No date'}
     </button>

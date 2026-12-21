@@ -214,7 +214,7 @@ export const Attachment = ({
           ],
           variant === "list" && [
             "flex w-full items-center gap-3 rounded-lg border p-3",
-            "hover:bg-accent/50",
+            "hover:bg-blurple-600/50 dark:hover:bg-blurple-400/50",
           ],
           className
         )}

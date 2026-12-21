@@ -30,7 +30,7 @@ export function ProjectPane({ workspace, blocked, onRun }: {
         <section aria-labelledby="project-location">
           <p id="project-location" className="tag-label tag-label-slash">Workspace</p>
           <Snippet code={workspace.root} className="mt-2.5 h-9 rounded-xl border-surface-200 bg-surface-0 dark:border-surface-800 dark:bg-surface-900">
-            <SnippetAddon><SnippetText className="pl-1"><FolderOpen className="h-3.5 w-3.5 text-volt" /></SnippetText></SnippetAddon>
+            <SnippetAddon><SnippetText className="pl-1"><FolderOpen className="h-3.5 w-3.5 text-blurple-700 dark:text-blurple-300" /></SnippetText></SnippetAddon>
             <SnippetInput className="font-mono text-[12px]" aria-label="Workspace folder" />
             <SnippetAddon align="inline-end"><SnippetCopyButton aria-label="Copy the workspace path" /></SnippetAddon>
           </Snippet>
@@ -58,7 +58,7 @@ export function ProjectPane({ workspace, blocked, onRun }: {
                           <SnippetInput className="font-mono text-[12px]" aria-label={`npm run ${name}`} />
                           <SnippetAddon align="inline-end">
                             <button type="button" disabled={Boolean(blocked)} onClick={() => onRun(name)} title={blocked || `Ask Oubli to run ${name}`}
-                              className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11.5px] font-semibold text-volt transition-colors hover:bg-blurple-50 disabled:opacity-40 dark:hover:bg-blurple-950/50">
+                              className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11.5px] font-semibold text-blurple-700 dark:text-blurple-300 transition-colors hover:bg-blurple-50 disabled:opacity-40 dark:hover:bg-blurple-950/50">
                               <Play className="h-3 w-3 fill-current" />Run
                             </button>
                             <SnippetCopyButton aria-label={`Copy npm run ${name}`} />
@@ -91,7 +91,7 @@ export function ProjectPane({ workspace, blocked, onRun }: {
             <p id="project-env" className="tag-label tag-label-slash">Environment</p>
             <EnvironmentVariables className={`${card} mt-2.5`}>
               <EnvironmentVariablesHeader className="px-4 py-3">
-                <EnvironmentVariablesTitle className="flex items-center gap-2 text-[13px]"><KeyRound className="h-3.5 w-3.5 text-volt" />Defined in this workspace</EnvironmentVariablesTitle>
+                <EnvironmentVariablesTitle className="flex items-center gap-2 text-[13px]"><KeyRound className="h-3.5 w-3.5 text-blurple-700 dark:text-blurple-300" />Defined in this workspace</EnvironmentVariablesTitle>
               </EnvironmentVariablesHeader>
               <EnvironmentVariablesContent>
                 {workspace.env.map((variable) => (

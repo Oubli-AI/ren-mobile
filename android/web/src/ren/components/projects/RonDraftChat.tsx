@@ -34,7 +34,7 @@ const NO_SUPERSEDED: ReadonlySet<string> = new Set()
 const noUiAction = () => {}
 
 /** The Agent Panel's composer card. */
-const composerClass = 'ron-field relative rounded-2xl border px-4 pt-3 pb-2.5 transition-all duration-200 bg-surface-0 dark:bg-surface-850/90 border-surface-200 dark:border-surface-700/80 shadow-[0_4px_20px_-4px_rgb(26_25_23/0.06)] dark:shadow-[0_8px_24px_-6px_rgb(0_0_0/0.35)] focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_rgb(169_83_46/0.12),0_8px_24px_-6px_rgb(26_25_23/0.12)] dark:focus-within:border-accent-light/50'
+const composerClass = 'ron-field relative rounded-2xl border px-4 pt-3 pb-2.5 transition-all duration-200 bg-surface-0 dark:bg-surface-850/90 border-surface-200 dark:border-surface-700/80 shadow-[0_4px_20px_-4px_rgb(26_25_23/0.06)] dark:shadow-[0_8px_24px_-6px_rgb(0_0_0/0.35)] focus-within:border-blurple-600/50 focus-within:shadow-[0_0_0_3px_rgb(169_83_46/0.12),0_8px_24px_-6px_rgb(26_25_23/0.12)] dark:focus-within:border-blurple-400/50'
 const composerInput = 'w-full min-w-0 resize-none bg-transparent py-1 text-[14px] leading-relaxed placeholder:text-ink-muted/60 outline-none disabled:opacity-60 min-h-[52px] max-h-40'
 const sendClass = 'shrink-0 rounded-xl bg-ink dark:bg-ink-inverse text-white dark:text-surface-900 px-3.5 h-8 text-xs font-semibold shadow-sm transition-all hover:opacity-90 disabled:opacity-30'
 
@@ -216,7 +216,7 @@ export function RonDraftChat({
   return (
     <section aria-label="Ask Oubli to write" className="not-prose rounded-2xl border border-surface-200 bg-surface-0 shadow-subtle dark:border-surface-700 dark:bg-surface-900 dark:shadow-dark-subtle">
       <header className="flex items-center gap-2 border-b border-surface-200/80 px-3 py-2 dark:border-surface-800">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light"><OubliIcon className="size-4" /></span>
+        <span className="flex size-7 items-center justify-center rounded-lg bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300"><OubliIcon className="size-4" /></span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink dark:text-ink-inverse">Ask Oubli</p>
           <p className="truncate text-xs text-ink-muted dark:text-ink-inverse-muted">Oubli researches and drafts this {noun}; nothing changes until you insert or overwrite.</p>
@@ -246,7 +246,7 @@ export function RonDraftChat({
           <button type="button" role="switch" aria-checked={goal} onClick={() => setGoal((value) => !value)} disabled={disabled}
             title="Goal mode: Oubli keeps working until a judge agrees the request is met"
             className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50',
-              goal ? 'border-accent/40 bg-accent/10 text-accent dark:border-accent-light/40 dark:bg-accent-light/10 dark:text-accent-light'
+              goal ? 'border-blurple-600/40 bg-blurple-600/10 text-blurple-700 dark:border-blurple-400/40 dark:bg-blurple-400/10 dark:text-blurple-300'
                 : 'border-surface-200 text-ink-muted hover:text-ink dark:border-surface-700 dark:text-ink-inverse-muted dark:hover:text-ink-inverse')}>
             <Target className="size-3.5" />Goal
           </button>
@@ -301,7 +301,7 @@ export function RonDraftChat({
             <div className="mt-2 flex flex-wrap gap-1.5 px-1">
               {suggestions.map((suggestion) => (
                 <button key={suggestion} type="button" disabled={disabled || !editor} onClick={() => send(suggestion)}
-                  className="rounded-full border border-surface-200 px-2.5 py-1 text-xs text-ink-secondary transition-colors hover:border-accent/40 hover:text-ink disabled:opacity-50 dark:border-surface-700 dark:text-ink-inverse-secondary dark:hover:text-ink-inverse">
+                  className="rounded-full border border-surface-200 px-2.5 py-1 text-xs text-ink-secondary transition-colors hover:border-blurple-600/40 dark:hover:border-blurple-400/40 hover:text-ink disabled:opacity-50 dark:border-surface-700 dark:text-ink-inverse-secondary dark:hover:text-ink-inverse">
                   {suggestion}
                 </button>
               ))}

@@ -63,7 +63,7 @@ function RelationshipHoverCard({
         <button 
           className="
             flex items-center gap-2 
-            text-sm text-accent dark:text-accent-light 
+            text-sm text-blurple-700 dark:text-blurple-300 
             hover:underline hover:text-accent-hover
             transition-colors text-left
           "
@@ -169,15 +169,15 @@ function GroupedRelationships({
                 className="
                   w-full text-left
                   group flex items-center gap-2 p-2 rounded-lg
-                  hover:bg-accent/10 
+                  hover:bg-blurple-600/10 dark:hover:bg-blurple-400/10 
                   transition-colors
                 "
               >
-                <Link size={12} className="text-ink-muted group-hover:text-accent" />
-                <span className="text-xs text-ink dark:text-ink-inverse font-medium truncate group-hover:text-accent">
+                <Link size={12} className="text-ink-muted group-hover:text-blurple-700 dark:group-hover:text-blurple-300" />
+                <span className="text-xs text-ink dark:text-ink-inverse font-medium truncate group-hover:text-blurple-700 dark:group-hover:text-blurple-300">
                   {rel.targetTaskTitle}
                 </span>
-                <ArrowRight size={10} className="ml-auto opacity-0 group-hover:opacity-100 text-accent" />
+                <ArrowRight size={10} className="ml-auto opacity-0 group-hover:opacity-100 text-blurple-700 dark:text-blurple-300" />
               </button>
             ))}
           </div>

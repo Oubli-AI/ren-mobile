@@ -108,7 +108,7 @@ export function MusicDeck({ userId, agentId, className }: { userId: string; agen
     </ButtonGroup>
 
     {music.prompts.length > 0 && <ul aria-label="Weighted prompts" className="mt-3 flex flex-wrap gap-1.5">
-      {music.prompts.map((prompt, index) => <li key={`${prompt.text}-${index}`} className="rounded-full border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 dark:border-indigo-900 dark:bg-indigo-950/30">
+      {music.prompts.map((prompt, index) => <li key={`${prompt.text}-${index}`} className="rounded-full border border-blurple-200 bg-blurple-50/70 px-2.5 py-1 dark:border-blurple-900 dark:bg-blurple-950/30">
         {prompt.text} <span className="tabular-nums opacity-60">×{prompt.weight}</span>
       </li>)}
     </ul>}

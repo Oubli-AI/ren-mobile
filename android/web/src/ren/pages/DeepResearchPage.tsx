@@ -242,7 +242,7 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
                               : 'text-ink-muted hover:text-ink dark:text-ink-inverse-muted dark:hover:text-ink-inverse',
                           )}
                         >
-                          <Icon className={cn('h-3.5 w-3.5', selected && 'text-volt')} aria-hidden />
+                          <Icon className={cn('h-3.5 w-3.5', selected && 'text-blurple-700 dark:text-blurple-300')} aria-hidden />
                           <span>{label}</span>
                           {id === 'formation' && activeSnapshot.active && pane !== 'formation' && (
                             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-volt" aria-hidden />

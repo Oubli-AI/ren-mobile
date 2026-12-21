@@ -46,7 +46,7 @@ export function formatDurationMs(ms: number): string {
 
 export function StatusIcon({ status, className }: { status: DeepResearchNodeStatus; className?: string }) {
   if (status === 'executing') {
-    return <Loader2 className={cn('h-3.5 w-3.5 animate-spin text-volt', className)} aria-hidden />
+    return <Loader2 className={cn('h-3.5 w-3.5 animate-spin text-blurple-700 dark:text-blurple-300', className)} aria-hidden />
   }
   if (status === 'completed') {
     return <CheckCircle2 className={cn('h-3.5 w-3.5 text-emerald-500', className)} aria-hidden />
@@ -67,7 +67,7 @@ function runStatusPill(status: DeepResearchRunStatus, active: boolean) {
   if (active || status === 'running') {
     return {
       label: 'Running',
-      classes: 'border-blurple-500/40 bg-blurple-600/10 text-volt dark:border-blurple-400/40 dark:bg-blurple-400/15',
+      classes: 'border-blurple-500/40 bg-blurple-600/10 text-blurple-700 dark:text-blurple-300 dark:border-blurple-400/40 dark:bg-blurple-400/15',
       dot: 'bg-volt animate-pulse',
     }
   }
@@ -126,13 +126,13 @@ function SkillInvocationCard({ invocation }: { invocation: DeepResearchSkillExec
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left disabled:cursor-default"
         >
           {invocation.status === 'running' ? (
-            <Loader2 className="h-3 w-3 shrink-0 animate-spin text-volt" aria-hidden />
+            <Loader2 className="h-3 w-3 shrink-0 animate-spin text-blurple-700 dark:text-blurple-300" aria-hidden />
           ) : invocation.status === 'failed' ? (
             <AlertCircle className="h-3 w-3 shrink-0 text-rose-500" aria-hidden />
           ) : (
             <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-500" aria-hidden />
           )}
-          <span className="rounded-md bg-blurple-600/10 px-1.5 py-px font-sans text-[11px] font-medium text-volt dark:bg-blurple-400/15">
+          <span className="rounded-md bg-blurple-600/10 px-1.5 py-px font-sans text-[11px] font-medium text-blurple-700 dark:text-blurple-300 dark:bg-blurple-400/15">
             Skill
           </span>
           <span className="truncate font-sans text-[12px] font-semibold text-ink dark:text-ink-inverse">
@@ -170,7 +170,7 @@ function SkillInvocationCard({ invocation }: { invocation: DeepResearchSkillExec
               className={cn(
                 'inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 font-sans text-[11px]',
                 tool.status === 'running'
-                  ? 'border-blurple-500/40 bg-blurple-600/10 text-volt dark:border-blurple-400/40 dark:bg-blurple-400/15'
+                  ? 'border-blurple-500/40 bg-blurple-600/10 text-blurple-700 dark:text-blurple-300 dark:border-blurple-400/40 dark:bg-blurple-400/15'
                   : tool.status === 'failed'
                     ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
                     : 'border-surface-200 bg-surface-0 text-ink-secondary dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse-secondary',
@@ -439,7 +439,7 @@ function OuterFormationStage({
 
           {isInvestigation && (
             <div className="mb-2 flex items-center gap-1.5 px-0.5 font-sans text-[11.5px] font-medium text-ink-muted dark:text-ink-inverse-muted">
-              <GitFork className="h-3.5 w-3.5 text-volt" aria-hidden />
+              <GitFork className="h-3.5 w-3.5 text-blurple-700 dark:text-blurple-300" aria-hidden />
               <span>Parallel intelligence branches</span>
             </div>
           )}
@@ -469,7 +469,7 @@ function OuterFormationStage({
             <div className="mt-3">
               <div className="mb-2 flex items-center gap-2">
                 <span className="h-px flex-1 bg-surface-200 dark:bg-surface-800" />
-                <span className="rounded-full border border-blurple-500/30 bg-blurple-600/10 px-2.5 py-0.5 font-sans text-[11px] font-medium text-volt dark:border-blurple-400/30 dark:bg-blurple-400/15">
+                <span className="rounded-full border border-blurple-500/30 bg-blurple-600/10 px-2.5 py-0.5 font-sans text-[11px] font-medium text-blurple-700 dark:text-blurple-300 dark:border-blurple-400/30 dark:bg-blurple-400/15">
                   Convergence barrier · all branches complete
                 </span>
                 <span className="h-px flex-1 bg-surface-200 dark:bg-surface-800" />
@@ -583,7 +583,7 @@ export function FormationTelemetry({ snapshot, onCancel, actions }: FormationTel
 
       {/* Active Node Path Breadcrumb */}
       {snapshot.active && snapshot.active_node_path.length > 0 && (
-        <div className="mt-2 flex items-center gap-1.5 truncate rounded-lg bg-blurple-600/[0.07] px-2.5 py-1.5 font-sans text-[11.5px] font-medium text-volt dark:bg-blurple-400/[0.12]">
+        <div className="mt-2 flex items-center gap-1.5 truncate rounded-lg bg-blurple-600/[0.07] px-2.5 py-1.5 font-sans text-[11.5px] font-medium text-blurple-700 dark:text-blurple-300 dark:bg-blurple-400/[0.12]">
           <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden />
           <span className="truncate">
             {snapshot.active_node_path.map(humanizeIdentifier).join(' › ')}
@@ -608,7 +608,7 @@ export function FormationStageList({
       {/* Research Objective Card */}
       <div className="mb-4 rounded-xl border border-surface-200 bg-surface-0 p-3.5 dark:border-surface-800 dark:bg-surface-850">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-sans text-[11.5px] font-medium text-volt">
+          <span className="font-sans text-[11.5px] font-medium text-blurple-700 dark:text-blurple-300">
             Research objective
           </span>
           {snapshot.selection.model_id && (

@@ -106,7 +106,7 @@ export function RepairPanel(props: RepairPanelProps) {
   if (compact) {
     return <div role={repair.state === 'approval' ? 'alertdialog' : 'status'} aria-live="polite" data-tool-repair data-state={repair.state} data-status={repair.status} className="p-3 text-xs">
       <div className="flex items-start gap-2">
-        {repair.state === 'investigating' && <span className="mt-1 inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-indigo-500" aria-hidden />}
+        {repair.state === 'investigating' && <span className="mt-1 inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-blurple-600 dark:bg-blurple-400" aria-hidden />}
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <p className="font-semibold leading-snug">{repairHeadline(repair)}</p>
           <p className="mt-1 text-ink-muted dark:text-ink-inverse-muted leading-snug line-clamp-4">{description(repair)}</p>
@@ -121,8 +121,8 @@ export function RepairPanel(props: RepairPanelProps) {
     </div>
   }
   if (repair.state === 'investigating') {
-    return <div role="status" data-tool-repair-investigating className="mx-4 mb-3 flex items-start gap-3 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/30 p-3 text-xs">
-      <span className="mt-1 inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-indigo-500" aria-hidden />
+    return <div role="status" data-tool-repair-investigating className="mx-4 mb-3 flex items-start gap-3 rounded-xl border border-blurple-200 dark:border-blurple-900 bg-blurple-50/70 dark:bg-blurple-950/30 p-3 text-xs">
+      <span className="mt-1 inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-blurple-600 dark:bg-blurple-400" aria-hidden />
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <p className="font-semibold leading-snug">{repairHeadline(repair)}</p>
         <p className="mt-1 leading-snug text-ink-muted dark:text-ink-inverse-muted">{description(repair)}</p>

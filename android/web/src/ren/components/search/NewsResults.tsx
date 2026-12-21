@@ -44,7 +44,7 @@ function LeadStory({ item }: { item: DiscoverItem }) {
     >
       <span className="min-w-0 sm:order-1">
         <Meta item={item} />
-        <span className="mt-2 line-clamp-3 block font-display text-[1.5rem] leading-[1.15] tracking-[-0.01em] text-ink decoration-accent/40 underline-offset-4 group-hover:underline dark:text-ink-inverse">
+        <span className="mt-2 line-clamp-3 block font-display text-[1.5rem] leading-[1.15] tracking-[-0.01em] text-ink decoration-blurple-700/40 dark:decoration-blurple-300/40 underline-offset-4 group-hover:underline dark:text-ink-inverse">
           {stripMarkup(item.title)}
         </span>
         {item.description && (
@@ -69,7 +69,7 @@ function NewsRow({ item, index }: { item: DiscoverItem; index: number }) {
       >
         <span className="min-w-0 flex-1">
           <Meta item={item} />
-          <span className="mt-1 line-clamp-2 block text-[14.5px] font-medium leading-snug text-ink decoration-accent/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">
+          <span className="mt-1 line-clamp-2 block text-[14.5px] font-medium leading-snug text-ink decoration-blurple-700/50 dark:decoration-blurple-300/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">
             {stripMarkup(item.title)}
           </span>
         </span>

@@ -97,7 +97,7 @@ function AttentionList({ title, icon, rows, empty, issueKey, onIssueSelect, limi
                 className="group flex w-full min-w-0 items-start gap-3 rounded-xl px-2 py-2 text-left hover:bg-surface-100/60 dark:hover:bg-surface-800/60 transition-colors">
                 <span className="mt-0.5 shrink-0 text-[11px] font-semibold tabular-nums text-ink-muted dark:text-ink-inverse-muted">{issueKey(row.issue)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-body-sm text-ink group-hover:text-accent dark:text-ink-inverse dark:group-hover:text-accent-light">{row.issue.title}</span>
+                  <span className="block truncate text-body-sm text-ink group-hover:text-blurple-700 dark:text-ink-inverse dark:group-hover:text-blurple-300">{row.issue.title}</span>
                   <span className="mt-0.5 block text-[11px] text-ink-muted dark:text-ink-inverse-muted">{row.meta}</span>
                   {row.flag && (
                     <span className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-danger dark:text-red-400">

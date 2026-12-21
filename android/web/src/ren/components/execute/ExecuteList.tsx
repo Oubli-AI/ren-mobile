@@ -89,7 +89,7 @@ export function ExecuteList({ issues, projects, people, now, onOpen }: ExecuteLi
                 className="cursor-pointer border-b border-surface-200 transition-colors last:border-b-0 hover:bg-surface-50 dark:border-surface-800 dark:hover:bg-surface-850/60">
                 <td className="px-4 py-2.5 font-mono text-[12px] tabular-nums text-ink-muted dark:text-ink-inverse-muted">{issueKey(issue, byId)}</td>
                 <td className="px-4 py-2.5">
-                  <button type="button" className="flex min-w-0 max-w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 rounded">
+                  <button type="button" className="flex min-w-0 max-w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/50 dark:focus-visible:ring-blurple-400/50 rounded">
                     <IssueTypeBadge type={issue.type} className={cn(BADGE, 'shrink-0')} />
                     <span className="truncate font-medium text-ink dark:text-ink-inverse">{issue.title}</span>
                     {(() => { const blocking = blockingFor(issue); return blocking.blocked && <BlockedTag label={blocking.label} className="shrink-0" /> })()}

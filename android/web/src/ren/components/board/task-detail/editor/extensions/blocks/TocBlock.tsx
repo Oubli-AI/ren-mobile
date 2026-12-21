@@ -73,7 +73,7 @@ function TocView({ editor, selected, deleteNode }: NodeViewProps) {
     if (target instanceof HTMLElement) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   return <NodeViewWrapper data-type="table-of-contents" contentEditable={false}
-    className={cn('ron-toc not-prose group/toc relative my-4 rounded-xl border border-surface-200 px-3 py-2.5 dark:border-surface-700', selected && 'ring-2 ring-accent/40')}>
+    className={cn('ron-toc not-prose group/toc relative my-4 rounded-xl border border-surface-200 px-3 py-2.5 dark:border-surface-700', selected && 'ring-2 ring-blurple-600/40 dark:ring-blurple-400/40')}>
     <div className="mb-1 flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-inverse-muted">
       <ListTree className="size-3.5" />Table of contents
       {editor.isEditable && <button type="button" aria-label="Remove table of contents" title="Remove table of contents" onClick={() => deleteNode()}

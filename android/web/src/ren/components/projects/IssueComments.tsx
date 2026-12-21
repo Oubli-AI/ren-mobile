@@ -179,7 +179,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/15 dark:text-blurple-300">
                   <OubliMark className="size-3.5" />
                 </span>
-                <Loader2 className="size-3.5 shrink-0 animate-spin text-volt" />
+                <Loader2 className="size-3.5 shrink-0 animate-spin text-blurple-700 dark:text-blurple-300" />
                 <span className="truncate">{renReply.replying.stopping ? 'Stopping Oubli’s reply…' : 'Oubli is reading the issue and writing a reply…'}</span>
               </span>
               {renReply.replying.runId && (

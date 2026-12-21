@@ -31,7 +31,7 @@ const HOUR_HEIGHT = 48
 const MONTH_CHIPS = 3
 const STATUS_DOT: Record<IssueStatus, string> = {
   backlog: 'bg-surface-400',
-  'in-progress': 'bg-accent dark:bg-accent-light',
+  'in-progress': 'bg-blurple-600 dark:bg-blurple-400',
   review: 'bg-info',
   blocked: 'bg-danger',
   done: 'bg-success',
@@ -206,7 +206,7 @@ function DateStepper({ noun, onPrev, onNext, onToday, todayDisabled }: {
   const icon = cn(
     'flex h-8 w-8 items-center justify-center rounded-full transition-colors',
     'text-ink-secondary dark:text-ink-inverse-secondary hover:bg-surface-100 dark:hover:bg-surface-800 hover:text-ink dark:hover:text-ink-inverse',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60'
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/60 dark:focus-visible:ring-blurple-400/60'
   )
   return (
     <div className={cn('inline-flex h-9 items-center rounded-full border p-0.5 bg-surface-0 dark:bg-surface-850', HAIRLINE)}>
@@ -219,7 +219,7 @@ function DateStepper({ noun, onPrev, onNext, onToday, todayDisabled }: {
         disabled={todayDisabled}
         className={cn(
           'h-8 rounded-full px-3 text-xs font-semibold transition-colors',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/60 dark:focus-visible:ring-blurple-400/60',
           todayDisabled
             ? 'cursor-default text-ink-muted dark:text-ink-inverse-muted'
             : 'text-ink dark:text-ink-inverse hover:bg-surface-100 dark:hover:bg-surface-800'
@@ -252,7 +252,7 @@ function ModeSwitch({ mode, onChange }: { mode: CalendarMode; onChange: (mode: C
             onClick={() => onChange(option)}
             className={cn(
               'relative h-7 rounded-full px-3.5 text-xs transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/60 dark:focus-visible:ring-blurple-400/60',
               active
                 ? 'font-semibold text-ink dark:text-ink-inverse'
                 : 'font-medium text-ink-secondary dark:text-ink-inverse-secondary hover:text-ink dark:hover:text-ink-inverse'
@@ -303,7 +303,7 @@ function IssueChip({ issue, keyFor, onSelect, tinted }: { issue: Issue; keyFor: 
                 : 'bg-surface-50 ring-surface-200/60 dark:bg-surface-800/50 dark:ring-surface-700/50',
               'hover:bg-surface-0 hover:ring-surface-300 hover:shadow-[0_2px_6px_-2px_rgb(11_12_23/0.12)] dark:hover:bg-surface-800 dark:hover:ring-surface-600',
             ),
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/60 dark:focus-visible:ring-blurple-400/60',
         issue.status === 'done' && 'opacity-60'
       )}
     >
@@ -384,7 +384,7 @@ function MonthView({ cursor, issues, keyFor, onIssueSelect, onOpenDay, now }: Vi
                 onClick={() => onOpenDay(day)}
                 className={cn(
                   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs tabular-nums transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/60 dark:focus-visible:ring-blurple-400/60',
                   isToday
                     ? cn(TODAY_CIRCLE, 'font-semibold')
                     : inMonth
@@ -471,7 +471,7 @@ function TimeGrid({ days, issues, keyFor, onIssueSelect, onOpenDay, now }: ViewP
                   type="button"
                   aria-label={`Open ${day.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}`}
                   onClick={() => onOpenDay(day)}
-                  className="flex flex-col items-center gap-1 rounded-[10px] px-3 py-1 transition-colors hover:bg-surface-100 dark:hover:bg-surface-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                  className="flex flex-col items-center gap-1 rounded-[10px] px-3 py-1 transition-colors hover:bg-surface-100 dark:hover:bg-surface-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/60 dark:focus-visible:ring-blurple-400/60"
                 >
                   {label}
                 </button>
@@ -582,7 +582,7 @@ function TimedBlock({ block, keyFor, onSelect }: { block: PositionedBlock; keyFo
         HAIRLINE,
         'bg-surface-0/95 dark:bg-surface-800/80 shadow-[0_1px_2px_rgb(11_12_23/0.05),0_4px_12px_-6px_rgb(11_12_23/0.12)] backdrop-blur-sm',
         'hover:border-surface-300 dark:hover:border-surface-600 hover:shadow-[0_2px_4px_rgb(11_12_23/0.06),0_10px_24px_-10px_rgb(11_12_23/0.22)]',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/60 dark:focus-visible:ring-blurple-400/60',
         blocking.blocked && BLOCKED_BLOCK,
         block.issue.status === 'done' && 'opacity-60'
       )}
@@ -623,7 +623,7 @@ function QuarterView({ cursor, issues, keyFor, onIssueSelect, onOpenDay, onOpenM
               <button
                 type="button"
                 onClick={() => onOpenMonth(month)}
-                className="rounded-md font-display text-xl font-medium tracking-[-0.03em] text-ink dark:text-ink-inverse hover:text-volt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="rounded-md font-display text-xl font-medium tracking-[-0.03em] text-ink dark:text-ink-inverse hover:text-volt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/60 dark:focus-visible:ring-blurple-400/60"
               >
                 {month.toLocaleDateString(undefined, { month: 'long' })}
               </button>
@@ -646,7 +646,7 @@ function QuarterView({ cursor, issues, keyFor, onIssueSelect, onOpenDay, onOpenM
                     type="button"
                     aria-label={`Open ${day.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}${count ? `, ${count} issue${count === 1 ? '' : 's'}` : ''}`}
                     onClick={() => onOpenDay(day)}
-                    className="group flex h-9 flex-col items-center justify-center rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="group flex h-9 flex-col items-center justify-center rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/60 dark:focus-visible:ring-blurple-400/60"
                   >
                     <span className={cn(
                       'flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums transition-colors',

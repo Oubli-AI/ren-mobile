@@ -50,7 +50,7 @@ function Segmented<T extends string | number>({ label, options, value, onChange 
       {options.map((option) => (
         <button key={String(option.key)} type="button" aria-pressed={value === option.key} onClick={() => onChange(option.key)}
           className={cn('rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors',
-            value === option.key ? 'bg-accent/15 text-accent dark:text-accent-light' : 'text-ink-muted hover:text-ink dark:text-ink-inverse-muted dark:hover:text-ink-inverse')}>
+            value === option.key ? 'bg-blurple-600/15 dark:bg-blurple-400/15 text-blurple-700 dark:text-blurple-300' : 'text-ink-muted hover:text-ink dark:text-ink-inverse-muted dark:hover:text-ink-inverse')}>
           {option.label}
         </button>
       ))}
@@ -135,7 +135,7 @@ export function ProjectDashboard({ project, issues, userId, onIssueSelect }: {
               <button key={type} type="button" aria-pressed={types.includes(type)} onClick={() => toggleType(type)}
                 className={cn('rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors border',
                   types.includes(type)
-                    ? 'border-accent/30 bg-accent/10 text-accent dark:text-accent-light'
+                    ? 'border-blurple-600/30 dark:border-blurple-400/30 bg-blurple-600/10 dark:bg-blurple-400/10 text-blurple-700 dark:text-blurple-300'
                     : 'border-black/5 dark:border-white/10 text-ink-muted dark:text-ink-inverse-muted hover:text-ink dark:hover:text-ink-inverse')}>
                 {typeLabel(type)}
               </button>

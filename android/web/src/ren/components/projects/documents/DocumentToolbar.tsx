@@ -102,11 +102,11 @@ function EditorToolbar({ editor, onAskRon }: { editor: Editor; onAskRon?: (() =>
         <DropdownMenuContent align="start" className={menu}>
           <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted dark:text-ink-inverse-muted">Insert</DropdownMenuLabel>
           <DropdownMenuItem className={menuItem} onSelect={() => chain().insertWorkflow().run()}>
-            <Workflow className="text-accent dark:text-accent-light" />
+            <Workflow className="text-blurple-700 dark:text-blurple-300" />
             <span className="flex flex-col"><span>Show a workflow</span><span className="text-xs text-ink-muted dark:text-ink-inverse-muted">Connect steps into a visual flow</span></span>
           </DropdownMenuItem>
           <DropdownMenuItem className={menuItem} onSelect={() => chain().insertEmbedTabs().run()}>
-            <PanelsTopLeft className="text-accent dark:text-accent-light" />
+            <PanelsTopLeft className="text-blurple-700 dark:text-blurple-300" />
             <span className="flex flex-col"><span>Embed tabs</span><span className="text-xs text-ink-muted dark:text-ink-inverse-muted">Pages, maps, Figma, videos, PDFs and workflows, a tab each</span></span>
           </DropdownMenuItem>
           <DropdownMenuSeparator className="bg-surface-200 dark:bg-surface-700" />
@@ -120,7 +120,7 @@ function EditorToolbar({ editor, onAskRon }: { editor: Editor; onAskRon?: (() =>
 
       {onAskRon && (
         <Button type="button" variant="ghost" size="sm" onClick={onAskRon} title="Ask Oubli to write or draw a workflow"
-          className="ml-auto h-8 gap-1.5 rounded-full px-3 text-[13px] font-medium text-accent hover:bg-accent/10 hover:text-accent dark:text-accent-light dark:hover:bg-accent-light/10">
+          className="ml-auto h-8 gap-1.5 rounded-full px-3 text-[13px] font-medium text-blurple-700 hover:bg-blurple-600/10 hover:text-blurple-700 dark:text-blurple-300 dark:hover:bg-blurple-400/10">
           <OubliIcon className="!size-4" />Ask Oubli
         </Button>
       )}
@@ -133,7 +133,7 @@ function Tool({ label, active, disabled, onClick, children }: { label: string; a
     <Button type="button" variant="ghost" size="icon-sm" title={label} aria-label={label} aria-pressed={active} disabled={disabled}
       onMouseDown={(event) => event.preventDefault()} onClick={onClick}
       className={cn('rounded-lg text-ink-secondary dark:text-ink-inverse-secondary',
-        active && 'bg-accent/10 text-accent hover:bg-accent/15 hover:text-accent dark:bg-accent-light/10 dark:text-accent-light')}>
+        active && 'bg-blurple-600/10 text-blurple-700 hover:bg-blurple-600/15 dark:hover:bg-blurple-400/15 hover:text-blurple-700 dark:hover:text-blurple-300 dark:bg-blurple-400/10 dark:text-blurple-300')}>
       {children}
     </Button>
   )
@@ -156,7 +156,7 @@ function LinkTool({ editor, active, href }: { editor: Editor; active: boolean; h
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) setValue(href) }}>
       <PopoverTrigger asChild>
         <Button type="button" variant="ghost" size="icon-sm" title="Link" aria-label="Link" aria-pressed={active}
-          className={cn('rounded-lg text-ink-secondary dark:text-ink-inverse-secondary', active && 'bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light')}>
+          className={cn('rounded-lg text-ink-secondary dark:text-ink-inverse-secondary', active && 'bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300')}>
           <Link2 />
         </Button>
       </PopoverTrigger>
@@ -164,7 +164,7 @@ function LinkTool({ editor, active, href }: { editor: Editor; active: boolean; h
         <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); apply() }}>
           <label className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted dark:text-ink-inverse-muted" htmlFor="document-link">Link</label>
           <input id="document-link" autoFocus value={value} onChange={(event) => setValue(event.target.value)} placeholder="Paste or type a link"
-            className="w-full rounded-lg border border-surface-200 bg-surface-0 px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 dark:border-surface-700 dark:bg-surface-900 dark:text-ink-inverse" />
+            className="w-full rounded-lg border border-surface-200 bg-surface-0 px-3 py-2 text-sm text-ink focus:border-blurple-600 dark:focus:border-blurple-400 focus:outline-none focus:ring-2 focus:ring-blurple-600/20 dark:focus:ring-blurple-400/20 dark:border-surface-700 dark:bg-surface-900 dark:text-ink-inverse" />
           <div className="flex justify-end gap-2">
             {active && <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => { setValue(''); editor.chain().focus().extendMarkRange('link').unsetLink().run(); setOpen(false) }}>Remove</Button>}
             <Button type="submit" size="sm" className="rounded-full">Apply</Button>

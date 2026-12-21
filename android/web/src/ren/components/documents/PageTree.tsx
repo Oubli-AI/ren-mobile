@@ -41,7 +41,7 @@ export function PageTree({ documents, page, showDraft, collapsed, onToggle, onOp
         return (
           <li key={doc.id}>
             <div className={cn('group flex items-center gap-1 rounded-xl pr-1 transition-colors',
-              active ? 'bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light' : 'text-ink-secondary hover:bg-surface-100 dark:text-ink-inverse-secondary dark:hover:bg-surface-800',
+              active ? 'bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300' : 'text-ink-secondary hover:bg-surface-100 dark:text-ink-inverse-secondary dark:hover:bg-surface-800',
               matches && !matches.has(doc.id) && !active && 'opacity-60')}
               style={{ paddingLeft: 4 + depth * 16 }}>
               <button type="button" aria-label={isCollapsed ? `Expand ${title}` : `Collapse ${title}`} aria-expanded={canToggle ? !isCollapsed : undefined}
@@ -65,7 +65,7 @@ export function PageTree({ documents, page, showDraft, collapsed, onToggle, onOp
       })}
       {draft && (
         <li>
-          <div className="flex items-center gap-2 rounded-xl bg-accent/10 px-3 py-1.5 text-body-sm text-accent dark:bg-accent-light/10 dark:text-accent-light"
+          <div className="flex items-center gap-2 rounded-xl bg-blurple-600/10 px-3 py-1.5 text-body-sm text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300"
             style={{ marginLeft: draftDepth * 16 }}>
             <FilePlus className="size-4 shrink-0" />
             <span className="truncate">{draft.title || UNTITLED}</span>

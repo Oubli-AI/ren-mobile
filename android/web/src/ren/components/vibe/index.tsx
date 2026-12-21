@@ -54,7 +54,7 @@ export function VibeStudio({ chat, userId, more = [] }: { chat: WorkspaceChat; u
   const playBar = (
     <PaneBar>
       <span className="text-[12px] text-ink-muted dark:text-ink-inverse-muted">Play what Oubli built here, or play against Oubli out loud.</span>
-      <button type="button" className={barButton} onClick={() => startDuplex('play')}><Gamepad2 className="h-3.5 w-3.5 text-volt" />Play Oubli</button>
+      <button type="button" className={barButton} onClick={() => startDuplex('play')}><Gamepad2 className="h-3.5 w-3.5" />Play Oubli</button>
     </PaneBar>
   )
   return <BuildStudio chat={chat} userId={userId} name="Vibe" previewLabel="Play" previewBar={playBar} extraTabs={extraTabs} />

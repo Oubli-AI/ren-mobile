@@ -22,7 +22,7 @@ function CommitSummary({ commit }: { commit: BuildCommit }) {
     <span className="flex min-w-0 flex-1 flex-col">
       <CommitMessage className="truncate text-[13.5px] text-ink dark:text-ink-inverse" title={commit.message}>{commit.message}</CommitMessage>
       <span className="mt-1 flex min-w-0 items-center gap-2 text-[11.5px] text-ink-muted dark:text-ink-inverse-muted">
-        <CommitHash className="shrink-0 text-volt">{commit.short}</CommitHash>
+        <CommitHash className="shrink-0 text-blurple-700 dark:text-blurple-300">{commit.short}</CommitHash>
         <CommitSeparator aria-hidden />
         <span className="truncate">{commit.author}</span>
         <CommitSeparator aria-hidden />

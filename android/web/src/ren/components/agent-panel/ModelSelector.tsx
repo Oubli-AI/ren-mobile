@@ -203,7 +203,7 @@ export function useModelEfforts(modelId: string, provider = '', enabled = false)
 }
 
 const muted = 'text-ink-muted dark:text-ink-inverse-muted'
-const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-surface-900'
+const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-surface-900'
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 interface ModelSelectorProps {
@@ -270,7 +270,7 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
       <button type="button" disabled={disabled}
         title={`${providerLabel(provider)}${value ? ` · ${value}` : ''}${disabled ? '\nLocked for this conversation' : ''}`}
         aria-label={`Model: ${summary}${disabled ? '. Locked for this conversation' : ''}`}
-        className={cn('inline-flex h-9 min-w-0 items-center gap-1.5 rounded-xl border border-surface-200/80 bg-white/70 px-2.5 text-xs font-semibold text-ink shadow-sm transition-colors hover:border-indigo-300 dark:border-surface-700 dark:bg-surface-850/80 dark:text-ink-inverse disabled:cursor-not-allowed disabled:opacity-60', focus, className)}>
+        className={cn('inline-flex h-9 min-w-0 items-center gap-1.5 rounded-xl border border-surface-200/80 bg-white/70 px-2.5 text-xs font-semibold text-ink shadow-sm transition-colors hover:border-blurple-600 dark:hover:border-blurple-400 dark:border-surface-700 dark:bg-surface-850/80 dark:text-ink-inverse disabled:cursor-not-allowed disabled:opacity-60', focus, className)}>
         <span className="min-w-0 flex-1 truncate text-left">{summary}</span>
         <ChevronDownIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-60" />
       </button>
@@ -294,7 +294,7 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
       </div>}
 
       {/* The model in use leads the list, so it is in view however long the catalogue is. */}
-      {value && !query && !selectedProvider && <div title={value} className="mx-2 mt-2 flex items-center gap-2 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-200">
+      {value && !query && !selectedProvider && <div title={value} className="mx-2 mt-2 flex items-center gap-2 rounded-lg bg-blurple-50 px-2.5 py-1.5 text-xs font-semibold text-blurple-700 dark:bg-blurple-950/40 dark:text-blurple-300">
         <span className="min-w-0 flex-1 truncate">{modelName}</span>
         <span className="shrink-0 text-[10px] font-medium opacity-70">{providerLabel(provider)}</span>
         <CheckIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
@@ -322,7 +322,7 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
                   value={`${section.id} ${section.label}`}
                   onSelect={() => { setSelectedProvider(section.id); setSearch('') }}
                   className={cn('flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium',
-                    isCurrentProvider && 'bg-indigo-50/70 font-semibold text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-200')}
+                    isCurrentProvider && 'bg-blurple-50/70 font-semibold text-blurple-700 dark:bg-blurple-950/30 dark:text-blurple-300')}
                 >
                   <AiModelSelectorName>{section.label}</AiModelSelectorName>
                   <span className={cn('shrink-0 text-[10px] font-normal', muted)}>
@@ -346,7 +346,7 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
                     title={model.id}
                     onSelect={() => { if (!current) onChange(model.id, section.id, '') }}
                     className={cn('flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs',
-                      current && 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-200')}
+                      current && 'bg-blurple-50 font-semibold text-blurple-700 dark:bg-blurple-950/40 dark:text-blurple-300')}
                   >
                     <AiModelSelectorName>{readableModelName(model.id)}</AiModelSelectorName>
                     {current && <CheckIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
@@ -365,7 +365,7 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
         {['', ...capabilities.efforts].map((option) => <button type="button" key={option} role="radio" aria-checked={level === option}
           onClick={() => { onChange(value, provider, option); setOpen(false) }}
           className={cn('rounded-md px-2 py-1 text-[11px] font-medium transition-colors hover:bg-surface-100 dark:hover:bg-surface-800', focus,
-            level === option && 'bg-indigo-600 text-white hover:bg-indigo-600 dark:hover:bg-indigo-600')}>
+            level === option && 'bg-blurple-600 dark:bg-blurple-400 text-white dark:text-ink hover:bg-blurple-600 dark:hover:bg-blurple-400')}>
           {option ? capitalize(option) : 'Auto'}
         </button>)}
       </div>}
