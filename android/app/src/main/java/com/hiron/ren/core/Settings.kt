@@ -189,11 +189,6 @@ public class Settings(context: Context) {
         get() = prefs.getString("gemini_token", null) ?: BuildConfig.DEFAULT_GEMINI_TOKEN
         set(value) = prefs.edit().putString("gemini_token", value.trim()).apply()
 
-    /** Whether the phone stays attached to Oubli's hub (Settings › Remote tools). */
-    public var hubEnabled: Boolean
-        get() = prefs.getBoolean("hub_enabled", false)
-        set(value) = prefs.edit().putBoolean("hub_enabled", value).apply()
-
     /** Oubli's hub on the workspace VM, as a WebSocket base. */
     public var hubUrl: String
         get() = prefs.getString("hub_url", null) ?: DEFAULT_HUB_URL

@@ -52,7 +52,7 @@ These are checked on a real phone:
       Shields blocks trackers with per-site toggle, normal and private tabs open/close/reopen, site permissions prompt
       and persist per origin, history/bookmarks/omnibox/find-in-page work, a download saves, and a search opens Oubli's
       results page.
-- [ ] Settings › Remote tools attaches to Oubli's hub and shows whether Oubli desktop is attached.
+- [ ] Opening the app attaches the phone to Oubli's hub; Settings › Remote tools shows it and whether Oubli desktop is attached.
 - [ ] A typed question reaches the text agent and the answer appears; the voice disc asks for the microphone and
       starts a voice session with the voice agent.
 - [ ] Each phone tool from a live agent: `sms_list`, `sms_send`, `contacts_search`, `calls_recent`, `phone_call`,
