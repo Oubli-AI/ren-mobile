@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import type { Extensions } from '@tiptap/core'
 import { Activity, BookOpen, Bug, ClipboardList, Cpu, File, Flag, RefreshCcw, Scale, Search, Sheet, Sun, Target, Users, type LucideIcon } from 'lucide-react'
 import { NotionEditor } from '@/components/board/task-detail/editor/NotionEditor'
@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 
 const ICONS: Record<TemplateIcon, LucideIcon> = {
   file: File, users: Users, target: Target, clipboard: ClipboardList, cpu: Cpu, refresh: RefreshCcw, activity: Activity,
-  scale: Scale, bug: Bug, search: Search, sun: Sun, flag: Flag, book: BookOpen, ren: RenIcon, sheet: Sheet,
+  scale: Scale, bug: Bug, search: Search, sun: Sun, flag: Flag, book: BookOpen, ren: OubliIcon, sheet: Sheet,
 }
 const noop = () => undefined
 

@@ -150,7 +150,7 @@ export function ContextMenu({ x, y, isOpen, onClose, selectedText, pasteTarget }
   }
 
   // Paste is the same paste event ⌘V fires, sent to the field that was right-clicked, so the field's own paste
-  // handling runs (Ren's composer turns it into an attachment card); a field that doesn't handle it gets the text.
+  // handling runs (Oubli's composer turns it into an attachment card); a field that doesn't handle it gets the text.
   const handlePaste = async () => {
     const target = pasteTarget
     onClose()
@@ -390,7 +390,7 @@ export function ContextMenu({ x, y, isOpen, onClose, selectedText, pasteTarget }
                 {/* Separator */}
                 <div className="-mx-1 my-1 h-px bg-border" />
 
-                {/* Ask Ren - the menu's one volt action */}
+                {/* Ask Oubli - the menu's one volt action */}
                 <DropdownMenuItem
                   onSelect={(event) => {
                     event.preventDefault()

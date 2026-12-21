@@ -57,7 +57,7 @@ export function TableMenu({ editor }: { editor: Editor }) {
                 data-header-color={choice.value ? choice.id : undefined}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => run((chain) => chain.setTableHeaderColor(choice.value ? choice.id : null))}
-                className={cn('ren-table-swatch size-6 shrink-0 overflow-hidden rounded-md border outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-blurple-600',
+                className={cn('oubli-table-swatch size-6 shrink-0 overflow-hidden rounded-md border outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-blurple-600',
                   selected ? 'border-transparent ring-2 ring-blurple-600 ring-offset-1 ring-offset-surface-0 dark:ring-blurple-400 dark:ring-offset-surface-850' : 'border-surface-200 dark:border-surface-700')}>
                 {!choice.value && <span className="block h-full w-full bg-[linear-gradient(135deg,transparent_45%,#D44C47_45%,#D44C47_55%,transparent_55%)]" />}
               </button>
@@ -83,7 +83,7 @@ export function TableMenu({ editor }: { editor: Editor }) {
           <Tool label="Header column" active={state.headerColumn} onClick={() => run((chain) => chain.toggleHeaderColumn())}><PanelLeft /></Tool>
           <Tool label="Header colour" onClick={() => setColors(true)}>
             <PaintBucket />
-            {state.color && <span data-header-color={state.color} className="ren-table-swatch absolute bottom-1 left-1/2 h-[3px] w-3.5 -translate-x-1/2 rounded-full" />}
+            {state.color && <span data-header-color={state.color} className="oubli-table-swatch absolute bottom-1 left-1/2 h-[3px] w-3.5 -translate-x-1/2 rounded-full" />}
           </Tool>
           <Divider />
           <Tool label="Delete table" onClick={() => run((chain) => chain.deleteTable())}><Trash2 /></Tool>

@@ -14,11 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -27,9 +25,9 @@ import androidx.compose.ui.unit.sp
 import com.hiron.ren.R
 
 /**
- * Ren's design tokens, "Ink & Volt", as ren desktop implements them (its `tailwind.config.ts` and `src/index.css`):
- * ink and paper neutrals with one electric colour, volt blurple, used for primary actions, focus, selection, the
- * active state and agent activity. Surfaces are flat behind 1dp hairlines; only layers that float cast a shadow.
+ * Oubli's design tokens, as Oubli desktop implements them (its `DESIGN.md`, `tailwind.config.ts` and `src/index.css`):
+ * ink on warm paper, bone on smoked obsidian, and one electric orange mark per view ([Palette.mark]). Ink does the
+ * work: the main action is an ink fill. Surfaces are flat behind 1dp hairlines; only layers that float cast a shadow.
  */
 public data class Palette(
     /** Paper: the page and content background (`surface-0` / `surface-900`). */
@@ -42,7 +40,7 @@ public data class Palette(
     val key: Color,
     /** A secondary button while it is pressed. */
     val keyHi: Color,
-    /** Recessed fills: wells, pills, Ren's bubbles, a segmented control's track (`surface-100` / `surface-800`). */
+    /** Recessed fills: wells, pills, Oubli's bubbles, a segmented control's track (`surface-100` / `surface-800`). */
     val tile: Color,
     /** The active segment on a [tile] track. */
     val high: Color,
@@ -54,19 +52,21 @@ public data class Palette(
     val muted: Color,
     /** Hairlines between tiers. */
     val rule: Color,
-    /** Volt: primary actions, focus, selection, links, agent activity (`blurple-600` on paper, `-400` on ink). */
+    /** The main action's fill, selection and links: ink on paper, bone on obsidian (`.oubli-cta`). */
     val accent: Color,
-    /** Ink on volt and on an ink button. */
+    /** Text and icons on [accent]. */
     val accentInk: Color,
-    /** Volt while hovered or pressed (`blurple-700` on paper, `-300` on ink). */
+    /** [accent] while pressed. */
     val accentHi: Color,
-    /** A volt wash: the accent badge, the user's bubble, a selected well. */
+    /** An ink wash: the accent badge, the user's bubble, a selected well. */
     val accentSoft: Color,
-    /** Info: Ren working (`info`). */
+    /** Info: Oubli working (`info`). */
     val info: Color,
+    /** The one electric orange mark of a view: the caret, the meridian, the logo's I (`ember-600` on paper, `-400` on obsidian). */
+    val mark: Color,
     /** Success: done, connected, granted. */
     val ok: Color,
-    /** Signal: warnings and waiting on your OK. Yellow, never orange. */
+    /** Signal: warnings and waiting on your OK. Gold, apart from the orange mark. */
     val amb: Color,
     /** Danger: errors, destructive actions, a live microphone. */
     val danger: Color,
@@ -80,7 +80,7 @@ public data class Palette(
     val line: Color,
     /** A pressed or hovered card's border (`surface-300` / `surface-700`). */
     val lineHi: Color,
-    /** The ink hairline (`--ren-hairline`): frames and chips over any surface. */
+    /** The ink hairline (`--oubli-hairline`): frames and chips over any surface. */
     val edge: Color,
     /** A faint ink wash: icon wells, info strips. */
     val edgeSoft: Color,
@@ -94,84 +94,66 @@ public data class Palette(
 )
 
 public val LightPalette: Palette = Palette(
-    bg = Color(0xFFFFFFFF), chrome = Color(0xFFFFFFFF), raised = Color(0xFFFFFFFF), key = Color(0xFFE9EAEF),
-    keyHi = Color(0xFFDCDDE4), tile = Color(0xFFE9EAEF), high = Color(0xFFFFFFFF), ink = Color(0xFF0B0C17), ink2 = Color(0xFF4A4C58),
-    muted = Color(0xFF72747E), rule = Color(0xFFE6E7ED),
-    accent = Color(0xFF5543FF), accentInk = Color(0xFFFFFFFF), accentHi = Color(0xFF4533D8), accentSoft = Color(0x1A5543FF),
-    info = Color(0xFF676AFE), ok = Color(0xFF01B568), amb = Color(0xFFE6C103), danger = Color(0xFFEF2D4A),
-    card = Color(0xFFF4F4F7), cardHi = Color(0xFFEBECF1), field = Color(0xFFF4F4F7), line = Color(0xFFE6E7ED),
-    lineHi = Color(0xFFD3D4DC), edge = Color(0x170B0C17), edgeSoft = Color(0x0A0B0C17), dot = Color(0x2E0B0C17),
-    track = Color(0xFFE6E7ED), glass = Color(0xE0F1F2F6),
+    bg = Color(0xFFFAF9F7), chrome = Color(0xFFEFECE7), raised = Color(0xFFFAF9F7), key = Color(0xFFEAE7E1),
+    keyHi = Color(0xFFDCD8D0), tile = Color(0xFFEAE7E1), high = Color(0xFFFAF9F7), ink = Color(0xFF111114), ink2 = Color(0xFF4C4A47),
+    muted = Color(0xFF76736E), rule = Color(0xFFDCD8D0),
+    accent = Color(0xFF111114), accentInk = Color(0xFFFAF9F7), accentHi = Color(0xFF2E313B), accentSoft = Color(0x14111114),
+    info = Color(0xFFF05206), mark = Color(0xFFF05206), ok = Color(0xFF1EB96B), amb = Color(0xFFD99B08), danger = Color(0xFFE6323C),
+    card = Color(0xFFF4F2EE), cardHi = Color(0xFFEAE7E1), field = Color(0xFFF4F2EE), line = Color(0xFFDCD8D0),
+    lineHi = Color(0xFFC4BEB4), edge = Color(0x17111114), edgeSoft = Color(0x0A111114), dot = Color(0x2E111114),
+    track = Color(0xFFDCD8D0), glass = Color(0xE0EFECE7),
     dark = false,
 )
 
-/** Dark is black and charcoal with no hue: volt is the only colour. */
+/** Dark is smoked obsidian with warm bone ink; the orange mark is the only colour. */
 public val DarkPalette: Palette = Palette(
-    bg = Color(0xFF0C0C0C), chrome = Color(0xFF0C0C0C), raised = Color(0xFF141414), key = Color(0xFF1E1E1E),
-    keyHi = Color(0xFF2C2C2C), tile = Color(0xFF1E1E1E), high = Color(0xFF2C2C2C), ink = Color(0xFFF5F5F5), ink2 = Color(0xFFBDBDBD),
-    muted = Color(0xFF919191), rule = Color(0xFF1E1E1E),
-    accent = Color(0xFF8D98FE), accentInk = Color(0xFF0B0C17), accentHi = Color(0xFFB3BDFF), accentSoft = Color(0x268D98FE),
-    info = Color(0xFF676AFE), ok = Color(0xFF01B568), amb = Color(0xFFE6C103), danger = Color(0xFFEF2D4A),
-    card = Color(0xFF141414), cardHi = Color(0xFF1E1E1E), field = Color(0xFF141414), line = Color(0xFF1E1E1E),
-    lineHi = Color(0xFF2C2C2C), edge = Color(0x14F5F5F5), edgeSoft = Color(0x0AF5F5F5), dot = Color(0x2EF5F5F5),
-    track = Color(0xFF2C2C2C), glass = Color(0xE6070707),
+    bg = Color(0xFF101115), chrome = Color(0xFF090A0D), raised = Color(0xFF16181E), key = Color(0xFF1E2028),
+    keyHi = Color(0xFF2E313B), tile = Color(0xFF1E2028), high = Color(0xFF2E313B), ink = Color(0xFFF5F3EF), ink2 = Color(0xFFB6B4AF),
+    muted = Color(0xFF81807C), rule = Color(0xFF232630),
+    accent = Color(0xFFF5F3EF), accentInk = Color(0xFF101115), accentHi = Color(0xFFFFFFFF), accentSoft = Color(0x1FF5F3EF),
+    info = Color(0xFFFF832B), mark = Color(0xFFFF832B), ok = Color(0xFF26D07C), amb = Color(0xFFF5B71B), danger = Color(0xFFF5555D),
+    card = Color(0xFF16181E), cardHi = Color(0xFF1E2028), field = Color(0xFF16181E), line = Color(0xFF232630),
+    lineHi = Color(0xFF2E313B), edge = Color(0x14F5F3EF), edgeSoft = Color(0x0AF5F3EF), dot = Color(0x2EF5F3EF),
+    track = Color(0xFF2E313B), glass = Color(0xE6090A0D),
     dark = true,
 )
 
 public val LocalPalette: ProvidableCompositionLocal<Palette> = staticCompositionLocalOf { LightPalette }
 
-@OptIn(ExperimentalTextApi::class)
-private fun bricolage(weight: Int, width: Float, opticalSize: Float) = Font(
-    R.font.bricolage_grotesque, FontWeight(weight),
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.width(width), FontVariation.Setting("opsz", opticalSize)),
-)
+/** Clash Display: headings, light and tight. Never bold. */
+public val Display: FontFamily = FontFamily(Font(R.font.clash_display_400, FontWeight.Normal), Font(R.font.clash_display_500, FontWeight.Medium))
+/** The hero cut of the display face (`.oubli-display`). */
+public val Poster: FontFamily = Display
+/** Panchang 300: the O U B L I wordmark and nothing else (Oubli desktop's docs/brand.md § Logo). */
+public val Logo: FontFamily = FontFamily(Font(R.font.panchang_300, FontWeight.Light))
+/** Switzer: every piece of interface text. */
+public val Sans: FontFamily = FontFamily(Font(R.font.switzer_400, FontWeight.Normal), Font(R.font.switzer_500, FontWeight.Medium), Font(R.font.switzer_600, FontWeight.SemiBold))
+/** Fragment Mono: code, numbers in data and tag labels. */
+public val Mono: FontFamily = FontFamily(Font(R.font.fragment_mono_400, FontWeight.Normal))
 
-@OptIn(ExperimentalTextApi::class)
-private fun inter(weight: Int) = Font(R.font.inter, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
-
-@OptIn(ExperimentalTextApi::class)
-private fun jetBrainsMono(weight: Int) =
-    Font(R.font.jetbrains_mono, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
-
-/** Bricolage Grotesque: headings, heavy and tight, at the optical size of the sizes they are set in. */
-public val Display: FontFamily = FontFamily(bricolage(700, 100f, 24f), bricolage(800, 100f, 24f))
-/** The poster cut of the display face (`.ren-display`): 800 at 86% width, for heroes. */
-public val Poster: FontFamily = FontFamily(bricolage(800, 86f, 40f))
-/** The logotype's cut of the display face (ren desktop's docs/brand.md § Logo): 800 at 92% width, opsz 96. */
-public val Logo: FontFamily = FontFamily(bricolage(800, 92f, 96f))
-/** The logo's volt (`blurple-600`, the tile of RenMark), the same in Light and Dark. */
-public val LogoVolt: Color = Color(0xFF5543FF)
-/** Inter: every piece of interface text. */
-public val Sans: FontFamily = FontFamily(inter(400), inter(500), inter(600))
-/** JetBrains Mono: code, numbers in data and tag labels. */
-public val Mono: FontFamily = FontFamily(jetBrainsMono(400), jetBrainsMono(500), jetBrainsMono(600))
-
-/** Inter's features as ren sets them: open digits, a single-storey a off, rounded quotes. */
-private const val INTER = "cv02, cv03, cv04, cv11, ss03"
-
-private fun sans(weight: FontWeight, size: Float, line: Float, tracking: Float = -0.008f) = TextStyle(
-    fontFamily = Sans, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.em, fontFeatureSettings = INTER,
+private fun sans(weight: FontWeight, size: Float, line: Float, tracking: Float = -0.006f) = TextStyle(
+    fontFamily = Sans, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.em,
 )
 
 /**
- * The type scale: six styles and the eyebrow. One display line per view, in sentence case; headings in Bricolage;
- * everything else Inter, 15sp for reading and labels, 13sp for what sits under them; mono for code and figures.
+ * The type scale: six styles and the eyebrow. One display line per view, in sentence case; headings in Clash Display;
+ * everything else Switzer, 15sp for reading and labels, 13sp for what sits under them; mono for code and figures.
  */
 public object Type {
-    /** The one hero line of a view, in the poster cut. */
-    public val display: TextStyle = TextStyle(fontFamily = Poster, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, lineHeight = 40.sp, letterSpacing = (-0.04).em)
+    /** The one hero line of a view. */
+    public val display: TextStyle = TextStyle(fontFamily = Poster, fontWeight = FontWeight.Normal, fontSize = 42.sp, lineHeight = 41.sp, letterSpacing = (-0.04).em)
     /** Section and sheet titles. */
-    public val heading: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.02).em)
+    public val heading: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 27.sp, letterSpacing = (-0.025).em)
     /** Text to read. */
     public val body: TextStyle = sans(FontWeight.Normal, 15f, 22f)
     /** Row titles, keys and buttons. */
-    public val label: TextStyle = sans(FontWeight.SemiBold, 15f, 20f, -0.01f)
+    public val label: TextStyle = sans(FontWeight.Medium, 15f, 20f, -0.01f)
     /** What sits under a label: details, chips, hints. */
     public val caption: TextStyle = sans(FontWeight.Medium, 13f, 18f)
     /** Code, figures and data. */
     public val mono: TextStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
     /** Tag labels: mono capitals, small and widely tracked. */
-    public val eyebrow: TextStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.14.em)
+    public val eyebrow: TextStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Normal, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.16.em)
 }
 
 /** The corner radii: controls and cards, then panels and sheets; chips, fields and keys are full pills. */
@@ -203,7 +185,7 @@ public fun rememberReduceMotion(): Boolean {
 }
 
 /**
- * ren desktop's themes (`ThemeName` in its `lib/theme.ts`): Light, Dark, Glass and System. System and Glass follow the
+ * Oubli desktop's themes (`ThemeName` in its `lib/theme.ts`): Light, Dark, Glass and System. System and Glass follow the
  * phone's dark mode.
  */
 public enum class ThemeChoice(public val wire: String, public val label: String) {
@@ -219,9 +201,9 @@ public enum class ThemeChoice(public val wire: String, public val label: String)
 }
 
 /**
- * Glass, as ren desktop's "GLASS THEME" in `src/index.css` paints it over a real material: colourless veils (white in
- * Light, black in Dark) over the phone's wallpaper and what is behind Ren, which the window blurs (`Theme.Ren.Glass`),
- * with the same ink and volt. Chrome takes `--ron-glass-chrome`, pages and cards `--ron-glass-content`, sheets and
+ * Glass, as Oubli desktop's "GLASS THEME" in `src/index.css` paints it over a real material: colourless veils (white in
+ * Light, black in Dark) over the phone's wallpaper and what is behind Oubli, which the window blurs (`Theme.Ren.Glass`),
+ * with the same ink and the orange mark. Chrome takes `--ron-glass-chrome`, pages and cards `--ron-glass-content`, sheets and
  * menus `--ron-glass-popover`, wells and secondary keys `--ron-glass-fill`, active controls `--ron-glass-control`,
  * rules `--ron-glass-hairline`.
  */
@@ -240,7 +222,7 @@ public fun glassPalette(dark: Boolean): Palette {
     )
 }
 
-/** Ren's theme: Light or Dark, following the system unless [dark] says otherwise, and Glass's veils when [glass]. */
+/** Oubli's theme: Light or Dark, following the system unless [dark] says otherwise, and Glass's veils when [glass]. */
 @Composable
 public fun RenTheme(dark: Boolean = isSystemInDarkTheme(), glass: Boolean = false, content: @Composable () -> Unit) {
     val p = when {
@@ -254,7 +236,7 @@ public fun RenTheme(dark: Boolean = isSystemInDarkTheme(), glass: Boolean = fals
         background = p.bg, onBackground = p.ink, surface = p.raised, onSurface = p.ink, surfaceVariant = p.tile,
         onSurfaceVariant = p.ink2, error = p.danger, onError = Color.White, outline = p.lineHi, outlineVariant = p.rule,
         surfaceContainerLowest = p.bg, surfaceContainerLow = p.card, surfaceContainer = p.raised,
-        surfaceContainerHigh = p.tile, surfaceContainerHighest = p.high, scrim = Color(0x800B0C17),
+        surfaceContainerHigh = p.tile, surfaceContainerHighest = p.high, scrim = Color(0x80101115),
     )
     val type = Typography(
         headlineSmall = Type.heading,

@@ -1,22 +1,45 @@
-/* ren's type on the phone, for its pages: the three families ren desktop names, from the app's own font files (res/font). */
+/* Oubli's type on the phone, for its pages: the four families Oubli desktop names, from the app's own font files (res/font). */
 @font-face {
-  font-family: "Inter Variable";
-  font-weight: 100 900;
+  font-family: "Switzer";
+  font-weight: 400;
   font-display: swap;
-  src: url("/res/font/inter.ttf") format("truetype");
+  src: url("/res/font/switzer_400.ttf") format("truetype");
 }
 @font-face {
-  font-family: "Bricolage Grotesque Variable";
-  font-weight: 200 800;
-  font-stretch: 75% 100%;
+  font-family: "Switzer";
+  font-weight: 500;
   font-display: swap;
-  src: url("/res/font/bricolage_grotesque.ttf") format("truetype");
+  src: url("/res/font/switzer_500.ttf") format("truetype");
 }
 @font-face {
-  font-family: "JetBrains Mono";
-  font-weight: 100 800;
+  font-family: "Switzer";
+  font-weight: 600 800;
   font-display: swap;
-  src: url("/res/font/jetbrains_mono.ttf") format("truetype");
+  src: url("/res/font/switzer_600.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Clash Display";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/res/font/clash_display_400.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Clash Display";
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/res/font/clash_display_500.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Panchang";
+  font-weight: 200 400;
+  font-display: swap;
+  src: url("/res/font/panchang_300.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Fragment Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/res/font/fragment_mono_400.ttf") format("truetype");
 }
 html,
 body,

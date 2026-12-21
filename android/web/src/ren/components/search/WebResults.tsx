@@ -3,12 +3,12 @@
  * CONSENSUS first (both the search agent and Brave surfaced it), then Agent
  * picks (sources the answer was built from), then the breadth of Brave. Each result
  * is a truncated two-line row. On wide screens a sticky rail summarises the agent's
- * answer (a volt-rule Ren card), its top sources and the provenance legend, so a glance
+ * answer (a volt-rule Oubli card), its top sources and the provenance legend, so a glance
  * answers the query and the list is only for going deeper.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { mergedWebResults, type SearchRunState } from '@/lib/search-api'
 import { EmptyState, GroupLabel, LiveText, RowSkeleton, ShowMore, SourceErrorNotice, Bar } from './primitives'
 import { ConsensusHero, Favicon, ResultCard } from './ResultRow'
@@ -30,7 +30,7 @@ function BriefRail({ state, onOpenAnswer }: { state: SearchRunState; onOpenAnswe
         <span aria-hidden className="absolute inset-y-0 left-0 w-[2px] bg-blurple-600 dark:bg-blurple-400" />
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-volt">
-            <RenMark className="h-4 w-4" />
+            <OubliMark className="h-4 w-4" />
             At a glance
           </span>
           {agent.status === 'streaming' && (

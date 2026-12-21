@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { NodeViewWrapper } from '@tiptap/react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowRight, X, Check, FileText, MessageSquare, Languages, Code, Maximize2, MoreHorizontal } from 'lucide-react'
@@ -170,7 +170,7 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
             <div className="flex items-center justify-between px-4 py-3 border-b border-surface-100 dark:border-surface-700/50 bg-gradient-to-r from-accent/5 to-transparent dark:from-accent-light/5">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-accent/10 dark:bg-accent-light/10 flex items-center justify-center">
-                  <RenIcon size={14} className="text-accent dark:text-accent-light" />
+                  <OubliIcon size={14} className="text-accent dark:text-accent-light" />
                 </div>
                 <span className="text-sm font-semibold text-ink dark:text-ink-inverse">Ask Oubli</span>
               </div>
@@ -234,7 +234,7 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
             {/* Header Row */}
             <div className="flex items-center justify-between px-3 py-2 border-b border-surface-100 dark:border-surface-700/50">
               <div className="flex items-center gap-2">
-                <RenIcon size={14} className="text-accent dark:text-accent-light" />
+                <OubliIcon size={14} className="text-accent dark:text-accent-light" />
                 <span className="text-xs font-semibold text-ink-muted dark:text-ink-inverse-muted uppercase tracking-wider">Custom Prompt</span>
               </div>
               <button 
@@ -327,7 +327,7 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
                 className="absolute inset-2 rounded-full border-2 border-accent/40 dark:border-accent-light/40 border-t-accent dark:border-t-accent-light"
               />
               <div className="absolute inset-0 flex items-center justify-center">
-                <RenIcon size={20} className="text-accent dark:text-accent-light" />
+                <OubliIcon size={20} className="text-accent dark:text-accent-light" />
               </div>
             </div>
              

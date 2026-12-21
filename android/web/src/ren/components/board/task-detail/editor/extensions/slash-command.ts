@@ -1,5 +1,5 @@
 import { Extension, type Editor, type Range } from '@tiptap/core'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionOptions, type SuggestionProps } from '@tiptap/suggestion'
 import { ReactRenderer } from '@tiptap/react'
 import { AlertTriangle, AppWindow, Baseline, CalendarDays, CheckSquare, Clapperboard, Code, Columns2, Columns3, Columns4, CreditCard, Figma, FileSymlink, FileText, Film, HardDrive, Heading1, Heading2, Heading3, Highlighter, Image, List, ListCollapse, ListOrdered, ListTree, MapPin, MessageSquareText, Minus, MousePointerClick, Music, PanelsTopLeft, Quote, Radical, Sheet, Sigma, Smile, SquareKanban, Table, Target, Type, Upload, Video, Workflow, Youtube } from 'lucide-react'
@@ -64,7 +64,7 @@ export const SLASH_COMMANDS: readonly SlashItem[] = [
   // Offered only by editors that load WorkflowBlockExtension (project documents, issue descriptions).
   { id: 'workflow', label: 'Show a workflow', description: 'Draw a process as a diagram', group: 'advanced', icon: Workflow, keywords: ['workflow', 'diagram', 'flowchart', 'process'], requires: ['workflow'] },
   // Ron / Workspace
-  { id: 'ask-ron', label: 'Ask Oubli', description: 'Oubli writes or edits this for you', group: 'workspace', icon: RenIcon, keywords: ['ai', 'write', 'draft', 'assistant'] },
+  { id: 'ask-ron', label: 'Ask Oubli', description: 'Oubli writes or edits this for you', group: 'workspace', icon: OubliIcon, keywords: ['ai', 'write', 'draft', 'assistant'] },
   { id: 'goal', label: 'Goal', description: 'Give Oubli a goal to work toward', group: 'workspace', icon: Target, keywords: ['ai', 'objective', 'agent'] },
   { id: 'issue', label: 'Embed an issue', description: 'A live card for an issue in your projects', group: 'workspace', icon: SquareKanban, keywords: ['task', 'ticket', 'bug', 'story', 'epic', 'project'], requires: ['issueEmbed'] },
   { id: 'chat', label: 'Reference a chat', description: 'Link a previous Agent Panel conversation', group: 'workspace', icon: MessageSquareText, keywords: ['thread', 'conversation', 'agent', 'history'], requires: ['chatReference'] },

@@ -67,7 +67,7 @@ internal fun ConnectionsSettings(connections: Connections, browser: Browser, ref
     }
     error?.let { InfoStrip(it, icon = Icons.Outlined.WarningAmber, tone = Tone.Red) }
     InfoStrip(
-        "Every agent in Ren can use the accounts you connect: to push code, open pull requests, change a database or deploy. Your sign-ins stay on Ren's server and no agent ever sees them. Anything that changes something asks you here first, showing exactly what it will do.",
+        "Every agent in Oubli can use the accounts you connect: to push code, open pull requests, change a database or deploy. Your sign-ins stay on Oubli's server and no agent ever sees them. Anything that changes something asks you here first, showing exactly what it will do.",
     )
     typing?.let { account -> TokenDialog(account, onDone = { typing = null }) { value -> connections.saveToken(account.name, value) } }
 }

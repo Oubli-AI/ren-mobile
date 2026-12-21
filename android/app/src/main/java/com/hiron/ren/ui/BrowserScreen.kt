@@ -154,7 +154,7 @@ public const val MORE_TAG: String = "more"
 public enum class Page { Activity, Settings }
 
 /**
- * The browser: the toolbar with the address bar and Ask Ren, the active tab (Ren's home page or a web page, or two tabs
+ * The browser: the toolbar with the address bar and Ask Oubli, the active tab (Oubli's home page or a web page, or two tabs
  * in split view), and the bottom bar with back, forward, search, the tabs and the menu. The keyboard rises over the bottom bar.
  * Each new [searchRequests] (the search widget) puts the address bar in editing, with the keyboard up.
  */
@@ -246,7 +246,7 @@ public fun BrowserScreen(
             }
             Box(Modifier.fillMaxWidth().height(2.dp).background(p.chrome)) {
                 if (tab.loading) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(tab.progress.coerceIn(5, 100) / 100f).background(p.accent))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(tab.progress.coerceIn(5, 100) / 100f).background(p.mark))
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -559,8 +559,8 @@ private fun Contacts(browser: Browser) {
 }
 
 /**
- * Two tabs at once, as ren desktop's split workspace shows them: one above the other, side by side in landscape. Touching
- * a pane makes its tab the active one, which the address bar, the bottom bar and the menu act on; the volt edge marks it.
+ * Two tabs at once, as Oubli desktop's split workspace shows them: one above the other, side by side in landscape. Touching
+ * a pane makes its tab the active one, which the address bar, the bottom bar and the menu act on; the orange edge marks it.
  */
 @Composable
 private fun SplitPanes(browser: Browser, ids: List<String>, active: String) {
@@ -569,7 +569,7 @@ private fun SplitPanes(browser: Browser, ids: List<String>, active: String) {
     val pane = @Composable { id: String, modifier: Modifier ->
         Box(
             modifier
-                .background(if (id == active) p.accent else p.chrome)
+                .background(if (id == active) p.mark else p.chrome)
                 .padding(2.dp)
                 .pointerInput(id) {
                     awaitPointerEventScope {
@@ -613,7 +613,7 @@ internal fun TabView(browser: Browser, id: String) {
 }
 
 /**
- * The toolbar: Ren's mark (home), the address bar, and Ask Ren. On home it is only Ask Ren, since the page's own search
+ * The toolbar: Oubli's mark (home), the address bar, and Ask Oubli. On home it is only Ask Oubli, since the page's own search
  * box is the address bar there. While the address is edited it takes the whole bar.
  */
 @Composable
@@ -663,7 +663,7 @@ private fun Toolbar(
     }
 }
 
-/** The bare "r." mark, ink with the volt full stop; it goes home. */
+/** The monogram, the O in ink beside the orange I; it goes home. */
 @Composable
 private fun HomeMark(onClick: () -> Unit) {
     val p = LocalPalette.current
@@ -671,16 +671,7 @@ private fun HomeMark(onClick: () -> Unit) {
         Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Home" },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            buildAnnotatedString {
-                append("r")
-                appendVoltStop()
-            },
-            style = TextStyle(fontFamily = Logo, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, lineHeight = 24.sp),
-            color = p.ink,
-            inlineContent = voltStopContent(),
-            modifier = Modifier.clearAndSetSemantics {},
-        )
+        OubliMonogram(p.ink, height = 14.dp)
     }
 }
 
@@ -758,7 +749,7 @@ private fun AddressField(
         modifier = modifier.focusRequester(focus).testTag(ADDRESS_TAG),
         singleLine = true,
         textStyle = Type.body.copy(color = p.ink),
-        cursorBrush = SolidColor(p.accent),
+        cursorBrush = SolidColor(p.mark),
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
@@ -794,8 +785,7 @@ private fun AddressField(
 }
 
 /**
- * Ask Ren, as ren desktop draws it (`ArticleAgentActions`): a pill in the logo's volt with white type, in every theme,
- * the name set in the logotype's face. It opens the agent panel (on a web page, by text or by voice with Gemini Live 1
+ * Ask Oubli, as Oubli desktop draws it (`ArticleAgentActions`): a flat ink pill, the main action's fill. It opens the agent panel (on a web page, by text or by voice with Gemini Live 1
  * Duplex) and counts the actions waiting on the user.
  */
 @Composable
@@ -804,14 +794,14 @@ private fun AskRen(waiting: Int, onClick: () -> Unit) {
         Modifier
             .height(40.dp)
             .clip(CircleShape)
-            .background(LogoVolt)
+            .background(LocalPalette.current.accent)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag(ASK_REN_TAG)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Ask Ren", style = TextStyle(fontFamily = Logo, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, lineHeight = 16.sp), color = Color.White, maxLines = 1)
+        Text("Ask Oubli", style = Type.label, color = LocalPalette.current.accentInk, maxLines = 1)
         if (waiting > 0) {
             Box(Modifier.heightIn(min = 16.dp).clip(CircleShape).background(LocalPalette.current.amb).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                 Text("$waiting", style = Type.caption.copy(fontFeatureSettings = "tnum"), color = LightPalette.ink, maxLines = 1)
@@ -1061,7 +1051,7 @@ private fun Favicon(tab: BrowserTab) {
     Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(p.tile), contentAlignment = Alignment.Center) {
         when {
             tab.incognito && tab.home -> Icon(Icons.Outlined.VisibilityOff, contentDescription = null, tint = p.ink2, modifier = Modifier.size(16.dp))
-            tab.home -> Icon(painterResource(R.drawable.ic_ren), contentDescription = null, tint = p.accent, modifier = Modifier.size(16.dp))
+            tab.home -> Icon(painterResource(R.drawable.ic_oubli), contentDescription = null, tint = p.accent, modifier = Modifier.size(16.dp))
             icon != null -> Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(18.dp))
             else -> Icon(Icons.Outlined.Public, contentDescription = null, tint = p.muted, modifier = Modifier.size(16.dp))
         }
@@ -1069,7 +1059,7 @@ private fun Favicon(tab: BrowserTab) {
 }
 
 /**
- * The browser menu: tabs, split view, page controls, Shields, adding the page or a screenshot of it to Ren's context (as ren
+ * The browser menu: tabs, split view, page controls, Shields, adding the page or a screenshot of it to Oubli's context (as ren
  * desktop's page context menu does, while the Context widget's account is ready), Find in page, Desktop site, History,
  * Bookmarks, Print, Activity and Settings.
  */
@@ -1171,11 +1161,11 @@ private fun MenuSheet(
                     }
                 }
                 if (contextReady) {
-                    MenuRow(Icons.Outlined.BookmarkAdd, "Add page to Ren context") {
+                    MenuRow(Icons.Outlined.BookmarkAdd, "Add page to Oubli context") {
                         runtime.contextWidget.addContext("link", tab.title.ifEmpty { tab.url }, tab.url)
                         onDismiss()
                     }
-                    MenuRow(Icons.Outlined.Screenshot, "Add screenshot to Ren context") {
+                    MenuRow(Icons.Outlined.Screenshot, "Add screenshot to Oubli context") {
                         val shot = browser.captureDataUrl(tab.id)
                         onDismiss()
                         if (shot == null) {

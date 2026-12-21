@@ -6,24 +6,24 @@ import type { Story } from '@/lib/articles'
 import type { StickerHue } from '@/lib/story-animations'
 
 /**
- * Topic accents. Ren is ink and volt, so every topic hue resolves to a shade of volt (no rainbow,
+ * Topic accents. Oubli is ink on paper, so every topic hue resolves to a neutral shade (no rainbow,
  * no orange): a small swatch beside the kicker keeps slots distinguishable, and the same shade
  * paints the typographic poster a story shows when it has no image.
  */
 const HUE_SWATCH: Record<StickerHue, string> = {
-  amber: 'bg-blurple-300',
-  rose: 'bg-blurple-400',
-  emerald: 'bg-blurple-500',
-  sky: 'bg-blurple-600 dark:bg-blurple-400',
-  violet: 'bg-blurple-800 dark:bg-blurple-200',
+  amber: 'bg-surface-300 dark:bg-surface-600',
+  rose: 'bg-surface-400 dark:bg-surface-500',
+  emerald: 'bg-surface-500 dark:bg-surface-400',
+  sky: 'bg-ink dark:bg-ink-inverse',
+  violet: 'bg-surface-700 dark:bg-surface-200',
 }
 
 const HUE_POSTER: Record<StickerHue, string> = {
-  amber: 'bg-blurple-100 text-blurple-700 dark:bg-blurple-950 dark:text-blurple-300',
-  rose: 'bg-blurple-200 text-blurple-800 dark:bg-blurple-900 dark:text-blurple-200',
-  emerald: 'bg-blurple-500 text-white',
-  sky: 'bg-blurple-600 text-white dark:bg-blurple-400 dark:text-ink',
-  violet: 'bg-blurple-900 text-blurple-200 dark:bg-blurple-200 dark:text-blurple-900',
+  amber: 'bg-surface-100 text-ink dark:bg-surface-850 dark:text-ink-inverse',
+  rose: 'bg-surface-200 text-ink dark:bg-surface-800 dark:text-ink-inverse',
+  emerald: 'bg-surface-700 text-surface-0 dark:bg-surface-300 dark:text-ink',
+  sky: 'bg-ink text-surface-0 dark:bg-ink-inverse dark:text-ink',
+  violet: 'bg-surface-900 text-surface-200 dark:bg-surface-200 dark:text-surface-900',
 }
 
 /**
@@ -46,11 +46,11 @@ export interface StoryCardProps {
   /** Defaults to `featured ? 'featured' : 'compact'`. */
   size?: StoryCardSize
   onRead: () => void
-  /** Save the story to the user's Ren context (Context widget). */
+  /** Save the story to the user's Oubli context (Context widget). */
   onAddContext?: () => void
   /** Set while an add to context is in flight (e.g. "Adding to your context…"): the Context button waits. */
   addContextBusy?: string | null
-  /** Optional quick "Ask Ren" popover trigger rendered alongside + Context. */
+  /** Optional quick "Ask Oubli" popover trigger rendered alongside + Context. */
   askRen?: ReactNode
   /** Deterministic resting tilt in degrees; the caller derives it via `cardTilt(story.url)`. Kept as data; cards rest level. */
   tilt: number
@@ -130,7 +130,7 @@ export function StoryCard({ story, featured, size = featured ? 'featured' : 'com
             />
           ) : (
             <div className={cn('flex h-full items-end p-3', HUE_POSTER[hue])}>
-              <span className={cn('font-display font-extrabold leading-[0.8] tracking-[-0.05em]', featured ? 'text-[5.5rem]' : 'text-5xl')}>
+              <span className={cn('font-display font-medium leading-[0.8] tracking-[-0.05em]', featured ? 'text-[5.5rem]' : 'text-5xl')}>
                 {story.topic.charAt(0)}
               </span>
             </div>
@@ -149,7 +149,7 @@ export function StoryCard({ story, featured, size = featured ? 'featured' : 'com
           </p>
           <h3
             className={cn(
-              'font-display font-bold tracking-[-0.02em] text-ink decoration-blurple-600 decoration-2 underline-offset-[0.18em] group-hover:underline dark:text-ink-inverse dark:decoration-blurple-400',
+              'font-display font-medium tracking-[-0.02em] text-ink decoration-blurple-600 decoration-2 underline-offset-[0.18em] group-hover:underline dark:text-ink-inverse dark:decoration-blurple-400',
               featured ? 'mt-3 line-clamp-3 text-[1.625rem] leading-[1.06] lg:text-[1.875rem]' : 'mt-1.5 line-clamp-2 text-[16px] leading-[1.18]',
               companion && 'xl:text-[17px]',
             )}

@@ -66,7 +66,7 @@ export function TypeChip({ type, label, className }: { type: string; label: stri
 }
 
 export function PersonAvatar({ person, className }: { person: Pick<Person, 'name' | 'initials' | 'avatar'>; className?: string }) {
-  // The built-in agent: named Ren now, Ron in rows written before the rename.
+  // The built-in agent: named Oubli now, Ron in rows written before the rename.
   const ron = /^R[eo]n\b/.test(person.name)
   return person.avatar
     ? <img src={person.avatar} alt="" className={cn('size-5 shrink-0 rounded-full object-cover ring-2 ring-surface-0 dark:ring-surface-900', className)} />

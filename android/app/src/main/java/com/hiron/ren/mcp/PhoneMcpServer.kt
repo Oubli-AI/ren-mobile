@@ -19,7 +19,7 @@ import okhttp3.OkHttpClient
 import org.json.JSONObject
 
 /**
- * Ren's phone as one MCP server: the phone tools, `request_approval`, the search tools, the browser's tools and the
+ * Oubli's phone as one MCP server: the phone tools, `request_approval`, the search tools, the browser's tools and the
  * vault's. The device tools go to [run], the same function the client tools use; `request_approval` goes to [approve]
  * and the search tools to [search] (served only with one), which answer what the agent is told or why the call failed;
  * the `browser_*` tools drive [browser], and they and the `vault_*` tools use [vault]'s items, each use after
@@ -39,7 +39,7 @@ public class PhoneMcpServer(
 ) {
     public fun build(): Server {
         val server = Server(
-            serverInfo = Implementation(name = "ren-phone", version = version, title = "Ren phone"),
+            serverInfo = Implementation(name = "ren-phone", version = version, title = "Oubli phone"),
             options = ServerOptions(capabilities = ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
         )
         fun add(tool: Tool, handle: suspend (JSONObject) -> CallToolResult) = server.addTool(tool) { request -> scrubbed(handle(input(request))) }

@@ -29,8 +29,8 @@ import org.json.JSONObject
 import org.json.JSONTokener
 
 /**
- * Ren's browser as MCP tools: its tabs, navigation, and reading and acting on the page in a tab. A page is read the
- * way ren desktop's browser tools read one: its title, address, text and interactive elements, each with a `ref` that
+ * Oubli's browser as MCP tools: its tabs, navigation, and reading and acting on the page in a tab. A page is read the
+ * way Oubli desktop's browser tools read one: its title, address, text and interactive elements, each with a `ref` that
  * `browser_click` and `browser_type` take. Refs belong to the page as it was last read; a navigation makes them stale. `browser_type` types a vault item's field, as
  * [VaultTools] sends one: the page has to be on one of the item's sites, and the field never reads back.
  */
@@ -41,7 +41,7 @@ internal class BrowserTools(
     private val consent: suspend (VaultItem, String) -> Boolean,
 ) {
     val tools: List<Tool> = listOf(
-        tool("browser_tabs", "The tabs of the browser in the Ren app on the user's phone, the one they are looking at: id, address, title, and which is active. Use the browser_ tools for anything on the web, as the user would.", readOnly = true),
+        tool("browser_tabs", "The tabs of the browser in the Oubli app on the user's phone, the one they are looking at: id, address, title, and which is active. Use the browser_ tools for anything on the web, as the user would.", readOnly = true),
         tool("browser_open", "Open a new tab on an address or a search and make it active. Returns the tab.", false, listOf("url"),
             "url" to str("An address (example.com, https://…) or words to search for")),
         tool("browser_navigate", "Take a tab to an address or a search.", false, listOf("url"),
@@ -114,7 +114,7 @@ internal class BrowserTools(
     private suspend fun read(id: String): CallToolResult {
         browser.state.first { state -> state.tabs.none { it.id == id && it.loading } }
         val answer = browser.evaluate(id, "$PAGE_SCRIPT; ren.read()")
-            ?: return ok(JSONObject().put("tab", id).put("url", Addresses.HOME).put("title", "Home").put("text", "Ren's home page: a search box. Use browser_navigate to go somewhere."))
+            ?: return ok(JSONObject().put("tab", id).put("url", Addresses.HOME).put("title", "Home").put("text", "Oubli's home page: a search box. Use browser_navigate to go somewhere."))
         val page = vault.scrub(markdown(JSONObject(unquote(answer))))
         return ok(JSONObject().put("tab", id).put("page", page))
     }
@@ -133,7 +133,7 @@ internal class BrowserTools(
 
     /** Runs a page action; one that can start a navigation ([navigates]) waits for the tab to settle. */
     private suspend fun act(id: String, action: String, navigates: Boolean = true): CallToolResult {
-        val answer = browser.evaluate(id, "$PAGE_SCRIPT; ren.$action") ?: return CallToolResult.error("The tab is on Ren's home page; there is nothing to act on.")
+        val answer = browser.evaluate(id, "$PAGE_SCRIPT; ren.$action") ?: return CallToolResult.error("The tab is on Oubli's home page; there is nothing to act on.")
         val result = JSONObject(unquote(answer))
         return when {
             !result.optBoolean("ok") -> CallToolResult.error(result.optString("error", "The page didn't take that."))
@@ -148,7 +148,7 @@ internal class BrowserTools(
      * runs the element's own `click()`.
      */
     private suspend fun click(id: String, ref: Int): CallToolResult {
-        val answer = browser.evaluate(id, "$PAGE_SCRIPT; ren.point($ref)") ?: return CallToolResult.error("The tab is on Ren's home page; there is nothing to act on.")
+        val answer = browser.evaluate(id, "$PAGE_SCRIPT; ren.point($ref)") ?: return CallToolResult.error("The tab is on Oubli's home page; there is nothing to act on.")
         val point = JSONObject(unquote(answer))
         if (!point.optBoolean("ok")) return CallToolResult.error(point.optString("error", "The page didn't take that."))
         // The page scrolled the element into view; the tap follows the frame that shows it there.
@@ -175,7 +175,7 @@ internal class BrowserTools(
         if (browser.evaluate(id, "$PAGE_SCRIPT; ren.holdsSecret()") == "true") {
             return CallToolResult.error("A field on this page holds a value from the vault, so there's no picture of it. Read the page instead.")
         }
-        val png = browser.capture(id) ?: return CallToolResult.error("The active tab has no page on screen. Open Ren's browser on a page first.")
+        val png = browser.capture(id) ?: return CallToolResult.error("The active tab has no page on screen. Open Oubli's browser on a page first.")
         return CallToolResult(content = listOf(ImageContent(Base64.encodeToString(png, Base64.NO_WRAP), "image/png"), TextContent(browser.state.value.current?.url.orEmpty())))
     }
 

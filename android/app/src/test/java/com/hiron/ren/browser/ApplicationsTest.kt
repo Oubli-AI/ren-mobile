@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The ren account's Applications: the apps ren lists, and the APK address a page's Install links to. */
+/** The Oubli account's Applications: the apps ren lists, and the APK address a page's Install links to. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ApplicationsTest {

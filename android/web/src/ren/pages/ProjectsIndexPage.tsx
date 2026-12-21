@@ -222,7 +222,7 @@ export function ProjectsIndexPage() {
           <div className="relative min-w-0">
             <div aria-hidden className="halftone pointer-events-none absolute -left-16 -top-12 h-44 w-[26rem] opacity-70 dark:opacity-50" />
             <span className="tag-label tag-label-slash relative">{guest ? 'Guest workspace' : 'Workspace'}</span>
-            <h1 className="ren-display relative mt-3 text-[44px] text-ink dark:text-ink-inverse sm:text-[56px]">
+            <h1 className="oubli-display relative mt-3 text-[44px] text-ink dark:text-ink-inverse sm:text-[56px]">
               Plans, with{' '}<span className="spray-halo inline-block"><Marker>receipts.</Marker></span>
             </h1>
             <p className="relative mt-3 text-[14px] leading-6 text-ink-secondary dark:text-ink-inverse-secondary" aria-live="polite">
@@ -297,7 +297,7 @@ export function ProjectsIndexPage() {
                 autoComplete="off"
                 spellCheck={false}
                 enterKeyHint="search"
-                className="h-9 w-full min-w-0 rounded-xl border border-surface-200 bg-surface-0 pl-9 pr-9 text-[13px] text-ink transition-colors placeholder:text-ink-muted focus:border-blurple-400 focus:outline-none focus:ring-2 focus:ring-blurple-500/20 dark:border-surface-800 dark:bg-surface-850 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted dark:focus:border-blurple-500"
+                className="h-9 w-full min-w-0 rounded-xl border border-surface-200 bg-surface-0 pl-9 pr-9 text-[13px] text-ink transition-colors placeholder:text-ink-muted focus:border-blurple-600 focus:outline-none focus:ring-2 focus:ring-blurple-500/20 dark:border-surface-800 dark:bg-surface-850 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted dark:focus:border-blurple-400"
               />
               {searchQuery ? (
                 <button
@@ -380,7 +380,7 @@ function ProjectCard({ summary, now, shared, onOpen }: { summary: ProjectSummary
           <span className="block truncate font-mono text-[10.5px] font-medium uppercase leading-4 tracking-[0.12em] text-ink-muted dark:text-ink-inverse-muted">
             {project.key}<span aria-hidden className="mx-1.5 text-surface-300 dark:text-surface-700">/</span>{typeLabel}
           </span>
-          <h3 id={nameId} className="mt-1 line-clamp-2 font-display text-[18px] font-bold leading-6 tracking-[-0.015em] text-ink dark:text-ink-inverse">
+          <h3 id={nameId} className="mt-1 line-clamp-2 font-display text-[18px] font-medium leading-6 tracking-[-0.015em] text-ink dark:text-ink-inverse">
             <button type="button" className={cn(STRETCHED, 'after:rounded-2xl')} {...clickHandlers(project, onOpen)}>{project.name}</button>
           </h3>
         </div>
@@ -616,7 +616,7 @@ function StatePanel({ title, detail, icon, tone = 'neutral', children }: {
           {icon}
         </span>
       )}
-      <h2 className={cn('font-display text-[20px] font-bold tracking-[-0.015em]', tone === 'error' ? 'text-danger' : 'text-ink dark:text-ink-inverse')}>{title}</h2>
+      <h2 className={cn('font-display text-[20px] font-medium tracking-[-0.015em]', tone === 'error' ? 'text-danger' : 'text-ink dark:text-ink-inverse')}>{title}</h2>
       {detail && <span className="mt-2 block max-w-md text-[14px] leading-6 text-ink-secondary dark:text-ink-inverse-secondary">{detail}</span>}
       {children && <div className="mt-6 flex flex-wrap items-center justify-center gap-2">{children}</div>}
     </div>

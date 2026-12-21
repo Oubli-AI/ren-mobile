@@ -146,12 +146,12 @@ function EmbedTabsView({ node, editor, getPos, selected, deleteNode }: NodeViewP
   }
 
   return <NodeViewWrapper data-embed-tabs={scope} data-selected={selected ? 'true' : undefined}
-    className={cn('ren-embed-tabs ren-glass group/tabs not-prose my-5 overflow-hidden rounded-2xl', selected && 'ren-glass-selected')}>
+    className={cn('oubli-embed-tabs oubli-glass group/tabs not-prose my-5 overflow-hidden rounded-2xl', selected && 'oubli-glass-selected')}>
     {/* Only the open tab shows; the others stay in the document (and their iframes keep their state). */}
     <style>{`[data-embed-tabs="${scope}"] [data-node-view-content-react] > :not(:nth-child(${open + 1})) { display: none; }`}</style>
     <div contentEditable={false} className="flex items-center gap-2 px-2 pt-2">
       <div ref={tabList} role="tablist" aria-label="Embeds" onKeyDown={onKeyDown}
-        className="ren-tab-rail flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-xl p-1 [scrollbar-width:none]">
+        className="oubli-tab-rail flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-xl p-1 [scrollbar-width:none]">
         {children.map((child, index) => {
           const { kind, title } = tabSummary({ type: child.type.name, attrs: child.attrs })
           const Icon = ICONS[kind]
@@ -159,7 +159,7 @@ function EmbedTabsView({ node, editor, getPos, selected, deleteNode }: NodeViewP
           const selectedTab = index === open && !showForm
           return <button key={index} type="button" role="tab" aria-selected={selectedTab} tabIndex={index === open ? 0 : -1}
             title={title ? `${label}: ${title}` : label} onClick={() => { setActive(index); setAdding(false) }}
-            className={cn('ren-tab flex h-8 max-w-[14rem] shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium', selectedTab && 'is-active')}>
+            className={cn('oubli-tab flex h-8 max-w-[14rem] shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium', selectedTab && 'is-active')}>
             <Icon className="size-3.5 shrink-0" strokeWidth={2} />
             <span className="truncate">{title || label}</span>
           </button>
@@ -167,7 +167,7 @@ function EmbedTabsView({ node, editor, getPos, selected, deleteNode }: NodeViewP
         {children.length === 0 && <span className="px-2 text-[12.5px] font-medium text-ink-muted dark:text-ink-inverse-muted">Embed tabs: pick what to show first</span>}
         {editable && children.length > 0 && <button type="button" aria-label="Add a tab" title="Add a tab" aria-pressed={showForm}
           onClick={() => setAdding((value) => !value || children.length === 0)}
-          className={cn('ren-tab flex size-8 shrink-0 items-center justify-center rounded-lg', showForm && 'is-active')}>
+          className={cn('oubli-tab flex size-8 shrink-0 items-center justify-center rounded-lg', showForm && 'is-active')}>
           <Plus className="size-4" strokeWidth={2} />
         </button>}
       </div>
@@ -178,7 +178,7 @@ function EmbedTabsView({ node, editor, getPos, selected, deleteNode }: NodeViewP
       </div>
     </div>
     {showForm && <AddTab editor={editor} autoFocus={children.length === 0} onAdd={add} />}
-    <div className={cn('ren-tab-panel m-2 mt-2 overflow-hidden rounded-xl', (showForm || children.length === 0) && 'hidden')} role="tabpanel">
+    <div className={cn('oubli-tab-panel m-2 mt-2 overflow-hidden rounded-xl', (showForm || children.length === 0) && 'hidden')} role="tabpanel">
       <NodeViewContent />
     </div>
   </NodeViewWrapper>
@@ -186,7 +186,7 @@ function EmbedTabsView({ node, editor, getPos, selected, deleteNode }: NodeViewP
 
 function TabAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return <button type="button" title={label} aria-label={label} onClick={onClick}
-    className="flex size-8 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-[rgb(var(--ren-volt)/0.1)] hover:text-volt dark:text-ink-inverse-muted">
+    className="flex size-8 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-[rgb(var(--oubli-ember)/0.1)] hover:text-volt dark:text-ink-inverse-muted">
     {children}
   </button>
 }
@@ -230,26 +230,26 @@ function AddTab({ editor, autoFocus, onAdd }: { editor: NodeViewProps['editor'];
         const Icon = ICONS[entry.kind]
         return <button key={entry.kind} type="button" role="radio" aria-checked={kind === entry.kind}
           onClick={() => { setKind(entry.kind); setError('') }}
-          className={cn('ren-chip flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium', kind === entry.kind && 'is-active')}>
+          className={cn('oubli-chip flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium', kind === entry.kind && 'is-active')}>
           <Icon className="size-3.5" strokeWidth={2} />{entry.chip}
         </button>
       })}
     </div>
     {kind === 'workflow'
-      ? <button type="submit" className="ren-add-button flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold"><Plus className="size-4" />Add a workflow</button>
+      ? <button type="submit" className="oubli-add-button flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold"><Plus className="size-4" />Add a workflow</button>
       : <div className="flex items-center gap-2">
           <input autoFocus={autoFocus} value={value} aria-label={`${TAB_KINDS.find((entry) => entry.kind === kind)?.label ?? 'Embed'} link`}
             placeholder={PLACEHOLDERS[kind]} aria-invalid={!!error}
             onChange={(event) => { setValue(event.target.value); setError('') }}
-            className="ren-tab-input h-9 min-w-0 flex-1 rounded-lg px-3 text-[13px] outline-none" />
+            className="oubli-tab-input h-9 min-w-0 flex-1 rounded-lg px-3 text-[13px] outline-none" />
           {kind === 'pdf' && <>
             <input ref={upload} type="file" className="hidden" tabIndex={-1} aria-hidden="true" accept="application/pdf,.pdf" onChange={(event) => { void onFile(event) }} />
             <button type="button" disabled={busy} onClick={() => upload.current?.click()} title="Upload a PDF" aria-label="Upload a PDF"
-              className="ren-chip flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium disabled:opacity-50">
+              className="oubli-chip flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium disabled:opacity-50">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Upload
             </button>
           </>}
-          <button type="submit" disabled={busy} className="ren-add-button flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold disabled:opacity-50">
+          <button type="submit" disabled={busy} className="oubli-add-button flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold disabled:opacity-50">
             <Plus className="size-4" />Add tab
           </button>
         </div>}

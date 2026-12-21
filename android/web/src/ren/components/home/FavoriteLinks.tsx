@@ -40,7 +40,7 @@ function FavoriteTile({ favorite, onOpen, onRemove }: FavoriteBadgeProps) {
         <span className={cn(
           'ron-field flex h-12 w-12 items-center justify-center rounded-2xl border border-surface-200 bg-surface-0/90 transition-all duration-200 ease-smooth',
           'group-hover:-translate-y-0.5 group-hover:border-ember-500/45 group-hover:bg-surface-0 group-hover:shadow-soft',
-          'dark:border-white/[0.08] dark:bg-surface-850/75 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:backdrop-blur-md dark:group-hover:border-ember-400/50 dark:group-hover:bg-surface-800/90 dark:group-hover:shadow-[0_10px_28px_-10px_rgba(255,107,26,0.3)]',
+          'dark:border-white/[0.08] dark:bg-surface-850/75 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:backdrop-blur-md dark:group-hover:border-ember-400/50 dark:group-hover:bg-surface-800/90',
         )}>
           {iconOk ? (
             <img src={faviconFor(url)} alt="" className="h-5 w-5 object-contain" onError={() => setIconOk(false)} />

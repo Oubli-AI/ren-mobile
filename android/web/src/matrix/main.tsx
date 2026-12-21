@@ -1,5 +1,5 @@
 /*
- * Ren's face while the user talks to the ElevenLabs voice agent (assets/ren/web/matrix/ in the app): ElevenLabs UI's
+ * Oubli's face while the user talks to the ElevenLabs voice agent (assets/ren/web/matrix/ in the app): ElevenLabs UI's
  * Matrix, unmodified in src/elevenlabs, driven only through its own props. The app sends what it shows
  * (voice/AgentMatrix.kt, `MatrixShow.payload`) once the page says it's ready: one of the Matrix's presets, a digit, a
  * still pattern, or its VU meter with the agent's audio as levels.
@@ -88,7 +88,7 @@ function RenMatrix() {
         {...(show.fps === null ? {} : { fps: show.fps })}
         {...(show.loop === null ? {} : { loop: show.loop })}
         {...(show.brightness === null ? {} : { brightness: show.brightness })}
-        ariaLabel="Ren"
+        ariaLabel="Oubli"
         className="text-volt-600 dark:text-volt-400"
       />
     </main>

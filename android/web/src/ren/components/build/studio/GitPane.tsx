@@ -1,6 +1,6 @@
 /**
  * The workspace's own git repository (AI Elements Commit): branch, uncommitted changes and the newest commits with
- * the files each touched. Read-only; Ren commits through its shell like any developer would. A commit's summary is
+ * the files each touched. Read-only; Oubli commits through its shell like any developer would. A commit's summary is
  * a button that shows its body and files; a failed refresh keeps the history already read.
  */
 import { ChevronRight, GitBranch } from 'lucide-react'
@@ -36,9 +36,9 @@ export function GitPane({ git, error, loading, askBlocked, onAsk, onRetry }: {
   git: BuildGit | null
   error: string
   loading: boolean
-  /** Why Ren can't take a message right now (it is working, or waiting for the user in the chat); empty when it can. */
+  /** Why Oubli can't take a message right now (it is working, or waiting for the user in the chat); empty when it can. */
   askBlocked: string
-  /** Send Ren a message. */
+  /** Send Oubli a message. */
   onAsk: (prompt: string) => void
   /** Read the repository again. */
   onRetry: () => void

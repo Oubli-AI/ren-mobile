@@ -113,7 +113,7 @@ const PREVIEW_ASSET = /\.(html?|css|m?js|json|csv|xml|wasm|svg|png|jpe?g|gif|web
 
 /**
  * A fingerprint of the files the static preview can load (FNV-1a over each one's path and modification time): it
- * changes when one is added, edited, renamed or deleted, and not for anything else Ren touches (a README, tests,
+ * changes when one is added, edited, renamed or deleted, and not for anything else Oubli touches (a README, tests,
  * `.ren-dev.log`), so the preview reloads only when the page itself may have changed.
  */
 export function previewVersion(entries: BuildEntry[]): string {

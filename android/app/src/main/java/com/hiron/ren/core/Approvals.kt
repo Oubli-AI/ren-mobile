@@ -34,7 +34,7 @@ public data class ApprovalRequest(
     val vaultItem: String? = null,
     val vaultName: String = "",
 ) {
-    /** What Ren asks to do, as the sheet, the notification and the activity log name it. */
+    /** What Oubli asks to do, as the sheet, the notification and the activity log name it. */
     val label: String get() = action?.label ?: "Use $vaultName"
 }
 

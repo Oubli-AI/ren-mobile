@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { X } from 'lucide-react'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { useAgentUi } from '@/context/AgentUiContext'
 import { agoLabel, plainSummary, runErrorLine, runHeadline, runNotifications, runStatusLabel, type AgentRun } from '@/lib/context-api'
 import { useContextAgentStore } from '@/stores/contextAgentStore'
@@ -74,7 +74,7 @@ export function AgentRunNotice() {
       {/* The surface lives on an inner layer: `ron-glass-panel` positions itself relatively in Glass. */}
       <div className="ron-glass-panel rounded-xl border border-surface-200 bg-surface-0 p-3 text-ink shadow-float dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse">
       <div className="flex items-start gap-2.5">
-        <RenMark className="mt-0.5 h-6 w-6 flex-shrink-0" />
+        <OubliMark className="mt-0.5 h-6 w-6 flex-shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold">{run.agent_name || 'Your agent'}</p>
           <p className={cn('text-[12px]', run.status === 'failed' ? 'text-red-700 dark:text-red-300' : 'text-ink-secondary dark:text-ink-inverse-secondary')}>

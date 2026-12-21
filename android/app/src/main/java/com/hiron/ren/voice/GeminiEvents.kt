@@ -17,7 +17,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Builds the chat from the Strands events Ren on the server sends (`PanelRuntimeManager` v1 SSE envelopes on
+ * Builds the chat from the Strands events Oubli on the server sends (`PanelRuntimeManager` v1 SSE envelopes on
  * `/chat` and `/sessions/{id}/events`, plus `/bidi` WebSocket events and tool result `message` blocks).
  * Every step keeps the tool's whole input and output.
  */
@@ -28,7 +28,7 @@ public object GeminiEvents {
     /** The tools that run on the phone, which the chat shows as the phone's own. */
     private val PHONE = AgentTools.NAMES.toSet() + AgentTools.REQUEST_APPROVAL + SearchTools.NAMES.keys
 
-    /** The agents' private journal (ren's `journal` tool), which the chat never shows. */
+    /** The agents' private journal (Oubli's `journal` tool), which the chat never shows. */
     private const val JOURNAL = "journal"
 
     /** [state] after [event]; events the chat doesn't show leave it unchanged. */
@@ -235,7 +235,7 @@ public object GeminiEvents {
         return state.copy(messages = state.messages + message, activity = Activity.Thinking, lastError = null)
     }
 
-    /** Ren's whole spoken reply replaces what streamed. */
+    /** Oubli's whole spoken reply replaces what streamed. */
     private fun spoken(state: RenState, text: String): RenState = RenStore.turn(state.copy(activity = Activity.Done)) { m ->
         val last = m.parts.lastOrNull()
         when {
@@ -301,7 +301,7 @@ public object GeminiEvents {
         }
     }
 
-    /** The turn is over; what `handoff_to_user` says to the user is Ren's reply. */
+    /** The turn is over; what `handoff_to_user` says to the user is Oubli's reply. */
     private fun ended(state: RenState, interrupts: JSONArray?): RenState {
         val asks = (0 until (interrupts?.length() ?: 0)).mapNotNull { interrupts?.optString(it)?.takeIf(String::isNotBlank) }
         val done = state.copy(activity = Activity.Done)

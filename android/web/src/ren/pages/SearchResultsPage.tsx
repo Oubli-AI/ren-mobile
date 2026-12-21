@@ -242,7 +242,7 @@ export function SearchResultsPage({ query, level, contextId = null, onBack }: Se
             <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-danger dark:bg-red-950/40">
               <SearchX className="h-5 w-5" strokeWidth={1.75} />
             </span>
-            <p className="mt-4 font-display text-xl font-bold tracking-[-0.02em] text-ink dark:text-ink-inverse">Search couldn’t run</p>
+            <p className="mt-4 font-display text-xl font-medium tracking-[-0.02em] text-ink dark:text-ink-inverse">Search couldn’t run</p>
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">{fatal.message}</p>
             <span className="mt-3 inline-flex h-6 items-center rounded-full bg-surface-100 px-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary">
               {fatal.code}

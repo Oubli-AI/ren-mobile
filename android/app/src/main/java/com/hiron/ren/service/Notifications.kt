@@ -20,7 +20,7 @@ import com.hiron.ren.R
 import com.hiron.ren.core.ApprovalRequest
 
 /**
- * Ren's notification channels and the notifications it posts. Each kind is one group whose summary exists only
+ * Oubli's notification channels and the notifications it posts. Each kind is one group whose summary exists only
  * while the group has two or more notifications.
  */
 public object Notifications {
@@ -55,7 +55,7 @@ public object Notifications {
             Approvals -> "$count things need your OK"
             Reminders -> "$count reminders"
             Actions -> "$count things ready to open"
-            Alerts -> "$count things from Ren"
+            Alerts -> "$count things from Oubli"
         }
     }
 
@@ -64,29 +64,29 @@ public object Notifications {
         manager.createNotificationChannels(
             listOf(
                 NotificationChannel(APPROVALS, "Approvals", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Ren asks before it sends, buys, deletes or changes anything"
+                    description = "Oubli asks before it sends, buys, deletes or changes anything"
                 },
                 NotificationChannel(REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(ACTIONS, "Ready to open", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Drafts and apps Ren has ready for you"
+                    description = "Drafts and apps Oubli has ready for you"
                 },
                 NotificationChannel(SERVER, "Remote tools", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "Shows while the agents can reach this phone over Tailscale"
                 },
-                NotificationChannel(ALERTS, "From Ren", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "What Ren noticed that needs you, and what you asked Ren to watch for"
+                NotificationChannel(ALERTS, "From Oubli", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "What Oubli noticed that needs you, and what you asked Oubli to watch for"
                 },
             ),
         )
     }
 
-    /** An approval waiting while Ren is in the background: tapping it opens the app, where the sheet asks. */
+    /** An approval waiting while Oubli is in the background: tapping it opens the app, where the sheet asks. */
     public fun approval(context: Context, request: ApprovalRequest): Unit = post(
         context, approvalId(request.id),
         NotificationCompat.Builder(context, APPROVALS)
-            .setSmallIcon(R.drawable.ic_ren)
-            .setColor(context.getColor(R.color.ren_accent))
-            .setContentTitle("Ren needs your OK: ${request.label}")
+            .setSmallIcon(R.drawable.ic_oubli)
+            .setColor(context.getColor(R.color.ren_mark))
+            .setContentTitle("Oubli needs your OK: ${request.label}")
             .setContentText(request.details)
             .setStyle(NotificationCompat.BigTextStyle().bigText(request.details))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -111,8 +111,8 @@ public object Notifications {
     public fun reminder(context: Context, id: String, text: String): Unit = post(
         context, slot(REMINDER_IDS, id),
         NotificationCompat.Builder(context, REMINDERS)
-            .setSmallIcon(R.drawable.ic_ren)
-            .setColor(context.getColor(R.color.ren_accent))
+            .setSmallIcon(R.drawable.ic_oubli)
+            .setColor(context.getColor(R.color.ren_mark))
             .setContentTitle("Reminder")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -128,8 +128,8 @@ public object Notifications {
         post(
             context, id,
             NotificationCompat.Builder(context, ACTIONS)
-                .setSmallIcon(R.drawable.ic_ren)
-                .setColor(context.getColor(R.color.ren_accent))
+                .setSmallIcon(R.drawable.ic_oubli)
+                .setColor(context.getColor(R.color.ren_mark))
                 .setContentTitle(title)
                 .setContentText(text)
                 .setContentIntent(PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
@@ -139,15 +139,15 @@ public object Notifications {
     }
 
     /**
-     * Something Ren noticed for the user (`notify_user`). A [crisis] alert carries one-tap Call 988, Text 988 and Chat
+     * Something Oubli noticed for the user (`notify_user`). A [crisis] alert carries one-tap Call 988, Text 988 and Chat
      * buttons for the 988 Suicide and Crisis Lifeline (https://988lifeline.org). A [call] rings as an incoming call
-     * (https://developer.android.com/develop/ui/views/notifications/call-style): Answer opens Ren and starts a voice
+     * (https://developer.android.com/develop/ui/views/notifications/call-style): Answer opens Oubli and starts a voice
      * conversation about it with the selected provider; Decline dismisses it.
      */
     public fun alert(context: Context, title: String, text: String, crisis: Boolean, call: Boolean = false) {
         val id = slot(ALERT_IDS, title + text)
         if (call) {
-            val ren = Person.Builder().setName("Ren").setImportant(true).build()
+            val ren = Person.Builder().setName("Oubli").setImportant(true).build()
             val answer = Intent(context, MainActivity::class.java).setAction(MainActivity.ANSWER)
                 .putExtra(MainActivity.ANSWER, "You called me about this, so tell me now: $title. $text")
                 .putExtra(Notifications.ALERT_ID, id)
@@ -156,7 +156,7 @@ public object Notifications {
             val _ = notify(
                 context, id,
                 NotificationCompat.Builder(context, ALERTS)
-                    .setSmallIcon(R.drawable.ic_ren)
+                    .setSmallIcon(R.drawable.ic_oubli)
                     .setContentTitle(title)
                     .setContentText(text)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -175,8 +175,8 @@ public object Notifications {
             return
         }
         val builder = NotificationCompat.Builder(context, ALERTS)
-            .setSmallIcon(R.drawable.ic_ren)
-            .setColor(context.getColor(R.color.ren_accent))
+            .setSmallIcon(R.drawable.ic_oubli)
+            .setColor(context.getColor(R.color.ren_mark))
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -203,11 +203,11 @@ public object Notifications {
         context, code, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** The link to Ren's hub, while Remote tools is on: attached, or what it is waiting for. */
+    /** The link to Oubli's hub, while Remote tools is on: attached, or what it is waiting for. */
     public fun hub(context: Context, state: HubState): Notification = NotificationCompat.Builder(context, SERVER)
-        .setSmallIcon(R.drawable.ic_ren)
-        .setColor(context.getColor(R.color.ren_accent))
-        .setContentTitle("Ren remote tools")
+        .setSmallIcon(R.drawable.ic_oubli)
+        .setColor(context.getColor(R.color.ren_mark))
+        .setContentTitle("Oubli remote tools")
         .setContentText(hubStatus(state))
         .setOngoing(true)
         .setContentIntent(openApp(context))
@@ -236,8 +236,8 @@ public object Notifications {
         val inbox = NotificationCompat.InboxStyle().setBigContentTitle(group.title(children.size))
         children.mapNotNull { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE) }.forEach { inbox.addLine(it) }
         val builder = NotificationCompat.Builder(context, group.channel)
-            .setSmallIcon(R.drawable.ic_ren)
-            .setColor(context.getColor(R.color.ren_accent))
+            .setSmallIcon(R.drawable.ic_oubli)
+            .setColor(context.getColor(R.color.ren_mark))
             .setContentTitle(group.title(children.size))
             .setStyle(inbox)
             .setGroup(group.key)
@@ -275,8 +275,8 @@ public object Notifications {
     /** Where the hub link stands, in plain words. */
     public fun hubStatus(state: HubState): String = when (state) {
         HubState.Off -> "Off"
-        HubState.Connecting -> "Connecting to Ren's hub"
-        HubState.Attached -> "Connected: Ren's agents and ren desktop can use this phone"
+        HubState.Connecting -> "Connecting to Oubli's hub"
+        HubState.Attached -> "Connected: Oubli's agents and Oubli desktop can use this phone"
         is HubState.Retrying -> "Not connected, trying again: ${state.reason}"
     }
 }

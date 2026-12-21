@@ -80,7 +80,7 @@ public fun PlaceMap(pins: List<MapPin>, interactive: Boolean, selected: Int?, on
 
 /**
  * The pins laid out by longitude and latitude on a faint dot grid that falls away into the page at its edges, in the
- * map page's style: a paper disc with a hairline and an ink figure, and the chosen one in volt.
+ * map page's style: a paper disc with a hairline and an ink figure, and the chosen one in ink.
  */
 @Composable
 private fun PinBoard(pins: List<MapPin>, selected: Int?, modifier: Modifier) {

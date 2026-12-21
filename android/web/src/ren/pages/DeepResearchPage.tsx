@@ -1,13 +1,13 @@
 /**
  * DeepResearchPage (`ron://research` & `ron://research/<sessionId>`):
- * Ren's multi-agent skill formation research environment.
+ * Oubli's multi-agent skill formation research environment.
  *
  * - Idle (`sessionId === null` and no selected run): centered hero + `.ron-field` composer +
  *   depth selector + 4 one-click starter briefs.
  * - Active / Completed run: two full-width tabs, `Formation` (the agent graph, or the stage list)
  *   and `Report Studio`, which a run that writes no report names after what it makes (DataGrid, Web App, Website,
  *   Mobile App).
- * - Polls `/deep-research/runs` every 5s while mounted so async runs launched by Ren or any
+ * - Polls `/deep-research/runs` every 5s while mounted so async runs launched by Oubli or any
  *   specialist/issue/live agent via `deep_research_start` surface automatically.
  */
 import { useEffect, useRef, useState } from 'react'

@@ -24,7 +24,7 @@ export function IssueColumn({ status, count, over = false, dragging = false, onC
   return (
     <section aria-label={`${label}, ${count} issues`} className={cn('flex shrink-0 flex-col', className)} {...props}>
       <header className="flex items-end justify-between gap-3 px-3 pb-3">
-        <h3 className="truncate font-display text-[19px] font-bold leading-none tracking-[-0.035em] text-ink dark:text-ink-inverse">
+        <h3 className="truncate font-display text-[19px] font-medium leading-none tracking-[-0.035em] text-ink dark:text-ink-inverse">
           {label}
         </h3>
         <div className="flex shrink-0 items-end gap-1.5">
@@ -42,7 +42,7 @@ export function IssueColumn({ status, count, over = false, dragging = false, onC
       <div aria-hidden className={cn('mx-3 h-[2px] rounded-full', STATUS_RULE[status])} />
       <div className={cn(
         'flex min-h-[7rem] flex-1 flex-col gap-2.5 rounded-b-xl pt-3 transition-colors duration-200',
-        over && 'bg-[rgb(var(--ren-volt)/0.05)] ring-1 ring-inset ring-[rgb(var(--ren-volt)/0.25)]',
+        over && 'bg-[rgb(var(--oubli-ember)/0.05)] ring-1 ring-inset ring-[rgb(var(--oubli-ember)/0.25)]',
       )}>
         {children}
         {count === 0 && (

@@ -147,7 +147,7 @@ export function isSafeMcpAppLink(url: string): boolean {
 }
 
 /**
- * Ren Ink & Volt Blurple host style variables passed via `AppBridge` hostContext
+ * Oubli host style variables passed via `AppBridge` hostContext
  * so Prefab and custom HTML MCP Apps seamlessly match the host theme.
  */
 export function renHostStyleVariables(mode: 'light' | 'dark'): McpUiStyles {

@@ -3,7 +3,7 @@
  * (`research_swarm` → `data_analysis_graph` → `writing_swarm` → `production_graph`), the swarms'
  * `handoff_to_agent` messages, and every built-in `subagent` run with its tool calls.
  *
- * Container-responsive and Ren palette-compliant using Inter (`font-sans`).
+ * Container-responsive and Oubli palette-compliant using Inter (`font-sans`).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {

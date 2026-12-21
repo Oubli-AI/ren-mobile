@@ -3,7 +3,7 @@
  * relationships, the lifecycle filter, search and ordering. Pure functions only, so
  * `node --experimental-strip-types` can test them (src/lib/project-index.test.ts).
  *
- * The numbers mean what they mean everywhere else in Ren:
+ * The numbers mean what they mean everywhere else in Oubli:
  * - blocked: status Blocked, or an unfinished "blocks" relationship points at the issue (issue-blocking.ts);
  * - overdue: not done and its due date has passed (execute-issues.ts `isOverdue`);
  * - due soon: not done and due within the next 7 days (`isDueSoon`), so overdue work is not counted twice.

@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { DocumentIcon, DocumentTextIcon, GlobeAltIcon, ChatBubbleLeftRightIcon, FolderIcon, ClipboardDocumentListIcon, CalendarDaysIcon, ArrowUpTrayIcon, ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon, XMarkIcon, CheckIcon, LinkIcon, ArrowPathIcon, BookmarkIcon } from '@heroicons/react/24/outline'
@@ -29,7 +29,7 @@ const TYPE_ICON: Record<ContextType, Icon> = {
   project: FolderIcon,
   issue: ClipboardDocumentListIcon,
   task: ClipboardDocumentListIcon,
-  interest: RenIcon,
+  interest: OubliIcon,
   event: CalendarDaysIcon,
   document: DocumentTextIcon,
   file: DocumentIcon,
@@ -41,7 +41,7 @@ const CATEGORY_ICON: Record<CategoryId, Icon> = {
   issues: ClipboardDocumentListIcon,
   projects: FolderIcon,
   dates: CalendarDaysIcon,
-  interests: RenIcon,
+  interests: OubliIcon,
   documents: DocumentTextIcon,
 }
 const CATEGORY_TYPES: Record<CategoryId, ContextType[]> = {

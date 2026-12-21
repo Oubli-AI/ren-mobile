@@ -154,7 +154,7 @@ export function ExecutePage() {
                 <div className="relative min-w-0">
                   <div aria-hidden className="halftone pointer-events-none absolute -left-16 -top-12 h-44 w-[26rem] opacity-70 dark:opacity-50" />
                   <span className="tag-label tag-label-slash relative">Execute</span>
-                  <h1 className="ren-display relative mt-3 text-[40px] text-ink dark:text-ink-inverse sm:text-[52px]">
+                  <h1 className="oubli-display relative mt-3 text-[40px] text-ink dark:text-ink-inverse sm:text-[52px]">
                     Ship it,{' '}<span className="spray-halo inline-block"><Marker>already.</Marker></span>
                   </h1>
                   <p className="relative mt-2 text-body-sm text-ink-muted dark:text-ink-inverse-muted" aria-live="polite">
@@ -209,7 +209,7 @@ export function ExecutePage() {
                   onChange={(event) => setFilter('query', event.target.value)}
                   placeholder="Search title, key or description…"
                   aria-label="Search issues"
-                  className="w-full rounded-xl border border-surface-200 bg-surface-0 py-2.5 pl-10 pr-10 text-body-sm text-ink transition-colors placeholder:text-ink-muted/60 focus:border-blurple-400 focus:outline-none dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:focus:border-blurple-600 [&::-webkit-search-cancel-button]:hidden"
+                  className="w-full rounded-xl border border-surface-200 bg-surface-0 py-2.5 pl-10 pr-10 text-body-sm text-ink transition-colors placeholder:text-ink-muted/60 focus:border-blurple-600 focus:outline-none dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:focus:border-blurple-400 [&::-webkit-search-cancel-button]:hidden"
                 />
                 {filters.query && (
                   <button type="button" onClick={() => setFilter('query', '')} aria-label="Clear search"
@@ -227,13 +227,13 @@ export function ExecutePage() {
                 className={cn(
                   'flex items-center gap-2 rounded-xl border px-4 py-2.5 text-body-sm font-medium transition-colors',
                   showFilters || filterCount > 0
-                    ? 'border-blurple-400 bg-blurple-500/5 text-blurple-600 dark:border-blurple-600 dark:text-blurple-400'
-                    : 'border-surface-200 text-ink-muted hover:border-blurple-300 dark:border-surface-800 dark:text-ink-inverse-muted',
+                    ? 'border-blurple-600 bg-blurple-500/5 text-blurple-600 dark:border-blurple-400 dark:text-blurple-400'
+                    : 'border-surface-200 text-ink-muted hover:border-blurple-600 dark:border-surface-800 dark:text-ink-inverse-muted',
                 )}
               >
                 <Filter className="h-4 w-4" />
                 <span>Filters</span>
-                {filterCount > 0 && <span className="ml-1 rounded-full bg-blurple-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{filterCount}</span>}
+                {filterCount > 0 && <span className="ml-1 rounded-full bg-blurple-500 px-1.5 py-0.5 text-[10px] font-bold text-white dark:bg-blurple-400 dark:text-ink">{filterCount}</span>}
                 <ChevronDown className={cn('h-4 w-4 transition-transform duration-200', showFilters && 'rotate-180')} />
               </button>
 
@@ -373,7 +373,7 @@ function FilterSelect({ value, onChange, children }: { value: string; onChange: 
     <select
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="w-full min-w-0 cursor-pointer rounded-lg border border-surface-200 bg-surface-0 px-3 py-2 text-body-sm text-ink transition-colors focus:border-blurple-400 focus:outline-none xl:w-auto xl:min-w-[150px] xl:max-w-[16rem] dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:focus:border-blurple-600"
+      className="w-full min-w-0 cursor-pointer rounded-lg border border-surface-200 bg-surface-0 px-3 py-2 text-body-sm text-ink transition-colors focus:border-blurple-600 focus:outline-none xl:w-auto xl:min-w-[150px] xl:max-w-[16rem] dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:focus:border-blurple-400"
     >
       {children}
     </select>
@@ -388,7 +388,7 @@ function ActionButton({ variant, className, children, ...props }: ButtonHTMLAttr
       className={cn(
         'inline-flex h-10 items-center gap-2 rounded-xl px-4 text-body-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         variant === 'primary'
-          ? 'oubli-cta font-semibold text-[#101115]'
+          ? 'oubli-cta font-medium'
           : 'text-ink-muted hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-white/[0.06] dark:hover:text-ink-inverse',
         className,
       )}

@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ren</string>
-    <string name="context_add_label">Add to Ren context</string>
-    <string name="operator_stop">■  Stop Ren</string>
-    <string name="operator_label">Ren app operator</string>
-    <string name="operator_description">Lets Ren read the screen and tap, type and scroll in other apps when you ask it to. Ren never reads or types passwords, shows a Stop button while it works, and asks you before anything that sends, pays or deletes.</string>
-    <string name="widget_ask">Ask Ren</string>
-    <string name="widget_talk">Talk to Ren</string>
-    <string name="widget_mark">Ren</string>
+    <string name="app_name">Oubli</string>
+    <string name="context_add_label">Add to Oubli context</string>
+    <string name="operator_stop">■  Stop Oubli</string>
+    <string name="operator_label">Oubli app operator</string>
+    <string name="operator_description">Lets Oubli read the screen and tap, type and scroll in other apps when you ask it to. Oubli never reads or types passwords, shows a Stop button while it works, and asks you before anything that sends, pays or deletes.</string>
+    <string name="widget_ask">Ask Oubli</string>
+    <string name="widget_talk">Talk to Oubli</string>
+    <string name="widget_mark">Oubli</string>
     <string name="widget_unit">Your assistant</string>
-    <string name="widget_waiting">Ask Ren for anything: your day, your texts, a call back.</string>
+    <string name="widget_waiting">Ask Oubli for anything: your day, your texts, a call back.</string>
     <plurals name="widget_needs_ok">
-        <item quantity="one">Ren is waiting on your OK for %d action. Tap to review it.</item>
-        <item quantity="other">Ren is waiting on your OK for %d actions. Tap to review them.</item>
+        <item quantity="one">Oubli is waiting on your OK for %d action. Tap to review it.</item>
+        <item quantity="other">Oubli is waiting on your OK for %d actions. Tap to review them.</item>
     </plurals>
     <string name="widget_key_catchup">Catch up</string>
     <string name="widget_key_myday">My day</string>
     <string name="widget_key_texts">Texts</string>
     <string name="widget_key_calls">Calls</string>
-    <string name="widget_search_label">Ren search</string>
-    <string name="widget_search_description">Search with Ren, or tap the voice key to talk to Ren.</string>
+    <string name="widget_search_label">Oubli search</string>
+    <string name="widget_search_description">Search with Oubli, or tap the voice key to talk to Oubli.</string>
     <string name="widget_search_hint">Ask me anything. I dare you.</string>
-    <string name="search_with_ren">Search with Ren</string>
-    <string name="widget_panel_label">Ren panel</string>
-    <string name="widget_panel_description">Ren\'s status and latest reply, the ask bar and quick keys.</string>
-    <string name="shortcut_talk">Talk to Ren</string>
-    <string name="shortcut_type">Ask Ren</string>
+    <string name="search_with_ren">Search with Oubli</string>
+    <string name="widget_panel_label">Oubli panel</string>
+    <string name="widget_panel_description">Oubli\'s status and latest reply, the ask bar and quick keys.</string>
+    <string name="shortcut_talk">Talk to Oubli</string>
+    <string name="shortcut_type">Ask Oubli</string>
     <string name="shortcut_catchup">Catch me up</string>
     <string name="shortcut_myday">My day</string>
 </resources>

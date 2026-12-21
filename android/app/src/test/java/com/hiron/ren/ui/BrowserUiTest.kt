@@ -138,10 +138,10 @@ class BrowserUiTest {
         compose.onNodeWithText("Can't reach this site").assertIsDisplayed()
         compose.onNodeWithText(failingUrl).assertIsDisplayed()
         compose.onNodeWithText("Retry").assertIsDisplayed()
-        compose.onNodeWithText("Search with Ren").assertIsDisplayed()
+        compose.onNodeWithText("Search with Oubli").assertIsDisplayed()
         shot(compose, compose.activity, "12-browser-error-card")
 
-        compose.onNodeWithText("Search with Ren").performClick()
+        compose.onNodeWithText("Search with Oubli").performClick()
         compose.waitForIdle()
 
         assertNull(runtime.browser.state.value.current?.error)
@@ -222,7 +222,7 @@ class BrowserUiTest {
         compose.onNodeWithText("Call answering").performScrollTo().performClick()
         compose.onAllNodesWithText("Set up forwarding").assertCountEquals(1)
         compose.onNodeWithContentDescription("Back to Settings").performClick()
-        compose.onNodeWithText("What Ren can use").performScrollTo().performClick()
-        compose.onAllNodesWithText("Open Ren's app info").assertCountEquals(1)
+        compose.onNodeWithText("What Oubli can use").performScrollTo().performClick()
+        compose.onAllNodesWithText("Open Oubli's app info").assertCountEquals(1)
     }
 }

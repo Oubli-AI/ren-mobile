@@ -4,7 +4,7 @@ import android.telecom.Call
 import android.telecom.CallScreeningService
 
 /**
- * Sees each incoming call (with the call-screening role) and tells the runtime, which logs it. Ren never blocks
+ * Sees each incoming call (with the call-screening role) and tells the runtime, which logs it. Oubli never blocks
  * or silences a call on its own; the call always rings through.
  */
 public class RenCallScreening : CallScreeningService() {

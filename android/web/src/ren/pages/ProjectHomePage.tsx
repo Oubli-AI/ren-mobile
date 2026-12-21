@@ -89,7 +89,7 @@ export function ProjectHomePage({ projectKey, documentId }: ProjectHomePageProps
     )
   }
 
-  // The people list names the owner of a shared project or guest workspace; the store knows only this account and Ren.
+  // The people list names the owner of a shared project or guest workspace; the store knows only this account and Oubli.
   const ownerName = projectPeople.members.find((member) => member.role === 'owner')?.name
     ?? people.find((person) => person.id === project.ownerId)?.name ?? '—'
 

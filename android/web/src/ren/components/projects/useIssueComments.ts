@@ -163,7 +163,7 @@ export function useIssueComments(issueId: string): IssueCommentsState {
 }
 
 export interface RenReplyState {
-  /** Ren is replying, from the request until its run ends; `runId` is null until the run has started. */
+  /** Oubli is replying, from the request until its run ends; `runId` is null until the run has started. */
   replying: { runId: string | null; stopping: boolean } | null
   /** Why the last reply did not end in a comment; dismissible. */
   notice: { tone: 'error' | 'info'; text: string; output: string } | null
@@ -174,8 +174,8 @@ export interface RenReplyState {
 }
 
 /**
- * "Comment & ask Ren": a run of this issue's own agent (`/projects/issues/{id}/agent`, the conversation the
- * description's Ask Ren uses) asked to reply with `add_comment`. The run is followed until it ends; then
+ * "Comment & ask Oubli": a run of this issue's own agent (`/projects/issues/{id}/agent`, the conversation the
+ * description's Ask Oubli uses) asked to reply with `add_comment`. The run is followed until it ends; then
  * `onSettled` gets its outcome (null when it could no longer be followed), so the thread reloads.
  */
 export function useRenReply(issueId: string, onSettled: (outcome: ReplyOutcome | null) => void): RenReplyState {

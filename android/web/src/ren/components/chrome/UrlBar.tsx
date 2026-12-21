@@ -1,6 +1,6 @@
 import { useState, KeyboardEvent, useEffect, useCallback, useRef } from 'react'
 import { Search, Lock, LockOpen, Globe, ArrowRight } from 'lucide-react'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { useNavigationStore } from '@/stores/navigationStore'
 import { MOD_KEY } from '@/lib/shortcuts'
 import { cn } from '@/utils/cn'
@@ -172,14 +172,14 @@ export function UrlBar() {
         className={cn(
           'ron-field group relative flex h-8 items-center overflow-hidden rounded-full border transition-[background-color,border-color,box-shadow] duration-200 ease-smooth',
           isFocused
-            ? 'border-ember-500/80 bg-surface-0 ring-[3px] ring-ember-500/15 dark:border-ember-400/80 dark:bg-surface-850/95 dark:shadow-[0_0_24px_-6px_rgba(255,107,26,0.35),inset_0_1px_0_rgba(255,255,255,0.08)] dark:ring-ember-400/20'
+            ? 'border-ember-500/80 bg-surface-0 dark:border-ember-400/80 dark:bg-surface-850/95 dark:ring-ember-400/20'
             : 'border-surface-200 bg-surface-0/90 hover:border-surface-300 dark:border-white/[0.085] dark:bg-surface-850/75 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:backdrop-blur-md dark:hover:border-white/[0.14]',
         )}
       >
         {/* Left — page identity and security */}
         <span className="flex h-full w-9 flex-shrink-0 items-center justify-center pl-1" aria-hidden title={securityHint}>
           {isRonProtocol ? (
-            <RenMark className="h-4 w-4" />
+            <OubliMark className="h-4 w-4" />
           ) : isSecure ? (
             <Lock className="h-3.5 w-3.5 text-ink-secondary dark:text-ink-inverse-secondary" strokeWidth={2} />
           ) : isPlainHttp ? (

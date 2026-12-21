@@ -1,7 +1,7 @@
 import { ReactNode, useState, useEffect } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ContextMenu, pasteTargetOf } from '@/components/shared/ContextMenu'
-import { DarkMatterCanvas, OubliMark, OubliWordmark } from '@/components/brand'
+import { OubliWordmark } from '@/components/brand'
 import { AgentUiProvider } from '@/context/AgentUiContext'
 import { BRAND } from '@/lib/brand'
 
@@ -59,97 +59,63 @@ function AuthPageLayoutInner({ children }: AuthPageLayoutProps) {
   })
 
   return (
-    <div className="ron-content relative flex h-screen w-full overflow-hidden bg-surface-0 text-ink dark:bg-surface-950 dark:text-ink-inverse">
-      {/* Left editorial poster: Darkmatter 50/50 Electric Orange & Smoked Obsidian split */}
+    <div className="ron-content relative flex h-screen w-full overflow-hidden bg-surface-0 text-ink dark:bg-surface-900 dark:text-ink-inverse">
+      {/* The poster: the tagline, the meridian with nothing left on your mind, and the name's meaning. */}
       <motion.div
-        className="ron-grain relative hidden flex-col justify-between overflow-hidden border-r border-surface-200 p-11 dark:border-white/[0.08] lg:flex lg:w-[52%] xl:w-[56%] xl:p-14"
+        className="relative hidden flex-col justify-between border-r border-[rgb(var(--oubli-hairline))] p-11 lg:flex lg:w-[52%] xl:w-[56%] xl:p-14"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.6, ease: EASE }}
       >
-        {/* 50/50 Electric Orange / Smoked Obsidian split canvas */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/2"
-          style={{
-            background:
-              'radial-gradient(120% 90% at 15% 15%, rgba(255,205,120,0.22), transparent 60%), linear-gradient(160deg, #FF9A2B 0%, #FA7415 55%, #EB550A 100%)',
-          }}
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 right-0 w-1/2"
-          style={{
-            background:
-              'radial-gradient(110% 85% at 85% 20%, rgba(255,255,255,0.035), transparent 60%), linear-gradient(160deg, #21232A 0%, #15171D 54%, #0E0F14 100%)',
-          }}
-        />
+        <OubliWordmark className="text-[22px]" />
 
-        {/* Sculptural WebGL Dark-Matter obsidian cloud suspended over the split axis */}
-        <div className="pointer-events-none absolute inset-0 z-10">
-          <DarkMatterCanvas interactive={!reduceMotion} still={reduceMotion} emberIntensity={1.0} scale={0.86} />
-        </div>
-
-        {/* Top row: mark on orange left, editorial tag on dark obsidian right */}
-        <div className="relative z-20 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <OubliMark className="h-7 w-7 shadow-[0_6px_18px_-4px_rgba(0,0,0,0.35)]" />
-            <OubliWordmark className="text-[22px] text-[#111114]" dotClassName="text-white" />
-          </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#101115]/60 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#F5F3EF]/85 backdrop-blur-md">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#FF832B] shadow-[0_0_8px_rgba(255,107,26,0.9)]" />
-            Local-first
-          </span>
-        </div>
-
-        {/* Center masthead over the dark-matter sculpture */}
-        <div className="relative z-20 flex flex-col items-center text-center">
-          <motion.p
+        <div>
+          <motion.div
             {...rise(0.08)}
-            className="oubli-masthead text-[clamp(1.75rem,3.4vw,3.25rem)] text-[#F7F5F0] drop-shadow-[0_4px_24px_rgba(0,0,0,0.5)]"
+            className="flex items-baseline justify-between font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted dark:text-ink-inverse-muted"
           >
-            OUBLI
-          </motion.p>
+            <span>On your mind</span>
+            <span className="tabular-nums text-ink dark:text-ink-inverse">00</span>
+          </motion.div>
+          <motion.div
+            aria-hidden
+            className="mt-4 h-px origin-left bg-volt"
+            initial={{ scaleX: reduceMotion ? 1 : 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 1.1, delay: 0.2, ease: EASE }}
+          />
           <motion.h1
             {...rise(0.16)}
-            className="mt-5 font-display text-[clamp(1.5rem,2.4vw,2.25rem)] font-semibold tracking-[-0.025em] text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]"
+            className="mt-10 font-display text-[clamp(3rem,6vw,6.5rem)] font-normal leading-[0.94] tracking-[-0.04em]"
           >
-            {BRAND.tagline}
+            Forget the
+            <br />
+            busywork.
           </motion.h1>
+          <motion.p
+            {...rise(0.24)}
+            className="mt-10 max-w-[30rem] text-[15px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary"
+          >
+            <span className="font-medium italic text-ink dark:text-ink-inverse">oubli</span>, French, noun. Forgetting: the relief
+            of letting something go because it is in good hands.
+          </motion.p>
         </div>
-
-        {/* Bottom editorial metadata split cleanly across both halves */}
-        <motion.div
-          {...rise(0.24)}
-          className="relative z-20 flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.18em]"
-        >
-          <span className="text-[#111114]/75">Made for makers &amp; thinkers</span>
-          <span className="text-white/55">Obsidian // Ember</span>
-        </motion.div>
       </motion.div>
 
-      {/* Right form column: smoked glass card on deep obsidian / crisp alabaster in light */}
-      <div className="relative z-10 flex min-h-0 flex-1 items-start justify-center overflow-y-auto bg-surface-0 px-6 py-12 dark:bg-[#0C0D11] sm:px-10 lg:items-center lg:px-14">
-        {/* Subtle ambient warm ember leak behind the auth form in dark mode */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-24 -top-24 hidden h-80 w-80 rounded-full blur-[96px] dark:block"
-          style={{ background: 'radial-gradient(circle, rgba(255,107,26,0.14), transparent 70%)' }}
-        />
-
+      {/* The form */}
+      <div className="relative z-10 flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-6 py-12 sm:px-10 lg:items-center lg:px-14">
         <motion.div
-          className="relative w-full max-w-[420px] rounded-2xl p-1 sm:p-8 dark:border dark:border-white/[0.08] dark:bg-surface-900/75 dark:shadow-[0_28px_72px_-20px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)] dark:backdrop-blur-xl"
+          className="relative w-full max-w-[400px]"
           initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6, delay: 0.12, ease: EASE }}
         >
           {/* Brand header when the split poster is hidden (narrow windows) */}
           <motion.div className="mb-9 space-y-3 lg:hidden" {...rise(0)}>
-            <h1 className="flex items-center gap-2.5">
-              <OubliMark className="h-8 w-8" />
-              <OubliWordmark className="text-[28px] text-ink dark:text-ink-inverse" />
+            <h1>
+              <OubliWordmark className="text-[26px] text-ink dark:text-ink-inverse" />
             </h1>
-            <p className="font-display text-lg font-semibold tracking-tight text-ink-secondary dark:text-ink-inverse-secondary">
+            <p className="font-display text-lg font-normal tracking-tight text-ink-secondary dark:text-ink-inverse-secondary">
               {BRAND.tagline}
             </p>
           </motion.div>
@@ -164,9 +130,9 @@ function AuthPageLayoutInner({ children }: AuthPageLayoutProps) {
             transition={{ duration: 0.6, delay: 0.5, ease: EASE }}
           >
             By continuing, you agree to our{' '}
-            <a href="#" className="font-medium text-ember-600 underline-offset-2 hover:underline dark:text-ember-400">Terms</a>
+            <a href="#" className="link-underline font-medium text-ink dark:text-ink-inverse">Terms</a>
             {' '}and{' '}
-            <a href="#" className="font-medium text-ember-600 underline-offset-2 hover:underline dark:text-ember-400">Privacy Policy</a>
+            <a href="#" className="link-underline font-medium text-ink dark:text-ink-inverse">Privacy Policy</a>
           </motion.p>
         </motion.div>
       </div>

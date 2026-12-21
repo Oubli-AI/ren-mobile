@@ -6,7 +6,7 @@ import type { AgentModelSelection } from '@/components/agent-panel/ModelSelector
 export type PanelMode = 'narrow' | 'wide' | 'fullscreen'
 
 /**
- * A message another surface sends for the user (Ask Ren on an article): the conversation for `destination` starts a
+ * A message another surface sends for the user (Ask Oubli on an article): the conversation for `destination` starts a
  * new chat with `agent` and sends exactly `text` with `articles`. Its composer keeps whatever the user was writing.
  */
 export interface PanelSendRequest {

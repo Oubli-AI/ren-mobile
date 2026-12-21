@@ -168,7 +168,7 @@ export function Stats({ stats }: { stats: readonly GridStat[] }) {
     {stats.map((stat) => (
       <div key={stat.label} className={cn(CARD, 'min-w-32 flex-1 px-3.5 py-2.5')}>
         <dt className="whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{stat.label}</dt>
-        <dd className="font-display text-2xl font-bold tabular-nums tracking-tight">{stat.value}</dd>
+        <dd className="font-display text-2xl font-medium tabular-nums tracking-tight">{stat.value}</dd>
       </div>
     ))}
   </dl>
@@ -187,7 +187,7 @@ export function GroupHead({ group, children }: { group: Omit<RowGroup, 'key'>; c
   </div>
 }
 
-/** The groups side by side with a row's `card` in its own. Dropping a card on another group moves its row there, as Ren's project board moves an issue (`ExecuteKanban`). */
+/** The groups side by side with a row's `card` in its own. Dropping a card on another group moves its row there, as Oubli's project board moves an issue (`ExecuteKanban`). */
 export function Board({ groups, card, onMove }: { groups: readonly RowGroup[]; card: (row: number) => ReactNode; onMove?: ((row: number, to: string) => void) | undefined }) {
   const [over, setOver] = useState<string | null>(null)
   return <div className="flex min-h-full items-stretch gap-3 overflow-x-auto">

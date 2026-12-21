@@ -5,7 +5,7 @@
  * touch one, a computer the desktop one with its toolbar, formula bar and menus. The plugins are the free ones:
  * formulas, number formats, filter, sort, conditional formatting, data validation, find and replace, tables, links,
  * pictures, comments, notes and the crosshair. Charts, pivot tables and Excel import and export are in Univer's paid
- * packages (https://docs.univer.ai/server/license.md), so they are not here: a grid's Excel file is written by Ren's
+ * packages (https://docs.univer.ai/server/license.md), so they are not here: a grid's Excel file is written by Oubli's
  * backend.
  */
 import {

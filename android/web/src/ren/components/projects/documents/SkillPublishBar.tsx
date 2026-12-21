@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { AlertTriangle, BookOpen, Check, Loader2, UploadCloud } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { invalidateReferences } from '@/components/board/task-detail/editor/extensions/ReferenceMention'
@@ -66,7 +66,7 @@ export function SkillPublishBar({ request, documentId, version, isSkill, flush }
   return (
     <section aria-label="Agent skill" className="mt-5 rounded-2xl border border-accent/25 bg-accent/[0.04] px-4 py-3 dark:border-accent-light/25 dark:bg-accent-light/[0.05]">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent dark:bg-accent-light/15 dark:text-accent-light"><RenIcon className="size-4" aria-hidden /></span>
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent dark:bg-accent-light/15 dark:text-accent-light"><OubliIcon className="size-4" aria-hidden /></span>
         {/* basis-48: in a narrow column (Teach Ron studio open) the buttons wrap below instead of squeezing the text. */}
         <div className="min-w-0 grow basis-48" role="status" aria-live="polite">
           {skill === undefined ? (

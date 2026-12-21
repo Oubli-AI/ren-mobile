@@ -1,5 +1,5 @@
 /*
- * The conversation the way ren desktop's agent panel draws it, rendering search tools and provider server-side
+ * The conversation the way Oubli desktop's agent panel draws it, rendering search tools and provider server-side
  * search with native AI Elements `<Task>` and `<ChainOfThought>` subcomponents from src/ren.
  */
 import { useMemo } from "react"
@@ -21,7 +21,7 @@ export function PanelChat() {
         {chat.working && (
           <div role="status" className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-inverse-muted">
             <span className="h-1.5 w-1.5 rounded-full bg-volt" />
-            Ren is working
+            Oubli is working
           </div>
         )}
         {chat.error !== null && (
@@ -35,7 +35,7 @@ export function PanelChat() {
   )
 }
 
-/** One message, as ren's `MessageBubble`: the user's in a contained bubble, Ren's flat. */
+/** One message, as Oubli's `MessageBubble`: the user's in a contained bubble, Oubli's flat. */
 function Bubble({ message }: { message: ChatMessage }) {
   switch (message.from) {
     case "user":
@@ -66,7 +66,7 @@ function Bubble({ message }: { message: ChatMessage }) {
   }
 }
 
-/** The user's message, as ren's `MessageBubble`: its attachments as cards above the bubble, then what they typed. */
+/** The user's message, as Oubli's `MessageBubble`: its attachments as cards above the bubble, then what they typed. */
 function UserBubble({ text }: { text: string }) {
   const sent = useMemo(() => splitAttachments(text), [text])
   return (
@@ -84,7 +84,7 @@ function UserBubble({ text }: { text: string }) {
   )
 }
 
-/** Reasoning split at its bold labels into steps, as ren's `reasoningSteps`. */
+/** Reasoning split at its bold labels into steps, as Oubli's `reasoningSteps`. */
 function reasoningSteps(text: string): { label: string; body: string }[] {
   const steps: { label: string; body: string }[] = []
   const pattern = /\*\*([^*\n]+)\*\*\s*/g
@@ -124,7 +124,7 @@ function ReasoningChain({ reasoning }: { reasoning: Reasoning }) {
 
 const TOOL_STATES = { running: "input-available", done: "output-available", failed: "output-error" } as const
 
-/** Any tool but a search, as ren's tool part: opened, its whole input and output. */
+/** Any tool but a search, as Oubli's tool part: opened, its whole input and output. */
 function ToolCard({ step }: { step: Step }) {
   const failed = step.state === "failed"
   return (

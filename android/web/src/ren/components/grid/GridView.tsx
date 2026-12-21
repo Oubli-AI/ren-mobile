@@ -184,7 +184,7 @@ export function GridView({ value, editable, onChange, children }: {
  * was given and what its sheets keep beside their cells. It is out of the window's drag strip (`no-drag`): Electron's
  * draggable areas ignore all pointer events, and `no-drag` turns them back on
  * (https://www.electronjs.org/docs/latest/tutorial/custom-window-interactions). It leaves the agent panel its width
- * while the panel is open, so Ren shows beside the row it was asked about. Ren is asked from a line under the title
+ * while the panel is open, so Oubli shows beside the row it was asked about. Oubli is asked from a line under the title
  * (`GridRen`), and a spreadsheet it answers with opens in this one's place.
  */
 function OpenGrid({ value, editable, cards, onClose, onFlush }: {
@@ -199,7 +199,7 @@ function OpenGrid({ value, editable, cards, onClose, onFlush }: {
   const inPane = Boolean(isSplitPane && paneRoot)
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<GridEngine | null>(null)
-  // What is open: the page's spreadsheet, then each one Ren answered with or Undo put back.
+  // What is open: the page's spreadsheet, then each one Oubli answered with or Undo put back.
   const [source, setSource] = useState<GridValue & { active?: number }>(value)
   const [title, setTitle] = useState(value.grid.title)
   const titleRef = useRef(title)
@@ -258,7 +258,7 @@ function OpenGrid({ value, editable, cards, onClose, onFlush }: {
       if (closed || !host.current) return
       const opened = openGrid(host.current, source.workbook ?? gridWorkbook(source.grid, source.display), editable)
       source.grid.sheets.forEach((sheet, index) => {
-        // A workbook made from the grid, or from one Ren, a ready sheet or a file changed, has not all the spreadsheet
+        // A workbook made from the grid, or from one Oubli, a ready sheet or a file changed, has not all the spreadsheet
         // gives a column by its type; one kept as it was calculated has.
         if (editable && !(source.workbook && source.display)) gridColumns(sheet, undefined, source.grid.sheets).forEach((column, c) => opened.field(index, c, column.type, column.options))
         if (sheet.locked) void opened.lock(index, true)
@@ -293,7 +293,7 @@ function OpenGrid({ value, editable, cards, onClose, onFlush }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read when the rows come into view
   }, [ready, rows])
 
-  /** The spreadsheet as it is now and its sheet in view, for Ren to read and for Undo to put back. */
+  /** The spreadsheet as it is now and its sheet in view, for Oubli to read and for Undo to put back. */
   const now = async (): Promise<OpenValue | null> => {
     const reading = await engine.current?.read()
     if (!reading) return null
@@ -383,8 +383,8 @@ function OpenGrid({ value, editable, cards, onClose, onFlush }: {
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-surface-200 px-2 dark:border-surface-800">
         {editable
           ? <input aria-label="Spreadsheet title" value={title} maxLength={120} onChange={(event) => { dirtyRef.current = true; setTitle(event.target.value) }}
-              className="min-w-0 flex-1 truncate rounded-md bg-transparent px-1.5 py-1 font-display text-lg font-bold tracking-tight outline-none focus:bg-surface-100 dark:focus:bg-surface-800" />
-          : <p className="min-w-0 flex-1 truncate px-1.5 font-display text-lg font-bold tracking-tight">{title}</p>}
+              className="min-w-0 flex-1 truncate rounded-md bg-transparent px-1.5 py-1 font-display text-lg font-medium tracking-tight outline-none focus:bg-surface-100 dark:focus:bg-surface-800" />
+          : <p className="min-w-0 flex-1 truncate px-1.5 font-display text-lg font-medium tracking-tight">{title}</p>}
         {error && <p role="alert" className="min-w-0 truncate text-[12px] text-red-600 dark:text-red-400">{error}</p>}
         {page && !isGuestUserId(userId) && (
           <Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 rounded-full px-2.5" disabled={kept}

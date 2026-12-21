@@ -37,14 +37,14 @@ const SAFE_LINK = /^(https?:|mailto:)/i
 
 /**
  * Reading-room typography. Explicit type tokens override the global heading and paragraph rules. Links are real
- * links: http(s) opens a new Ren tab (`target="_blank"` is handled by the main process), mailto opens the mail
+ * links: http(s) opens a new Oubli tab (`target="_blank"` is handled by the main process), mailto opens the mail
  * client, and anything else is shown as plain text.
  */
 const ARTICLE_COMPONENTS: Components = {
-  h1: ({ children }) => <h2 className="!mt-12 font-display text-2xl font-bold leading-[1.15] tracking-[-0.025em] text-ink dark:text-ink-inverse">{children}</h2>,
-  h2: ({ children }) => <h2 className="!mt-12 font-display text-2xl font-bold leading-[1.15] tracking-[-0.025em] text-ink dark:text-ink-inverse">{children}</h2>,
-  h3: ({ children }) => <h3 className="!mt-9 font-display text-xl font-bold leading-[1.2] tracking-[-0.02em] text-ink dark:text-ink-inverse">{children}</h3>,
-  h4: ({ children }) => <h4 className="!mt-7 font-display text-lg font-semibold leading-snug text-ink dark:text-ink-inverse">{children}</h4>,
+  h1: ({ children }) => <h2 className="!mt-12 font-display text-2xl font-medium leading-[1.15] tracking-[-0.025em] text-ink dark:text-ink-inverse">{children}</h2>,
+  h2: ({ children }) => <h2 className="!mt-12 font-display text-2xl font-medium leading-[1.15] tracking-[-0.025em] text-ink dark:text-ink-inverse">{children}</h2>,
+  h3: ({ children }) => <h3 className="!mt-9 font-display text-xl font-medium leading-[1.2] tracking-[-0.02em] text-ink dark:text-ink-inverse">{children}</h3>,
+  h4: ({ children }) => <h4 className="!mt-7 font-display text-lg font-medium leading-snug text-ink dark:text-ink-inverse">{children}</h4>,
   h5: ({ children }) => <h5 className="!mt-6 font-mono text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-secondary dark:text-ink-inverse-secondary">{children}</h5>,
   h6: ({ children }) => <h6 className="!mt-6 font-mono text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted dark:text-ink-inverse-muted">{children}</h6>,
   p: ({ node, children }) => {

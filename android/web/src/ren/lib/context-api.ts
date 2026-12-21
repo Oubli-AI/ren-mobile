@@ -57,7 +57,7 @@ export interface AgentSchedule { cadence: AgentCadence; task: string; enabled: b
 export type AgentRunStatus = 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted' | 'checkpointed'
 /**
  * One run of a specialist: a panel session (`session_id`) the Agent Panel opens as that specialist. A spreadsheet's bot
- * runs Ren (no `agent_id`), started by rows saved (`bot`) or on its schedule.
+ * runs Oubli (no `agent_id`), started by rows saved (`bot`) or on its schedule.
  */
 export interface AgentRun {
   id: string; agent_id: string | null; agent_name: string; session_id: string; trigger: 'schedule' | 'manual' | 'bot'
@@ -365,8 +365,8 @@ export function browsingTurn(
 }
 
 /**
- * What happened on the user's phone between two reports (ren mobile's `ContextWidget.report`): the apps they used, what
- * Ren did there, and their calls and texts (the phone tools' `calls_recent` and `sms_list` rows).
+ * What happened on the user's phone between two reports (Oubli mobile's `ContextWidget.report`): the apps they used, what
+ * Oubli did there, and their calls and texts (the phone tools' `calls_recent` and `sms_list` rows).
  */
 export interface PhoneApp { name: string; minutes: number }
 export interface PhoneAction { text: string; at: number }

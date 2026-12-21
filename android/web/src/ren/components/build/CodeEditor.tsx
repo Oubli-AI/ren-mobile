@@ -1,5 +1,5 @@
 /**
- * The Build Studio's editor: @uiw/react-codemirror with a Ren theme per appearance (createTheme from
+ * The Build Studio's editor: @uiw/react-codemirror with a Oubli theme per appearance (createTheme from
  * @uiw/codemirror-themes), the file's language resolved from its name through @codemirror/language-data
  * (`LanguageDescription.matchFilename` + `load()`), and ⌘S / Ctrl+S bound to save.
  */

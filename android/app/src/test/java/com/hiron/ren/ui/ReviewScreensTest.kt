@@ -70,7 +70,7 @@ class ReviewScreensTest {
     fun oneTextToApprove() {
         sheet(text)
         compose.onNodeWithText(text.details).assertIsDisplayed()
-        compose.onNodeWithText("Ren wants to: Send messages").assertIsDisplayed()
+        compose.onNodeWithText("Oubli wants to: Send messages").assertIsDisplayed()
         compose.onAllNodesWithText("Approve").assertCountEquals(1)
         shot(compose, compose.activity, "review-approval-text")
         compose.onNodeWithText("Deny").performClick()
@@ -92,7 +92,7 @@ class ReviewScreensTest {
     fun aPurchaseOnANarrowPhone() {
         sheet(buy)
         compose.onNodeWithText(buy.details).assertIsDisplayed()
-        compose.onNodeWithText("Ren wants to: Purchases").assertIsDisplayed()
+        compose.onNodeWithText("Oubli wants to: Purchases").assertIsDisplayed()
         shot(compose, compose.activity, "review-approval-purchase-narrow")
     }
 
@@ -156,7 +156,7 @@ class ReviewScreensTest {
     @Config(qualifiers = "w411dp-h3800dp-xxhdpi")
     fun settingsWholePage() {
         settings()
-        listOf("ren account", "Browser & privacy", "Agents", "Permissions", "Vault", "Connections", "Call answering", "What Ren can use", "Remote tools", "About")
+        listOf("Oubli account", "Browser & privacy", "Agents", "Permissions", "Vault", "Connections", "Call answering", "What Oubli can use", "Remote tools", "About")
             .forEach { compose.onNodeWithText(it).assertExists() }
         compose.mainClock.advanceTimeBy(800)
         shot(compose, compose.activity, "review-settings")
@@ -164,8 +164,8 @@ class ReviewScreensTest {
         compose.onAllNodesWithText("Set up forwarding").assertCountEquals(1)
         shot(compose, compose.activity, "review-settings-calls")
         compose.onNodeWithContentDescription("Back to Settings").performClick()
-        compose.onNodeWithText("What Ren can use").performClick()
-        compose.onAllNodesWithText("Open Ren's app info").assertCountEquals(1)
+        compose.onNodeWithText("What Oubli can use").performClick()
+        compose.onAllNodesWithText("Open Oubli's app info").assertCountEquals(1)
         shot(compose, compose.activity, "review-settings-access")
     }
 

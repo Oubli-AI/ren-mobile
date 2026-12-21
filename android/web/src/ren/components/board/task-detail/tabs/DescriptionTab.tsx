@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { Task } from '@/pages/types/task'
 import { NotionEditor } from '../editor/NotionEditor'
@@ -37,7 +37,7 @@ export function DescriptionTab({ task, onUpdate, onTaskClick }: DescriptionTabPr
             "flex-shrink-0",
             "mx-5 mt-4 p-4",
             "rounded-xl",
-            "bg-gradient-to-r from-indigo-500/5 to-violet-500/5",
+            "bg-indigo-500/5",
             "border border-indigo-500/10 dark:border-indigo-400/10"
           )}
         >
@@ -49,7 +49,7 @@ export function DescriptionTab({ task, onUpdate, onTaskClick }: DescriptionTabPr
               "flex items-center justify-center",
               "text-indigo-600 dark:text-indigo-400"
             )}>
-              <RenIcon className="w-4 h-4" />
+              <OubliIcon className="w-4 h-4" />
             </span>
             <div className="flex-1 min-w-0">
               <h4 className={cn(
@@ -188,7 +188,7 @@ function SubtasksSection({
                 className={cn(
                   "h-full rounded-full transition-all duration-500",
                   percentage === 100 
-                    ? 'bg-gradient-to-r from-indigo-500 to-violet-500' 
+                    ? 'bg-indigo-500' 
                     : 'bg-indigo-500'
                 )}
                 style={{ width: `${percentage}%` }}
@@ -330,7 +330,7 @@ function SubtasksSection({
                         {subtask.assignee && (
                           <div className={cn(
                             "w-6 h-6 rounded-full",
-                            "bg-gradient-to-br from-indigo-500 to-violet-600",
+                            "bg-indigo-500",
                             "flex items-center justify-center",
                             "text-[9px] font-bold text-white"
                           )}>

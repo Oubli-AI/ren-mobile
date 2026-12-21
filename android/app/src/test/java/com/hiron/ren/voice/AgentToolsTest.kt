@@ -41,10 +41,10 @@ class AgentToolsTest {
         built.getValue("screen_act").execute(mapOf("action" to "tap", "node" to 1, "label" to "Place order"))
         assertEquals(listOf("sms_list", "sms_send", "screen_act"), ran.map { it.first })
 
-        val failing = AgentTools.build { _, _ -> ToolResult.error("Ren doesn't have permission for this on the phone (READ_SMS).") }
+        val failing = AgentTools.build { _, _ -> ToolResult.error("Oubli doesn't have permission for this on the phone (READ_SMS).") }
         val failed = requireNotNull(failing.getValue("sms_list").execute(emptyMap()))
         assertFalse(failed.success)
-        assertEquals("Ren doesn't have permission for this on the phone (READ_SMS).", failed.error)
+        assertEquals("Oubli doesn't have permission for this on the phone (READ_SMS).", failed.error)
 
         val broken = AgentTools.build { _, _ -> throw IllegalStateException("no SIM") }
         assertEquals(ClientToolResult.failure("This action failed on the phone: no SIM"), broken.getValue("phone_call").execute(emptyMap()))
@@ -65,9 +65,9 @@ class AgentToolsTest {
 
     @Test
     fun theOperatorSaysWhyItWentOffOnlyWhenAndroidsExitRecordSays() {
-        assertTrue(ScreenOperator.offCause(ApplicationExitInfo.REASON_USER_REQUESTED).orEmpty().contains("Ren was stopped"))
-        assertTrue(ScreenOperator.offCause(ApplicationExitInfo.REASON_CRASH).orEmpty().contains("Ren crashed"))
-        assertTrue(ScreenOperator.offCause(ApplicationExitInfo.REASON_ANR).orEmpty().contains("Ren crashed"))
+        assertTrue(ScreenOperator.offCause(ApplicationExitInfo.REASON_USER_REQUESTED).orEmpty().contains("Oubli was stopped"))
+        assertTrue(ScreenOperator.offCause(ApplicationExitInfo.REASON_CRASH).orEmpty().contains("Oubli crashed"))
+        assertTrue(ScreenOperator.offCause(ApplicationExitInfo.REASON_ANR).orEmpty().contains("Oubli crashed"))
         assertNull(ScreenOperator.offCause(ApplicationExitInfo.REASON_LOW_MEMORY))
         assertNull(ScreenOperator.offCause(ApplicationExitInfo.REASON_OTHER))
     }

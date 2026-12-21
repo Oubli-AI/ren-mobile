@@ -9,9 +9,9 @@
 		}
 		respond 401
 	}
-	# A call to Ren's number is answered by ren's Live agent. Telnyx fetches the TeXML and opens its media stream with
-	# Ren's pass in the URL, since its TeXML application and <Stream> set no headers (the application's voice URL is still
-	# /gemini/answer). The pass goes on in X-Call-Token, out of the URL that ren's access log writes; Ren checks it.
+	# A call to Oubli's number is answered by Oubli's Live agent. Telnyx fetches the TeXML and opens its media stream with
+	# Oubli's pass in the URL, since its TeXML application and <Stream> set no headers (the application's voice URL is still
+	# /gemini/answer). The pass goes on in X-Call-Token, out of the URL that Oubli's access log writes; Oubli checks it.
 	@call path /gemini/answer /call/answer /call/stream
 	handle @call {
 		route {
@@ -21,12 +21,12 @@
 			reverse_proxy ren:8765
 		}
 	}
-	# Ren's hub: the phone and ren desktop attach to it (WebSocket) and call each other through it (MCP over HTTP).
+	# Oubli's hub: the phone and Oubli desktop attach to it (WebSocket) and call each other through it (MCP over HTTP).
 	@hub path /hub/*
 	handle @hub {
 		uri strip_prefix /hub
 		@token header Authorization "Bearer {$EMRYS_GEMINI_TOKEN}"
-		# Telnyx delivers the texts sent to Ren's number with the token in the URL, since its messaging profile's
+		# Telnyx delivers the texts sent to Oubli's number with the token in the URL, since its messaging profile's
 		# webhook sets no headers.
 		@texts {
 			path /texts
@@ -42,13 +42,13 @@
 		}
 		respond 401
 	}
-	# The server's Ren, for the phone and ren desktop, on every path they call. Ren checks its pass itself on every call
-	# and WebSocket (ren's core/server_pass.py). /a2a stays loopback-only, as ren desktop keeps it.
+	# The server's Oubli, for the phone and Oubli desktop, on every path they call. Oubli checks its pass itself on every call
+	# and WebSocket (Oubli's core/server_pass.py). /a2a stays loopback-only, as Oubli desktop keeps it.
 	handle /a2a* {
 		respond 404
 	}
 	# Deep research, MCP Apps, the tool fixer's decisions, Build's workbench, memory and music are loopback-only in ren
-	# desktop; they go through the container's own loopback, where Ren still checks the pass on what this proxy sends.
+	# desktop; they go through the container's own loopback, where Oubli still checks the pass on what this proxy sends.
 	@research path /deep-research /deep-research/* /tools/repairs /tools/repairs/* /mcp-apps /mcp-apps/* /build /build/* /memory /memory/* /music /music/* /library /library/*
 	handle @research {
 		reverse_proxy ren:8766 {

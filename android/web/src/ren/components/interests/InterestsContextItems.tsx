@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { useAgentUi } from '@/context/AgentUiContext'
 import { buildInterestMenu } from '@/lib/interest-menu'
 import {
@@ -36,7 +36,7 @@ export function InterestsContextItems({ onClose }: InterestsContextItemsProps) {
       <div className="my-1.5 h-px mx-2 bg-gradient-to-r from-transparent via-black/10 dark:via-white/10 to-transparent" />
       <DropdownMenuSub>
         <DropdownMenuSubTrigger className="w-full px-3 py-2.5 mx-0 flex items-center gap-3 text-left">
-          <RenIcon className="w-4 h-4 text-royal dark:text-royal-light" />
+          <OubliIcon className="w-4 h-4 text-royal dark:text-royal-light" />
           <span className="text-sm font-raleway font-raleway-bold text-royal dark:text-royal-light">
             Your Interests
           </span>

@@ -281,7 +281,7 @@ export const useDeepResearchStore = create<DeepResearchState>()(
                 loadingRuns: false,
               }
             })
-            // If the user is currently viewing an active background run (e.g. started by Ren via `deep_research_start`),
+            // If the user is currently viewing an active background run (e.g. started by Oubli via `deep_research_start`),
             // attach its live SSE stream automatically.
             const activeId = get().activeSessionId
             if (activeId) {

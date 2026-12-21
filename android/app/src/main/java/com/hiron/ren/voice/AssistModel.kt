@@ -11,7 +11,7 @@ import com.hiron.ren.ui.AssistUi
  * the conversation is this overlay's own.
  */
 public data class AssistLocal(
-    /** How many messages the chat held when this overlay started talking with Ren's voice agent; null before it has. */
+    /** How many messages the chat held when this overlay started talking with Oubli's voice agent; null before it has. */
     val since: Int? = null,
     /** The id of the message this overlay sent, once it has sent one. */
     val messageId: String? = null,
@@ -21,10 +21,10 @@ public data class AssistLocal(
     val typing: Boolean = false,
 )
 
-/** The overlay's pure logic: what the panel shows for the voice conversation, a typed request and Ren's state. */
+/** The overlay's pure logic: what the panel shows for the voice conversation, a typed request and Oubli's state. */
 public object AssistModel {
-    public const val MIC_NOTE: String = "Ren needs the microphone to hear you here. Allow it once in the app, or type instead."
-    public const val LOCKED_NOTE: String = "Unlock your phone to talk to Ren. It can read and send your messages, so it waits until the phone is yours."
+    public const val MIC_NOTE: String = "Oubli needs the microphone to hear you here. Allow it once in the app, or type instead."
+    public const val LOCKED_NOTE: String = "Unlock your phone to talk to Oubli. It can read and send your messages, so it waits until the phone is yours."
 
     public fun ui(local: AssistLocal, state: RenState): AssistUi {
         val base = AssistUi(AssistPhase.Ready, typing = local.typing, status = "READY")
@@ -37,7 +37,7 @@ public object AssistModel {
         }
     }
 
-    /** The voice conversation since the overlay started it: the user's last words and Ren's answer to them. */
+    /** The voice conversation since the overlay started it: the user's last words and Oubli's answer to them. */
     private fun live(since: Int, state: RenState, base: AssistUi): AssistUi {
         val said = state.messages.drop(since)
         val at = said.indexOfLast { it.fromUser }
@@ -60,7 +60,7 @@ public object AssistModel {
 
     private fun turn(messageId: String, asked: String, state: RenState, base: AssistUi): AssistUi {
         val at = state.messages.indexOfFirst { it.id == messageId }
-        // Ren's turn once it has said something; it may have thought or used tools first.
+        // Oubli's turn once it has said something; it may have thought or used tools first.
         val reply = if (at < 0) null else state.messages.drop(at + 1).firstOrNull { !it.fromUser && !it.system && it.text.isNotBlank() }
         val streaming = reply?.parts?.any { it is Reply && it.streaming } == true
         val waiting = state.approvals.size

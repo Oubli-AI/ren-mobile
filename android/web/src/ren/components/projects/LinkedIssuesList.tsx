@@ -37,7 +37,7 @@ export function LinkedIssuesList({ issue, disabled, onOpen }: {
 
   return <section aria-labelledby={`${id}-title`} className="space-y-3">
     <div className="flex items-baseline gap-2">
-      <h3 id={`${id}-title`} className="font-display text-lg font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">Related issues</h3>
+      <h3 id={`${id}-title`} className="font-display text-lg font-medium leading-tight tracking-tight text-ink dark:text-ink-inverse">Related issues</h3>
       <span className={cn('font-mono text-[11px] tabular-nums', MUTED)}>{count}</span>
     </div>
     <div className="space-y-4">

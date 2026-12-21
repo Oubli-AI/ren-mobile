@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { mergeAttributes, type Editor } from '@tiptap/core'
 import Mention from '@tiptap/extension-mention'
 import { ReactRenderer } from '@tiptap/react'
@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils'
  * `<span data-type="reference" data-kind data-id data-label>` and reads as `@[label](ron://kind/id)` in Markdown.
  */
 
-const ICONS: Record<ReferenceKind, LucideIcon> = { document: FileText, tool: Wrench, agent: Bot, mcp: Server, skill: RenIcon }
+const ICONS: Record<ReferenceKind, LucideIcon> = { document: FileText, tool: Wrench, agent: Bot, mcp: Server, skill: OubliIcon }
 const CACHE_MS = 60_000
 
 interface LoadedReferences { items: ReferenceItem[]; notes: string[] }

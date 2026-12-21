@@ -72,7 +72,7 @@ class NotificationsTest {
         val request = textApproval("a1")
         Notifications.approval(app, request)
         val n = active().single { it.id == Notifications.approvalId("a1") }.notification
-        assertEquals("Ren needs your OK: Send messages", text(n, Notification.EXTRA_TITLE))
+        assertEquals("Oubli needs your OK: Send messages", text(n, Notification.EXTRA_TITLE))
         assertEquals(request.details, text(n, Notification.EXTRA_TEXT))
     }
 

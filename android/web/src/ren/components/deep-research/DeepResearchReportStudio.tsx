@@ -37,7 +37,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { MessageResponse } from '@/components/ai-elements/message'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { GridView } from '@/components/grid/GridView'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import { API_BASE_URL } from '@/lib/api-base'
@@ -747,7 +747,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-surface-200 bg-surface-50/80 px-3.5 py-2 dark:border-surface-800 dark:bg-surface-850/80">
                   <div className="flex min-w-0 items-center gap-2">
-                    <RenMark className="h-4 w-4 shrink-0" />
+                    <OubliMark className="h-4 w-4 shrink-0" />
                     <span className="truncate font-sans text-[12px] font-medium text-ink-secondary dark:text-ink-inverse-secondary">
                       Scholarly Publication PDF
                     </span>
@@ -776,7 +776,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                 />
                 <div className="mb-5 flex items-center justify-between gap-3 border-b border-surface-100 pb-3.5 dark:border-surface-800">
                   <div className="flex items-center gap-2">
-                    <RenMark className="h-4 w-4 shrink-0" />
+                    <OubliMark className="h-4 w-4 shrink-0" />
                     <span className="font-sans text-[12.5px] font-semibold text-ink dark:text-ink-inverse">
                       Oubli Research Dossier
                     </span>
@@ -803,12 +803,12 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
             ) : snapshot.active ? (
               <div className="rounded-2xl border border-surface-200 bg-surface-50/70 p-6 dark:border-surface-800 dark:bg-surface-850/70">
                 <div className="flex items-center gap-3">
-                  <RenMark className="h-5 w-5 shrink-0" />
+                  <OubliMark className="h-5 w-5 shrink-0" />
                   <div>
                     <p className="font-sans text-[12px] font-medium text-volt">
                       Formation in progress
                     </p>
-                    <h2 className="mt-0.5 font-display text-[17px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                    <h2 className="mt-0.5 font-display text-[17px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                       Gathering, cross-examining, and verifying primary evidence
                     </h2>
                   </div>
@@ -868,7 +868,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-surface-200 px-6 py-12 text-center dark:border-surface-800">
-                <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                <h3 className="font-display text-[16px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                   {made ? `No ${made.label.toLowerCase()} came out of this run.` : 'No synthesis report was generated for this run.'}
                 </h3>
                 <p className="mt-1.5 font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">
@@ -1002,7 +1002,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                     <p className="font-sans text-[12px] font-medium text-volt">
                       Slidev deck queued
                     </p>
-                    <h2 className="mt-0.5 font-display text-[17px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                    <h2 className="mt-0.5 font-display text-[17px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                       The production graph builds the deck
                     </h2>
                   </div>
@@ -1014,7 +1014,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-surface-200 px-6 py-12 text-center dark:border-surface-800">
-                <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                <h3 className="font-display text-[16px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                   No Slidev presentation deck is attached to this run yet.
                 </h3>
                 <p className="mt-1.5 font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">
@@ -1055,7 +1055,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
 
             {filteredTrace.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-surface-200 px-6 py-12 text-center dark:border-surface-800">
-                <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                <h3 className="font-display text-[16px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                   No trace events recorded yet.
                 </h3>
                 <p className="mt-1.5 font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">

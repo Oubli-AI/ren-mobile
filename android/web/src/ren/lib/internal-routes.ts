@@ -1,7 +1,7 @@
 /**
- * Pure URL ↔ internal Ren destination mapping.
+ * Pure URL ↔ internal Oubli destination mapping.
  *
- * Every Ren destination owns its own `ron://` URL so tabs stay independent: adding a new tab
+ * Every Oubli destination owns its own `ron://` URL so tabs stay independent: adding a new tab
  * (`ron://home`) always opens the Home search page regardless of what other tabs are showing.
  */
 export type RenDestination =

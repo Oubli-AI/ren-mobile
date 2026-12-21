@@ -3,7 +3,7 @@ import type { IssueStatus } from '@/types/projects'
 /**
  * Chart color roles as CSS custom properties on the dashboard root, light and dark.
  *
- * Every value is a Ren palette token resolved by Tailwind's `theme()`, so the charts
+ * Every value is a Oubli palette token resolved by Tailwind's `theme()`, so the charts
  * follow the brand scales instead of carrying their own colors. Status series map to
  * the app-wide status colors in stacking order (done = emerald, review = sky,
  * in progress = volt blurple, blocked = danger). That set was validated with the

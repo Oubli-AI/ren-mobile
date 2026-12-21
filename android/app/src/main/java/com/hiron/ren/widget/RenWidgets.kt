@@ -22,12 +22,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** The 4x1 search bar: search with Ren, or tap the voice key to talk. */
+/** The 4x1 search bar: search with Oubli, or tap the voice key to talk. */
 public class SearchWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray): Unit = RenWidgets.render(context, manager, ids, panel = false)
 }
 
-/** The 4x2 panel: status, Ren's latest reply, the ask bar and quick keys. */
+/** The 4x2 panel: status, Oubli's latest reply, the ask bar and quick keys. */
 public class PanelWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray): Unit = RenWidgets.render(context, manager, ids, panel = true)
 }
@@ -72,7 +72,7 @@ public object RenWidgets {
             snap.waiting > 0 -> R.color.ren_amber to "${snap.waiting} waiting"
             else -> R.color.ren_ok to "Ready"
         }
-        // Widgets can't take typing, so the search bar opens Ren's search, and the panel's bar the composer, in the app.
+        // Widgets can't take typing, so the search bar opens Oubli's search, and the panel's bar the composer, in the app.
         views.setOnClickPendingIntent(R.id.ask, if (panel) open(context, ACTION_TYPE, 1) else open(context, ACTION_SEARCH, 3))
         views.setOnClickPendingIntent(R.id.head, open(context, null, 0))
         views.setOnClickPendingIntent(R.id.mic, open(context, ACTION_LISTEN, 2))

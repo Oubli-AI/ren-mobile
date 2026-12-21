@@ -1,6 +1,6 @@
 /**
  * The account's profile: the interview (`onboardingStore`) and the interest graph (`interestsStore`), kept on the
- * account by `/context/profile` (agent/api/endpoints/context.py) so a user can start on desktop or on ren mobile
+ * account by `/context/profile` (agent/api/endpoints/context.py) so a user can start on desktop or on Oubli mobile
  * and the other picks them up when it signs in to the same account. The graph's on-screen layout (positions,
  * velocities) stays on each device.
  *

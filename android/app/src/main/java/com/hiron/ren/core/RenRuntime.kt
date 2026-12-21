@@ -99,7 +99,7 @@ public class RenRuntime(private val app: Context) {
     private var shown = false
 
     /**
-     * Whether Ren's screen is in front of the user (lets device tools open apps directly). Coming to the front
+     * Whether Oubli's screen is in front of the user (lets device tools open apps directly). Coming to the front
      * clears the approval notifications, since the sheet shows those approvals.
      */
     public var visible: Boolean
@@ -109,7 +109,7 @@ public class RenRuntime(private val app: Context) {
             shown = value
             if (appeared) Notifications.clearApprovals(app, state.value.approvals.map { it.id })
             if (appeared) {
-                // Ren may have become the assistant, or got the microphone, while away.
+                // Oubli may have become the assistant, or got the microphone, while away.
                 checks.value++
                 // Android may refuse the microphone service from the background (after a reboot); the app in front may start it.
                 if (mic.value != Mic.Off && !TalkService.running) TalkService.start(app)
@@ -133,18 +133,18 @@ public class RenRuntime(private val app: Context) {
 
     internal val http: OkHttpClient = OkHttpClient.Builder().dns(browserDns).build()
 
-    /** "Hey Ren": its listening model ([HeyRen]). */
+    /** "Hey Oubli": its listening model ([HeyRen]). */
     internal val heyRen: HeyRen = HeyRen(File(app.filesDir, "hey-ren"))
     private val listening = MutableStateFlow(settings.heyRen)
     private val checks = MutableStateFlow(0)
 
-    /** What the microphone is held for: nothing, listening for "Hey Ren", or a voice conversation. */
+    /** What the microphone is held for: nothing, listening for "Hey Oubli", or a voice conversation. */
     public enum class Mic { Off, Listen, Talk }
 
     /**
-     * Every voice conversation, the app's (on any provider) or one in ren's pages, holds the microphone in [TalkService],
+     * Every voice conversation, the app's (on any provider) or one in Oubli's pages, holds the microphone in [TalkService],
      * so it carries on with the screen off or another app in front, as Android's while-in-use rule for audio capture
-     * requires; between conversations it listens for "Hey Ren" while that is on, Ren is the phone's assistant and the
+     * requires; between conversations it listens for "Hey Oubli" while that is on, Oubli is the phone's assistant and the
      * microphone is allowed.
      */
     public val mic: StateFlow<Mic> by lazy {
@@ -161,7 +161,7 @@ public class RenRuntime(private val app: Context) {
         ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
             app.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
 
-    /** Turns "Hey Ren" on or off; on takes effect once its model is on the phone. */
+    /** Turns "Hey Oubli" on or off; on takes effect once its model is on the phone. */
     public fun heyRen(on: Boolean) {
         settings.heyRen = on
         listening.value = on
@@ -190,7 +190,7 @@ public class RenRuntime(private val app: Context) {
     )
 
     /** Applies updated DNS, Shields and WebView preferences to [browserDns] and open browser tabs. */
-    /** Settings › Browser › Theme changed: Ren's pages load again to take it. */
+    /** Settings › Browser › Theme changed: Oubli's pages load again to take it. */
     internal fun themeChanged() {
         browser.reloadPages()
         contextWidget.reload()
@@ -201,15 +201,15 @@ public class RenRuntime(private val app: Context) {
         browser.applyWebPreferences()
     }
 
-    /** The phone's screen for a page's `getDisplayMedia` (ren's screen recording, Teach Ren, the voice screen share). */
+    /** The phone's screen for a page's `getDisplayMedia` (Oubli's screen recording, Teach Oubli, the voice screen share). */
     public val screen: ScreenCapture = ScreenCapture(app)
 
     /** Which apps the user used, for the Context Agent. */
     public val appUsage: AppUsage = AppUsage(app)
 
     /**
-     * ren desktop's Context widget and Context Agent, on the ren account the pages are signed in to: it hears the
-     * browser's pages, the apps the user used and what Ren did on the phone.
+     * Oubli desktop's Context widget and Context Agent, on the Oubli account the pages are signed in to: it hears the
+     * browser's pages, the apps the user used and what Oubli did on the phone.
      */
     public val contextWidget: ContextWidget = ContextWidget(app, { settings.geminiToken }, { settings.theme }, ::phoneActivity, { settings.phoneReportedAt }, { settings.phoneReportedAt = it })
 
@@ -218,7 +218,7 @@ public class RenRuntime(private val app: Context) {
         contextWidget.account.value.let { if (it.signedIn) it.userId else "" }.ifEmpty { settings.userId }
     }
 
-    /** The apps OpenCode built for the ren account, on Home. */
+    /** The apps OpenCode built for the Oubli account, on Home. */
     public val applications: Applications = Applications(app, http) { settings.geminiToken }
 
     init {
@@ -255,12 +255,12 @@ public class RenRuntime(private val app: Context) {
 
     private val _attachments = MutableStateFlow<List<PromptAttachment>>(emptyList())
 
-    /** The composer's attachment cards: pastes, and what a page opened with Ask Ren. They go with the next message. */
+    /** The composer's attachment cards: pastes, and what a page opened with Ask Oubli. They go with the next message. */
     public val attachments: StateFlow<List<PromptAttachment>> = _attachments.asStateFlow()
 
     private val _opens = MutableStateFlow(0)
 
-    /** Counts what pages opened in Ren with Ask Ren; each one opens the agent panel. */
+    /** Counts what pages opened in Oubli with Ask Oubli; each one opens the agent panel. */
     public val opens: StateFlow<Int> = _opens.asStateFlow()
 
     /** Adds cards to the composer, at most [PromptAttachments.MAX] in all. */
@@ -286,7 +286,7 @@ public class RenRuntime(private val app: Context) {
         return ask(PromptAttachments.message(typed, sent))
     }
 
-    /** Ask Ren from the Context widget: [items] land in the composer, and [text], when there is any, is sent with them. */
+    /** Ask Oubli from the Context widget: [items] land in the composer, and [text], when there is any, is sent with them. */
     private fun opened(text: String, items: List<PromptAttachment>) {
         attach(items)
         _opens.value++
@@ -299,8 +299,8 @@ public class RenRuntime(private val app: Context) {
     private var heard = emptySet<String>()
 
     /**
-     * What happened on the phone between two moments: the apps the user used, what Ren did for them (the activity
-     * log), their calls and texts, and what they said to Ren since the last report with Ren's answers.
+     * What happened on the phone between two moments: the apps the user used, what Oubli did for them (the activity
+     * log), their calls and texts, and what they said to Oubli since the last report with Oubli's answers.
      */
     private fun phoneActivity(since: Long, until: Long): PhoneReport {
         val messages = state.value.messages.filter { !it.system }
@@ -325,7 +325,7 @@ public class RenRuntime(private val app: Context) {
     /** Result thumbnails and images, cached in memory only. */
     public val images: ImageLoader = ImageLoader(http)
 
-    /** Ren's browser as the agents' tools: the ElevenLabs agents' client tools, in the app and in ren's pages. */
+    /** Oubli's browser as the agents' tools: the ElevenLabs agents' client tools, in the app and in Oubli's pages. */
     internal val browserTools: BrowserTools = BrowserTools(browser, { settings.searchLevel }, vault, ::useVault)
 
     private val elevenLabs = RenAgent(
@@ -370,17 +370,17 @@ public class RenRuntime(private val app: Context) {
         if (provider == settings.provider) answerCalls()
     }
 
-    /** Ren's number answers with the provider, model and reasoning chosen here, like the agent panel. */
+    /** Oubli's number answers with the provider, model and reasoning chosen here, like the agent panel. */
     private fun answerCalls() {
         val provider = settings.provider
         scope.launch {
             runCatching { strands.answerWith(provider) }.onFailure { error ->
-                update { RenStore.note(it, System.currentTimeMillis(), "error", "Ren's number couldn't switch to ${provider.label}: ${error.message}") }
+                update { RenStore.note(it, System.currentTimeMillis(), "error", "Oubli's number couldn't switch to ${provider.label}: ${error.message}") }
             }
         }
     }
 
-    /** The phone tools, approvals, searches and the browser's tools as an MCP server, served through Ren's hub ([hub]). */
+    /** The phone tools, approvals, searches and the browser's tools as an MCP server, served through Oubli's hub ([hub]). */
     public val phoneServer: PhoneMcpServer = PhoneMcpServer(
         BuildConfig.VERSION_NAME,
         browser,
@@ -393,7 +393,7 @@ public class RenRuntime(private val app: Context) {
         run = ::runTool,
     )
 
-    /** The phone's link to Ren's hub, where it serves [phoneServer] and reaches ren desktop. */
+    /** The phone's link to Oubli's hub, where it serves [phoneServer] and reaches Oubli desktop. */
     public val hub: HubLink = HubLink(scope, { settings.hubUrl }, { settings.geminiToken }, BuildConfig.VERSION_NAME) { phoneServer.build() }
 
     init {
@@ -424,7 +424,7 @@ public class RenRuntime(private val app: Context) {
         !item.ask || approve(ApprovalRequest(UUID.randomUUID().toString(), null, details, item.id, item.name)).approved
 
     /**
-     * Shows [request] on the approval sheet (and as a notification while Ren is in the background) and waits for
+     * Shows [request] on the approval sheet (and as a notification while Oubli is in the background) and waits for
      * the user. When the agent stops waiting first, the request leaves the sheet.
      */
     public suspend fun approve(request: ApprovalRequest): ApprovalAnswer {
@@ -458,7 +458,7 @@ public class RenRuntime(private val app: Context) {
         agent.stop()
     }
 
-    /** Ends the conversation: its session stops and the chat clears, back to Ren on its stage. */
+    /** Ends the conversation: its session stops and the chat clears, back to Oubli on its stage. */
     public fun newChat() {
         agent.stop()
         strands.newConversation()
@@ -474,7 +474,7 @@ public class RenRuntime(private val app: Context) {
     private fun now() = System.currentTimeMillis()
 }
 
-/** The activity log's kinds that are things Ren did on the phone (its phone tools, approvals and calls), not its own errors or notes. */
+/** The activity log's kinds that are things Oubli did on the phone (its phone tools, approvals and calls), not its own errors or notes. */
 private val PHONE_ACTIONS = setOf("device", "approval", "call")
 
 /** The most calls and the most texts one phone report carries, as many as `calls_recent` and `sms_list` return. */

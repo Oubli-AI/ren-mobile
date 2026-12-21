@@ -9,8 +9,8 @@ import kotlin.concurrent.thread
 
 /**
  * The loopback listener a social sign-in's provider redirects to, `http://127.0.0.1:<port>/auth/callback`, as ren
- * desktop's Electron keeps one (its `auth.oauthRedirect`) and ren's Supabase project allows. It answers each request
- * with a page that sends the user back to Ren, hands the callback's address to [received] on the main thread, and
+ * desktop's Electron keeps one (its `auth.oauthRedirect`) and Oubli's Supabase project allows. It answers each request
+ * with a page that sends the user back to Oubli, hands the callback's address to [received] on the main thread, and
  * stops after it.
  */
 internal class OAuthLoopback(private val packageName: String, private val received: (String) -> Unit) {
@@ -47,9 +47,9 @@ internal class OAuthLoopback(private val packageName: String, private val receiv
 
     private fun page(): String {
         val back = "intent://home#Intent;package=$packageName;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end"
-        val body = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Ren</title>" +
+        val body = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Oubli</title>" +
             "<body style='font:16px system-ui;margin:48px 24px;text-align:center'><p>Signing in to ren.</p>" +
-            "<p><a href='$back' style='color:#5543FF;font-weight:600'>Return to Ren</a></p></body>"
+            "<p><a href='$back' style='color:#5543FF;font-weight:600'>Return to Oubli</a></p></body>"
         return "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.toByteArray().size}\r\n" +
             "Cache-Control: no-store\r\nConnection: close\r\n\r\n$body"
     }

@@ -50,7 +50,7 @@ function dueOf(dueDate: string | undefined, done: boolean): Due | null {
 }
 
 const DUE_TONE: Record<Due['tone'], string> = {
-  overdue: 'font-semibold ren-tone-ink',
+  overdue: 'font-semibold oubli-tone-ink',
   soon: 'font-medium text-ink dark:text-ink-inverse',
   plain: 'text-ink-muted dark:text-ink-inverse-muted',
 }
@@ -58,14 +58,14 @@ const DUE_TONE: Record<Due['tone'], string> = {
 /** Only high and critical earn a word; low and medium stay silent. */
 const PRIORITY_WORD: Partial<Record<IssuePriority, { label: string; className: string }>> = {
   high: { label: 'High priority', className: 'text-ink dark:text-ink-inverse' },
-  critical: { label: 'Critical', className: 'font-semibold ren-tone-ink' },
+  critical: { label: 'Critical', className: 'font-semibold oubli-tone-ink' },
 }
 
 /** People read the agent assignee by the product's name; everyone else by their own. */
 const displayName = (person: Person) => person.id === RON_ASSIGNEE.id ? `${BRAND.name} (agent)` : person.name
 
 /**
- * The issue card: frosted glass lit by one blurple tone, and the tone is the status (`.ren-issue-card` in
+ * The issue card: frosted glass lit by one blurple tone, and the tone is the status (`.oubli-issue-card` in
  * index.css): a whisper for backlog, bright volt in progress, a deeper step in review, the deepest when blocked,
  * faded into the paper when done, with a spine of the same tone. A mono dateline, the title in the display face,
  * one quiet standfirst and a footnote of facts.
@@ -90,8 +90,8 @@ export function IssueCard({ issue, issueKey, people = [], issues = [], showStatu
       type="button"
       data-status={blocking.blocked && !done ? 'blocked' : issue.status}
       className={cn(
-        'ren-glass ren-issue-card group block w-full rounded-2xl px-4 pb-4 pt-3.5 text-left',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--ren-volt)/0.6)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0 dark:focus-visible:ring-offset-surface-900',
+        'oubli-glass oubli-issue-card group block w-full rounded-2xl px-4 pb-4 pt-3.5 text-left',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--oubli-ember)/0.6)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0 dark:focus-visible:ring-offset-surface-900',
         dragging && 'opacity-35',
         className
       )}
@@ -100,14 +100,14 @@ export function IssueCard({ issue, issueKey, people = [], issues = [], showStatu
       {/* Dateline */}
       <div className="flex items-center gap-2.5 text-[11px] leading-none">
         {issueKey && (
-          <span className="ren-tone-ink font-mono text-[10.5px] font-semibold tabular-nums tracking-[0.04em]">
+          <span className="oubli-tone-ink font-mono text-[10.5px] font-semibold tabular-nums tracking-[0.04em]">
             {issueKey}
           </span>
         )}
         <span className="text-ink-muted dark:text-ink-inverse-muted">{typeLabel}</span>
         {showStatus && (
-          <span className="ren-status-chip flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10.5px] font-semibold">
-            <span aria-hidden className="ren-tone-fill h-[5px] w-[5px] rounded-full" />
+          <span className="oubli-status-chip flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10.5px] font-semibold">
+            <span aria-hidden className="oubli-tone-fill h-[5px] w-[5px] rounded-full" />
             {ISSUE_STATUS_CONFIG[issue.status]?.label ?? issue.status}
           </span>
         )}
@@ -120,7 +120,7 @@ export function IssueCard({ issue, issueKey, people = [], issues = [], showStatu
 
       {/* Headline */}
       <h4 className={cn(
-        'mt-2.5 font-display text-[16px] font-semibold leading-[1.24] tracking-[-0.022em] [text-wrap:pretty] line-clamp-3',
+        'mt-2.5 font-display text-[16px] font-medium leading-[1.24] tracking-[-0.022em] [text-wrap:pretty] line-clamp-3',
         done ? 'text-ink-muted dark:text-ink-inverse-muted' : 'text-ink dark:text-ink-inverse'
       )}>
         {issue.title}
@@ -128,7 +128,7 @@ export function IssueCard({ issue, issueKey, people = [], issues = [], showStatu
 
       {/* Standfirst, or what it is waiting on */}
       {blocking.blocked ? (
-        <p title={blocking.label} className="ren-tone-ink mt-1.5 truncate text-[12.5px] font-medium">
+        <p title={blocking.label} className="oubli-tone-ink mt-1.5 truncate text-[12.5px] font-medium">
           {blocking.keys.length
             ? <>Waiting on <span className="font-mono text-[11.5px] font-semibold tracking-[0.02em]">{blocking.keys.join(', ')}</span></>
             : blocking.label || 'Blocked'}
@@ -145,7 +145,7 @@ export function IssueCard({ issue, issueKey, people = [], issues = [], showStatu
             {children.length > 0 && (
               <span className="flex shrink-0 items-center gap-2 tabular-nums" title={`${childrenDone} of ${children.length} child issues done`}>
                 <span className="relative h-[3px] w-9 overflow-hidden rounded-full bg-[rgb(var(--tone)/0.18)]">
-                  <span className="ren-tone-fill absolute inset-y-0 left-0 rounded-full"
+                  <span className="oubli-tone-fill absolute inset-y-0 left-0 rounded-full"
                     style={{ width: `${Math.round((childrenDone / children.length) * 100)}%` }} />
                 </span>
                 {childrenDone} of {children.length}
@@ -164,8 +164,8 @@ export function IssueCard({ issue, issueKey, people = [], issues = [], showStatu
                 ? <img key={person.id} src={person.avatar} alt="" title={displayName(person)}
                     className="h-5 w-5 rounded-full object-cover ring-2 ring-white/90 dark:ring-surface-900" />
                 : <span key={person.id} title={displayName(person)}
-                    className={cn('flex h-5 w-5 items-center justify-center rounded-full font-display text-[9px] font-bold ring-2 ring-white/90 dark:ring-surface-900',
-                      person.id === RON_ASSIGNEE.id ? 'bg-volt text-white dark:text-ink' : 'bg-[rgb(var(--tone)/0.16)] ren-tone-ink')}>
+                    className={cn('flex h-5 w-5 items-center justify-center rounded-full font-display text-[9px] font-medium ring-2 ring-white/90 dark:ring-surface-900',
+                      person.id === RON_ASSIGNEE.id ? 'bg-volt text-white dark:text-ink' : 'bg-[rgb(var(--tone)/0.16)] oubli-tone-ink')}>
                     {person.initials || person.name.slice(0, 1).toUpperCase()}
                   </span>)}
               {assignees.length > 3 && (

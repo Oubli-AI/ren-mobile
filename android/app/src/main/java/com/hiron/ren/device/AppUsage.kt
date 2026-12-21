@@ -10,11 +10,11 @@ import android.os.Process
 import com.hiron.ren.browser.AppUse
 
 /**
- * Which apps the user had on screen and for how long, from Android's usage access (Settings › What Ren can use › App
- * usage): the foreground spans in [UsageStatsManager]'s events. Ren itself and the home screen are left out.
+ * Which apps the user had on screen and for how long, from Android's usage access (Settings › What Oubli can use › App
+ * usage): the foreground spans in [UsageStatsManager]'s events. Oubli itself and the home screen are left out.
  */
 public class AppUsage(private val context: Context) {
-    /** Whether the user gave Ren usage access. */
+    /** Whether the user gave Oubli usage access. */
     public fun allowed(): Boolean {
         val ops = context.getSystemService(AppOpsManager::class.java) ?: return false
         return ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED

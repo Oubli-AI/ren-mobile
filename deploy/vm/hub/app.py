@@ -1,6 +1,6 @@
-"""Ren's hub: one MCP server that joins the phone, ren desktop and the user's computer, for each other and the agents.
+"""Oubli's hub: one MCP server that joins the phone, Oubli desktop and the user's computer, for each other and the agents.
 
-The phone, ren desktop and the user's computer are behind home routers, so none can be called from outside. Each dials
+The phone, Oubli desktop and the user's computer are behind home routers, so none can be called from outside. Each dials
 out to the hub instead and serves its own MCP server over that WebSocket (``/attach/phone``, ``/attach/desktop``,
 ``/attach/local``, the MCP ``mcp`` subprotocol). The hub is an MCP client on those sockets and an MCP server at ``/mcp`` (Streamable HTTP), built with
 FastMCP: each attached side is a ``ProxyProvider`` over its live session, so the hub lists and forwards whatever that
@@ -8,17 +8,17 @@ side serves at the moment and nothing is copied or cached.
 
 The phone's tools keep their own names (``sms_send``, ``browser_navigate``), the names the agents' prompts use; the
 desktop's are under ``desktop_``, and the user's computer's under ``local_``: Desktop Commander on the machine ren
-desktop runs on (ren's ``agent/local_computer.py``, started by ren desktop), the tools of work mode. ``hub_peers``
+desktop runs on (Oubli's ``agent/local_computer.py``, started by Oubli desktop), the tools of work mode. ``hub_peers``
 says which sides are attached. Caddy puts the hub at
 ``https://rivet.ron-ai.dev/hub/`` behind the bearer token; the agents on the VM reach it at ``http://hub:8300/mcp``.
 
-``/texts`` is where Telnyx delivers each text sent to Ren's number (its messaging profile's inbound webhook): the hub
+``/texts`` is where Telnyx delivers each text sent to Oubli's number (its messaging profile's inbound webhook): the hub
 keeps it as a line of ``/config/ren-texts/texts.jsonl``, in the laptop home every agent's file tools see, and
 ``number_texts`` reads them back.
 ``/agents/mcp`` is the same hub for the ElevenLabs agents, which already run the phone's own tools as client tools on
-the phone: it serves what they lack, the phone's browser (``browser_*``) and vault (``vault_*``), ren desktop
-(``desktop_*``) and the user's computer (``local_*``). ``/desktop/mcp`` is ren desktop alone, under its own tool
-names, for Ren on the server (ren's ``RON_BROWSER_VIA_HUB``).
+the phone: it serves what they lack, the phone's browser (``browser_*``) and vault (``vault_*``), Oubli desktop
+(``desktop_*``) and the user's computer (``local_*``). ``/desktop/mcp`` is Oubli desktop alone, under its own tool
+names, for Oubli on the server (Oubli's ``RON_BROWSER_VIA_HUB``).
 """
 
 from __future__ import annotations
@@ -79,8 +79,8 @@ class Attached(ClientTransport):
 hub: FastMCP[None] = FastMCP(
     "ren-hub",
     instructions=(
-        "Ren's phone, desktop and the user's computer. Tools without a prefix run on the phone (its phone tools, its "
-        "browser's `browser_*` tools and the user's vault, `vault_*`); tools under `desktop_` run in ren desktop; tools under `local_` are Desktop "
+        "Oubli's phone, desktop and the user's computer. Tools without a prefix run on the phone (its phone tools, its "
+        "browser's `browser_*` tools and the user's vault, `vault_*`); tools under `desktop_` run in Oubli desktop; tools under `local_` are Desktop "
         "Commander on the user's own computer (files, terminal, processes). Call hub_peers to see which are attached."
     ),
 )
@@ -115,7 +115,7 @@ class Only(Transform):
 
 
 def hub_peers() -> dict[Peer, bool]:
-    """Which of Ren's sides are attached to the hub right now: the phone, ren desktop and the user's computer (local)."""
+    """Which of Oubli's sides are attached to the hub right now: the phone, Oubli desktop and the user's computer (local)."""
     return {peer: peer in attached for peer in PEERS}
 
 
@@ -125,7 +125,7 @@ hub.add_provider(ProxyProvider(lambda: session("local"), cache_ttl=0), namespace
 hub.tool(hub_peers, annotations={"readOnlyHint": True})
 
 
-#: The texts sent to Ren's number, one JSON line each, in the laptop home the agents' file tools see.
+#: The texts sent to Oubli's number, one JSON line each, in the laptop home the agents' file tools see.
 TEXTS = Path("/config/ren-texts/texts.jsonl")
 
 
@@ -138,7 +138,7 @@ class TelnyxMedia(TypedDict):
     content_type: str
 
 
-#: A text sent to Ren's number as Telnyx delivers it: who sent it ("from"), to which number, when, what it says and any
+#: A text sent to Oubli's number as Telnyx delivers it: who sent it ("from"), to which number, when, what it says and any
 #: picture links.
 Text = TypedDict(
     "Text",
@@ -171,7 +171,7 @@ TEXT = TypeAdapter(Text)
 
 
 def number_texts() -> list[Text]:
-    """The texts people have sent to Ren's own phone number (such as sign-in codes), oldest first."""
+    """The texts people have sent to Oubli's own phone number (such as sign-in codes), oldest first."""
     if not TEXTS.exists():
         return []
     return [TEXT.validate_json(line) for line in TEXTS.read_text().splitlines() if line]
@@ -179,13 +179,13 @@ def number_texts() -> list[Text]:
 
 hub.tool(number_texts, annotations={"readOnlyHint": True})
 
-#: The hub as the ElevenLabs agents see it: the phone's browser and vault, ren desktop and the user's computer.
+#: The hub as the ElevenLabs agents see it: the phone's browser and vault, Oubli desktop and the user's computer.
 agents: FastMCP[None] = FastMCP(
     "ren-hub",
     instructions=(
-        "Ren's browsers and the user's computer. `browser_*` tools drive the browser in the ren app on the phone, and "
+        "Oubli's browsers and the user's computer. `browser_*` tools drive the browser in the Oubli app on the phone, and "
         "`vault_*` tools use the user's vault there without showing its values; tools "
-        "under `desktop_` run in ren desktop (its browser and Ren's agent there); tools under `local_` are Desktop "
+        "under `desktop_` run in Oubli desktop (its browser and Oubli's agent there); tools under `local_` are Desktop "
         "Commander on the user's own computer. Call hub_peers to see which are attached."
     ),
 )
@@ -198,9 +198,9 @@ agents.tool(hub_peers, annotations={"readOnlyHint": True})
 agents.tool(number_texts, annotations={"readOnlyHint": True})
 
 
-#: ren desktop's own tools under their own names (its browser's `browser_*`, `ask_ren`), for Ren on the server, which
+#: Oubli desktop's own tools under their own names (its browser's `browser_*`, `ask_ren`), for Oubli on the server, which
 #: drives the user's desktop window with the same tool names as a desktop that runs its own browser server.
-desktop: FastMCP[None] = FastMCP("ren-desktop", instructions="ren desktop's browser tabs and Ren's agent, on the user's computer.")
+desktop: FastMCP[None] = FastMCP("ren-desktop", instructions="Oubli desktop's browser tabs and Oubli's agent, on the user's computer.")
 desktop.add_provider(ProxyProvider(lambda: session("desktop"), cache_ttl=0))
 
 
@@ -230,7 +230,7 @@ async def attach(websocket: WebSocket) -> None:
 
 
 async def text(request: Request) -> Response:
-    """Telnyx's webhook for Ren's number: keeps each received text (``message.received``) in TEXTS."""
+    """Telnyx's webhook for Oubli's number: keeps each received text (``message.received``) in TEXTS."""
     body = await request.body()
     if WEBHOOK.validate_json(body)["data"]["event_type"] == "message.received":
         received = RECEIVED.validate_json(body)["data"]["payload"]

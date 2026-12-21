@@ -1,5 +1,5 @@
 /**
- * Every command Ren ran in this conversation, as one terminal session (AI Elements Terminal), with the latest
+ * Every command Oubli ran in this conversation, as one terminal session (AI Elements Terminal), with the latest
  * test run summarised above it (AI Elements TestResults) when a command's output carried a runner's summary.
  * The terminal follows new output only while the reader is at its bottom, and nothing shows as running once the
  * run has stopped or paused.
@@ -18,7 +18,7 @@ const FOLLOW_SLACK = 48
 export function ConsolePane({ commands, tests, working }: {
   commands: BuildCommand[]
   tests: BuildTestSummary | null
-  /** True while Ren's run is active; a command without a result is only "running" then. */
+  /** True while Oubli's run is active; a command without a result is only "running" then. */
   working: boolean
 }) {
   const [follow, setFollow] = useState(true)

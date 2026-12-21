@@ -24,7 +24,7 @@ const rec = (value: unknown): Card => (value && typeof value === 'object' && !Ar
 const list = (value: unknown): Card[] => Array.isArray(value) ? value.map(rec) : []
 const muted = 'text-ink-muted dark:text-ink-inverse-muted'
 /** The headline figure of a card: set in the display face, tight and heavy. */
-const figure = 'font-display font-bold leading-none tracking-[-0.03em] tabular-nums text-ink dark:text-ink-inverse'
+const figure = 'font-display font-medium leading-none tracking-[-0.03em] tabular-nums text-ink dark:text-ink-inverse'
 
 /** Change in green or red (the sign repeats it in text); the sparkline itself is drawn in volt. */
 function Trend({ change, percent, series }: { change: unknown; percent: unknown; series: unknown }) {
@@ -53,7 +53,7 @@ function Trend({ change, percent, series }: { change: unknown; percent: unknown;
 }
 
 function Heading({ kicker, title }: { kicker: string; title: string }) {
-  return <header><p className={`truncate font-mono text-[11px] font-medium uppercase tracking-[0.08em] ${muted}`}>{kicker}</p><h3 className="mt-1.5 font-display text-[17px] font-bold leading-tight tracking-[-0.015em] text-ink dark:text-ink-inverse">{title}</h3></header>
+  return <header><p className={`truncate font-mono text-[11px] font-medium uppercase tracking-[0.08em] ${muted}`}>{kicker}</p><h3 className="mt-1.5 font-display text-[17px] font-medium leading-tight tracking-[-0.015em] text-ink dark:text-ink-inverse">{title}</h3></header>
 }
 
 function Price({ value, unit }: { value: unknown; unit: string }) {

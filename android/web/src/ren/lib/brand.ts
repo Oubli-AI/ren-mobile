@@ -8,7 +8,7 @@
 export const BRAND = {
   /** Product and agent name, as people read it. */
   name: 'Oubli',
-  /** Architectural wordmark text; rendered in thin tracked Panchang outlines by OubliWordmark / RenWordmark. */
+  /** Architectural wordmark text; rendered in thin tracked Panchang outlines by OubliWordmark / OubliWordmark. */
   wordmark: 'OUBLI',
   tagline: 'Forget the busywork.',
   /** The Build agent's hero line. */
