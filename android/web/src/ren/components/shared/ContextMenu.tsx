@@ -398,7 +398,7 @@ export function ContextMenu({ x, y, isOpen, onClose, selectedText, pasteTarget }
                   }}
                   className="group flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 py-0 text-left transition-colors duration-150 hover:bg-blurple-50 focus:bg-blurple-50 dark:hover:bg-blurple-950/60 dark:focus:bg-blurple-950/60"
                 >
-                  <ChatBubbleLeftIcon className="h-4 w-4 flex-shrink-0 text-volt" />
+                  <ChatBubbleLeftIcon className="h-4 w-4 flex-shrink-0 text-blurple-700 dark:text-blurple-300" />
                   <span className="text-[13px] font-semibold text-popover-foreground">
                     Ask Oubli
                   </span>

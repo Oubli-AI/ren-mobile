@@ -116,9 +116,9 @@ function WorkflowBlockView({ node, editor, extension, updateAttributes, deleteNo
   return (
     <NodeViewWrapper contentEditable={false} data-workflow-block=""
       className={cn('not-prose my-6 rounded-2xl border border-surface-200 bg-surface-50/60 p-3 dark:border-surface-700 dark:bg-surface-850/60',
-        selected && 'ring-2 ring-accent/40')}>
+        selected && 'ring-2 ring-blurple-600/40 dark:ring-blurple-400/40')}>
       <div className="mb-3 flex items-center gap-3 px-1">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300">
           <WorkflowIcon className="size-4" />
         </div>
         <div className="min-w-0 flex-1">

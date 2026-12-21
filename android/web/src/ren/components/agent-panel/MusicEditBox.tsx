@@ -74,7 +74,7 @@ export function MusicEditBox({ position, prompts, sendText, disabled, className 
     {/* Chunk strip: the audible chunk highlighted; one cell per second of the chunk window. */}
     {current && <div aria-hidden className="mt-2 flex h-1.5 gap-px overflow-hidden rounded-full bg-surface-200 dark:bg-surface-700">
       {Array.from({ length: Math.max(1, Math.round(current.chunk.durationSeconds * 10)) }, (_, i) => (
-        <span key={i} className={cn('flex-1', i / 10 <= current.intoChunk ? 'bg-indigo-500' : 'bg-transparent')} />
+        <span key={i} className={cn('flex-1', i / 10 <= current.intoChunk ? 'bg-blurple-600 dark:bg-blurple-400' : 'bg-transparent')} />
       ))}
     </div>}
     {editing && pinned && <PromptInput className="mt-2" onSubmit={submit}>

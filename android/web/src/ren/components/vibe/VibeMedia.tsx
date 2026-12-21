@@ -171,7 +171,7 @@ export function VibeMedia({ tab, client, items, models, onMade, icon }: {
                       {tab !== 'library' && (
                         <ArtifactAction icon={Pin} label="Use as a reference" tooltip="Use as a reference"
                           aria-pressed={references.includes(item.id)}
-                          className={cn('size-7', references.includes(item.id) && 'text-volt')}
+                          className={cn('size-7', references.includes(item.id) && 'text-blurple-700 dark:text-blurple-300')}
                           onClick={() => setReferences(references.includes(item.id) ? references.filter((id) => id !== item.id) : [...references, item.id])} />
                       )}
                       <a className={barIconButton} href={client.fileUrl(item.id)} download={item.title} title="Download" aria-label="Download"><Download className="h-3.5 w-3.5" /></a>

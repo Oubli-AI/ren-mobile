@@ -379,7 +379,7 @@ function FormationCard({ data }: { data: FormationNodeData }) {
       <NodeContent className="h-[72px] overflow-hidden !p-3">
         <p className={cn('line-clamp-3', MUTED)}>{node.description || `Nested ${kind.toLowerCase()} formation.`}</p>
       </NodeContent>
-      <NodeFooter className="h-[33px] justify-between rounded-b-xl border-surface-200 bg-surface-50 !px-3 !py-0 text-xs font-medium text-volt dark:border-surface-800 dark:bg-surface-900">
+      <NodeFooter className="h-[33px] justify-between rounded-b-xl border-surface-200 bg-surface-50 !px-3 !py-0 text-xs font-medium text-blurple-700 dark:text-blurple-300 dark:border-surface-800 dark:bg-surface-900">
         Open formation
         <ChevronRight className="size-3.5" aria-hidden />
       </NodeFooter>

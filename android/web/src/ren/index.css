@@ -379,7 +379,8 @@
     display: inline-block;
     width: 18px;
     height: 1px;
-    background-color: rgb(var(--oubli-ember));
+    background-color: currentColor;
+    opacity: 0.45;
     vertical-align: middle;
   }
 

@@ -69,7 +69,7 @@ const IMMEDIATE: Record<string, Build> = {
 }
 
 const PANEL = 'flex max-h-[min(26rem,45vh)] w-[22rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border border-surface-200 bg-surface-0 text-ink shadow-dramatic dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse dark:shadow-dark-bold'
-const FIELD = 'h-8 w-full rounded-md border border-surface-200 bg-surface-0 px-2 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:border-accent dark:border-surface-700 dark:bg-surface-900 dark:text-ink-inverse'
+const FIELD = 'h-8 w-full rounded-md border border-surface-200 bg-surface-0 px-2 text-[13px] text-ink outline-none placeholder:text-ink-muted focus:border-blurple-600 dark:focus:border-blurple-400 dark:border-surface-700 dark:bg-surface-900 dark:text-ink-inverse'
 const MUTED = 'px-3 py-5 text-center text-[13px] text-ink-muted dark:text-ink-inverse-muted'
 
 export const SlashCommandMenu = forwardRef<SlashMenuHandle, MenuProps>((props, ref) => {
@@ -186,9 +186,9 @@ export const SlashCommandMenu = forwardRef<SlashMenuHandle, MenuProps>((props, r
           return <button key={item.id} type="button" role="option" aria-selected={active} data-index={index} data-slash-item={item.id}
             onMouseDown={(event) => event.preventDefault()} onMouseMove={() => { if (!active) setSelected(index) }} onClick={() => choose(item)}
             className={cn('flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors',
-              active ? 'bg-accent/10 text-ink dark:bg-accent-light/15 dark:text-ink-inverse' : 'text-ink dark:text-ink-inverse')}>
+              active ? 'bg-blurple-600/10 text-ink dark:bg-blurple-400/15 dark:text-ink-inverse' : 'text-ink dark:text-ink-inverse')}>
             <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-md border',
-              active ? 'border-accent/30 bg-surface-0 text-accent dark:border-accent-light/30 dark:bg-surface-900 dark:text-accent-light'
+              active ? 'border-blurple-600/30 bg-surface-0 text-blurple-700 dark:border-blurple-400/30 dark:bg-surface-900 dark:text-blurple-300'
                 : 'border-surface-200 bg-surface-0 text-ink-secondary dark:border-surface-700 dark:bg-surface-900 dark:text-ink-inverse-secondary')}>
               <Icon className="size-[17px]" strokeWidth={1.9} />
             </span>
@@ -267,7 +267,7 @@ function SearchList<T>({ title, placeholder, query, setQuery, items, getKey, ren
         : !items.length ? (loading ? <p className={cn(MUTED, 'flex items-center justify-center gap-2')}><Loader2 className="size-3.5 animate-spin" />Loading…</p> : <div className={MUTED}>{empty}</div>)
           : items.map((item, index) => <button key={getKey(item)} type="button" role="option" aria-selected={index === current} data-index={index}
               onMouseMove={() => { if (index !== current) setActive(index) }} onClick={() => onChoose(item)}
-              className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left', index === current && 'bg-accent/10 dark:bg-accent-light/15')}>
+              className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left', index === current && 'bg-blurple-600/10 dark:bg-blurple-400/15')}>
               {renderItem(item)}
             </button>)}
     </div>
@@ -418,13 +418,13 @@ function LinkStep({ item, commit, onBack }: StepProps & { item: SlashItem }) {
             onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onBack() } }}
             className={cn(FIELD, 'pl-7')} />
         </span>
-        <button type="submit" disabled={busy} className="h-8 shrink-0 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-40">Embed</button>
+        <button type="submit" disabled={busy} className="h-8 shrink-0 rounded-md bg-blurple-600 dark:bg-blurple-400 px-3 text-[12.5px] font-medium text-white dark:text-ink hover:opacity-90 disabled:opacity-40">Embed</button>
       </div>
       {config.upload && <>
         <input ref={upload} type="file" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(event) => { void onFile(event) }}
           accept={config.upload === 'image' ? 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml' : 'application/pdf,.pdf'} />
         <button type="button" disabled={busy} onClick={() => upload.current?.click()}
-          className="flex h-8 w-full items-center justify-center gap-2 rounded-md border border-dashed border-surface-300 text-[12.5px] font-medium text-ink-secondary hover:border-accent hover:text-accent disabled:opacity-50 dark:border-surface-600 dark:text-ink-inverse-secondary">
+          className="flex h-8 w-full items-center justify-center gap-2 rounded-md border border-dashed border-surface-300 text-[12.5px] font-medium text-ink-secondary hover:border-blurple-600 dark:hover:border-blurple-400 hover:text-blurple-700 dark:hover:text-blurple-300 disabled:opacity-50 dark:border-surface-600 dark:text-ink-inverse-secondary">
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
           {busy ? 'Reading file…' : config.upload === 'image' ? 'Upload an image' : 'Upload a PDF'}
         </button>
@@ -507,7 +507,7 @@ function DateStep({ commit, onBack }: StepProps) {
       <RowText title={option.label} detail={option.id === 'typed' ? relativeDayLabel(option.iso) : formatLongDate(option.iso)} /></>}
     footer={<form className="flex items-center gap-1.5 border-t border-surface-200 px-2 py-2 dark:border-surface-700" onSubmit={(event) => { event.preventDefault(); if (picked) insert(picked) }}>
       <input type="date" value={picked} onChange={(event) => setPicked(event.target.value)} aria-label="Pick a date" className={cn(FIELD, 'flex-1')} />
-      <button type="submit" disabled={!picked} className="h-8 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-40">Insert</button>
+      <button type="submit" disabled={!picked} className="h-8 rounded-md bg-blurple-600 dark:bg-blurple-400 px-3 text-[12.5px] font-medium text-white dark:text-ink hover:opacity-90 disabled:opacity-40">Insert</button>
     </form>} />
 }
 
@@ -541,7 +541,7 @@ function ChatStep({ commit, onBack }: StepProps) {
     <div className="space-y-2 px-3 pb-3 text-[13px] text-ink-secondary dark:text-ink-inverse-secondary">
       <p>Agent Panel chats are kept for signed-in accounts. Sign in to reference one here.</p>
       <button type="button" autoFocus onClick={() => openSignIn()} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onBack() } }}
-        className="h-8 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white hover:opacity-90">Sign in</button>
+        className="h-8 rounded-md bg-blurple-600 dark:bg-blurple-400 px-3 text-[12.5px] font-medium text-white dark:text-ink hover:opacity-90">Sign in</button>
     </div>
   </div>
   const items = list.data.threads.filter((thread) => matchesAll([thread.title], query)).slice(0, 60)

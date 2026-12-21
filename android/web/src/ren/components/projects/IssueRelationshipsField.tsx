@@ -241,7 +241,7 @@ function AddRelationship({ issue, disabled, onAdd }: {
                 className={cn('flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-ink dark:text-ink-inverse',
                   index === current && 'bg-surface-100 dark:bg-surface-800', busy ? 'cursor-default' : 'cursor-pointer',
                   adding !== null && adding !== candidate.issue.id && 'opacity-50')}>
-                {adding === candidate.issue.id ? <Loader2 className="size-3.5 shrink-0 animate-spin text-volt" /> : <StatusIcon status={candidate.issue.status} />}
+                {adding === candidate.issue.id ? <Loader2 className="size-3.5 shrink-0 animate-spin text-blurple-700 dark:text-blurple-300" /> : <StatusIcon status={candidate.issue.status} />}
                 <span className="min-w-[3.5rem] shrink-0 font-mono text-[11.5px] font-medium tabular-nums tracking-[0.02em] text-ink-secondary dark:text-ink-inverse-secondary">{candidate.key}</span>
                 <span className="min-w-0 flex-1 truncate">{candidate.issue.title || 'Untitled issue'}</span>
                 <span className="sr-only">, {ISSUE_STATUS_CONFIG[candidate.issue.status]?.label ?? candidate.issue.status}</span>

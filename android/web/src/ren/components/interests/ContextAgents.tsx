@@ -139,7 +139,7 @@ function ReplyDraftCard({ draft }: { draft: ReplyDraft }) {
   const { sendReply, dismissReply } = useContextAgentStore.getState()
   const [text, setText] = useState(draft.draft)
   return <article data-testid="reply-draft" className="rounded-xl border border-surface-200 p-3 dark:border-surface-800">
-    <p className="mb-1 flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-volt">
+    <p className="mb-1 flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-blurple-700 dark:text-blurple-300">
       <MessageSquareReply className="h-3 w-3" strokeWidth={2} aria-hidden />{draft.app}
     </p>
     <p className="text-[13px] font-semibold text-ink dark:text-ink-inverse">{draft.sender}</p>
@@ -159,7 +159,7 @@ function RecommendationKindLabel({ kind }: { kind: AgentRecommendation['kind'] |
   if (kind !== 'web' && kind !== 'android' && kind !== 'project') return null
   const Icon = kind === 'project' ? FolderKanban : kind === 'web' ? AppWindow : Smartphone
   const label = kind === 'project' ? 'Project' : kind === 'web' ? 'Web app' : 'Android app'
-  return <p className="mb-1 flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-volt">
+  return <p className="mb-1 flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-blurple-700 dark:text-blurple-300">
     <Icon className="h-3 w-3" strokeWidth={2} aria-hidden />{label}
   </p>
 }

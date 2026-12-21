@@ -71,13 +71,13 @@ function PlaceCard({ item, index }: { item: DiscoverItem; index: number }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-[14.5px] font-medium text-ink decoration-accent/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">{item.title}</span>
+            <span className="truncate text-[14.5px] font-medium text-ink decoration-blurple-700/50 dark:decoration-blurple-300/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">{item.title}</span>
             {distance && <span className="flex-shrink-0 font-mono text-[10.5px] text-ink-muted dark:text-ink-inverse-muted">{distance}</span>}
           </span>
           <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[12px] text-ink-secondary dark:text-ink-inverse-secondary">
             {rating !== null && (
               <span className="flex flex-shrink-0 items-center gap-0.5">
-                <Star className="h-3 w-3 fill-accent text-accent dark:fill-accent-light dark:text-accent-light" />
+                <Star className="h-3 w-3 fill-blurple-600 text-blurple-700 dark:fill-blurple-400 dark:text-blurple-300" />
                 <span className="font-medium tabular-nums text-ink dark:text-ink-inverse">{rating.toFixed(1)}</span>
                 {reviews !== null && <span className="text-ink-muted dark:text-ink-inverse-muted">({reviews.toLocaleString()})</span>}
               </span>

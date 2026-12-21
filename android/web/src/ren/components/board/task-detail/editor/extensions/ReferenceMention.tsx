@@ -130,9 +130,9 @@ const ReferenceMenu = forwardRef<MenuHandle, MenuProps>(function ReferenceMenu({
                 <button key={`${item.kind}:${item.id}`} type="button" role="option" aria-selected={active} data-index={position}
                   onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setSelected(position)} onClick={() => choose(item)}
                   className={cn('flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors',
-                    active ? 'bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light' : 'hover:bg-surface-100 dark:hover:bg-surface-800')}>
+                    active ? 'bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300' : 'hover:bg-surface-100 dark:hover:bg-surface-800')}>
                   <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md',
-                    active ? 'bg-accent text-white dark:bg-accent-light dark:text-surface-900' : 'bg-surface-100 text-ink-muted dark:bg-surface-800 dark:text-ink-inverse-muted')}>
+                    active ? 'bg-blurple-600 text-white dark:bg-blurple-400 dark:text-surface-900' : 'bg-surface-100 text-ink-muted dark:bg-surface-800 dark:text-ink-inverse-muted')}>
                     <Icon size={14} strokeWidth={2} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -197,7 +197,7 @@ export const ReferenceMention = Mention.extend({
   },
 }).configure({
   HTMLAttributes: {
-    class: 'reference-chip rounded-md bg-accent/10 px-1 py-0.5 font-medium text-accent no-underline dark:bg-accent-light/15 dark:text-accent-light',
+    class: 'reference-chip rounded-md bg-blurple-600/10 px-1 py-0.5 font-medium text-blurple-700 no-underline dark:bg-blurple-400/15 dark:text-blurple-300',
   },
   renderText: ({ node }) => `@${node.attrs["label"] ?? node.attrs["id"]}`,
   renderHTML: ({ options, node }) => [

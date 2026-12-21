@@ -7,7 +7,7 @@ import type { ProjectsRequest } from '@/lib/projects-api'
 import { cn } from '@/lib/utils'
 
 export const ISSUE_STATUS_DOT: Record<IssueStatus, string> = {
-  backlog: 'bg-surface-400', 'in-progress': 'bg-accent', review: 'bg-info', blocked: 'bg-danger', done: 'bg-success',
+  backlog: 'bg-surface-400', 'in-progress': 'bg-blurple-600 dark:bg-blurple-400', review: 'bg-info', blocked: 'bg-danger', done: 'bg-success',
 }
 
 const failure = (cause: unknown) => (cause instanceof Error ? cause.message : 'The link could not be saved.')
@@ -84,7 +84,7 @@ export function DocumentIssueLinks({ request, documentId, onOpenIssue }: {
         })}
         {!loading && !picking && (
           <button type="button" onClick={() => setPicking(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-dashed border-surface-300 px-2.5 py-0.5 text-body-xs text-ink-secondary hover:border-accent/50 hover:text-ink dark:border-surface-600 dark:text-ink-inverse-secondary dark:hover:text-ink-inverse">
+            className="inline-flex items-center gap-1 rounded-full border border-dashed border-surface-300 px-2.5 py-0.5 text-body-xs text-ink-secondary hover:border-blurple-600/50 dark:hover:border-blurple-400/50 hover:text-ink dark:border-surface-600 dark:text-ink-inverse-secondary dark:hover:text-ink-inverse">
             <Plus className="size-3" />Link issue
           </button>
         )}
@@ -97,7 +97,7 @@ export function DocumentIssueLinks({ request, documentId, onOpenIssue }: {
               if (event.key === 'Escape') { setPicking(false); setQuery('') }
               if (event.key === 'Enter' && matches[0]) { event.preventDefault(); void add(matches[0].id) }
             }}
-            className="w-full rounded-xl border border-surface-200 bg-surface-0 px-3 py-2 text-body-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse" />
+            className="w-full rounded-xl border border-surface-200 bg-surface-0 px-3 py-2 text-body-sm text-ink placeholder:text-ink-muted focus:border-blurple-600 dark:focus:border-blurple-400 focus:outline-none focus:ring-2 focus:ring-blurple-600/20 dark:focus:ring-blurple-400/20 dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse" />
           <ul role="listbox" aria-label="Issues to link" className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-surface-200 bg-surface-0 p-1 shadow-lg dark:border-surface-700 dark:bg-surface-850">
             {matches.length === 0 && <li className="px-3 py-2 text-body-xs text-ink-muted">No matching issues</li>}
             {matches.map((issue) => (

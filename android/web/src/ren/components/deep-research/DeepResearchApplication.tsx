@@ -30,7 +30,7 @@ export function DeepResearchApplication({ application, userId }: { application: 
           <button
             type="button"
             onClick={() => openSourceInNewTab(application.location)}
-            className="inline-flex shrink-0 items-center gap-1 font-sans text-[12px] font-medium text-volt hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300 hover:underline"
           >
             <span>Open in browser tab</span>
             <ExternalLink className="h-3 w-3" aria-hidden />

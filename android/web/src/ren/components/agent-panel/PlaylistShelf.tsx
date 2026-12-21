@@ -75,7 +75,7 @@ export function PlaylistShelf({ request, songs, player, onNotice }: {
 
   return <div className="mt-3 space-y-3">
     {/* Now playing */}
-    {now && player.source && <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-2 dark:border-indigo-900 dark:bg-indigo-950/30">
+    {now && player.source && <div className="rounded-xl border border-blurple-200 bg-blurple-50/60 p-2 dark:border-blurple-900 dark:bg-blurple-950/30">
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 truncate"><span className="font-medium">{now.title}</span> <span className="opacity-60">· {player.source.title}{q.mode === 'shuffle' ? ' · shuffled' : ''}</span></p>
         <span className="shrink-0 tabular-nums opacity-70">{formatSeconds(player.position)} / {formatSeconds(player.duration || now.duration_seconds)}</span>
@@ -115,7 +115,7 @@ export function PlaylistShelf({ request, songs, player, onNotice }: {
 
     {/* Playlists */}
     {playlists.length > 0 && <ul aria-label="Playlists and albums" className="space-y-1.5">
-      {playlists.map((item) => <li key={item.id} className={cn('flex items-center justify-between gap-2 rounded-xl border border-surface-200 px-2 py-1.5 dark:border-surface-700', open?.id === item.id && 'border-indigo-300 dark:border-indigo-700')}>
+      {playlists.map((item) => <li key={item.id} className={cn('flex items-center justify-between gap-2 rounded-xl border border-surface-200 px-2 py-1.5 dark:border-surface-700', open?.id === item.id && 'border-blurple-600 dark:border-blurple-700')}>
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => void openPlaylist(item.id)} aria-label={`Open ${item.title}`}>
           {item.kind === 'album' ? <DiscIcon className="size-3.5 shrink-0" /> : <ListMusicIcon className="size-3.5 shrink-0" />}
           <span className="min-w-0 truncate font-medium">{item.title}</span>
@@ -136,7 +136,7 @@ export function PlaylistShelf({ request, songs, player, onNotice }: {
         <Button size="icon-sm" variant="ghost" aria-label="Close editor" onClick={() => setOpen(null)}><XIcon /></Button>
       </div>
       <ol className="mt-2 space-y-1">
-        {open.songs.map((song, index) => <li key={song.id} className={cn('flex items-center gap-2 rounded-lg px-1 py-0.5', now?.id === song.id && 'bg-indigo-50 dark:bg-indigo-950/40')}>
+        {open.songs.map((song, index) => <li key={song.id} className={cn('flex items-center gap-2 rounded-lg px-1 py-0.5', now?.id === song.id && 'bg-blurple-50 dark:bg-blurple-950/40')}>
           <span className="w-5 shrink-0 tabular-nums opacity-60">{index + 1}</span>
           <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => playList(open, q.mode, song.id)} aria-label={`Play ${song.title} from here`}>{song.title}</button>
           <span className="tabular-nums opacity-60">{formatSeconds(song.duration_seconds)}</span>

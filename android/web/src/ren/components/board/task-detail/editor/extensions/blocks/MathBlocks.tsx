@@ -59,7 +59,7 @@ export function MathField({ initial, displayMode, submitLabel, onSubmit, onCance
           if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (latex.trim()) onSubmit(latex.trim()) }
         }}
         placeholder={displayMode ? 'e.g. \\int_0^1 x^2\\,dx = \\tfrac13' : 'e.g. E = mc^2'}
-        className="mt-1 block w-full resize-y rounded-md border border-surface-200 bg-surface-0 px-2 py-1.5 font-mono text-[12.5px] normal-case tracking-normal text-ink outline-none focus:border-accent dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse" />
+        className="mt-1 block w-full resize-y rounded-md border border-surface-200 bg-surface-0 px-2 py-1.5 font-mono text-[12.5px] normal-case tracking-normal text-ink outline-none focus:border-blurple-600 dark:focus:border-blurple-400 dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse" />
     </label>
     <div aria-live="polite" className="min-h-[2.25rem] overflow-x-auto rounded-md bg-surface-50 px-2 py-1.5 text-ink dark:bg-surface-900 dark:text-ink-inverse">
       {preview.error ? <p className="text-[12px] text-rose-600 dark:text-rose-400">{preview.error}</p>
@@ -72,7 +72,7 @@ export function MathField({ initial, displayMode, submitLabel, onSubmit, onCance
         {onDelete && <button type="button" onClick={onDelete} aria-label="Delete equation"
           className="flex h-7 items-center gap-1 rounded-md px-2 text-[12px] text-ink-muted hover:bg-surface-100 hover:text-danger dark:hover:bg-surface-800"><Trash2 className="size-3.5" />Delete</button>}
         <button type="submit" disabled={!latex.trim()}
-          className="flex h-7 items-center gap-1 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-40"><Check className="size-3.5" />{submitLabel}</button>
+          className="flex h-7 items-center gap-1 rounded-md bg-blurple-600 dark:bg-blurple-400 px-2.5 text-[12px] font-medium text-white dark:text-ink hover:opacity-90 disabled:opacity-40"><Check className="size-3.5" />{submitLabel}</button>
       </div>
     </div>
   </form>

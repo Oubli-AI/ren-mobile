@@ -37,24 +37,24 @@ export function DescriptionTab({ task, onUpdate, onTaskClick }: DescriptionTabPr
             "flex-shrink-0",
             "mx-5 mt-4 p-4",
             "rounded-xl",
-            "bg-indigo-500/5",
-            "border border-indigo-500/10 dark:border-indigo-400/10"
+            "bg-blurple-600/5 dark:bg-blurple-400/5",
+            "border border-blurple-600/10 dark:border-blurple-400/10"
           )}
         >
           <div className="flex items-start gap-3">
             <span className={cn(
               "flex-shrink-0",
               "w-8 h-8 rounded-lg",
-              "bg-indigo-500/10 dark:bg-indigo-500/20",
+              "bg-blurple-600/10 dark:bg-blurple-400/20",
               "flex items-center justify-center",
-              "text-indigo-600 dark:text-indigo-400"
+              "text-blurple-700 dark:text-blurple-300"
             )}>
               <OubliIcon className="w-4 h-4" />
             </span>
             <div className="flex-1 min-w-0">
               <h4 className={cn(
                 "text-[10px] font-bold uppercase tracking-wider",
-                "text-indigo-600 dark:text-indigo-400",
+                "text-blurple-700 dark:text-blurple-300",
                 "mb-1"
               )}>
                 AI Summary
@@ -163,9 +163,9 @@ function SubtasksSection({
           
           <div className={cn(
             "w-8 h-8 rounded-lg",
-            "bg-indigo-500/10 dark:bg-indigo-500/20",
+            "bg-blurple-600/10 dark:bg-blurple-400/20",
             "flex items-center justify-center",
-            "text-indigo-600 dark:text-indigo-400"
+            "text-blurple-700 dark:text-blurple-300"
           )}>
             <ChecklistIcon className="w-4 h-4" />
           </div>
@@ -188,8 +188,8 @@ function SubtasksSection({
                 className={cn(
                   "h-full rounded-full transition-all duration-500",
                   percentage === 100 
-                    ? 'bg-indigo-500' 
-                    : 'bg-indigo-500'
+                    ? 'bg-blurple-600 dark:bg-blurple-400' 
+                    : 'bg-blurple-600 dark:bg-blurple-400'
                 )}
                 style={{ width: `${percentage}%` }}
               />
@@ -197,7 +197,7 @@ function SubtasksSection({
             <span className={cn(
               "text-[11px] font-medium",
               percentage === 100 
-                ? 'text-indigo-600 dark:text-indigo-400'
+                ? 'text-blurple-700 dark:text-blurple-300'
                 : 'text-ink-muted dark:text-ink-inverse-muted'
             )}>
               {percentage}%
@@ -214,8 +214,8 @@ function SubtasksSection({
             }}
             className={cn(
               "p-1.5 rounded-md",
-              "text-ink-muted hover:text-indigo-600",
-              "hover:bg-indigo-500/10",
+              "text-ink-muted hover:text-blurple-700 dark:hover:text-blurple-300",
+              "hover:bg-blurple-600/10 dark:hover:bg-blurple-400/10",
               "transition-colors"
             )}
           >
@@ -265,7 +265,7 @@ function SubtasksSection({
                         "p-3 rounded-xl",
                         "bg-surface-0 dark:bg-surface-900",
                         "border border-surface-200 dark:border-surface-800",
-                        "hover:border-indigo-300 dark:hover:border-indigo-700",
+                        "hover:border-blurple-600 dark:hover:border-blurple-700",
                         "hover:shadow-sm",
                         "transition-all duration-200",
                         "cursor-pointer"
@@ -285,12 +285,12 @@ function SubtasksSection({
                           "border-2",
                           "transition-colors duration-200",
                           subtask.completed
-                            ? 'bg-indigo-500 border-indigo-500'
-                            : 'border-surface-300 dark:border-surface-600 group-hover:border-indigo-400'
+                            ? 'bg-blurple-600 dark:bg-blurple-400 border-blurple-600 dark:border-blurple-400'
+                            : 'border-surface-300 dark:border-surface-600 group-hover:border-blurple-600 dark:group-hover:border-blurple-400'
                         )}
                       >
                         {subtask.completed && (
-                          <CheckIcon className="w-3.5 h-3.5 text-white" strokeWidth={3} />
+                          <CheckIcon className="w-3.5 h-3.5 text-white dark:text-ink" strokeWidth={3} />
                         )}
                       </motion.button>
                       
@@ -330,9 +330,9 @@ function SubtasksSection({
                         {subtask.assignee && (
                           <div className={cn(
                             "w-6 h-6 rounded-full",
-                            "bg-indigo-500",
+                            "bg-blurple-600 dark:bg-blurple-400",
                             "flex items-center justify-center",
-                            "text-[9px] font-bold text-white"
+                            "text-[9px] font-medium text-white dark:text-ink"
                           )}>
                             {subtask.assignee.initials}
                           </div>
@@ -354,9 +354,9 @@ function SubtasksSection({
                   "py-2.5 rounded-xl",
                   "border border-dashed border-surface-300 dark:border-surface-600",
                   "text-ink-muted dark:text-ink-inverse-muted",
-                  "hover:border-indigo-400 dark:hover:border-indigo-600",
-                  "hover:text-indigo-600 dark:hover:text-indigo-400",
-                  "hover:bg-indigo-500/5",
+                  "hover:border-blurple-600 dark:hover:border-blurple-400",
+                  "hover:text-blurple-700 dark:hover:text-blurple-300",
+                  "hover:bg-blurple-600/5 dark:hover:bg-blurple-400/5",
                   "transition-all duration-200"
                 )}
               >
@@ -383,9 +383,9 @@ function SubtasksSection({
 
 function PriorityIndicator({ priority }: { priority: TaskPriority }) {
   const config = {
-    critical: { color: 'bg-violet-500', label: 'Critical' },
-    high: { color: 'bg-indigo-500', label: 'High' },
-    medium: { color: 'bg-indigo-400', label: 'Medium' },
+    critical: { color: 'bg-blurple-600 dark:bg-blurple-400', label: 'Critical' },
+    high: { color: 'bg-blurple-600 dark:bg-blurple-400', label: 'High' },
+    medium: { color: 'bg-blurple-600 dark:bg-blurple-400', label: 'Medium' },
     low: { color: 'bg-surface-400', label: 'Low' },
   }
   

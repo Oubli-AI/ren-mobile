@@ -58,7 +58,7 @@ export function DeepResearchFormationWorkbench({
                       : 'text-ink-muted hover:text-ink dark:text-ink-inverse-muted dark:hover:text-ink-inverse',
                   )}
                 >
-                  <Icon className={cn('h-3 w-3', selected && 'text-volt')} aria-hidden />
+                  <Icon className={cn('h-3 w-3', selected && 'text-blurple-700 dark:text-blurple-300')} aria-hidden />
                   {label}
                 </button>
               )

@@ -74,7 +74,7 @@ function PageLinkView({ node, selected }: NodeViewProps) {
       onClick={() => navigateTabByIdOrActive(tabId, pageHref(node.attrs["projectId"], node.attrs["documentId"]))}
       title={missing ? 'This page was deleted or you no longer have access to it' : `Open ${title}`}
       className={cn('ron-page-link mx-px inline-flex items-baseline gap-1 rounded px-0.5 align-baseline font-medium text-ink underline decoration-surface-300 underline-offset-[3px] hover:bg-surface-100 hover:decoration-ink-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 dark:text-ink-inverse dark:decoration-surface-600 dark:hover:bg-surface-800',
-        selected && 'ring-2 ring-accent/40')}>
+        selected && 'ring-2 ring-blurple-600/40 dark:ring-blurple-400/40')}>
       <FileText className="size-[0.9em] self-center text-ink-muted" aria-hidden="true" />
       <span>{title}</span>
     </button>

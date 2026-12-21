@@ -397,32 +397,32 @@ export const TASK_STATUS_CONFIG: Record<TaskStatus, {
   },
   'in-progress': {
     label: 'In Progress',
-    color: 'text-indigo-500',
-    bgColor: 'bg-indigo-500/10',
+    color: 'text-blurple-700 dark:text-blurple-300',
+    bgColor: 'bg-blurple-600/10 dark:bg-blurple-400/10',
     icon: 'play'
   },
   'review': {
     label: 'Review',
-    color: 'text-violet-500',
-    bgColor: 'bg-violet-500/10',
+    color: 'text-blurple-700 dark:text-blurple-300',
+    bgColor: 'bg-blurple-600/10 dark:bg-blurple-400/10',
     icon: 'eye'
   },
   'blocked': {
     label: 'Blocked',
-    color: 'text-purple-500',
-    bgColor: 'bg-purple-500/10',
+    color: 'text-blurple-700 dark:text-blurple-300',
+    bgColor: 'bg-blurple-600/10 dark:bg-blurple-400/10',
     icon: 'alert-circle'
   },
   'testing': {
     label: 'Testing',
-    color: 'text-indigo-400',
-    bgColor: 'bg-indigo-400/10',
+    color: 'text-blurple-700 dark:text-blurple-300',
+    bgColor: 'bg-blurple-600/10 dark:bg-blurple-400/10',
     icon: 'beaker'
   },
   'done': {
     label: 'Done',
-    color: 'text-indigo-600',
-    bgColor: 'bg-indigo-600/10',
+    color: 'text-blurple-700 dark:text-blurple-300',
+    bgColor: 'bg-blurple-600/10 dark:bg-blurple-400/10',
     icon: 'check-circle'
   }
 }
@@ -435,20 +435,20 @@ export const TASK_PRIORITY_CONFIG: Record<TaskPriority, {
 }> = {
   'critical': {
     label: 'Critical',
-    color: 'text-violet-600',
-    bgColor: 'bg-violet-600/10',
+    color: 'text-blurple-700 dark:text-blurple-300',
+    bgColor: 'bg-blurple-600/10 dark:bg-blurple-400/10',
     weight: 4
   },
   'high': {
     label: 'High',
-    color: 'text-indigo-500',
-    bgColor: 'bg-indigo-500/10',
+    color: 'text-blurple-700 dark:text-blurple-300',
+    bgColor: 'bg-blurple-600/10 dark:bg-blurple-400/10',
     weight: 3
   },
   'medium': {
     label: 'Medium',
-    color: 'text-indigo-400',
-    bgColor: 'bg-indigo-400/10',
+    color: 'text-blurple-700 dark:text-blurple-300',
+    bgColor: 'bg-blurple-600/10 dark:bg-blurple-400/10',
     weight: 2
   },
   'low': {
@@ -467,17 +467,17 @@ export const HEALTH_INDICATOR_CONFIG: Record<HealthIndicator, {
   'on-track': {
     label: 'On Track',
     icon: 'check',
-    color: 'text-indigo-500'
+    color: 'text-blurple-700 dark:text-blurple-300'
   },
   'at-risk': {
     label: 'At Risk',
     icon: 'alert',
-    color: 'text-violet-500'
+    color: 'text-blurple-700 dark:text-blurple-300'
   },
   'critical': {
     label: 'Critical',
     icon: 'warning',
-    color: 'text-purple-500'
+    color: 'text-blurple-700 dark:text-blurple-300'
   },
   'blocked': {
     label: 'Blocked',

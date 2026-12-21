@@ -176,14 +176,14 @@ export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabe
               className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-semibold transition-colors',
                 tab === id ? 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse'
                   : 'text-ink-muted hover:bg-surface-50 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-850 dark:hover:text-ink-inverse')}>
-              <Icon aria-hidden className={cn('h-4 w-4', tab === id && 'text-volt')} />
+              <Icon aria-hidden className={cn('h-4 w-4', tab === id && 'text-blurple-700 dark:text-blurple-300')} />
               <span className={cn(compact && tab !== id && 'sr-only')}>{label}</span>
               {badge(id)}
             </button>
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-1.5">
-          {working && <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-volt">
+          {working && <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-blurple-700 dark:text-blurple-300">
             <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-volt" /><span className={cn(compact && 'sr-only')}>Building</span></span>}
           <button type="button" className={barIconButton} onClick={refresh} title="Refresh" aria-label="Refresh the workspace">
             <RotateCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />

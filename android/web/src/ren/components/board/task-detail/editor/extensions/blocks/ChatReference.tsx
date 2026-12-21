@@ -84,7 +84,7 @@ function ChatReferenceView({ node, editor, selected, deleteNode }: NodeViewProps
     <div className="flex items-stretch">
       <button type="button" disabled={!!note} onClick={open} title={note || 'Open this chat in the Agent Panel'}
         className="flex min-w-0 flex-1 items-start gap-3 px-3.5 py-3 text-left transition-colors hover:bg-surface-50 disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-surface-800/60">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent dark:text-accent-light">
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/15 dark:text-blurple-300">
           {thread?.last_agent === 'live' ? <Mic className="size-3.5" aria-label="Last written by Live" /> : <MessageSquareText className="size-3.5" />}
         </span>
         <span className="min-w-0 flex-1 space-y-0.5">

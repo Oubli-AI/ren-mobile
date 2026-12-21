@@ -338,7 +338,7 @@ function TabNavigation({ tabs, activeTab, onTabChange, tabId, panelId }: TabNavi
                   : 'text-ink-muted hover:text-ink dark:text-ink-inverse-muted dark:hover:text-ink-inverse'
               )}
             >
-              <span className={cn('flex h-4 w-4 items-center justify-center', active && 'text-volt')}>{tab.icon}</span>
+              <span className={cn('flex h-4 w-4 items-center justify-center', active && 'text-blurple-700 dark:text-blurple-300')}>{tab.icon}</span>
               <span>{tab.label}</span>
               {tab.count !== undefined && tab.count > 0 && (
                 <span className={cn(

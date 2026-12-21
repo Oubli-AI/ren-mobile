@@ -62,10 +62,10 @@ const META_TONE: Record<string, string> = {
   Active: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
   Overdue: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
   Today: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  Now: 'bg-accent/10 text-accent dark:text-accent-light',
+  Now: 'bg-blurple-600/10 dark:bg-blurple-400/10 text-blurple-700 dark:text-blurple-300',
   Critical: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
-  High: 'bg-blurple-500/10 text-volt dark:bg-blurple-400/15',
-  Ask: 'bg-blurple-500/10 text-volt dark:bg-blurple-400/15',
+  High: 'bg-blurple-500/10 text-blurple-700 dark:text-blurple-300 dark:bg-blurple-400/15',
+  Ask: 'bg-blurple-500/10 text-blurple-700 dark:text-blurple-300 dark:bg-blurple-400/15',
 }
 
 /** One selectable row: favicon, status dot or type icon, name, description, meta badge and a check when chosen. */
@@ -78,19 +78,19 @@ function ContextRow({ id, item, selected, active, label, onPick, onHover }: {
       onMouseDown={(event) => event.preventDefault()} onClick={onPick} onMouseEnter={onHover}
       className={cn('w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors duration-100',
         active ? 'bg-surface-100 dark:bg-surface-700' : 'hover:bg-surface-100 dark:hover:bg-surface-700',
-        selected && 'ring-1 ring-inset ring-accent/30 dark:ring-accent-light/30')}>
+        selected && 'ring-1 ring-inset ring-blurple-600/30 dark:ring-blurple-400/30')}>
       {item.favicon ? <img src={item.favicon} alt="" className="w-4 h-4 rounded flex-shrink-0" />
         : item.color ? <span className={cn('w-2.5 h-2.5 rounded-full flex-shrink-0 mx-[3px]', item.color)} />
           : <TypeIcon className="w-4 h-4 text-ink-muted dark:text-ink-inverse-muted flex-shrink-0" />}
       <span className="flex-1 min-w-0">
-        <span className={cn('block text-body-sm font-medium truncate', selected ? 'text-accent dark:text-accent-light' : 'text-ink dark:text-ink-inverse')}>{item.name}</span>
+        <span className={cn('block text-body-sm font-medium truncate', selected ? 'text-blurple-700 dark:text-blurple-300' : 'text-ink dark:text-ink-inverse')}>{item.name}</span>
         {(label || item.description) && <span className="block text-body-xs text-ink-muted dark:text-ink-inverse-muted truncate">
           {label && <span className="font-medium">{label}{item.description ? ' · ' : ''}</span>}{item.description}
         </span>}
       </span>
       {item.meta && <span className={cn('px-1.5 py-0.5 rounded text-[10px] font-medium flex-shrink-0',
         META_TONE[item.meta] ?? 'bg-surface-200 dark:bg-surface-700 text-ink-muted dark:text-ink-inverse-muted')}>{item.meta}</span>}
-      {selected && <CheckIcon className="w-4 h-4 text-accent dark:text-accent-light flex-shrink-0" />}
+      {selected && <CheckIcon className="w-4 h-4 text-blurple-700 dark:text-blurple-300 flex-shrink-0" />}
     </button>
   )
 }
@@ -265,7 +265,7 @@ export function ContextPicker({ selectedContexts, onContextsChange, className, a
           'flex shrink-0 items-center justify-center w-8 h-8 rounded-full',
           'text-ink-muted dark:text-ink-inverse-muted transition-all duration-200',
           disabled ? 'cursor-not-allowed opacity-40' : 'hover:bg-surface-100 dark:hover:bg-surface-800 hover:text-ink dark:hover:text-ink-inverse',
-          selectedContexts.length > 0 && 'text-accent dark:text-accent-light',
+          selectedContexts.length > 0 && 'text-blurple-700 dark:text-blurple-300',
         )}
       >
         <LinkIcon className="w-4 h-4" />
@@ -343,13 +343,13 @@ export function ContextPicker({ selectedContexts, onContextsChange, className, a
                         onClick={() => setActiveCategory(candidate.id)} onMouseEnter={() => setActiveIndex(index)}
                         className={cn('w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left group transition-colors duration-100',
                           index === activeIndex ? 'bg-surface-100 dark:bg-surface-700' : 'hover:bg-surface-100 dark:hover:bg-surface-700')}>
-                        <span className={cn('flex items-center justify-center w-8 h-8 rounded-lg bg-surface-100 dark:bg-surface-700', count > 0 && 'bg-accent/10 dark:bg-accent-light/10')}>
-                          <CategoryIcon className={cn('w-4 h-4', count > 0 ? 'text-accent dark:text-accent-light' : 'text-ink-muted dark:text-ink-inverse-muted')} />
+                        <span className={cn('flex items-center justify-center w-8 h-8 rounded-lg bg-surface-100 dark:bg-surface-700', count > 0 && 'bg-blurple-600/10 dark:bg-blurple-400/10')}>
+                          <CategoryIcon className={cn('w-4 h-4', count > 0 ? 'text-blurple-700 dark:text-blurple-300' : 'text-ink-muted dark:text-ink-inverse-muted')} />
                         </span>
                         <span className="flex-1 min-w-0">
                           <span className="flex items-center gap-2">
                             <span className="text-body-sm font-medium text-ink dark:text-ink-inverse">{candidate.name}</span>
-                            {count > 0 && <span className="px-1.5 py-0.5 rounded-full bg-accent/10 dark:bg-accent-light/10 text-accent dark:text-accent-light text-[10px] font-semibold">{count}</span>}
+                            {count > 0 && <span className="px-1.5 py-0.5 rounded-full bg-blurple-600/10 dark:bg-blurple-400/10 text-blurple-700 dark:text-blurple-300 text-[10px] font-semibold">{count}</span>}
                           </span>
                           <span className="block text-body-xs text-ink-muted dark:text-ink-inverse-muted truncate">
                             {candidate.loading ? 'Loading…' : candidate.items.length ? candidate.description : candidate.note ?? candidate.description}
@@ -362,11 +362,11 @@ export function ContextPicker({ selectedContexts, onContextsChange, className, a
                     {(category?.id === 'context' || category?.id === 'documents') && !searchQuery && <>
                       <button type="button" disabled={upload.busy} onClick={() => fileRef.current?.click()}
                         className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left hover:bg-surface-100 dark:hover:bg-surface-700 disabled:opacity-60 border-b border-surface-100 dark:border-surface-700 mb-1">
-                        <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-accent/10 dark:bg-accent-light/10">
-                          <ArrowUpTrayIcon className="w-4 h-4 text-accent dark:text-accent-light" />
+                        <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-blurple-600/10 dark:bg-blurple-400/10">
+                          <ArrowUpTrayIcon className="w-4 h-4 text-blurple-700 dark:text-blurple-300" />
                         </span>
                         <span className="flex-1">
-                          <span className="block text-body-sm font-medium text-accent dark:text-accent-light">{upload.busy ? 'Uploading…' : 'Upload a file'}</span>
+                          <span className="block text-body-sm font-medium text-blurple-700 dark:text-blurple-300">{upload.busy ? 'Uploading…' : 'Upload a file'}</span>
                           <span className="block text-body-xs text-ink-muted dark:text-ink-inverse-muted">Saved to your Oubli context (up to {formatBytes(100 * 1024 * 1024)})</span>
                         </span>
                       </button>
@@ -446,11 +446,11 @@ export function SelectedContexts({ contexts, onRemove, className }: SelectedCont
         return (
           <motion.span key={context.id} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }}
             title={[context.name, context.description].filter(Boolean).join(' · ')}
-            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-accent/10 dark:bg-accent-light/10 text-accent dark:text-accent-light text-body-xs">
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-blurple-600/10 dark:bg-blurple-400/10 text-blurple-700 dark:text-blurple-300 text-body-xs">
             {context.favicon ? <img src={context.favicon} alt="" className="w-3 h-3 rounded-sm" /> : <Icon className="w-3 h-3" />}
             <span className="max-w-[160px] truncate">{context.name}</span>
             <button type="button" onClick={() => onRemove(context.id)} aria-label={`Remove ${context.name}`}
-              className="ml-0.5 hover:text-accent-light dark:hover:text-accent transition-colors">
+              className="ml-0.5 hover:text-blurple-700 dark:hover:text-blurple-300 transition-colors">
               <XMarkIcon className="w-3 h-3" />
             </button>
           </motion.span>

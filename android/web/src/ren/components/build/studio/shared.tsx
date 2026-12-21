@@ -8,7 +8,7 @@ export function StudioEmpty({ icon: Icon, title, children, action, className }: 
 }) {
   return (
     <div className={cn('flex h-full min-h-[260px] flex-col items-center justify-center px-8 py-10 text-center', className)}>
-      <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-surface-200 bg-surface-0 text-volt shadow-sm dark:border-surface-800 dark:bg-surface-900">
+      <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-surface-200 bg-surface-0 text-blurple-700 dark:text-blurple-300 shadow-sm dark:border-surface-800 dark:bg-surface-900">
         <Icon aria-hidden className="h-5 w-5" strokeWidth={2} />
       </span>
       <p className="mt-4 font-display text-[17px] font-medium tracking-[-0.02em] text-ink dark:text-ink-inverse">{title}</p>

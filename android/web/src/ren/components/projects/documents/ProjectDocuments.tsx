@@ -738,7 +738,7 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
         ) : (
           <div className={cn('flex h-full items-center justify-center p-10', stacked ? 'min-h-[320px]' : 'min-h-[560px]')}>
             <div className="max-w-sm text-center">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light"><FileText className="size-5" /></div>
+              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300"><FileText className="size-5" /></div>
               <h3 className="mt-4 font-display text-xl text-ink dark:text-ink-inverse">
                 {status === 'error' ? 'This page could not be opened' : library ? 'Your documents' : 'Write it down'}
               </h3>

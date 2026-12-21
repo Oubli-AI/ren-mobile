@@ -579,8 +579,8 @@ export function DeepResearchHero({
                           title={item.description}
                           className={cn(
                             'rounded-md px-2 py-1 text-[11px] font-medium transition-colors hover:bg-surface-100 dark:hover:bg-surface-800',
-                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-surface-900',
-                            depth === item.id && 'bg-indigo-600 text-white hover:bg-indigo-600 dark:hover:bg-indigo-600',
+                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-surface-900',
+                            depth === item.id && 'bg-blurple-600 dark:bg-blurple-400 text-white dark:text-ink hover:bg-blurple-600 dark:hover:bg-blurple-400',
                           )}
                         >
                           {item.label}

@@ -41,7 +41,7 @@ export function ProjectConfigurationEditor({ project, canEdit }: { project: Proj
     {message && <p role="status">{message}</p>}
     {(base.version !== project.version || error) && <div className="space-y-2 rounded-xl border border-amber-500/40 p-3 text-sm">
       <p>Settings may have changed. Your configuration draft is retained.</p>
-      <button type="button" disabled={disabled} className="text-indigo-500" onClick={async () => {
+      <button type="button" disabled={disabled} className="text-blurple-700 dark:text-blurple-300" onClick={async () => {
         setReview(false)
         const result = await refreshFromServer()
         if (!mounted.current) return
@@ -71,7 +71,7 @@ export function ProjectConfigurationEditor({ project, canEdit }: { project: Proj
             <button type="button" disabled={inUse || types.length === 1} className="text-xs text-rose-500 disabled:opacity-40" onClick={() => setTypes((current) => current.filter((_, i) => i !== index))}>Remove</button>
           </div>
         })}
-        <button type="button" className="text-indigo-500" onClick={() => setTypes((current) => [...current, { key: '', label: '', level: 4 }])}>Add issue type</button>
+        <button type="button" className="text-blurple-700 dark:text-blurple-300" onClick={() => setTypes((current) => [...current, { key: '', label: '', level: 4 }])}>Add issue type</button>
       </section>
       <section className="space-y-4"><h3 className="font-semibold">Custom fields</h3>
         {fields.map((field, index) => {
@@ -93,9 +93,9 @@ export function ProjectConfigurationEditor({ project, canEdit }: { project: Proj
             {field.default !== undefined && <ProjectFieldInput field={{ ...field, archived: false, required: false }} value={field.default} onChange={(value) => changeField(index, { default: value })} issues={issues.filter((i) => i.projectId === project.id)} people={people} disabled={disabled} />}
           </div>
         })}
-        <button type="button" className="text-indigo-500" onClick={() => setFields((current) => [...current, { key: '', label: '', type: 'text' }])}>Add custom field</button>
+        <button type="button" className="text-blurple-700 dark:text-blurple-300" onClick={() => setFields((current) => [...current, { key: '', label: '', type: 'text' }])}>Add custom field</button>
       </section>
-      <button type="submit" disabled={base.version !== project.version} className="rounded-xl bg-indigo-500 px-4 py-2 text-white disabled:opacity-50">Save configuration</button>
+      <button type="submit" disabled={base.version !== project.version} className="rounded-xl bg-blurple-600 dark:bg-blurple-400 px-4 py-2 text-white dark:text-ink disabled:opacity-50">Save configuration</button>
     </fieldset>
   </form>
 }

@@ -17,7 +17,7 @@ const fileIcon = (name: string) => {
   if (/\.(png|jpe?g|gif|webp|svg|ico|avif)$/i.test(name)) return <FileImage className="size-4 text-ink-muted dark:text-ink-inverse-muted" />
   if (/\.(json|jsonc|lock)$/i.test(name)) return <FileJson className="size-4 text-ink-muted dark:text-ink-inverse-muted" />
   if (/\.(md|mdx|txt|rst)$/i.test(name) || /^readme/i.test(name)) return <FileText className="size-4 text-ink-muted dark:text-ink-inverse-muted" />
-  if (/\.(tsx?|jsx?|mjs|cjs|py|html?|css|scss|vue|svelte|go|rs|rb|java|kt|swift|sh|ya?ml|toml|sql)$/i.test(name)) return <FileCode2 className="size-4 text-volt" />
+  if (/\.(tsx?|jsx?|mjs|cjs|py|html?|css|scss|vue|svelte|go|rs|rb|java|kt|swift|sh|ya?ml|toml|sql)$/i.test(name)) return <FileCode2 className="size-4 text-blurple-700 dark:text-blurple-300" />
   return <FileIcon className="size-4 text-ink-muted dark:text-ink-inverse-muted" />
 }
 
