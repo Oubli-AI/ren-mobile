@@ -24,19 +24,29 @@ import kotlinx.coroutines.launch
 public class HubService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, Notifications.hub(this, ren.hub.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST)
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, Notifications.hub(this, ren.hub.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST)
+        } catch (_: IllegalStateException) {
+            stopSelf()
+            return START_NOT_STICKY
+        } catch (_: SecurityException) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         ren.hub.start()
         return START_STICKY
     }
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         lifecycleScope.launch {
             ren.hub.state.collect { Notifications.update(this@HubService, NOTIFICATION_ID, Notifications.hub(this@HubService, it)) }
         }
     }
 
     override fun onDestroy() {
+        running = false
         ren.hub.stop()
         super.onDestroy()
     }
@@ -51,9 +61,23 @@ public class HubService : LifecycleService() {
     public companion object {
         public const val NOTIFICATION_ID: Int = 996
 
+        @Volatile
+        public var running: Boolean = false
+            private set
+
         /** Starts the link. */
         public fun start(context: Context) {
-            ContextCompat.startForegroundService(context, Intent(context, HubService::class.java))
+            if (running) {
+                context.ren.hub.start()
+                return
+            }
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, HubService::class.java))
+            } catch (_: IllegalStateException) {
+                context.ren.hub.start()
+            } catch (_: SecurityException) {
+                context.ren.hub.start()
+            }
         }
     }
 }

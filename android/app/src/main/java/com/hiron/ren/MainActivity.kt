@@ -178,6 +178,10 @@ public class MainActivity : FragmentActivity() {
         ren.sitePermissions.requestOsPermissions = ::requestWebPermissions
         ren.contextWidget.resumed()
         ren.strands.syncIfActive()
+    }
+
+    override fun onResume() {
+        super.onResume()
         HubService.start(this)
     }
 
