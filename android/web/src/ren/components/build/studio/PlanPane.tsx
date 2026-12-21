@@ -1,7 +1,7 @@
 /**
- * Ren's plan for this build (its latest `todo_write`) and the files it created or edited, newest first.
+ * Oubli's plan for this build (its latest `todo_write`) and the files it created or edited, newest first.
  * Plan rows use AI Elements Queue items; a changed file opens in the Code tab. The step in progress shimmers only
- * while the run is active; otherwise it says where Ren stopped or is waiting.
+ * while the run is active; otherwise it says where Oubli stopped or is waiting.
  */
 import { ListChecks } from 'lucide-react'
 import { QueueItem, QueueItemContent, QueueItemIndicator } from '@/components/ai-elements/queue'
@@ -12,7 +12,7 @@ import { StudioEmpty } from './shared'
 
 const ACTION_LABEL: Record<string, string> = { create: 'Created', str_replace: 'Edited', insert: 'Edited', write: 'Wrote', undo_edit: 'Reverted', edit: 'Edited' }
 
-/** Ren's run: active, paused for the user (an answer or a checkpoint resume), or over. */
+/** Oubli's run: active, paused for the user (an answer or a checkpoint resume), or over. */
 export type PlanRun = 'working' | 'waiting' | 'stopped'
 
 export function PlanPane({ todos, changes, run, relative, onOpenFile }: {
@@ -40,7 +40,7 @@ export function PlanPane({ todos, changes, run, relative, onOpenFile }: {
             <div className="flex items-end justify-between gap-4">
               <div>
                 <p className="tag-label tag-label-slash">Plan</p>
-                <h3 id="build-plan" className="mt-2 font-display text-[22px] font-extrabold tracking-[-0.03em] text-ink dark:text-ink-inverse">
+                <h3 id="build-plan" className="mt-2 font-display text-[22px] font-medium tracking-[-0.03em] text-ink dark:text-ink-inverse">
                   {done === todos.length ? 'All done.' : `${done} of ${todos.length} done`}
                 </h3>
               </div>
@@ -64,7 +64,7 @@ export function PlanPane({ todos, changes, run, relative, onOpenFile }: {
                     <QueueItemContent completed={completed}
                       className={cn('line-clamp-none text-[13.5px] leading-snug', !completed && 'text-ink dark:text-ink-inverse')}>
                       {/* Shimmer paints through a clipped gradient of shadcn v4 colour variables: volt text, swept with the surface. */}
-                      {working ? <Shimmer as="span" className="[--color-muted-foreground:rgb(var(--ren-volt))]">{todo.activeForm}</Shimmer> : todo.content}
+                      {working ? <Shimmer as="span" className="[--color-muted-foreground:rgb(var(--oubli-ember))]">{todo.activeForm}</Shimmer> : todo.content}
                       {current && !working && (
                         <span className={cn('ml-2 inline-flex h-[18px] items-center rounded-full border px-1.5 align-middle text-[10.5px] font-medium',
                           waiting ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200'

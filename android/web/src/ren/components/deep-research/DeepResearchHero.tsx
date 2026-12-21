@@ -409,13 +409,13 @@ export function DeepResearchHero({
       <Spotlight />
 
       <div className="relative mx-auto flex w-full max-w-[760px] min-w-0 flex-col items-center">
-        {/* Hero Header: poster `.ren-display` statement + calm Inter body */}
+        {/* Hero Header: poster `.oubli-display` statement + calm Inter body */}
         <motion.section {...rise(0)} className="relative w-full">
           <div
             aria-hidden
             className="halftone pointer-events-none absolute -left-20 -top-16 h-56 w-[30rem] opacity-75 dark:opacity-55"
           />
-          <h1 className="ren-display relative text-[clamp(44px,5.6vw,74px)] text-ink dark:text-ink-inverse">
+          <h1 className="oubli-display relative text-[clamp(44px,5.6vw,74px)] text-ink dark:text-ink-inverse">
             Every angle,{' '}
             <span className="spray-halo inline-block">
               <Marker>verified.</Marker>
@@ -486,7 +486,7 @@ export function DeepResearchHero({
             className={cn(
               'ron-field oubli-smoke-glass relative rounded-[22px] transition-all duration-200 ease-smooth',
               focused
-                ? 'border-ember-500/75 ring-[3px] ring-ember-500/15 dark:border-ember-400/75 dark:shadow-[0_22px_60px_-18px_rgba(255,107,26,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] dark:ring-ember-400/15'
+                ? 'border-ember-500/75 dark:border-ember-400/75'
                 : 'hover:border-surface-300 dark:hover:border-white/[0.15]',
             )}
           >
@@ -579,8 +579,8 @@ export function DeepResearchHero({
                           title={item.description}
                           className={cn(
                             'rounded-md px-2 py-1 text-[11px] font-medium transition-colors hover:bg-surface-100 dark:hover:bg-surface-800',
-                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-surface-900',
-                            depth === item.id && 'bg-indigo-600 text-white hover:bg-indigo-600 dark:hover:bg-indigo-600',
+                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-surface-900',
+                            depth === item.id && 'bg-blurple-600 dark:bg-blurple-400 text-white dark:text-ink hover:bg-blurple-600 dark:hover:bg-blurple-400',
                           )}
                         >
                           {item.label}
@@ -600,7 +600,7 @@ export function DeepResearchHero({
                 className={cn(
                   'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-200 ease-smooth',
                   canLaunch
-                    ? 'oubli-cta text-[#101115]'
+                    ? 'oubli-cta'
                     : 'bg-surface-100 text-ink-muted dark:bg-white/[0.06] dark:text-ink-inverse-muted',
                 )}
               >

@@ -9,11 +9,11 @@ export interface AskRonOption {
   description?: string
 }
 
-/** A Gemini Live 1 Duplex conversation the panel's voice view opens: Ask Ren's voice on a page, or Play Ren. */
+/** A Gemini Live 1 Duplex conversation the panel's voice view opens: Ask Oubli's voice on a page, or Play Oubli. */
 export interface LiveDuplex {
   id: string
   purpose: DuplexPurpose
-  /** The page Ask Ren was opened on (the `/bidi` context frame). */
+  /** The page Ask Oubli was opened on (the `/bidi` context frame). */
   context: { page_url?: string; page_title?: string; selected_text?: string }
 }
 
@@ -42,7 +42,7 @@ interface AgentUiContextValue {
   askRonThinkingText: string
   askRonPendingPrompt: string | null
   agentPanelQueuedPrompts: string[]
-  /** Attachment cards waiting to land in the panel's composer (what Ask Ren opened). */
+  /** Attachment cards waiting to land in the panel's composer (what Ask Oubli opened). */
   agentPanelQueuedAttachments: PromptAttachment[]
   liveDuplex: LiveDuplex | null
 

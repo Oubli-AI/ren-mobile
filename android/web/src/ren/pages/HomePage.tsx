@@ -96,13 +96,13 @@ const FALLBACK_GROUPS: Story[][] = [
 type SlotSwap = { name: SwapAnimationName; direction: SwapDirection }
 
 const BUTTON = 'inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-[13px] font-semibold transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-40'
-const BUTTON_PRIMARY = 'oubli-cta text-[#101115]'
+const BUTTON_PRIMARY = 'oubli-cta'
 const BUTTON_SECONDARY = 'border border-surface-200 bg-surface-0 text-ink enabled:hover:border-surface-300 enabled:hover:bg-surface-50 dark:border-white/[0.09] dark:bg-surface-850/75 dark:text-ink-inverse dark:backdrop-blur-md dark:enabled:hover:border-white/[0.16] dark:enabled:hover:bg-surface-800/80'
 const ICON_BUTTON = 'flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-150 ease-out hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-secondary dark:hover:bg-surface-850 dark:hover:text-ink-inverse'
 const CHIP = 'inline-flex h-6 items-center gap-1 rounded-full bg-surface-100 px-2.5 text-[12px] font-medium text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary'
 const MICRO = 'font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted dark:text-ink-inverse-muted'
 
-/** Lazily fetch full article text or YouTube GLM writeup when the user triggers Ask Ren directly from a Discover card. */
+/** Lazily fetch full article text or YouTube GLM writeup when the user triggers Ask Oubli directly from a Discover card. */
 async function lazyExtractStory(story: Story): Promise<ArticleAttachment | null> {
   const base = previewArticle(story)
   try {
@@ -247,7 +247,7 @@ function DiscoverContent() {
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
         <div className="min-w-0 max-w-3xl">
-          <h1 className="font-display text-display-md font-extrabold tracking-[-0.035em] text-ink sm:text-display-lg dark:text-ink-inverse">A little more <Marker>perspective</Marker>.</h1>
+          <h1 className="font-display text-display-md font-medium tracking-[-0.035em] text-ink sm:text-display-lg dark:text-ink-inverse">A little more <Marker>perspective</Marker>.</h1>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">Your interests, worth a closer look. Read something. Make something of it.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

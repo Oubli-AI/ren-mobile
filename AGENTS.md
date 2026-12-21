@@ -1,11 +1,11 @@
-# AGENTS.md — ren mobile
+# AGENTS.md — Oubli mobile
 
 Guidance for any AI agent (or person) working in this repository. Read this first, then `android/README.md`.
 
-ren mobile (app name **Ren**, `com.hiron.ren`; Emrys until 2026-11-12, Rivet before that) is the phone side of ren, the
+Oubli mobile (app name **Oubli**, `com.hiron.ren`; Emrys until 2026-11-12, Rivet before that) is the phone side of ren, the
 browser built by Oubli AI (founder Tim Hunter, https://oubliai.com, tim@oubliai.com). It is a lightweight Android
-browser with ren's search and an AI agent panel, and it still does everything Emrys did: texts, email drafts, calls,
-apps, reminders and tasks on the phone through the owner's ElevenLabs agents. ren desktop is the Electron browser in
+browser with Oubli's search and an AI agent panel, and it still does everything Emrys did: texts, email drafts, calls,
+apps, reminders and tasks on the phone through the owner's ElevenLabs agents. Oubli desktop is the Electron browser in
 `ImRonAI/TheBrowser` (the owner's checkout is `RonBrowserRebuild`). It has no robot: Cato was taken out of the app at
 the owner's word on 2026-12-03 (see "Bold minimalism" in the reference).
 
@@ -19,7 +19,7 @@ was checked live, the status, the remaining work and the history. It is not load
 instructions short. Before you change a part of the app, read that part's section there. When you change commands,
 boundaries or how a feature works, update the reference too. Its sections:
 
-- ren mobile, 2026-11-12
+- Oubli mobile, 2026-11-12
 - How it works
 - Status (2026-10-31)
 - Rules that always apply
@@ -56,8 +56,8 @@ boundaries or how a feature works, update the reference too. Its sections:
 - **Validate before handing over an APK:** `./gradlew testDebugUnitTest lintDebug assembleRelease`, review the
   screenshots in `android/build/screens/`, check the APK (`apksigner verify`, `aapt2 dump badging`), and run one real
   conversation on the emulator.
-- **APKs from a cloud session:** release APKs are signed with Ren's release key (owner, 2026-12-18; cert SHA-256
-  `6e0cac…f118`), so password managers can recognise Ren as a browser. The keystore and its passwords stay out of
+- **APKs from a cloud session:** release APKs are signed with Oubli's release key (owner, 2026-12-18; cert SHA-256
+  `6e0cac…f118`), so password managers can recognise Oubli as a browser. The keystore and its passwords stay out of
   git; `ren.local.properties` names them (`releaseStoreFile`, `releaseStorePassword`, `releaseKeyAlias`,
   `releaseKeyPassword`), and without them the release APK comes out unsigned. Debug builds sign with
   `REN_DEBUG_KEYSTORE` (a keystore, base64) when it is set. The build bakes
@@ -73,12 +73,12 @@ boundaries or how a feature works, update the reference too. Its sections:
 ```
 android/   Kotlin/Compose app (minSdk 29, targetSdk 36): the browser, the agent panel, widgets, assistant overlay
   web/       the app's bundled pages, built by Vite into assets/ren/web by Gradle (webInstall, webBuild; needs Node):
-             src/ren (ren desktop's search page and agent panel
+             src/ren (Oubli desktop's search page and agent panel
              components, unmodified), src/search (the phone's mount of the page), src/panel (the agent panel's chat)
-deploy/vm/ the workspace VM: compose.yaml, Caddyfile, computer/ (Desktop Commander over HTTP), hub/ (Ren's
-           hub), browser/ (Ren's own browser: ren desktop's window on the server desktop, for every agent not started on the desktop), ren/ (ren desktop's backend, the one Ren for the phone and the desktop), laptop/ (OpenCode config, workspace AGENTS.md),
+deploy/vm/ the workspace VM: compose.yaml, Caddyfile, computer/ (Desktop Commander over HTTP), hub/ (Oubli's
+           hub), browser/ (Oubli's own browser: Oubli desktop's window on the server desktop, for every agent not started on the desktop), ren/ (Oubli desktop's backend, the one Oubli for the phone and the desktop), laptop/ (OpenCode config, workspace AGENTS.md),
            host/ (the VM's Docker daemon, image prune timer and journald size)
-docs/      design/ (REN_DESIGN.md: Ink & Volt on the phone; ren-logotype.json)
+docs/      design/ (OUBLI_DESIGN.md: Oubli Editorial on the phone; oubli-logotype.json)
 scripts/   dev-install.sh (install dev builds in place with adb install -r, exempt from restricted settings on updates)
 .github/   CI: android.yml (tests, lint, release build)
 ```
@@ -95,7 +95,7 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
 ```
 
 ## Before launch (checklist)
-1. **Release signing:** done 2026-12-18 (Ren's release key, above). Google Password Manager's list of privileged
+1. **Release signing:** done 2026-12-18 (Oubli's release key, above). Google Password Manager's list of privileged
    browsers (developer.android.com/identity/sign-in/privileged-apps) is applied for with that key (the owner submits Google's form).
 2. **ElevenLabs agents locked down (owner):** as of 2026-10-29 both agents had `enable_auth` off and webhook tools
    that use the owner's ElevenLabs key; public agents can be started by anyone with the agent id.

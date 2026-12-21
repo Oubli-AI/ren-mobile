@@ -20,7 +20,7 @@ import {
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input'
 import { MessageResponse } from '@/components/ai-elements/message'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import type { AgentRunState, Citation, SearchConversationTurn } from '@/lib/search-api'
 import { cn } from '@/utils/cn'
 import { AnswerSkeleton, LiveText, SourceErrorNotice } from './primitives'
@@ -53,7 +53,7 @@ function AnswerCard({ streaming, label = 'Writing', children }: { streaming: boo
       <span aria-hidden className="absolute inset-y-0 left-0 w-[2px] bg-blurple-600 dark:bg-blurple-400" />
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-volt">
-          <RenMark className="h-4 w-4" />
+          <OubliMark className="h-4 w-4" />
           Oubli
         </span>
         {streaming && <LiveText className="font-mono text-[11px]">{label}</LiveText>}
@@ -68,7 +68,7 @@ function FollowUpQuestion({ question }: { question: string }) {
   return (
     <div className="mb-4 flex items-start gap-2.5">
       <CornerDownRight className="mt-1 h-4 w-4 flex-shrink-0 text-volt" strokeWidth={2} aria-hidden />
-      <p className="font-display text-xl font-bold leading-snug tracking-[-0.02em] text-ink [overflow-wrap:anywhere] dark:text-ink-inverse">
+      <p className="font-display text-xl font-medium leading-snug tracking-[-0.02em] text-ink [overflow-wrap:anywhere] dark:text-ink-inverse">
         {question}
       </p>
     </div>

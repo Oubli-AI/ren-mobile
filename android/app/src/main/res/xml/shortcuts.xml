@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press Ren's icon: talk, type, or one of the quick keys. Quick keys carry only their fixed key. -->
+<!-- Long-press Oubli's icon: talk, type, or one of the quick keys. Quick keys carry only their fixed key. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:icon="@drawable/shortcut_talk"

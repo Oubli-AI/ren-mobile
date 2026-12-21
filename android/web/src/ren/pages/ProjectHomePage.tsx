@@ -89,7 +89,7 @@ export function ProjectHomePage({ projectKey, documentId }: ProjectHomePageProps
     )
   }
 
-  // The people list names the owner of a shared project or guest workspace; the store knows only this account and Ren.
+  // The people list names the owner of a shared project or guest workspace; the store knows only this account and Oubli.
   const ownerName = projectPeople.members.find((member) => member.role === 'owner')?.name
     ?? people.find((person) => person.id === project.ownerId)?.name ?? '—'
 
@@ -154,7 +154,7 @@ export function ProjectHomePage({ projectKey, documentId }: ProjectHomePageProps
                 className={cn(
                   'shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-[11px] font-semibold uppercase tracking-wider transition',
                   activeView === view
-                    ? 'bg-accent/20 text-accent dark:text-accent-light'
+                    ? 'bg-blurple-600/20 dark:bg-blurple-400/20 text-blurple-700 dark:text-blurple-300'
                     : 'border border-surface-200 bg-surface-0 text-ink-muted dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse-muted'
                 )}
               >
@@ -432,7 +432,7 @@ function BacklogNode({
   return (
     <div>
       <div
-        className="flex items-center gap-3 rounded-2xl border border-surface-200 bg-surface-0 px-4 py-3 transition-colors hover:border-accent/30 dark:border-surface-800 dark:bg-surface-900 dark:hover:border-accent/30"
+        className="flex items-center gap-3 rounded-2xl border border-surface-200 bg-surface-0 px-4 py-3 transition-colors hover:border-blurple-600/30 dark:border-surface-800 dark:bg-surface-900 dark:hover:border-blurple-400/30"
         style={{ marginLeft: level * 20 }}
         draggable
         onDragStart={(event) => event.dataTransfer.setData('text/plain', issue.id)}
@@ -486,7 +486,7 @@ function BacklogNode({
             <ArrowDown className="w-4 h-4" />
           </button>
           {canHaveChildren && (
-            <button onClick={() => onAddChild(issue.id)} className="text-body-xs text-accent dark:text-accent-light">
+            <button onClick={() => onAddChild(issue.id)} className="text-body-xs text-blurple-700 dark:text-blurple-300">
               Add child
             </button>
           )}
@@ -631,7 +631,7 @@ function ProjectBoardView({
             className={cn(
               'px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider',
               visibleTypes.includes(type)
-                ? 'bg-accent/20 text-accent dark:text-accent-light'
+                ? 'bg-blurple-600/20 dark:bg-blurple-400/20 text-blurple-700 dark:text-blurple-300'
                 : 'border border-surface-200 bg-surface-0 text-ink-muted dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse-muted'
             )}
           >
@@ -886,7 +886,7 @@ function ProjectTimelineView({
                     {bar && (
                       <div
                         title={blocking.label || undefined}
-                        className={cn('absolute inset-y-0 rounded-full', blocking.blocked ? BLOCKED_BAR : 'bg-accent/60',
+                        className={cn('absolute inset-y-0 rounded-full', blocking.blocked ? BLOCKED_BAR : 'bg-blurple-600/60 dark:bg-blurple-400/60',
                           bar.clippedStart && 'rounded-l-none', bar.clippedEnd && 'rounded-r-none')}
                         style={{ left: `${bar.leftPct}%`, width: `${bar.widthPct}%` }}
                       />

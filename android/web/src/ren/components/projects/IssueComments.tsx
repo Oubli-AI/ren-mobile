@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, Check, Loader2, MessageSquare, Pencil, RefreshCw, Square, Trash2, X } from 'lucide-react'
-import { RenIcon, RenMark } from '@/components/brand'
+import { OubliIcon, OubliMark } from '@/components/brand'
 import { MessageResponse } from '@/components/ai-elements/message'
 import { AssistField } from '@/components/shared/TextAssist'
 import { Button } from '@/components/ui/button'
@@ -32,14 +32,14 @@ function useMinuteClock() {
 
 /**
  * The issue workspace's **Comments** tab: team discussion (project owners, invited members, and guests in their
- * own workspace) alongside comments posted by issue and project agents. "Comment & ask Ren" posts the person's
+ * own workspace) alongside comments posted by issue and project agents. "Comment & ask Oubli" posts the person's
  * comment and runs this issue's agent to reply in the thread (`useRenReply`).
  */
 export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled }: {
   issueId: string
   projectOwnerId: string | null | undefined
   thread: IssueCommentsState
-  /** Called after a "Comment & ask Ren" run finishes, so the workspace refreshes if Ren edited the issue. */
+  /** Called after a "Comment & ask Oubli" run finishes, so the workspace refreshes if Oubli edited the issue. */
   onAgentSettled?: () => void
 }) {
   const { userId } = useProjectsStore()
@@ -116,7 +116,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
         <div className="mx-auto max-w-3xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <h3 className="font-display text-lg font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">Comments</h3>
+              <h3 className="font-display text-lg font-medium leading-tight tracking-tight text-ink dark:text-ink-inverse">Comments</h3>
               {thread.status === 'ready' && (
                 <span className={cn('text-[12px]', MUTED)}>
                   <span className="font-mono tabular-nums">{count}</span> {count === 1 ? 'comment' : 'comments'} · Shared with everyone on this project
@@ -157,7 +157,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
               <span className="flex size-11 items-center justify-center rounded-xl bg-surface-100 text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary">
                 <MessageSquare className="size-5" strokeWidth={1.75} aria-hidden />
               </span>
-              <p className="mt-4 font-display text-base font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">No comments yet</p>
+              <p className="mt-4 font-display text-base font-medium leading-tight tracking-tight text-ink dark:text-ink-inverse">No comments yet</p>
               <p className={cn('mt-1.5 max-w-md text-[13px] leading-relaxed', MUTED)}>
                 Discuss decisions and blockers with your team, or choose <span className="font-medium text-ink-secondary dark:text-ink-inverse-secondary">Comment &amp; ask Oubli</span> to have the issue agent weigh in.
               </p>
@@ -177,9 +177,9 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
             <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-blurple-600/25 bg-blurple-50/60 px-4 py-3 text-[13px] dark:border-blurple-400/25 dark:bg-blurple-950/30">
               <span className="flex min-w-0 items-center gap-2.5 text-ink dark:text-ink-inverse">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/15 dark:text-blurple-300">
-                  <RenMark className="size-3.5" />
+                  <OubliMark className="size-3.5" />
                 </span>
-                <Loader2 className="size-3.5 shrink-0 animate-spin text-volt" />
+                <Loader2 className="size-3.5 shrink-0 animate-spin text-blurple-700 dark:text-blurple-300" />
                 <span className="truncate">{renReply.replying.stopping ? 'Stopping Oubli’s reply…' : 'Oubli is reading the issue and writing a reply…'}</span>
               </span>
               {renReply.replying.runId && (
@@ -248,7 +248,7 @@ export function IssueComments({ issueId, projectOwnerId, thread, onAgentSettled 
                   disabled={!canSubmit || renReply.replying !== null}
                   title="Post this comment and ask this issue’s agent to reply in the comments"
                   className={SECONDARY} onClick={() => void submit(true)}>
-                  {posting === 'ask' ? <Loader2 className="size-3.5 animate-spin" /> : <RenIcon className="size-3.5" />}
+                  {posting === 'ask' ? <Loader2 className="size-3.5 animate-spin" /> : <OubliIcon className="size-3.5" />}
                   Comment &amp; ask Oubli
                 </Button>
                 <Button type="submit" size="sm" disabled={!canSubmit} className={PRIMARY}>
@@ -353,7 +353,7 @@ function CommentItem({ comment, viewer, now, onEdit, onDelete }: {
         <div className="flex min-w-0 items-center gap-2.5">
           {comment.authorKind === 'agent' ? (
             <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/15 dark:text-blurple-300">
-              <RenMark className="size-4" />
+              <OubliMark className="size-4" />
             </span>
           ) : (
             <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-200 text-[11px] font-semibold text-ink-secondary dark:bg-surface-700 dark:text-ink-inverse-secondary">

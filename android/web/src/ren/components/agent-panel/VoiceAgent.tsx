@@ -69,8 +69,8 @@ export interface VoiceAgentProps {
   owner?: string | undefined
   compact?: boolean | undefined
   /**
-   * A Gemini Live 1 Duplex conversation (Ask Ren's voice, Play Ren): it connects at once, Ren speaks first, the
-   * microphone opens and Ren sees the browser tab. Duplex takes no typing. `onDuplexEnd` runs when it ends.
+   * A Gemini Live 1 Duplex conversation (Ask Oubli's voice, Play Oubli): it connects at once, Oubli speaks first, the
+   * microphone opens and Oubli sees the browser tab. Duplex takes no typing. `onDuplexEnd` runs when it ends.
    */
   duplex?: LiveDuplex | undefined
   onDuplexEnd?: (() => void) | undefined
@@ -477,7 +477,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
     setSource('page')
   }
 
-  // A Duplex conversation starts itself: connect, then open the microphone and show Ren the tab.
+  // A Duplex conversation starts itself: connect, then open the microphone and show Oubli the tab.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (duplex) void connect() }, [duplex?.id])
   const duplexOpened = useRef(false)

@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import { X } from 'lucide-react'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { agoLabel, dreamTime, dreamTopicLabel, type Dream } from '@/lib/context-api'
 import { useContextAgentStore } from '@/stores/contextAgentStore'
 import { cn } from '@/utils/cn'
@@ -12,7 +12,7 @@ const EASE = [0.19, 1, 0.22, 1] as const
 /**
  * The dream's notification above the orb, over a run's or a draft's notice when one shows too, and at the top of the
  * open Context panel: what the dream (and the agents' own memory writes) would file, and Review, every page it would
- * change as it reads now and after (`DreamReview`). X hides the notice until Ren is opened again; the dream still
+ * change as it reads now and after (`DreamReview`). X hides the notice until Oubli is opened again; the dream still
  * waits for review.
  */
 export function DreamNotice() {
@@ -44,7 +44,7 @@ function DreamCard({ dream }: { dream: Dream }) {
       <div className={cn('ron-glass-panel oubli-smoke-glass flex flex-col rounded-2xl p-3.5 text-ink dark:text-ink-inverse',
         reviewing && 'max-h-[560px]')}>
         <div className="flex items-start gap-2.5">
-          <RenMark className="mt-0.5 h-6 w-6 flex-shrink-0" />
+          <OubliMark className="mt-0.5 h-6 w-6 flex-shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold">{reviewing ? 'Check what Oubli wants to remember' : title}</p>
             <p className="text-[12px] text-ink-secondary dark:text-ink-inverse-secondary">{count} · {agoLabel(dreamTime(dream.version), Date.now())}</p>

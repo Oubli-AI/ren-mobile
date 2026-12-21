@@ -29,19 +29,19 @@ export interface GridRule { where: GridCondition[]; columns: string[]; color: Ru
 /** What starts a bot that isn't scheduled: rows a person's save adds, changes, or either. */
 export type BotEvent = 'added' | 'changed' | 'added or changed'
 /**
- * Ren doing `ask` with the rows, those of `slice` when it names one: the rows a save adds or changes (`on`), or all of
+ * Oubli doing `ask` with the rows, those of `slice` when it names one: the rows a save adds or changes (`on`), or all of
  * them on a schedule (AppSheet's bot: https://support.google.com/appsheet/answer/11998993; `agent/api/core/grid_bots.py`).
  */
 export interface GridBot { name: string; ask: string; on?: BotEvent; schedule?: AgentCadence; slice?: string }
 /**
- * What a person chose for the column with that header: its type, where Ren's reading of its cells isn't the one wanted;
+ * What a person chose for the column with that header: its type, where Oubli's reading of its cells isn't the one wanted;
  * for a link ("ref"), the sheet whose rows its cells name; and the tests a row passes for a form to ask for it.
  */
 export interface GridField { type?: ColumnType; sheet?: string; when?: GridCondition[] }
 /**
  * A button on a row, after AppSheet's actions (https://support.google.com/appsheet/answer/10107706) and Airtable's
  * button field (https://support.airtable.com/articles/1285527686-button-field). One tap sets cells by their header
- * (`set`), copies the row to the sheet `to` (and takes it out of this one with `move`), opens `link` and hands Ren the
+ * (`set`), copies the row to the sheet `to` (and takes it out of this one with `move`), opens `link` and hands Oubli the
  * row with `ask`, in that order; "{Header}" in `link` and `ask` stands for the row's cell.
  */
 export interface GridAction { name: string; set?: Record<string, GridCell>; to?: string; move?: true; link?: string; ask?: string }
@@ -249,8 +249,8 @@ export function gridMarkdown(grid: Grid): string {
 }
 
 /**
- * What Ren is told with an ask made inside the open spreadsheet, which goes with it as its ```grid fence: a change
- * comes back as the whole spreadsheet, a question is answered in words. Asked here, Ren also sets what `GRID_RULE`
+ * What Oubli is told with an ask made inside the open spreadsheet, which goes with it as its ```grid fence: a change
+ * comes back as the whole spreadsheet, a question is answered in words. Asked here, Oubli also sets what `GRID_RULE`
  * leaves to the person.
  */
 export const gridAsk = (ask: string, sheet: string): string => `${ask.trim()}
@@ -259,7 +259,7 @@ This was asked inside the open spreadsheet attached to this message, with its sh
 
 Here you also set what the person otherwise sets, when the ask calls for it: "group" is the header rows are grouped by; "charts" draws charts, [{"kind": "bar", "by": "Stage", "of": "Amount"}], where "kind" is bar, line or pie, "by" a header and "of" a number column's header (without it the chart counts rows); "actions" are a row's buttons, [{"name": "Mark done", "set": {"Done": true}}], where a button sets cells by header ("set"), copies the row to the sheet "to" names (with "move": true it leaves this one), opens a "link" with {Header} filled in ("mailto:{Email}"), or asks you about the row ("ask"); "bots" run you when a row is added or changed, [{"name": "Thank them", "ask": "Draft a thank-you note for this row.", "on": "added"}], where "on" is added, changed or "added or changed".`
 
-/** Ren's answer to an ask made in the open spreadsheet: the spreadsheet it wrote, when it wrote one, and its words. */
+/** Oubli's answer to an ask made in the open spreadsheet: the spreadsheet it wrote, when it wrote one, and its words. */
 export function gridAnswer(answer: string): { grid: Grid | null; words: string } {
   const fence = new RegExp(`\`\`\`${GRID_FENCE}\\s*\\n([\\s\\S]*?)\\n\\s*\`\`\``).exec(answer)
   const grid = fence?.[1] ? gridFromJson(fence[1]) : null

@@ -180,7 +180,7 @@ export const canEditComment = (comment: Pick<IssueComment, 'authorId' | 'authorK
 export const canDeleteComment = (comment: Pick<IssueComment, 'authorId'>, viewer: CommentViewer) =>
   viewer.owner || mine(comment, viewer)
 
-// ── "Comment & ask Ren": the issue's agent replies in the comments ───────────────────────────────────────
+// ── "Comment & ask Oubli": the issue's agent replies in the comments ───────────────────────────────────────
 
 /**
  * What the issue's agent is sent once the comment is posted. It reads the thread itself (`read_comments`), so
@@ -196,10 +196,10 @@ export function renReplyMessage(commentId: string): string {
 
 export interface ReplyOutcome {
   status: 'completed' | 'cancelled' | 'failed'
-  /** Ren posted a comment (`add_comment` succeeded). */
+  /** Oubli posted a comment (`add_comment` succeeded). */
   replied: boolean
   error: string | null
-  /** What Ren wrote in its own conversation: shown when it posted no comment. */
+  /** What Oubli wrote in its own conversation: shown when it posted no comment. */
   output: string
 }
 
@@ -215,7 +215,7 @@ export function replyOutcome(run: IssueAgentRun): ReplyOutcome {
   }
 }
 
-/** What the thread says about a finished reply: nothing when Ren replied, else why it did not. */
+/** What the thread says about a finished reply: nothing when Oubli replied, else why it did not. */
 export function replyNotice(outcome: ReplyOutcome): { tone: 'error' | 'info'; text: string; output: string } | null {
   if (outcome.status === 'failed') {
     const text = outcome.replied ? `Oubli replied, then stopped with an error: ${outcome.error}` : `Oubli couldn’t reply: ${outcome.error}`

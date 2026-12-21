@@ -24,9 +24,9 @@ const katexWoff2: Plugin = {
     /\/katex\/dist\/katex\.min\.css(\?|$)/.test(id) ? code.replace(/,url\(fonts\/[\w-]+\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, "") : null,
 }
 
-// Ren's pages for the app's WebViews. Each is its own page under assets/ren/, loaded through WebViewAssetLoader, with
-// its chunks beside it. The search page, ren desktop's destinations and the agent panel's chat
-// are ren desktop's own pages and components (src/ren, which its files import as "@"), styled by its Tailwind config.
+// Oubli's pages for the app's WebViews. Each is its own page under assets/ren/, loaded through WebViewAssetLoader, with
+// its chunks beside it. The search page, Oubli desktop's destinations and the agent panel's chat
+// are Oubli desktop's own pages and components (src/ren, which its files import as "@"), styled by its Tailwind config.
 // Vibe's studio (src/vibe) and the voice agent's Matrix (src/matrix) draw with ElevenLabs UI's components. A spreadsheet's engine (src/ren/components/grid/engine.ts,
 // Univer) is a chunk of its own, loaded when a spreadsheet first calculates or opens.
 // https://vite.dev/config/

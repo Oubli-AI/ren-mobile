@@ -91,7 +91,7 @@ public fun CapsText(
     )
 }
 
-/** The full-width primary call to action: solid volt. Pressed, it darkens and lands; disabled, it is a quiet fill with muted ink. */
+/** The full-width primary call to action: solid ink. Pressed, it darkens and lands; disabled, it is a quiet fill with muted ink. */
 @Composable
 public fun PrimaryKey(
     text: String,
@@ -257,13 +257,13 @@ private fun Toggle(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modi
     }
 }
 
-/** Ren's switch: a volt track when on, a quiet one when off, with a paper thumb. A null [onCheckedChange] shows the state only. */
+/** Oubli's switch: an ink track when on, a quiet one when off, with a paper thumb. A null [onCheckedChange] shows the state only. */
 @Composable
 public fun RenToggle(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Toggle(checked, onCheckedChange, modifier, enabled, 36.dp, 20.dp, 16.dp)
 }
 
-/** A radio mark for radio cards: a faint ring, volt and filled when chosen. */
+/** A radio mark for radio cards: a faint ring, ink and filled when chosen. */
 @Composable
 public fun RadioDot(selected: Boolean, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
@@ -273,7 +273,7 @@ public fun RadioDot(selected: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** The round volt send key; pressed, it darkens. */
+/** The round ink send key; pressed, it darkens. */
 @Composable
 public fun SendKey(onClick: () -> Unit, modifier: Modifier = Modifier, description: String = "Send") {
     val p = LocalPalette.current

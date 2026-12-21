@@ -14,12 +14,11 @@ import {
 } from './logotype'
 
 /**
- * The Oubli logo: thin architectural uppercase "O U B L I" set in exact Panchang outlines
- * (`currentColor`), with the final `I` ignited in Electric Orange (`dotClassName = 'text-volt'`).
+ * The Oubli logo: uppercase "O U B L I" in exact Panchang outlines (`currentColor`), with the final `I` in
+ * electric orange (`dotClassName = 'text-volt'`).
  *
- * - `default`: Panchang 300 tracked +240 — razor-crisp in chrome, sidebar, tab strip, auth, onboarding.
- * - `hairline`: Panchang 200 tracked +360 — ultra-thin monumental masthead for Home & editorial heroes,
- *   matching the Sign-In and Opening poster typography directly.
+ * - `default`: Panchang 300 tracked +240, for the chrome, sidebar, tab strip, sign-in and onboarding.
+ * - `hairline`: Panchang 200 tracked +360, the masthead cut for Home, the opening and heroes.
  */
 export function OubliWordmark({
   className,
@@ -52,6 +51,3 @@ export function OubliWordmark({
     </svg>
   )
 }
-
-/** Backwards-compatible alias used across existing components. */
-export const RenWordmark = OubliWordmark

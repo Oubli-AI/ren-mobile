@@ -31,7 +31,7 @@ export type SquadOutcome = 'report' | 'deck' | 'datagrid' | 'web_app' | 'website
 export const SQUAD_OUTCOMES: readonly SquadOutcome[] = ['report', 'deck', 'datagrid', 'web_app', 'website', 'mobile_app']
 /** The outcomes whose team writes a report (`REPORT_OUTCOMES` there). */
 export const REPORT_OUTCOMES: readonly SquadOutcome[] = ['report', 'deck']
-/** The outcomes OpenCode builds (`BUILD_OUTCOMES` there): offered only while Ren's workspace computer is configured. */
+/** The outcomes OpenCode builds (`BUILD_OUTCOMES` there): offered only while Oubli's workspace computer is configured. */
 export const BUILD_OUTCOMES: readonly SquadOutcome[] = ['web_app', 'website', 'mobile_app']
 export const DEFAULT_SQUAD_OUTCOME: SquadOutcome = 'report'
 

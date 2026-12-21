@@ -42,9 +42,9 @@ public class ChatService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(this, Notifications.SERVER)
-            .setSmallIcon(R.drawable.ic_ren)
-            .setColor(getColor(R.color.ren_accent))
-            .setContentTitle("Ren is working")
+            .setSmallIcon(R.drawable.ic_oubli)
+            .setColor(getColor(R.color.ren_mark))
+            .setContentTitle("Oubli is working")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(open)

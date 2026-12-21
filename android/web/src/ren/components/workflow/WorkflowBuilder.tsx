@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type DragEvent } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import {
   ReactFlowProvider, addEdge, useEdgesState, useNodesState, useReactFlow,
   type Connection as FlowConnection, type Edge as FlowEdge, type IsValidConnection, type OnNodesChange,
@@ -28,7 +28,7 @@ const NEW_LABEL: Record<WorkflowStepKind, string> = {
 }
 const DRAG_TYPE = 'application/x-ron-workflow-shape'
 const EDGE_LABELS = ['Yes', 'No', 'Approved', 'Rejected']
-const field = 'w-full rounded-lg border border-surface-200 bg-surface-0 px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted'
+const field = 'w-full rounded-lg border border-surface-200 bg-surface-0 px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-blurple-600 dark:focus:border-blurple-400 focus:outline-none focus:ring-2 focus:ring-blurple-600/20 dark:focus:ring-blurple-400/20 dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted'
 const fieldLabel = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted dark:text-ink-inverse-muted'
 
 export interface WorkflowBuilderProps {
@@ -206,7 +206,7 @@ function BuilderBody({ initialTitle, initialGraph, onSave, onClose }: {
   return (
     <>
       <header className="flex items-center gap-3 border-b border-surface-200 px-5 py-3 dark:border-surface-700">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300">
           <WorkflowIcon className="size-[18px]" />
         </div>
         <div className="min-w-0 flex-1">
@@ -258,8 +258,8 @@ function BuilderBody({ initialTitle, initialGraph, onSave, onClose }: {
             )}
             <Panel position="bottom-center" className="ron-field mb-4 w-[min(640px,calc(100%-2rem))] rounded-2xl p-2 shadow-medium dark:shadow-dark-medium">
               <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); void askRon() }}>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light">
-                  {ronBusy ? <Loader2 className="size-4 animate-spin" /> : <RenIcon className="size-4" />}
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300">
+                  {ronBusy ? <Loader2 className="size-4 animate-spin" /> : <OubliIcon className="size-4" />}
                 </span>
                 <input aria-label="Ask Oubli to draw this workflow" value={ronPrompt} onChange={(event) => setRonPrompt(event.target.value)} disabled={ronBusy} maxLength={4000}
                   placeholder={nodes.length ? 'Ask Oubli to change this workflow, e.g. “add a legal review before launch”' : 'Describe the process and Oubli will draw it'}
@@ -293,7 +293,7 @@ function BuilderBody({ initialTitle, initialGraph, onSave, onClose }: {
                     <button key={kind} type="button" title={hint} aria-pressed={selectedNode.data.kind === kind} onClick={() => changeKind(selectedNode.id, kind)}
                       className={cn('flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[11px] font-medium transition-colors',
                         selectedNode.data.kind === kind
-                          ? 'border-accent/50 bg-accent/[0.07] text-ink dark:border-accent-light/40 dark:bg-accent-light/[0.07] dark:text-ink-inverse'
+                          ? 'border-blurple-600/50 bg-blurple-600/[0.07] text-ink dark:border-blurple-400/40 dark:bg-blurple-400/[0.07] dark:text-ink-inverse'
                           : 'border-surface-200 text-ink-secondary hover:bg-surface-100 dark:border-surface-700 dark:text-ink-inverse-secondary dark:hover:bg-surface-800')}>
                       <ShapeThumbnail kind={kind} />
                       <span className="w-full truncate text-center">{label}</span>
@@ -351,7 +351,7 @@ function BuilderBody({ initialTitle, initialGraph, onSave, onClose }: {
                   {([['animated', 'Main path', 'Animated: the expected flow'], ['temporary', 'Alternate path', 'Dashed: conditional or error route']] as const).map(([type, label, hint]) => (
                     <button key={type} type="button" aria-pressed={(selectedEdge.type ?? 'animated') === type} onClick={() => setEdgeType(selectedEdge.id, type)}
                       className={cn('w-full rounded-xl border px-3 py-2.5 text-left transition-colors',
-                        (selectedEdge.type ?? 'animated') === type ? 'border-accent/50 bg-accent/[0.06] dark:border-accent-light/40 dark:bg-accent-light/[0.06]'
+                        (selectedEdge.type ?? 'animated') === type ? 'border-blurple-600/50 bg-blurple-600/[0.06] dark:border-blurple-400/40 dark:bg-blurple-400/[0.06]'
                           : 'border-surface-200 hover:bg-surface-100 dark:border-surface-700 dark:hover:bg-surface-800')}>
                       <span className="block text-sm font-medium">{label}</span>
                       <span className="block text-xs text-ink-muted dark:text-ink-inverse-muted">{hint}</span>
@@ -368,10 +368,10 @@ function BuilderBody({ initialTitle, initialGraph, onSave, onClose }: {
             <div className="space-y-4 text-sm text-ink-secondary dark:text-ink-inverse-secondary">
               <p className="font-medium text-ink dark:text-ink-inverse">Show what needs to happen</p>
               <ul className="space-y-2.5">
-                <li className="flex gap-2"><MousePointerClick className="mt-0.5 size-4 shrink-0 text-accent" />Pick shapes from the left: decisions, waits, documents, data stores and more.</li>
-                <li className="flex gap-2"><CircleDot className="mt-0.5 size-4 shrink-0 text-accent" />Drag from a shape's right dot to another shape's left dot to connect them.</li>
-                <li className="flex gap-2"><Diamond className="mt-0.5 size-4 shrink-0 text-accent" />Select a shape or an arrow to edit it here; label the arrows out of a decision.</li>
-                <li className="flex gap-2"><RenIcon className="mt-0.5 size-4 shrink-0 text-accent" />Or ask Oubli below to draw or change the workflow for you.</li>
+                <li className="flex gap-2"><MousePointerClick className="mt-0.5 size-4 shrink-0 text-blurple-700 dark:text-blurple-300" />Pick shapes from the left: decisions, waits, documents, data stores and more.</li>
+                <li className="flex gap-2"><CircleDot className="mt-0.5 size-4 shrink-0 text-blurple-700 dark:text-blurple-300" />Drag from a shape's right dot to another shape's left dot to connect them.</li>
+                <li className="flex gap-2"><Diamond className="mt-0.5 size-4 shrink-0 text-blurple-700 dark:text-blurple-300" />Select a shape or an arrow to edit it here; label the arrows out of a decision.</li>
+                <li className="flex gap-2"><OubliIcon className="mt-0.5 size-4 shrink-0 text-blurple-700 dark:text-blurple-300" />Or ask Oubli below to draw or change the workflow for you.</li>
               </ul>
               {nodes.length > 0 && (
                 <div>

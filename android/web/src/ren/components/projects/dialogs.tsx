@@ -512,9 +512,9 @@ function DialogHeader({ icon, title, subtitle, onClose }: DialogHeaderProps) {
       <div className="flex items-center gap-3">
         <div className={cn(
           "w-10 h-10 rounded-xl",
-          "bg-indigo-500/10 dark:bg-indigo-500/20",
+          "bg-blurple-600/10 dark:bg-blurple-400/20",
           "flex items-center justify-center",
-          "text-indigo-600 dark:text-indigo-400"
+          "text-blurple-700 dark:text-blurple-300"
         )}>
           {icon}
         </div>
@@ -604,10 +604,9 @@ function DialogFooter({ onCancel, confirmText, confirmDisabled }: DialogFooterPr
         disabled={confirmDisabled}
         className={cn(
           "px-4 py-2 rounded-xl",
-          "text-body-sm font-medium text-white",
-          "bg-indigo-500 hover:bg-indigo-600",
-          "shadow-sm shadow-indigo-500/20",
-          "transition-colors",
+          "text-body-sm font-medium text-white dark:text-ink",
+          "bg-blurple-600 dark:bg-blurple-400 hover:opacity-90",
+          "transition-opacity",
           confirmDisabled && "opacity-50 cursor-not-allowed"
         )}
       >
@@ -641,7 +640,7 @@ const inputClasses = cn(
   "border border-surface-200 dark:border-surface-800",
   "text-body-sm text-ink dark:text-ink-inverse",
   "placeholder:text-ink-muted/40",
-  "focus:outline-none focus:border-indigo-400 dark:focus:border-indigo-600",
+  "focus:outline-none focus:border-blurple-600 dark:focus:border-blurple-400",
   "transition-colors"
 )
 
@@ -670,17 +669,17 @@ function ProjectTypeSelect({ id, value, onChange }: { id?: string; value: Projec
           "bg-surface-0 dark:bg-surface-900",
           "border border-surface-200 dark:border-surface-800",
           "hover:border-surface-300 dark:hover:border-surface-700",
-          "focus:outline-none focus-visible:border-indigo-400 dark:focus-visible:border-indigo-600",
-          "focus-visible:ring-4 focus-visible:ring-indigo-500/10",
-          "data-[state=open]:border-indigo-400 dark:data-[state=open]:border-indigo-600",
-          "data-[state=open]:ring-4 data-[state=open]:ring-indigo-500/10",
+          "focus:outline-none focus-visible:border-blurple-600 dark:focus-visible:border-blurple-400",
+          "focus-visible:ring-4 focus-visible:ring-blurple-600/10 dark:focus-visible:ring-blurple-400/10",
+          "data-[state=open]:border-blurple-600 dark:data-[state=open]:border-blurple-400",
+          "data-[state=open]:ring-4 data-[state=open]:ring-blurple-600/10 dark:data-[state=open]:ring-blurple-400/10",
           "transition-[border-color,box-shadow] cursor-pointer"
         )}
       >
         <span className={cn(
           "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-          "bg-indigo-500/10 dark:bg-indigo-500/20",
-          "text-indigo-600 dark:text-indigo-400"
+          "bg-blurple-600/10 dark:bg-blurple-400/20",
+          "text-blurple-700 dark:text-blurple-300"
         )}>
           <SelectedIcon className="h-[18px] w-[18px]" />
         </span>
@@ -720,15 +719,15 @@ function ProjectTypeSelect({ id, value, onChange }: { id?: string; value: Projec
                 "group relative flex w-full cursor-pointer select-none items-center gap-3",
                 "rounded-xl py-1.5 pl-2 pr-9 outline-none transition-colors",
                 "data-[highlighted]:bg-surface-200/60 dark:data-[highlighted]:bg-surface-800",
-                "data-[state=checked]:bg-indigo-500/[0.07] dark:data-[state=checked]:bg-indigo-500/10"
+                "data-[state=checked]:bg-blurple-600/[0.07] dark:data-[state=checked]:bg-blurple-400/10"
               )}
             >
               <span className={cn(
                 "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors",
                 "bg-surface-100 text-ink-secondary dark:bg-surface-800 dark:text-ink-inverse-secondary",
                 "group-data-[highlighted]:bg-surface-0 dark:group-data-[highlighted]:bg-surface-900",
-                "group-data-[state=checked]:bg-indigo-500/15 group-data-[state=checked]:text-indigo-600",
-                "dark:group-data-[state=checked]:bg-indigo-500/20 dark:group-data-[state=checked]:text-indigo-400"
+                "group-data-[state=checked]:bg-blurple-600/15 group-data-[state=checked]:text-blurple-700",
+                "dark:group-data-[state=checked]:bg-blurple-400/20 dark:group-data-[state=checked]:text-blurple-300"
               )}>
                 <Icon className="h-4 w-4" />
               </span>
@@ -740,7 +739,7 @@ function ProjectTypeSelect({ id, value, onChange }: { id?: string; value: Projec
                   {scheme.description}
                 </span>
               </span>
-              <SelectPrimitive.ItemIndicator className="absolute right-3 top-1/2 -translate-y-1/2 text-indigo-600 dark:text-indigo-400">
+              <SelectPrimitive.ItemIndicator className="absolute right-3 top-1/2 -translate-y-1/2 text-blurple-700 dark:text-blurple-300">
                 <Check className="h-4 w-4" />
               </SelectPrimitive.ItemIndicator>
             </SelectPrimitive.Item>
@@ -756,7 +755,7 @@ const selectClasses = cn(
   "bg-surface-0 dark:bg-surface-900",
   "border border-surface-200 dark:border-surface-800",
   "text-body-sm text-ink dark:text-ink-inverse",
-  "focus:outline-none focus:border-indigo-400 dark:focus:border-indigo-600",
+  "focus:outline-none focus:border-blurple-600 dark:focus:border-blurple-400",
   "transition-colors cursor-pointer"
 )
 

@@ -23,7 +23,7 @@ import type { ComposerAttachmentsState } from './useComposerAttachments'
  * text (read-only once sent). Ported from the v0-clone-blurple composer (`pasted-prompt-attachment.tsx`) on the
  * same AI Elements parts (Attachment hover card, Artifact, WebPreview).
  *
- * The hover card renders in place (Ren's `HoverCardContent` has no portal) and keeps to the panel's section, so
+ * The hover card renders in place (Oubli's `HoverCardContent` has no portal) and keeps to the panel's section, so
  * it never counts as browser chrome over the page (`BrowserLayout` skips overlays inside `section[aria-label]`).
  * Its buttons use `title`, not Radix tooltips, for the same reason: those portal to the body.
  */
@@ -47,7 +47,7 @@ function AttachmentTile({ attachment, favicon, dot, size = 'md' }: { attachment:
   const box = size === 'lg' ? 'size-9 rounded-[11px]' : 'size-8 rounded-[10px]'
   if (attachment.kind === 'pasted') {
     return <span aria-hidden className={cn(box, 'relative flex shrink-0 items-center justify-center overflow-hidden text-[#101115]',
-      'bg-[linear-gradient(140deg,#FF9933_0%,#FF6B1A_52%,#C93E04_100%)] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_8px_18px_-8px_rgb(255_107_26/0.75)]')}>
+      'bg-[linear-gradient(140deg,#FF9933_0%,#FF6B1A_52%,#C93E04_100%)]')}>
       <span className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgb(255_255_255/0.35),transparent_55%)]" />
       <TextQuoteIcon className="relative size-4" strokeWidth={2.25} />
     </span>
@@ -139,7 +139,7 @@ export function AttachmentEditor({ attachment, editable, onTextChange, onClose, 
       <div className="flex min-w-0 items-center gap-2.5">
         <AttachmentTile attachment={attachment} favicon={favicon} dot={dot} size="lg" />
         <div className="min-w-0">
-          <ArtifactTitle className="truncate font-display text-[14px] font-bold leading-tight tracking-[-0.015em] text-ink dark:text-ink-inverse">{title}</ArtifactTitle>
+          <ArtifactTitle className="truncate font-display text-[14px] font-medium leading-tight tracking-[-0.015em] text-ink dark:text-ink-inverse">{title}</ArtifactTitle>
           <ArtifactDescription className="mt-0.5 truncate text-[11px] tabular-nums tracking-[0.01em] text-ink-muted dark:text-ink-inverse-muted">
             {NUMBER.format(stats.characters)} chars · {NUMBER.format(stats.lines)} lines · {NUMBER.format(stats.words)} words
             {clippedFrom ? ` · clipped from ${NUMBER.format(clippedFrom)}` : ''}
@@ -160,7 +160,7 @@ export function AttachmentEditor({ attachment, editable, onTextChange, onClose, 
             <SearchIcon aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted dark:text-ink-inverse-muted" />
             <WebPreviewUrl aria-label={`Search ${title}`} autoComplete="off" spellCheck={false} value={query}
               placeholder={editable ? 'Search or edit below…' : 'Search this attachment…'}
-              className="h-8 w-full rounded-full border-black/[0.08] bg-white pl-8 pr-3 text-[12.5px] shadow-[inset_0_1px_2px_rgb(11_12_23/0.06)] placeholder:text-ink-muted/80 focus-visible:border-blurple-400 focus-visible:ring-2 focus-visible:ring-blurple-500/20 dark:border-white/[0.08] dark:bg-white/[0.05] dark:placeholder:text-ink-inverse-muted/80"
+              className="h-8 w-full rounded-full border-black/[0.08] bg-white pl-8 pr-3 text-[12.5px] shadow-[inset_0_1px_2px_rgb(11_12_23/0.06)] placeholder:text-ink-muted/80 focus-visible:border-blurple-600 focus-visible:ring-2 focus-visible:ring-blurple-500/20 dark:border-white/[0.08] dark:bg-white/[0.05] dark:placeholder:text-ink-inverse-muted/80"
               onChange={(event) => { setQuery(event.currentTarget.value); setActiveIndex(0) }}
               onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
                 if (event.key === 'Enter') { event.preventDefault(); moveMatch(event.shiftKey ? -1 : 1) }
@@ -196,7 +196,7 @@ function AttachmentEditorLoading({ attachment, favicon, dot }: { attachment: Pro
     <div className="flex items-center gap-2.5 border-b border-black/[0.06] px-3 py-2.5 dark:border-white/[0.07]">
       <AttachmentTile attachment={attachment} favicon={favicon} dot={dot} size="lg" />
       <div className="min-w-0">
-        <p className="truncate font-display text-[14px] font-bold tracking-[-0.015em] text-ink dark:text-ink-inverse">{attachment.title}</p>
+        <p className="truncate font-display text-[14px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">{attachment.title}</p>
         <p className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-inverse-muted">Reading…</p>
       </div>
     </div>
@@ -292,11 +292,11 @@ export function PromptAttachmentCard({ attachment, editable, onRemove, onTextCha
         onPointerLeave={() => { pointerInside.current = false }}
         className={cn('group/att relative h-auto w-max max-w-[17rem] cursor-pointer items-center gap-2.5 rounded-[14px] py-1.5 pl-1.5 pr-3 text-left font-normal',
           'border border-black/[0.07] bg-white/75 shadow-[inset_0_1px_0_rgb(255_255_255/0.75),0_10px_26px_-20px_rgb(11_12_23/0.55)] backdrop-blur-md',
-          'transition-[border-color,box-shadow,transform,background-color] duration-200 ease-out hover:-translate-y-px hover:border-blurple-300 hover:bg-white/90 hover:text-ink',
+          'transition-[border-color,box-shadow,transform,background-color] duration-200 ease-out hover:-translate-y-px hover:border-blurple-600 hover:bg-white/90 hover:text-ink',
           'hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.75),0_16px_34px_-18px_rgb(85_67_255/0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-500/40',
           'dark:border-white/[0.09] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_12px_30px_-18px_rgb(0_0_0/0.85)]',
           'dark:hover:border-blurple-400/45 dark:hover:bg-white/[0.08] dark:hover:text-ink-inverse',
-          open && 'border-blurple-300 dark:border-blurple-400/45')}>
+          open && 'border-blurple-600 dark:border-blurple-400/45')}>
         <AttachmentTile attachment={attachment} favicon={favicon} dot={dot} />
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-ink dark:text-ink-inverse',
@@ -329,7 +329,7 @@ export function PromptAttachmentCard({ attachment, editable, onRemove, onTextCha
   </AttachmentHoverCard>
 }
 
-/** The composer's attachments: pastes first, then what was opened in Ren, then the picked context items (all editable, removable). */
+/** The composer's attachments: pastes first, then what was opened in Oubli, then the picked context items (all editable, removable). */
 export function ComposerAttachmentTray({ attachments, className }: { attachments: ComposerAttachmentsState; className?: string | undefined }) {
   const { pasted, contexts, given, previews, edits, naming, notice } = attachments
   if (!pasted.length && !contexts.length && !given.length && !notice) return null

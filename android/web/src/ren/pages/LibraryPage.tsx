@@ -319,8 +319,8 @@ function LibraryContent({ url }: { url?: string | undefined }) {
         </div>
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <h1 className="font-display text-display-md font-extrabold tracking-[-0.035em] text-ink sm:text-display-lg dark:text-ink-inverse">
-              Everything Ren <Marker>made</Marker>.
+            <h1 className="font-display text-display-md font-medium tracking-[-0.035em] text-ink sm:text-display-lg dark:text-ink-inverse">
+              Everything Oubli <Marker>made</Marker>.
             </h1>
             <p className="mt-3 max-w-xl text-[15px] text-ink-secondary dark:text-ink-inverse-secondary">
               Apps, arcade games, sites, images, video, and music — ready to launch, split, or send to your phone.
@@ -389,7 +389,7 @@ function LibraryContent({ url }: { url?: string | undefined }) {
       )}
       {!loading && filtered.length === 0 && (
         <p className="rounded-xl border border-dashed py-14 text-center text-sm text-muted-foreground">
-          {items.length === 0 ? 'Your Ren Library is ready.' : 'No items match this filter.'}
+          {items.length === 0 ? 'Your Oubli Library is ready.' : 'No items match this filter.'}
         </p>
       )}
 

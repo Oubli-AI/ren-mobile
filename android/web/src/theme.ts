@@ -1,6 +1,6 @@
 /*
- * ren's theme on the app's pages: the one chosen in the app's Settings (Light, Dark, Glass or System), applied with
- * ren desktop's own classes (`applyThemeClasses`: `dark`, and `glass` for Glass, whose painted backdrop is ren's own
+ * Oubli's theme on the app's pages: the one chosen in the app's Settings (Light, Dark, Glass or System), applied with
+ * Oubli desktop's own classes (`applyThemeClasses`: `dark`, and `glass` for Glass, whose painted backdrop is Oubli's own
  * look away from macOS). System and Glass follow the phone's dark mode. Until the app answers, the last choice the
  * pages kept (ren keeps it in localStorage as `theme`) stands.
  */

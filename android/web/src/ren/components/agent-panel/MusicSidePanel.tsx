@@ -56,7 +56,7 @@ export function MusicSidePanel() {
           <header className="flex shrink-0 items-start justify-between gap-3 border-b border-surface-200 px-4 pb-3.5 pt-4 dark:border-surface-800">
             <div className="min-w-0">
               <p className="tag-label tag-label-slash">Studio</p>
-              <h2 className="mt-1.5 flex items-center gap-2 font-display text-xl font-bold leading-none tracking-[-0.025em]">
+              <h2 className="mt-1.5 flex items-center gap-2 font-display text-xl font-medium leading-none tracking-[-0.025em]">
                 <Music2Icon className="size-[18px] text-blurple-600 dark:text-blurple-400" aria-hidden />Live music
               </h2>
             </div>

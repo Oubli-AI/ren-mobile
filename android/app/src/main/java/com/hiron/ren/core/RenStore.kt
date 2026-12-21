@@ -14,17 +14,17 @@ public data class RenState(
     val voice: Boolean = false,
 )
 
-/** What Ren is doing right now; drives the robot's moves. */
+/** What Oubli is doing right now; drives the robot's moves. */
 public enum class Activity { Idle, Listening, Thinking, Searching, Working, Texting, Emailing, Waiting, Done, Failed }
 
 public data class ChatMessage(
     val id: String,
     val fromUser: Boolean,
-    /** The user's words, an app line, or Ren's replies in this turn joined. */
+    /** The user's words, an app line, or Oubli's replies in this turn joined. */
     val text: String,
     /** A small line from the app itself. */
     val system: Boolean = false,
-    /** Ren's turn in the order it happened: what it said ([Reply]) and the tools it used ([ToolStep]). */
+    /** Oubli's turn in the order it happened: what it said ([Reply]) and the tools it used ([ToolStep]). */
     val parts: List<ChatPart> = emptyList(),
     /** The turn's reasoning, every segment in one: the ElevenLabs text agent's summary or a Strands text model's thinking. */
     val reasoning: Reasoning? = null,
@@ -86,7 +86,7 @@ public data class LogEntry(val at: Long, val kind: String, val text: String)
 public object RenStore {
     private const val LOG_LIMIT = 200
 
-    public const val EXPIRED: String = "Nobody answered in time, so Ren didn't do it."
+    public const val EXPIRED: String = "Nobody answered in time, so Oubli didn't do it."
 
     /** Ids of steps the phone made before the agent's event for the call arrived. */
     public const val PHONE_STEP: String = "phone:"
@@ -116,7 +116,7 @@ public object RenStore {
     }
 
     /**
-     * Changes Ren's current turn: the last message when it is one, else a new turn at the end. The turn's [ChatMessage.text]
+     * Changes Oubli's current turn: the last message when it is one, else a new turn at the end. The turn's [ChatMessage.text]
      * follows its replies.
      */
     public fun turn(state: RenState, change: (ChatMessage) -> ChatMessage): RenState {

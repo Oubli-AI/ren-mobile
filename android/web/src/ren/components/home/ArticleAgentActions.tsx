@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { Attachments } from '@/components/ai-elements/attachments'
 import { PromptAttachmentCard } from '@/components/agent-panel/PromptAttachments'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { buildSearchRonUrl } from '@/components/chrome/UrlBar'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -76,7 +76,7 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; 
   </div>
 }
 
-/** Single-select picker for what Ren should do with the article or video writeup. */
+/** Single-select picker for what Oubli should do with the article or video writeup. */
 function ActionSingleSelect({ value, onChange }: { value: ArticleActionId; onChange: (id: ArticleActionId) => void }) {
   const selected = articleAction(value)
   const groups = ['Ask', 'Create', 'Save'] as const
@@ -152,7 +152,7 @@ function AgentSelect({ agents, value, onChange, note }: { agents: AgentChoice[];
           <span className="flex items-center gap-2">
             <span aria-hidden className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-bold',
               agent.kind === 'ron' ? 'bg-blurple-600 text-white dark:bg-blurple-400 dark:text-ink' : 'bg-surface-100 text-ink-secondary dark:bg-surface-800 dark:text-ink-inverse-secondary')}>
-              {agent.kind === 'ron' ? <RenIcon className="h-3 w-3" strokeWidth={3} /> : agent.name.trim().charAt(0).toUpperCase()}
+              {agent.kind === 'ron' ? <OubliIcon className="h-3 w-3" strokeWidth={3} /> : agent.name.trim().charAt(0).toUpperCase()}
             </span>
             <span className="truncate">{agent.name}</span>
             {agent.kind !== 'ron' && <span className="shrink-0 text-[11px] text-ink-muted dark:text-ink-inverse-muted">{agentKindLabel(agent.kind)}</span>}
@@ -274,7 +274,7 @@ export interface ArticleAgentActionsProps {
   image?: string
   /** False while the full article or video writeup is still being retrieved. */
   ready: boolean
-  /** `popover` renders the `Ask Ren` button + popover; `inline` renders the full single-select & composer card directly in the page. */
+  /** `popover` renders the `Ask Oubli` button + popover; `inline` renders the full single-select & composer card directly in the page. */
   variant?: 'popover' | 'inline'
   /** Compact hover pill styling when placed on a Discover `StoryCard`. */
   triggerVariant?: 'primary' | 'card'
@@ -285,8 +285,8 @@ export interface ArticleAgentActionsProps {
 }
 
 /**
- * Ask Ren: a unified single-select action picker + dynamic prompt composer with `ai-elements` attachment cards.
- * Supports searching, chatting with Ren / specialists / project agents, starting projects or coding builds,
+ * Ask Oubli: a unified single-select action picker + dynamic prompt composer with `ai-elements` attachment cards.
+ * Supports searching, chatting with Oubli / specialists / project agents, starting projects or coding builds,
  * creating or updating Documents (with live Document screen sharing + MiniMax M3.1 Flash visual eyes), and
  * filing or attaching context to Issues.
  */
@@ -356,12 +356,12 @@ export function ArticleAgentActions({
             aria-label={`Ask Oubli: ${headline}`}
             title="Ask Oubli about this story"
             className={cn(
-              // The logo's volt (#5543FF, RenMark's tile) with white type in Light, Dark and Glass alike.
-              'inline-flex h-7 items-center gap-1 rounded-full bg-blurple-600 pl-2 pr-2.5 text-[12px] font-semibold text-white shadow-sm transition-[opacity,background-color] duration-150 ease-out hover:bg-blurple-700 active:bg-blurple-800 focus-visible:opacity-100',
+              // The main action's fill: ink on paper, bone on obsidian.
+              'inline-flex h-7 items-center gap-1 rounded-full bg-blurple-600 pl-2 pr-2.5 text-[12px] font-semibold text-white shadow-sm transition-[opacity,background-color] duration-150 ease-out hover:bg-blurple-700 active:bg-blurple-800 focus-visible:opacity-100 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300',
               className,
             )}
           >
-            <RenIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
+            <OubliIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
             Ask Oubli
           </button>
         ) : (
@@ -369,11 +369,11 @@ export function ArticleAgentActions({
             type="button"
             aria-label="Ask Oubli about this article"
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-full bg-blurple-600 pl-2.5 pr-3 text-[13px] font-semibold text-white shadow-subtle transition-colors duration-150 ease-out hover:bg-blurple-700 active:bg-blurple-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900',
+              'inline-flex h-8 items-center gap-1.5 rounded-full bg-blurple-600 pl-2.5 pr-3 text-[13px] font-semibold text-white shadow-subtle transition-colors duration-150 ease-out hover:bg-blurple-700 active:bg-blurple-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600 focus-visible:ring-offset-2 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300 dark:focus-visible:ring-blurple-400 dark:focus-visible:ring-offset-surface-900',
               className,
             )}
           >
-            <RenIcon className="h-4 w-4" strokeWidth={2.5} />Ask Oubli
+            <OubliIcon className="h-4 w-4" strokeWidth={2.5} />Ask Oubli
           </button>
         )}
       </PopoverTrigger>
@@ -669,10 +669,10 @@ function ActionComposer({
       <div className="flex items-center justify-between gap-2.5 border-b border-surface-200 px-4 py-3 dark:border-surface-800">
         <div className="flex min-w-0 items-center gap-2.5">
           <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blurple-600 text-white dark:bg-blurple-400 dark:text-ink">
-            <RenIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
+            <OubliIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
           </span>
           <div className="min-w-0">
-            <p className="font-display text-[14px] font-bold leading-tight tracking-[-0.01em]">Ask Oubli</p>
+            <p className="font-display text-[14px] font-medium leading-tight tracking-[-0.01em]">Ask Oubli</p>
             <p className="truncate text-[11.5px] text-ink-muted dark:text-ink-inverse-muted">
               Choose an action and tell Oubli what you want accomplished
             </p>

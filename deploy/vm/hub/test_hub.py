@@ -41,7 +41,7 @@ async def running_hub() -> AsyncIterator[int]:
 
 @asynccontextmanager
 async def attached(port: int, peer: str, side: FastMCP[None]) -> AsyncIterator[None]:
-    """[side] dials the hub and serves its MCP server over that socket, the way the phone and ren desktop do."""
+    """[side] dials the hub and serves its MCP server over that socket, the way the phone and Oubli desktop do."""
     async with anyio.create_task_group() as tasks:
 
         async def serve() -> None:

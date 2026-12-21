@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install Ren dev builds in place with `adb install -r` (Android's shell installer is exempt from restricted settings on updates).
+# Install Oubli dev builds in place with `adb install -r` (Android's shell installer is exempt from restricted settings on updates).
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

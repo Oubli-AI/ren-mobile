@@ -5,7 +5,7 @@ import java.util.Locale
 
 /** Plain words for tool ids, log kinds and phone numbers, so nothing on screen reads like a system code. */
 public object Plain {
-    /** Tool id to (what Ren wants to do, what Ren did). */
+    /** Tool id to (what Oubli wants to do, what Oubli did). */
     private val TOOLS = mapOf(
         "sms_send" to ("Send a text" to "Sent a text"),
         "sms_list" to ("Read your texts" to "Read texts"),
@@ -50,7 +50,7 @@ public object Plain {
     /** [text] with every international number in it grouped by [phone]. */
     public fun numbers(text: String): String = NUMBER.replace(text) { phone(it.value) }
 
-    /** What Ren tried with a tool: "Send a text". */
+    /** What Oubli tried with a tool: "Send a text". */
     public fun action(tool: String): String = TOOLS[tool]?.first ?: spoken(tool)
 
     /** The activity log's line for a tool: "Sent a text". */
@@ -58,7 +58,7 @@ public object Plain {
 
     /**
      * A log entry's text in plain words; anything that isn't a tool id passes through unchanged.
-     * `sms_send` and `sms_send: done` read "Sent a text"; any other result reads after what Ren tried ("Send a
+     * `sms_send` and `sms_send: done` read "Sent a text"; any other result reads after what Oubli tried ("Send a
      * text · …"), so a failure never reads as done.
      */
     public fun log(kind: String, text: String): String {

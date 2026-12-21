@@ -147,7 +147,7 @@ internal data class ClearDataOptions(
     val sitePermissions: Boolean = false,
 )
 
-/** One tab as the chrome draws it. [url] is what the address bar holds: a web address or one of Ren's `ren://` pages. */
+/** One tab as the chrome draws it. [url] is what the address bar holds: a web address or one of Oubli's `ren://` pages. */
 public data class BrowserTab(
     val id: String,
     val url: String,
@@ -164,7 +164,7 @@ public data class BrowserTab(
     val error: PageError? = null,
     val sslWarning: SslWarning? = null,
 ) {
-    /** The tab is on Ren's home page, which the app draws itself. */
+    /** The tab is on Oubli's home page, which the app draws itself. */
     val home: Boolean get() = url == Addresses.HOME
 
     /** What a tab list calls it: the page's title, or its address until it has one. */
@@ -191,12 +191,12 @@ public data class DownloadRequest(
 )
 
 /**
- * Ren's browser: its tabs, each a real WebView once it leaves home, and everything the chrome and Ren's browser tools
+ * Oubli's browser: its tabs, each a real WebView once it leaves home, and everything the chrome and Oubli's browser tools
  * do to them. All of it runs on the main thread, as WebView requires.
  *
- * A tab opened from home keeps home under its first page, so Back from that page returns to it. Ren's own pages
- * (`ren://search` and ren desktop's destinations, [Destination]) are the app's bundled pages, loaded from its assets;
- * only they can talk to the app, and what they can ask for is [token], the workspace VM's token their requests to Ren's
+ * A tab opened from home keeps home under its first page, so Back from that page returns to it. Oubli's own pages
+ * (`ren://search` and Oubli desktop's destinations, [Destination]) are the app's bundled pages, loaded from its assets;
+ * only they can talk to the app, and what they can ask for is [token], the workspace VM's token their requests to Oubli's
  * backend carry, and the [favorites], which Discover shows and changes as the home page does.
  */
 public class Browser internal constructor(
@@ -256,14 +256,14 @@ public class Browser internal constructor(
     private val _modal: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
     public val modal: StateFlow<Set<String>> = _modal.asStateFlow()
 
-    /** The tabs whose page holds a voice conversation of its own (ren's agent panel), which keeps the microphone. */
+    /** The tabs whose page holds a voice conversation of its own (Oubli's agent panel), which keeps the microphone. */
     private val _voice: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
     public val voice: StateFlow<Set<String>> = _voice.asStateFlow()
 
-    /** A web page a tab finished loading, by address and title: ren's Context Agent hears about it. */
+    /** A web page a tab finished loading, by address and title: Oubli's Context Agent hears about it. */
     public var visited: (url: String, title: String) -> Unit = { _, _ -> }
 
-    /** The ren account one of Ren's pages is signed in to, whenever it reports it. */
+    /** The Oubli account one of Oubli's pages is signed in to, whenever it reports it. */
     public var accountReported: (RenAccount) -> Unit = {}
 
     /** ren://welcome is through: the opening, then an account or a guest, then the interview. */
@@ -275,7 +275,7 @@ public class Browser internal constructor(
     /** Shows the system's file picker for a page's upload field; set by the activity while it is on screen. */
     public var fileChooser: ((ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean)? = null
 
-    /** Opens the phone's contact picker for one of Ren's pages and answers with the name and number picked, empty when none was. */
+    /** Opens the phone's contact picker for one of Oubli's pages and answers with the name and number picked, empty when none was. */
     public var contactPicker: ((answer: (name: String, number: String) -> Unit) -> Unit)? = null
 
     /** Access-ordered live WebViews so oldest background views evict first above [MAX_LIVE_WEBVIEWS]. */
@@ -422,7 +422,7 @@ public class Browser internal constructor(
     /** Takes the active tab to what was typed: an address loads and a phrase searches at [level]. */
     public fun go(typed: String, level: SearchLevel) {
         val id = _state.value.active ?: return
-        val engine = browserSettings?.searchEngine ?: SearchEngine.Ren
+        val engine = browserSettings?.searchEngine ?: SearchEngine.Oubli
         val psl = publicSuffixList
         val resolved = if (psl != null) {
             val prefetch = pslPrefetch ?: psl.prefetch().also { pslPrefetch = it }
@@ -443,7 +443,7 @@ public class Browser internal constructor(
         load(id, finalUrl)
     }
 
-    /** Loads [url] in the tab [id]: home, one of Ren's pages, or a web address. */
+    /** Loads [url] in the tab [id]: home, one of Oubli's pages, or a web address. */
     public fun load(id: String, url: String) {
         if (url == Addresses.HOME) return home(id)
         cancelTabPrompts(id)
@@ -497,7 +497,7 @@ public class Browser internal constructor(
         }
     }
 
-    /** Loads Ren's own pages again (the theme changed); web pages stay as they are. */
+    /** Loads Oubli's own pages again (the theme changed); web pages stay as they are. */
     internal fun reloadPages() {
         views.values.filter { it.url?.startsWith(PAGES) == true }.forEach(WebView::reload)
     }
@@ -524,7 +524,7 @@ public class Browser internal constructor(
         tab.launchUrl(context, page)
     }
 
-    /** The theme chosen in Settings, as ren's pages name it. */
+    /** The theme chosen in Settings, as Oubli's pages name it. */
     private fun theme(): String = (browserSettings?.theme ?: ThemeChoice.System).wire
 
     public fun reload() {
@@ -655,13 +655,13 @@ public class Browser internal constructor(
         }
     }
 
-    /** Queues a user-confirmed download of a file one of Ren's pages made, which the page hands over as a data URL. */
+    /** Queues a user-confirmed download of a file one of Oubli's pages made, which the page hands over as a data URL. */
     internal fun savePageFile(name: String, dataUrl: String) {
         val file = parseDataUri(dataUrl) ?: return
         downloadRequest.value = DownloadRequest(
             url = dataUrl,
             name = name,
-            host = "Ren",
+            host = "Oubli",
             mime = file.mime,
             bytes = file.bytes.size.toLong(),
             userAgent = null,
@@ -733,7 +733,7 @@ public class Browser internal constructor(
         val tab = _state.value.current?.takeUnless { it.home } ?: return false
         val activeView = views[tab.id] ?: return false
         val printManager = activity.getSystemService(PrintManager::class.java) ?: return false
-        val jobName = tab.label.ifBlank { "Ren Page" }
+        val jobName = tab.label.ifBlank { "Oubli Page" }
         val adapter = activeView.createPrintDocumentAdapter(jobName)
         printManager.print(jobName, adapter, PrintAttributes.Builder().build())
         return true
@@ -937,7 +937,7 @@ public class Browser internal constructor(
     }
 
     /**
-     * Ren's pass as the cookie `ren_token` on the server's Ren, which checks it: the WebView itself sends it on the pages'
+     * Oubli's pass as the cookie `ren_token` on the server's Oubli, which checks it: the WebView itself sends it on the pages'
      * calls (`credentials: "include"`), WebSockets and iframes.
      */
     private fun backendCookie() {
@@ -1167,9 +1167,9 @@ public class Browser internal constructor(
             handleLongPress(webView)
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            // Ren's pages ask for the theme and the favorites, give back the
-            // favorites Discover changed, say which ren account they are signed in to and hand over a file they made,
-            // as a data URL with its name, say when they show a full-screen dialog, ask for a contact (`navigator.contacts`), ask for the screen (`getDisplayMedia`) and run the ElevenLabs agents' browser tools; Vibe asks whose library it shows and sets Ren's voice. No other origin
+            // Oubli's pages ask for the theme and the favorites, give back the
+            // favorites Discover changed, say which Oubli account they are signed in to and hand over a file they made,
+            // as a data URL with its name, say when they show a full-screen dialog, ask for a contact (`navigator.contacts`), ask for the screen (`getDisplayMedia`) and run the ElevenLabs agents' browser tools; Vibe asks whose library it shows and sets Oubli's voice. No other origin
             // reaches this listener.
             WebViewCompat.addWebMessageListener(webView, "RenHost", setOf("https://$ORIGIN_HOST")) { _, message, _, isMainFrame, reply ->
                 val asked = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -1203,7 +1203,7 @@ public class Browser internal constructor(
                         }
                         "voice-awake" -> _voice.update { if (asked.optBoolean("on")) it + id else it - id }
                         "screen-start", "screen-stop" -> context.ren.screen.asked(asked, reply)
-                        // ren's pages' ElevenLabs agents use the phone's browser, as the app's own do.
+                        // Oubli's pages' ElevenLabs agents use the phone's browser, as the app's own do.
                         "browser-tool" -> mainScope.launch {
                             val answer = context.ren.browserTools.call(asked.optString("name"), asked.optJSONObject("parameters") ?: JSONObject())
                             val text = context.ren.vault.scrub(answer.content.filterIsInstance<TextContent>().joinToString("\n") { it.text })
@@ -1450,7 +1450,7 @@ public class Browser internal constructor(
                 "http", "https" -> {
                     if (request.isForMainFrame) {
                         val raw = requestUrl.toString()
-                        // Install on one of Ren's pages links to the app's APK on ren: Android's installer, as on Home.
+                        // Install on one of Oubli's pages links to the app's APK on ren: Android's installer, as on Home.
                         Applications.apkId(requestUrl)?.takeIf { view.url?.startsWith(PAGES) == true }?.let {
                             installApplication(it)
                             return true
@@ -1487,7 +1487,7 @@ public class Browser internal constructor(
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-            // Ren's pages send the pass cookie to the server from another site; a website gets no third-party cookies.
+            // Oubli's pages send the pass cookie to the server from another site; a website gets no third-party cookies.
             CookieManager.getInstance().setAcceptThirdPartyCookies(view, url.startsWith(PAGES))
             if (url.startsWith(PAGES)) backendCookie()
             _modal.update { it - tabId }
@@ -1803,7 +1803,7 @@ public class Browser internal constructor(
         private const val PAGES: String = "https://$ORIGIN_HOST/assets/ren/web"
         private const val WELCOME_TAB: String = "welcome"
 
-        /** The bundled page behind one of Ren's `ren://` addresses (a destination may name a part, `ren://discover#signin`); null for a web address. */
+        /** The bundled page behind one of Oubli's `ren://` addresses (a destination may name a part, `ren://discover#signin`); null for a web address. */
         internal fun internal(url: String): String? = when {
             Addresses.searchQuery(url) != null -> "$PAGES/search/index.html?${Uri.parse(url).encodedQuery.orEmpty()}"
             url == Addresses.WELCOME -> "$PAGES/destinations/index.html?tab=$WELCOME_TAB"
@@ -1812,7 +1812,7 @@ public class Browser internal constructor(
             }
         }
 
-        /** The address the bar shows for a loaded URL: Ren's pages by their `ren://` names. */
+        /** The address the bar shows for a loaded URL: Oubli's pages by their `ren://` names. */
         internal fun display(url: String): String = when {
             url.startsWith("$PAGES/search/index.html") -> "ren://search?${Uri.parse(url).encodedQuery.orEmpty()}"
             url.startsWith("$PAGES/destinations/index.html") && Uri.parse(url).getQueryParameter("tab") == WELCOME_TAB -> Addresses.WELCOME
@@ -1843,7 +1843,7 @@ public class Browser internal constructor(
 /**
  * A tab's WebView, counting the pulls past the top of its page. Chromium reports an overscroll only when the page's
  * root scroller is the one a gesture scrolls and it can't take the scroll (cc's `did_overscroll_root`, which reaches
- * `View.overScrollBy` through `AwContents.didOverscroll`), so a pull inside a box that scrolls on its own (ren's pages
+ * `View.overScrollBy` through `AwContents.didOverscroll`), so a pull inside a box that scrolls on its own (Oubli's pages
  * scroll that way) or on a map that takes the touch isn't one. Chrome starts its pull-to-refresh from the same report
  * (`OverscrollRefresh::OnOverscrolled`).
  */

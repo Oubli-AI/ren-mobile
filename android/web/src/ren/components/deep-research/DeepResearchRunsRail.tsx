@@ -1,10 +1,10 @@
 /**
  * Deep Research header bar and collapsible Runs drawer/rail.
- * Provides quick access to active & historical runs (including async runs launched by Ren
+ * Provides quick access to active & historical runs (including async runs launched by Oubli
  * via `deep_research_start`), status indicators, depth badges and deletion.
  */
 import { History, Plus, Trash2, X } from 'lucide-react'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import type { DeepResearchRunStatus, DeepResearchSnapshot } from '@/lib/deep-research-api'
 import { relativeTime } from '@/lib/threads-api'
 import { cn } from '@/utils/cn'
@@ -72,7 +72,7 @@ export function DeepResearchHeaderBar({
               : 'border-ink/[0.08] bg-surface-0/70 text-ink-secondary hover:bg-surface-100/80 hover:text-ink dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-ink-inverse-secondary dark:hover:bg-white/[0.08] dark:hover:text-ink-inverse',
           )}
         >
-          <History className={cn('h-3.5 w-3.5', railOpen && 'text-volt')} aria-hidden />
+          <History className={cn('h-3.5 w-3.5', railOpen && 'text-blurple-700 dark:text-blurple-300')} aria-hidden />
           <span>Runs</span>
           {runs.length > 0 && (
             <span className="rounded-full bg-ink/[0.06] px-1.5 py-px font-sans text-[11px] font-medium tabular-nums text-ink-secondary dark:bg-white/[0.08] dark:text-ink-inverse-secondary">
@@ -90,7 +90,7 @@ export function DeepResearchHeaderBar({
         {activeSnapshot ? (
           <div className="flex min-w-0 items-center gap-2">
             <span aria-hidden className="text-surface-300 dark:text-surface-700">/</span>
-            <RenMark className="h-4 w-4 shrink-0" />
+            <OubliMark className="h-4 w-4 shrink-0" />
             <span className="truncate font-sans text-[13px] font-semibold text-ink dark:text-ink-inverse">
               {activeSnapshot.title || activeSnapshot.query || 'Squad'}
             </span>
@@ -102,7 +102,7 @@ export function DeepResearchHeaderBar({
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-2">
-            <RenMark className="h-4 w-4 shrink-0" />
+            <OubliMark className="h-4 w-4 shrink-0" />
             <span className="truncate font-sans text-[13px] font-medium text-ink-secondary dark:text-ink-inverse-secondary">
               Squad
             </span>
@@ -161,7 +161,7 @@ export function DeepResearchRunsRail({
           <button
             type="button"
             onClick={onNewResearch}
-            className="inline-flex h-6 items-center gap-1 rounded-md px-2 font-sans text-[12px] font-medium text-volt transition-colors hover:bg-blurple-600/10 dark:hover:bg-blurple-400/15"
+            className="inline-flex h-6 items-center gap-1 rounded-md px-2 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300 transition-colors hover:bg-blurple-600/10 dark:hover:bg-blurple-400/15"
           >
             <Plus className="h-3 w-3" aria-hidden />
             New

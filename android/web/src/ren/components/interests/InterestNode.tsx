@@ -211,7 +211,7 @@ export function InterestNodeComponent({
           "relative rounded-full",
           "cursor-pointer",
           "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-          isDark ? "focus-visible:ring-white/30" : "focus-visible:ring-royal/40"
+          isDark ? "focus-visible:ring-white/30" : "focus-visible:ring-blurple-600/40 dark:focus-visible:ring-blurple-400/40"
         )}
         style={{ 
           width: size, 

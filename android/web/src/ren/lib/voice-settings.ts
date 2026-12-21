@@ -13,7 +13,7 @@ export type LiveModelId = 'gemini-live-1' | 'gemini-live-duplex-1'
 export const REGULAR_LIVE_MODEL: LiveModelId = 'gemini-live-1'
 export const DUPLEX_LIVE_MODEL: LiveModelId = 'gemini-live-duplex-1'
 // Both run on Google's Live Interactions API at thinking level high (agent/api/endpoints/bidi.py MODELS, THINKING).
-// The panel speaks with Gemini Live 1; Duplex is Teach Ren, Ask Ren's voice and Play Ren (owner 2026-12-18).
+// The panel speaks with Gemini Live 1; Duplex is Teach Oubli, Ask Oubli's voice and Play Oubli (owner 2026-12-18).
 export const DEFAULT_LIVE_MODEL: LiveModelId = REGULAR_LIVE_MODEL
 
 /** The panel's picker: what `GET /bidi/settings` lists (agent/api/endpoints/bidi.py). */
@@ -21,7 +21,7 @@ export const LIVE_MODELS: readonly { id: LiveModelId; label: string; description
   { id: REGULAR_LIVE_MODEL, label: 'Gemini Live 1', description: 'Thinks at High.', thinking: false },
 ]
 
-/** Why a Duplex conversation opened: Ask Ren's voice or Play Ren (`purpose` on `/bidi`). */
+/** Why a Duplex conversation opened: Ask Oubli's voice or Play Oubli (`purpose` on `/bidi`). */
 export type DuplexPurpose = 'ask' | 'play'
 
 export function isLiveModel(value: unknown): value is LiveModelId {
@@ -90,7 +90,7 @@ export function isMicUnavailableError(cause: unknown): boolean {
 }
 
 export type VoiceStatus = 'idle' | 'connecting' | 'ready'
-/** `page`: the browser tab Ren is looking at, one screenshot a second (Ask Ren's voice, Play Ren). */
+/** `page`: the browser tab Oubli is looking at, one screenshot a second (Ask Oubli's voice, Play Oubli). */
 export type VoiceSource = 'screen' | 'camera' | 'page' | null
 /** Mirrors `PersonaState` from the AI Elements persona without importing React. */
 export type PersonaStateLike = 'idle' | 'listening' | 'thinking' | 'speaking' | 'asleep'

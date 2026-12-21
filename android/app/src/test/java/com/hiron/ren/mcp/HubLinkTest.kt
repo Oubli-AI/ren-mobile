@@ -48,7 +48,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The phone's link to the hub over a real WebSocket. The far end stands where Ren's hub stands: it checks the bearer
+ * The phone's link to the hub over a real WebSocket. The far end stands where Oubli's hub stands: it checks the bearer
  * token and is an MCP client on the socket the phone dialed, with the SDK's own client and transport.
  */
 @RunWith(RobolectricTestRunner::class)

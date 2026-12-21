@@ -87,17 +87,17 @@ public data class AssistUi(
     val phase: AssistPhase,
     /** What the user is saying (live while listening), or what they asked. */
     val heard: String = "",
-    /** Ren's reply so far. */
+    /** Oubli's reply so far. */
     val reply: String = "",
     /** The status in plain words, e.g. "Listening" or "Searching"; shown in sentence case whatever case it comes in. */
     val status: String = "",
-    /** Why Ren didn't finish, or what the user can do next. */
+    /** Why Oubli didn't finish, or what the user can do next. */
     val note: String? = null,
     /** Actions waiting on the user's OK. */
     val waiting: Int = 0,
     /** Whether the keyboard field is open. */
     val typing: Boolean = false,
-    /** Whether the user is talking with Ren's voice agent: live two-way audio, which they can interrupt. */
+    /** Whether the user is talking with Oubli's voice agent: live two-way audio, which they can interrupt. */
     val live: Boolean = false,
 )
 
@@ -114,8 +114,8 @@ private val BlockedTitle = Type.display.copy(fontSize = 24.sp, lineHeight = 29.s
 private const val CARET = "caret"
 
 /**
- * Ren over another app: a scrim, and a floating glass panel with the Ren wordmark and status, the voice agent's [matrix]
- * while the user talks with it, what they said, Ren's reply, and the voice disc, type and open-app keys. Tapping the
+ * Oubli over another app: a scrim, and a floating glass panel with the Oubli wordmark and status, the voice agent's [matrix]
+ * while the user talks with it, what they said, Oubli's reply, and the voice disc, type and open-app keys. Tapping the
  * scrim closes it.
  */
 @Composable
@@ -136,7 +136,7 @@ public fun AssistOverlay(
         Box(
             Modifier.matchParentSize()
                 .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.32f), 0.5f to Color.Black.copy(alpha = 0.56f), 1f to Color.Black.copy(alpha = 0.9f)))
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close Ren", onClick = onDismiss)
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close Oubli", onClick = onDismiss)
                 .testTag(ASSIST_SCRIM_TAG),
         )
         AnimatedVisibility(
@@ -154,7 +154,7 @@ private data class Led(val color: Color, val live: Boolean)
 private fun led(phase: AssistPhase, p: Palette) = when (phase) {
     AssistPhase.Ready -> Led(p.ok, false)
     AssistPhase.Listening -> Led(p.danger, true)
-    AssistPhase.Working, AssistPhase.Replying -> Led(p.accent, true)
+    AssistPhase.Working, AssistPhase.Replying -> Led(p.mark, true)
     AssistPhase.Done -> Led(p.ok, false)
     AssistPhase.Waiting -> Led(p.amb, true)
     AssistPhase.Failed -> Led(p.danger, false)
@@ -222,7 +222,7 @@ private fun Panel(
     }
 }
 
-/** The Ren wordmark with "Assistant" under it on the left; one status capsule on the right, as in the app's masthead. */
+/** The Oubli wordmark with "Assistant" under it on the left; one status capsule on the right, as in the app's masthead. */
 @Composable
 private fun Header(status: String, led: Led) {
     val p = LocalPalette.current
@@ -231,7 +231,7 @@ private fun Header(status: String, led: Led) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            RenWordmark(size = 26f)
+            OubliWordmark(size = 34f)
             Text("Assistant", style = Type.caption, color = p.ink2, maxLines = 1, modifier = Modifier.padding(start = 1.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -239,7 +239,7 @@ private fun Header(status: String, led: Led) {
     }
 }
 
-/** The thin volt caret at the end of the words while the microphone is live. */
+/** The thin orange caret at the end of the words while the microphone is live. */
 @Composable
 private fun caret(): Map<String, InlineTextContent> {
     val p = LocalPalette.current
@@ -247,13 +247,13 @@ private fun caret(): Map<String, InlineTextContent> {
         CARET to InlineTextContent(Placeholder(0.32.em, 0.86.em, PlaceholderVerticalAlign.TextCenter)) {
             Canvas(Modifier.fillMaxSize()) {
                 val w = 2.dp.toPx()
-                drawRoundRect(p.accent, Offset(size.width - w, 0f), Size(w, size.height), CornerRadius(w / 2))
+                drawRoundRect(p.mark, Offset(size.width - w, 0f), Size(w, size.height), CornerRadius(w / 2))
             }
         },
     )
 }
 
-/** The user's words in the display face, with a volt caret while Ren listens. */
+/** The user's words in the display face, with a orange caret while Oubli listens. */
 @Composable
 private fun Heard(ui: AssistUi) {
     val p = LocalPalette.current
@@ -263,7 +263,7 @@ private fun Heard(ui: AssistUi) {
         Eyebrow("You", tone = Tone.Neutral, dot = false)
         Text(
             buildAnnotatedString {
-                if (text.isBlank()) withStyle(SpanStyle(color = p.ink2)) { append(if (listening) "Listening…" else "Ask Ren anything") } else append(text)
+                if (text.isBlank()) withStyle(SpanStyle(color = p.ink2)) { append(if (listening) "Listening…" else "Ask Oubli anything") } else append(text)
                 if (listening) appendInlineContent(CARET, " ▍")
             },
             style = Words, color = p.ink, inlineContent = if (listening) caret() else emptyMap(),
@@ -280,13 +280,13 @@ private fun Blocked(ui: AssistUi) {
         IconWell(if (locked) Icons.Outlined.Lock else Icons.Outlined.MicOff, tone = Tone.Amber, size = 44.dp, iconSize = 21.dp)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (locked) "Your phone is locked" else "Ren can't hear you yet", style = BlockedTitle, color = p.ink)
+            Text(if (locked) "Your phone is locked" else "Oubli can't hear you yet", style = BlockedTitle, color = p.ink)
             ui.note?.let { Text(it, style = Type.body, color = p.ink2) }
         }
     }
 }
 
-/** Ren's side: a quiet glass card with an eyebrow that says what it is doing, and the reply in Inter. */
+/** Oubli's side: a quiet glass card with an eyebrow that says what it is doing, and the reply in Switzer. */
 @Composable
 private fun Reply(ui: AssistUi, onReview: () -> Unit) {
     val p = LocalPalette.current
@@ -303,18 +303,18 @@ private fun Reply(ui: AssistUi, onReview: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             when (ui.phase) {
                 AssistPhase.Working -> {
-                    Eyebrow("Ren", tone = Tone.Info)
+                    Eyebrow("Oubli", tone = Tone.Info)
                     Spacer(Modifier.width(12.dp))
                     Thinking()
                 }
-                AssistPhase.Replying -> Eyebrow("Ren", tone = Tone.Info)
+                AssistPhase.Replying -> Eyebrow("Oubli", tone = Tone.Info)
                 AssistPhase.Waiting -> {
                     Eyebrow("Needs your OK", Modifier.weight(1f), tone = Tone.Amber)
                     Spacer(Modifier.width(12.dp))
                     Keycap("Review", onReview, tone = KeyTone.Accent)
                 }
-                AssistPhase.Failed -> Eyebrow("Ren · didn't finish", tone = Tone.Red)
-                else -> Eyebrow("Ren", tone = Tone.Green)
+                AssistPhase.Failed -> Eyebrow("Oubli · didn't finish", tone = Tone.Red)
+                else -> Eyebrow("Oubli", tone = Tone.Green)
             }
         }
         val body = when {
@@ -341,10 +341,10 @@ private fun Reply(ui: AssistUi, onReview: () -> Unit) {
     }
 }
 
-/** The word that shimmers while Ren works. */
+/** The word that shimmers while Oubli works. */
 @Composable
 private fun Thinking() {
-    ShimmerText("Ren is working", Type.body)
+    ShimmerText("Oubli is working", Type.body)
 }
 
 @Composable
@@ -366,7 +366,7 @@ private fun TypeRow(onSend: (String) -> Unit) {
         RecessedField(
             draft, { draft = it },
             modifier = Modifier.weight(1f),
-            placeholder = "Ask Ren anything",
+            placeholder = "Ask Oubli anything",
             singleLine = false,
             maxLines = 4,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -379,25 +379,25 @@ private fun TypeRow(onSend: (String) -> Unit) {
 }
 
 /**
- * The key row: the volt voice disc (talk with Ren, or end the conversation), Type and Open Ren. When the overlay can't listen, the one action that
+ * The key row: the ink voice disc (talk with Oubli, or end the conversation), Type and Open Oubli. When the overlay can't listen, the one action that
  * unblocks it (unlocking, or allowing the microphone) takes the full width above.
  */
 @Composable
 private fun Keys(ui: AssistUi, onMic: () -> Unit, onTyping: (Boolean) -> Unit, onOpen: () -> Unit, onAllowMic: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (ui.phase) {
-            AssistPhase.Locked -> PrimaryKey("Unlock and open Ren", onOpen, leading = Icons.Outlined.LockOpen, trailingArrow = false)
+            AssistPhase.Locked -> PrimaryKey("Unlock and open Oubli", onOpen, leading = Icons.Outlined.LockOpen, trailingArrow = false)
             AssistPhase.NeedsMic -> PrimaryKey("Allow mic", onAllowMic, leading = Icons.Outlined.Mic, trailingArrow = false)
             else -> {}
         }
         if (ui.phase != AssistPhase.Locked) {
             val disc = ui.phase != AssistPhase.NeedsMic
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                // "Open Ren" keeps its words whole: on a narrow phone with large text it drops its icon first.
+                // "Open Oubli" keeps its words whole: on a narrow phone with large text it drops its icon first.
                 val measurer = rememberTextMeasurer()
                 val density = LocalDensity.current
                 val words = with(density) {
-                    measurer.measure("Type", Type.caption).size.width.toDp() + measurer.measure("Open Ren", Type.label).size.width.toDp()
+                    measurer.measure("Type", Type.caption).size.width.toDp() + measurer.measure("Open Oubli", Type.label).size.width.toDp()
                 }
                 // The disc and its gap, each key's 18dp insets, the gap between them, and the icon with its gap.
                 val icon = (if (disc) 76.dp else 0.dp) + 36.dp * 2 + 12.dp + 26.dp + words <= maxWidth
@@ -406,12 +406,12 @@ private fun Keys(ui: AssistUi, onMic: () -> Unit, onTyping: (Boolean) -> Unit, o
                         TalkKey(
                             if (ui.live) TalkState.Listening else TalkState.Idle,
                             onMic,
-                            if (ui.live) "End the conversation" else "Speak to Ren",
+                            if (ui.live) "End the conversation" else "Speak to Oubli",
                         )
                     }
                     SysKey("Type", ui.typing, onTyping)
                     SecondaryKey(
-                        "Open Ren", onOpen, Modifier.weight(1f), radius = 24.dp,
+                        "Open Oubli", onOpen, Modifier.weight(1f), radius = 24.dp,
                         leading = if (icon) Icons.AutoMirrored.Outlined.OpenInNew else null,
                     )
                 }

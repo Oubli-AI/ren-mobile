@@ -1,22 +1,22 @@
 /*
- * ren desktop's destinations on the phone: ren://discover, ren://squad (ren's research tab), ren://execute, ren://documents,
- * ren://calendar, ren://vibe and ren://build, and ren://agent, ren's agent panel on a page of its own (the app loads
- * this page with `?tab=` naming one). Each is drawn the way ren desktop's App.tsx draws it, by HomePage on that tab or,
+ * Oubli desktop's destinations on the phone: ren://discover, ren://squad (Oubli's research tab), ren://execute, ren://documents,
+ * ren://calendar, ren://vibe and ren://build, and ren://agent, Oubli's agent panel on a page of its own (the app loads
+ * this page with `?tab=` naming one). Each is drawn the way Oubli desktop's App.tsx draws it, by HomePage on that tab or,
  * for Research, Documents, a story's reader and the pages Execute opens, by the page its tab's address names
  * (MainContent in App.tsx), with the sign-in page behind `#signin` and the interests interview behind `#onboarding` or,
- * as App.tsx does, for a signed-in account that hasn't finished it, all under what BrowserLayout lays over ren's pages
- * (the agent panel, the music deck; `Shell`). Vibe is ren desktop's Vibe page, with the phone's own studio (src/vibe:
- * live music and Ren's voice) as one more tab of its studio. The app hears which account is signed in (`reportAccount`), for the
+ * as App.tsx does, for a signed-in account that hasn't finished it, all under what BrowserLayout lays over Oubli's pages
+ * (the agent panel, the music deck; `Shell`). Vibe is Oubli desktop's Vibe page, with the phone's own studio (src/vibe:
+ * live music and Oubli's voice) as one more tab of its studio. The app hears which account is signed in (`reportAccount`), for the
  * Context widget; the interview and interest graph follow that account (`useAccountProfileSync`), so one taken on the
  * desktop counts here.
  *
- * ren://welcome (`?tab=welcome`) is the phone's first run, in ren desktop's order: the opening sequence, then the sign-in
+ * ren://welcome (`?tab=welcome`) is the phone's first run, in Oubli desktop's order: the opening sequence, then the sign-in
  * page on Create account, then the interview; once the account has finished it, or the user goes on as a guest, the page
  * tells the app (`welcome-done`), which goes on to the phone's own setup.
  *
- * On the desktop these live among ren's tabs. Here they are one tab of the phone's browser, so ren's tab store holds
+ * On the desktop these live among Oubli's tabs. Here they are one tab of the phone's browser, so Oubli's tab store holds
  * just this page: a web page or a search opened in a new tab opens in a new browser tab (`followTabs`), and a page of
- * ren's own (a project, a document, a story, another destination) opens here, as ren desktop's openInternalUrl does
+ * Oubli's own (a project, a document, a story, another destination) opens here, as Oubli desktop's openInternalUrl does
  * without Electron.
  */
 import { favorites, reportAccount, saveFavorites, tell } from "../host"
@@ -62,13 +62,13 @@ import { cn } from "@/utils/cn"
 /** Home is the app's own page (ren://home); the rest are drawn here. */
 const PAGES = DESTINATIONS.filter((it) => it.id !== "home")
 const DISCOVER = PAGES.find((it) => it.id === "discover")
-if (DISCOVER === undefined) throw new Error("ren desktop lists no Discover destination.")
+if (DISCOVER === undefined) throw new Error("Oubli desktop lists no Discover destination.")
 
-/** ren desktop's reader address for a story (`readStoryUrl` in src/lib/articles.ts). */
+/** Oubli desktop's reader address for a story (`readStoryUrl` in src/lib/articles.ts). */
 const READ = "ron://read?"
 
 const asked = new URLSearchParams(window.location.search).get("tab")
-/** ren://agent: ren's agent panel, the whole page. */
+/** ren://agent: Oubli's agent panel, the whole page. */
 const agent = asked === "agent"
 /** ren://welcome: the first run. */
 const welcome = asked === "welcome"
@@ -76,7 +76,7 @@ const tab: Destination = PAGES.find((it) => it.id === asked) ?? DISCOVER
 
 applyTheme()
 
-/** A destination ren's pages open by its address (`ron://build`), drawn here on its tab. */
+/** A destination Oubli's pages open by its address (`ron://build`), drawn here on its tab. */
 function destinationOf(url: string): HomeTab | null {
   const id = PAGES.find((it) => url === `ron://${it.id}` && it.id !== "research" && it.id !== "documents" && it.id !== "library")?.id
   return id === undefined || id === "library" ? null : id
@@ -113,11 +113,11 @@ void favorites().then((list) => {
 /**
  * The page's scroll area takes focus when it first mounts, so a page that focuses its own field when nothing else holds
  * focus (Squad's prompt) opens without a focused field and keyboard. Stable, so React calls it once, on mount. Focus
- * given by script counts as :focus-visible, so the area drops ren's focus ring, which would draw a volt line under the tabs.
+ * given by script counts as :focus-visible, so the area drops Oubli's focus ring, which would draw a volt line under the tabs.
  */
 const holdFocus = (el: HTMLDivElement | null) => el?.focus({ preventScroll: true })
 
-/** ren desktop's destinations side by side as words (Home is the app's page), the one on show underlined and in view. */
+/** Oubli desktop's destinations side by side as words (Home is the app's page), the one on show underlined and in view. */
 function Destinations() {
   const url = useTabStore((state) => state.tabs.find((it) => it.id === state.activeTabId)?.url)
   const activeTab = useNavigationStore((state) => state.activeTab)
@@ -230,7 +230,7 @@ function Page() {
       ) : (
         <div className="flex h-full flex-col bg-surface-0 dark:bg-surface-900">
           <Destinations />
-          {/* The page scrolls here, as BrowserLayout scrolls a tab's content on the desktop: ren's body never does. */}
+          {/* The page scrolls here, as BrowserLayout scrolls a tab's content on the desktop: Oubli's body never does. */}
           <div ref={holdFocus} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none focus-visible:ring-0 focus-visible:ring-offset-0">
             <Content />
           </div>

@@ -101,7 +101,7 @@ export function ScreenVisionOverlay() {
               ease: [0.16, 1, 0.3, 1],
             }}
           >
-            <div className="w-full h-full rounded-sm border-2 border-royal dark:border-royal-light" style={{
+            <div className="w-full h-full rounded-sm border-2 border-blurple-600 dark:border-blurple-400" style={{
               boxShadow: '0 0 30px rgba(107, 52, 32, 0.4), inset 0 0 30px rgba(107, 52, 32, 0.2)',
             }} />
           </motion.div>
@@ -118,7 +118,7 @@ export function ScreenVisionOverlay() {
               ease: [0.16, 1, 0.3, 1],
             }}
           >
-            <div className="w-full h-full rounded-sm border-2 border-royal-purple dark:border-royal-light" style={{
+            <div className="w-full h-full rounded-sm border-2 border-royal-purple dark:border-blurple-400" style={{
               boxShadow: '0 0 30px rgba(138, 66, 37, 0.4), inset 0 0 30px rgba(138, 66, 37, 0.2)',
             }} />
           </motion.div>
@@ -135,7 +135,7 @@ export function ScreenVisionOverlay() {
               ease: [0.16, 1, 0.3, 1],
             }}
           >
-            <div className="w-full h-full rounded-sm border-2 border-royal dark:border-royal-light" style={{
+            <div className="w-full h-full rounded-sm border-2 border-blurple-600 dark:border-blurple-400" style={{
               boxShadow: '0 0 30px rgba(107, 52, 32, 0.4), inset 0 0 30px rgba(107, 52, 32, 0.2)',
             }} />
           </motion.div>
@@ -151,7 +151,7 @@ export function ScreenVisionOverlay() {
             <div className="glass-ultra rounded-sm px-4 py-2 flex items-center gap-3">
               {/* Pulsing dot indicator */}
               <motion.div
-                className="w-2 h-2 rounded-full bg-royal dark:bg-royal-light"
+                className="w-2 h-2 rounded-full bg-blurple-600 dark:bg-blurple-400"
                 animate={{
                   opacity: [1, 0.4, 1],
                   scale: [1, 0.8, 1],
@@ -162,7 +162,7 @@ export function ScreenVisionOverlay() {
                   ease: 'easeInOut',
                 }}
               />
-              <span className="text-xs font-raleway font-raleway-bold tracking-wider uppercase text-royal dark:text-royal-light">
+              <span className="text-xs font-raleway font-raleway-bold tracking-wider uppercase text-blurple-700 dark:text-blurple-300">
                 Vision Active
               </span>
             </div>

@@ -8,12 +8,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** A favorite link, as ren desktop's favorites store keeps one (`src/stores/favoritesStore.ts`). */
+/** A favorite link, as Oubli desktop's favorites store keeps one (`src/stores/favoritesStore.ts`). */
 public data class Favorite(val id: String, val title: String, val url: String)
 
 /**
- * The favorite links under the home page's search box and on Discover: one list, kept by the app, which ren desktop's
- * own favorites start. Adding one works the way ren desktop's store adds one: the address made an http(s) URL, the host
+ * The favorite links under the home page's search box and on Discover: one list, kept by the app, which Oubli desktop's
+ * own favorites start. Adding one works the way Oubli desktop's store adds one: the address made an http(s) URL, the host
  * as the title when none is given, and a link already there is not added twice.
  */
 public class Favorites(read: () -> String?, private val write: (String) -> Unit) {
@@ -38,7 +38,7 @@ public class Favorites(read: () -> String?, private val write: (String) -> Unit)
     }
 
     public companion object {
-        /** ren desktop's `DEFAULT_FAVORITES`. */
+        /** Oubli desktop's `DEFAULT_FAVORITES`. */
         public val DEFAULTS: List<Favorite> = listOf(
             Favorite("github", "GitHub", "https://github.com"),
             Favorite("hn", "Hacker News", "https://news.ycombinator.com"),
@@ -50,7 +50,7 @@ public class Favorites(read: () -> String?, private val write: (String) -> Unit)
 
         private val SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
 
-        /** ren desktop's `normalizeFavoriteUrl`: `https://` when no scheme is given, and only http(s) addresses. */
+        /** Oubli desktop's `normalizeFavoriteUrl`: `https://` when no scheme is given, and only http(s) addresses. */
         public fun normalize(input: String): String? {
             val trimmed = input.trim()
             if (trimmed.isEmpty()) return null
@@ -61,7 +61,7 @@ public class Favorites(read: () -> String?, private val write: (String) -> Unit)
             return if (uri.path.isNullOrEmpty()) uri.buildUpon().path("/").build().toString() else uri.toString()
         }
 
-        /** ren desktop's `faviconFor`: the site's icon from Google's favicon service. */
+        /** Oubli desktop's `faviconFor`: the site's icon from Google's favicon service. */
         public fun icon(url: String): String? = Uri.parse(url).host?.takeIf(String::isNotEmpty)?.let { "https://www.google.com/s2/favicons?domain=$it&sz=64" }
 
         public fun json(list: List<Favorite>): String = JSONArray(list.map { JSONObject().put("id", it.id).put("title", it.title).put("url", it.url) }).toString()

@@ -35,7 +35,7 @@ public object MatrixPage {
 }
 
 /**
- * Ren as ElevenLabs UI's Matrix while the user talks to the ElevenLabs voice agent, on its own page: every change of
+ * Oubli as ElevenLabs UI's Matrix while the user talks to the ElevenLabs voice agent, on its own page: every change of
  * [shown] goes to the page as it comes, without recomposing the panel around it.
  */
 @Composable
@@ -46,7 +46,7 @@ public fun AgentMatrixView(shown: StateFlow<MatrixShow?>, modifier: Modifier = M
     AndroidView(
         factory = { host.webView },
         onRelease = { it.destroy() },
-        modifier = modifier.testTag(MATRIX_TAG).semantics { contentDescription = "Ren" },
+        modifier = modifier.testTag(MATRIX_TAG).semantics { contentDescription = "Oubli" },
     )
     LaunchedEffect(host) {
         shown.filterNotNull().collect { host.show(it.payload()) }

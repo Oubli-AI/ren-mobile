@@ -67,31 +67,31 @@ export function SubtaskCreationModal({ isOpen, onClose, onCreate }: SubtaskCreat
                 "pointer-events-auto",
                 "relative w-full max-w-lg",
                 "rounded-2xl overflow-hidden",
-                "border border-indigo-200/20 dark:border-indigo-900/40",
-                "shadow-2xl shadow-indigo-500/10 dark:shadow-[0_0_60px_rgba(194,106,65,0.15)]",
+                "border border-blurple-200/20 dark:border-blurple-900/40",
+                "shadow-2xl",
                 "bg-surface-0 dark:bg-[#0f0f14]",
               )}
             >
               {/* Ambient glow */}
               <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-indigo-500/5 to-violet-500/5 dark:from-indigo-500/10 dark:to-violet-500/10 blur-3xl" />
+                <div className="absolute top-0 right-0 w-48 h-48 bg-blurple-600/5 dark:bg-blurple-400/10 blur-3xl" />
               </div>
 
               {/* Top accent line */}
-              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 dark:via-indigo-400/60 to-transparent pointer-events-none z-10" />
+              <div className="absolute inset-x-0 top-0 h-px bg-blurple-600/50 dark:bg-blurple-400/60 pointer-events-none z-10" />
 
               <form onSubmit={handleSubmit} className="relative flex flex-col">
                 {/* Header */}
                 <div className={cn(
                   "px-5 py-4 flex items-center justify-between",
                   "border-b border-surface-200/60 dark:border-white/[0.05]",
-                  "bg-gradient-to-r from-white/70 via-indigo-50/40 to-white/70",
-                  "dark:from-surface-900/80 dark:via-indigo-950/30 dark:to-surface-900/80",
+                  "bg-gradient-to-r from-white/70 via-blurple-50/40 to-white/70",
+                  "dark:from-surface-900/80 dark:via-blurple-950/30 dark:to-surface-900/80",
                   "backdrop-blur-xl",
                 )}>
                   <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/20 flex items-center justify-center">
-                      <PlusIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <div className="w-7 h-7 rounded-lg bg-blurple-600/10 dark:bg-blurple-400/20 flex items-center justify-center">
+                      <PlusIcon className="w-4 h-4 text-blurple-700 dark:text-blurple-300" />
                     </div>
                     <h3 className="text-sm font-semibold text-ink dark:text-ink-inverse">
                       Create Subtask
@@ -128,8 +128,8 @@ export function SubtaskCreationModal({ isOpen, onClose, onCreate }: SubtaskCreat
                         "border border-surface-200 dark:border-surface-700",
                         "text-sm text-ink dark:text-ink-inverse",
                         "placeholder:text-ink-muted/50 dark:placeholder:text-ink-inverse-muted/50",
-                        "focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:focus:ring-indigo-400/30",
-                        "focus:border-indigo-300 dark:focus:border-indigo-700",
+                        "focus:outline-none focus:ring-2 focus:ring-blurple-600/30 dark:focus:ring-blurple-400/30",
+                        "focus:border-blurple-600 dark:focus:border-blurple-700",
                         "transition-all duration-200"
                       )}
                     />
@@ -191,10 +191,9 @@ export function SubtaskCreationModal({ isOpen, onClose, onCreate }: SubtaskCreat
                     whileTap={{ scale: title.trim() ? 0.98 : 1 }}
                     className={cn(
                       "px-4 py-2 rounded-xl",
-                      "text-sm font-semibold text-white",
-                      "bg-gradient-to-r from-indigo-500 to-violet-600",
-                      "shadow-lg shadow-indigo-500/25",
-                      "hover:shadow-indigo-500/40",
+                      "text-sm font-semibold text-white dark:text-ink",
+                      "bg-blurple-600 dark:bg-blurple-400",
+                      "hover:opacity-90",
                       "transition-all duration-200",
                       "disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none",
                       "flex items-center gap-2"
@@ -218,11 +217,11 @@ export function SubtaskCreationModal({ isOpen, onClose, onCreate }: SubtaskCreat
 function getPriorityClasses(priority: TaskPriority) {
   switch (priority) {
     case 'critical':
-      return "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 ring-1 ring-purple-500/20"
+      return "bg-blurple-600/10 dark:bg-blurple-400/10 text-blurple-700 dark:text-blurple-300 border-blurple-600/30 dark:border-blurple-400/30 ring-1 ring-blurple-600/20 dark:ring-blurple-400/20"
     case 'high':
-      return "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30 ring-1 ring-indigo-500/20"
+      return "bg-blurple-600/10 dark:bg-blurple-400/10 text-blurple-700 dark:text-blurple-300 border-blurple-600/30 dark:border-blurple-400/30 ring-1 ring-blurple-600/20 dark:ring-blurple-400/20"
     case 'medium':
-      return "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/30 ring-1 ring-violet-500/20"
+      return "bg-blurple-600/10 dark:bg-blurple-400/10 text-blurple-700 dark:text-blurple-300 border-blurple-600/30 dark:border-blurple-400/30 ring-1 ring-blurple-600/20 dark:ring-blurple-400/20"
     case 'low':
       return "bg-surface-200/50 text-ink-muted dark:bg-surface-700/50 dark:text-ink-inverse-muted border-surface-300 dark:border-surface-600"
   }

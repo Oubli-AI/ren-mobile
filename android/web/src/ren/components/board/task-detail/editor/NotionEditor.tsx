@@ -232,7 +232,7 @@ function MenuButton({ children, isActive, onClick }: { children: React.ReactNode
       onClick={onClick}
       className={`
         p-1.5 rounded-md hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors
-        ${isActive ? 'text-accent dark:text-accent-light bg-accent/5 dark:bg-accent-light/10' : 'text-ink-secondary dark:text-ink-inverse-secondary'}
+        ${isActive ? 'text-blurple-700 dark:text-blurple-300 bg-blurple-600/5 dark:bg-blurple-400/10' : 'text-ink-secondary dark:text-ink-inverse-secondary'}
       `}
     >
       {children}

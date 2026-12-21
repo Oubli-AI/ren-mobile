@@ -14,7 +14,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** Reminders the user (through Ren) sets on the phone, delivered by WorkManager even after a reboot. */
+/** Reminders the user (through Oubli) sets on the phone, delivered by WorkManager even after a reboot. */
 public class Reminders(private val context: Context, private val store: ReminderStore) {
 
     public fun create(text: String, at: String): ToolResult {

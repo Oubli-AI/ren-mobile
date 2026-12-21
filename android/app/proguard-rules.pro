@@ -1,4 +1,4 @@
-# Ren keeps nothing beyond what AndroidX/OkHttp consumer rules and the manifest already keep.
+# Oubli keeps nothing beyond what AndroidX/OkHttp consumer rules and the manifest already keep.
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
@@ -25,7 +25,7 @@
 -dontwarn mozilla.components.support.base.**
 
 # sherpa-onnx's JNI library reads its config classes' fields and builds its result classes by name, and its AAR ships
-# no consumer rules. The classes Hey Ren uses keep every member and name; the rest (speech recognition, text to speech)
+# no consumer rules. The classes Hey Oubli uses keep every member and name; the rest (speech recognition, text to speech)
 # are left out like any unused code.
 -keepclassmembers class com.k2fsa.sherpa.onnx.** { *; }
 -keepnames class com.k2fsa.sherpa.onnx.**

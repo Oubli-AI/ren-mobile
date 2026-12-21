@@ -64,7 +64,7 @@ class HomeScreenTest {
         home(mutableStateOf(RenState()))
         compose.onNodeWithText("Type, talk, or pick one below.").assertExists()
         compose.onNodeWithText(Quick.CatchUp.detail).assertExists()
-        compose.onAllNodes(hasContentDescription("Speak to Ren")).assertCountEquals(1)
+        compose.onAllNodes(hasContentDescription("Speak to Oubli")).assertCountEquals(1)
         compose.onAllNodes(hasContentDescription("Send")).assertCountEquals(0)
         shot("g2-home-idle")
     }
@@ -73,7 +73,7 @@ class HomeScreenTest {
     fun withoutTheVoiceModelTheComposerKeepsOneSendKey() {
         home(mutableStateOf(RenState()), voice = false)
         compose.onAllNodes(hasContentDescription("Send")).assertCountEquals(1)
-        compose.onAllNodes(hasContentDescription("Speak to Ren")).assertCountEquals(0)
+        compose.onAllNodes(hasContentDescription("Speak to Oubli")).assertCountEquals(0)
         compose.onNodeWithTag(COMPOSER_TAG).performTextInput("Text Dana")
         compose.onAllNodes(hasContentDescription("Send")).assertCountEquals(1)
         shot("g2-home-typed")
@@ -82,7 +82,7 @@ class HomeScreenTest {
     @Test
     fun waitingApprovalsShowABannerAndALargeFontStillFits() {
         home(mutableStateOf(RenState(activity = RenActivity.Waiting, approvals = listOf(approval, approval.copy(id = "a2")))), fontScale = 1.3f)
-        compose.onNodeWithText("Ren is waiting on 2 actions").assertExists()
+        compose.onNodeWithText("Oubli is waiting on 2 actions").assertExists()
         compose.onAllNodesWithText("Review").assertCountEquals(1)
         shot("g2-home-approvals-large-font")
     }

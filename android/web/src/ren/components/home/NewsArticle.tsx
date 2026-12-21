@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Lock, Play, Sparkles, TriangleAlert } from 'lucide-react'
-import { RenWordmark } from '@/components/brand'
+import { OubliWordmark } from '@/components/brand'
 import { ArticleBody, articleBlocks } from '@/components/home/ArticleBody'
 import { opensWith, readingMinutes, totalWords, withoutLeadImage, type AdSlot } from '@/lib/article-body'
 import { cleanTitle, formatPublished, youtubeEmbedUrl, youtubeVideoId, type ArticleAttachment, type ArticleMeta, type Story } from '@/lib/articles'
@@ -62,7 +62,7 @@ export function NewsArticle({ story, article, meta, loading, notice, onRetry, re
       {preview ? <span>· Preview</span> : <span className="tabular-nums">· {minutes} min read</span>}
       {story.paywalled && <span className="inline-flex items-center gap-1"><span aria-hidden>·</span><Lock className="h-3 w-3" aria-hidden />Subscription may be required</span>}
     </p>
-    <h1 className="mt-5 font-display text-display-sm font-extrabold tracking-[-0.035em] text-ink sm:text-display-md dark:text-ink-inverse">{headline}</h1>
+    <h1 className="mt-5 font-display text-display-sm font-medium tracking-[-0.035em] text-ink sm:text-display-md dark:text-ink-inverse">{headline}</h1>
     {dek && <p className="mt-5 font-display text-[1.25rem] font-medium leading-snug tracking-[-0.01em] text-ink-secondary dark:text-ink-inverse-secondary">{dek}</p>}
     <p className={`${META_LINE} mt-6`}>
       {story.favicon && !faviconFailed && <img src={story.favicon} alt="" referrerPolicy="no-referrer" className="h-4 w-4 rounded-sm" onError={() => setFaviconFailed(true)} />}
@@ -142,11 +142,11 @@ export function NewsArticle({ story, article, meta, loading, notice, onRetry, re
           <span className="block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted dark:text-ink-inverse-muted">
             {preview ? 'Read the full story' : meta?.truncated ? 'This article was shortened here. Continue reading' : 'Original source'}
           </span>
-          <span className="mt-0.5 block truncate font-display text-[1.0625rem] font-bold text-ink dark:text-ink-inverse">{story.source}</span>
+          <span className="mt-0.5 block truncate font-display text-[1.0625rem] font-medium text-ink dark:text-ink-inverse">{story.source}</span>
         </span>
         <ArrowUpRight className="h-5 w-5 shrink-0 text-blurple-600 transition-transform duration-150 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 dark:text-blurple-400" />
       </a>
-      <p aria-hidden className="mt-14 flex justify-center text-ink dark:text-ink-inverse"><RenWordmark className="text-[30px]" /></p>
+      <p aria-hidden className="mt-14 flex justify-center text-ink dark:text-ink-inverse"><OubliWordmark className="text-[30px]" /></p>
     </div> : null}
   </article>
 }

@@ -16,14 +16,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
-/** One of the user's developer accounts, as ren's `GET /connections` lists it. */
+/** One of the user's developer accounts, as Oubli's `GET /connections` lists it. */
 public data class Connection(val name: String, val label: String, val connected: Boolean, val oauth: Boolean, val tokenHint: String)
 
 /**
- * The user's Vercel, Netlify, GitHub, GitLab, Supabase and Bitbucket accounts for every agent (ren's
+ * The user's Vercel, Netlify, GitHub, GitLab, Supabase and Bitbucket accounts for every agent (Oubli's
  * `core/connections.py`): ren keeps each sign-in on the server and never shows it to an agent. Signing in opens the
  * provider's page ([start]) in a Custom Tab, and the provider returns to ren; a token can be kept instead ([saveToken]).
- * [user] is the id the agents run as: the signed-in ren account's, or the install's.
+ * [user] is the id the agents run as: the signed-in Oubli account's, or the install's.
  */
 public class Connections(private val http: OkHttpClient, private val token: () -> String, private val user: () -> String) {
     private val _list = MutableStateFlow<List<Connection>>(emptyList())
@@ -35,7 +35,7 @@ public class Connections(private val http: OkHttpClient, private val token: () -
         .method(method, body)
         .build()
 
-    /** ren's answer to [request]: its body, or why it failed. */
+    /** Oubli's answer to [request]: its body, or why it failed. */
     private suspend fun call(request: Request): Result<String> = withContext(Dispatchers.IO) {
         try {
             http.newCall(request).execute().use { response ->

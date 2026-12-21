@@ -1,13 +1,13 @@
 /**
  * DeepResearchPage (`ron://research` & `ron://research/<sessionId>`):
- * Ren's multi-agent skill formation research environment.
+ * Oubli's multi-agent skill formation research environment.
  *
  * - Idle (`sessionId === null` and no selected run): centered hero + `.ron-field` composer +
  *   depth selector + 4 one-click starter briefs.
  * - Active / Completed run: two full-width tabs, `Formation` (the agent graph, or the stage list)
  *   and `Report Studio`, which a run that writes no report names after what it makes (DataGrid, Web App, Website,
  *   Mobile App).
- * - Polls `/deep-research/runs` every 5s while mounted so async runs launched by Ren or any
+ * - Polls `/deep-research/runs` every 5s while mounted so async runs launched by Oubli or any
  *   specialist/issue/live agent via `deep_research_start` surface automatically.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -242,7 +242,7 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
                               : 'text-ink-muted hover:text-ink dark:text-ink-inverse-muted dark:hover:text-ink-inverse',
                           )}
                         >
-                          <Icon className={cn('h-3.5 w-3.5', selected && 'text-volt')} aria-hidden />
+                          <Icon className={cn('h-3.5 w-3.5', selected && 'text-blurple-700 dark:text-blurple-300')} aria-hidden />
                           <span>{label}</span>
                           {id === 'formation' && activeSnapshot.active && pane !== 'formation' && (
                             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-volt" aria-hidden />

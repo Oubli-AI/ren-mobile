@@ -1,6 +1,6 @@
 /**
  * The people on a project (`/projects/{id}/members`, migration 023): its owner plus everyone the owner
- * invited (`public.project_members`). The owner invites an existing Ren account by email and can remove
+ * invited (`public.project_members`). The owner invites an existing Oubli account by email and can remove
  * anyone else; a member can leave. Everyone on a project opens and edits its issues and pages (RLS
  * `can_access_project`). A guest workspace lives on one device, so it lists only its owner and cannot invite.
  * Pure (relative imports) so node:test can run it.
@@ -67,8 +67,8 @@ export function emailProblem(email: string): string | null {
 }
 
 /**
- * Invites the Ren account that uses `email` (owner only) and answers that person's row. The API says
- * "No Ren account uses …" (404) when nobody does, and refuses guests and non-owners (403).
+ * Invites the Oubli account that uses `email` (owner only) and answers that person's row. The API says
+ * "No Oubli account uses …" (404) when nobody does, and refuses guests and non-owners (403).
  */
 export async function inviteMember(request: ProjectsRequest, projectId: string, email: string): Promise<ProjectMember> {
   const problem = emailProblem(email)

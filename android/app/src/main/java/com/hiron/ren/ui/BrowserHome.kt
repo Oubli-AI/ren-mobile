@@ -109,8 +109,8 @@ public const val HOME_DISCOVER_TAG: String = "home-discover"
 public const val HOME_ADD_FAVORITE_TAG: String = "home-add-favorite"
 
 /**
- * Ren's home page, the page a new tab opens on: the logotype, the search box with how hard the search should work,
- * ren desktop's destinations as a grid of icons, the favorite links and the account's apps. What is typed goes where
+ * Oubli's home page, the page a new tab opens on: the logotype, the search box with how hard the search should work,
+ * Oubli desktop's destinations as a grid of icons, the favorite links and the account's apps. What is typed goes where
  * the address bar would take it; a favorite opens in this tab.
  */
 @Composable
@@ -123,7 +123,7 @@ internal fun BrowserHome(runtime: RenRuntime, onGo: (String) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(48.dp))
-        RenWordmark(size = 80f)
+        OubliWordmark(size = 80f)
         Spacer(Modifier.height(40.dp))
         SearchBox(onGo)
         Spacer(Modifier.height(16.dp))
@@ -145,7 +145,7 @@ internal fun BrowserHome(runtime: RenRuntime, onGo: (String) -> Unit) {
     }
 }
 
-/** How hard a search works, as words in a row: the chosen one in ink over a volt underline. */
+/** How hard a search works, as words in a row: the chosen one in ink over an ink underline. */
 @Composable
 private fun Levels(level: SearchLevel, onPick: (SearchLevel) -> Unit) {
     val p = LocalPalette.current
@@ -165,7 +165,7 @@ private fun Levels(level: SearchLevel, onPick: (SearchLevel) -> Unit) {
     }
 }
 
-/** ren desktop's destinations, as its sidebar lists them, in a grid of four across. */
+/** Oubli desktop's destinations, as its sidebar lists them, in a grid of four across. */
 @Composable
 private fun Destinations(onGo: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -182,7 +182,7 @@ private fun Destinations(onGo: (String) -> Unit) {
 }
 
 /**
- * The icon ren desktop's sidebar draws for a destination (lucide's Compass, Users, Columns3, FileText, Calendar,
+ * The icon Oubli desktop's sidebar draws for a destination (lucide's Compass, Users, Columns3, FileText, Calendar,
  * Music2, Hammer); the agent panel has none there, so it takes a sparkle.
  */
 private val Destination.icon: ImageVector
@@ -213,7 +213,7 @@ private fun DestinationTile(icon: ImageVector, label: String, onClick: () -> Uni
 
 /**
  * The search box: a flat pill with the search glyph, the field, and the go key once there is something to go to. It
- * takes a volt edge while it has focus. The hint shrinks to fit the field rather than being cut off.
+ * takes an ink edge while it has focus. The hint shrinks to fit the field rather than being cut off.
  */
 @Composable
 private fun SearchBox(onGo: (String) -> Unit) {
@@ -236,7 +236,7 @@ private fun SearchBox(onGo: (String) -> Unit) {
             modifier = Modifier.weight(1f).testTag(HOME_SEARCH_TAG),
             singleLine = true,
             textStyle = Type.body.copy(color = p.ink),
-            cursorBrush = SolidColor(p.accent),
+            cursorBrush = SolidColor(p.mark),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { go() }),
             interactionSource = source,
@@ -268,7 +268,7 @@ private fun SearchBox(onGo: (String) -> Unit) {
 }
 
 /**
- * The favorite links as ren desktop's home page draws them (`FavoriteLinks.tsx`, its `dial` variant): each link a
+ * The favorite links as Oubli desktop's home page draws them (`FavoriteLinks.tsx`, its `dial` variant): each link a
  * favicon tile with its title underneath, then Add, here four across in the destinations' columns. Holding a tile offers
  * to remove it.
  */
@@ -320,7 +320,7 @@ private fun FavoriteTile(favorite: Favorite, onOpen: () -> Unit, onRemove: () ->
 }
 
 /**
- * The apps OpenCode built for the ren account, as ren desktop's sidebar shows them: icon tiles with the name under
+ * The apps OpenCode built for the Oubli account, as Oubli desktop's sidebar shows them: icon tiles with the name under
  * them. A web app opens in this tab; an Android app downloads and Android's installer opens on it.
  */
 @Composable
@@ -357,7 +357,7 @@ private fun AppLinks(list: List<RenApplication>, applications: Applications, onG
     }
 }
 
-/** [icon], else the site's icon from Google's favicon service, as ren desktop shows it; a globe while it loads or when it can't. */
+/** [icon], else the site's icon from Google's favicon service, as Oubli desktop shows it; a globe while it loads or when it can't. */
 @Composable
 private fun SiteIcon(url: String, size: Dp, icon: String = "") {
     val p = LocalPalette.current
@@ -392,7 +392,7 @@ private fun AddTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** ren desktop's "Add a favorite": an optional title and the address, which has to be an http(s) one. */
+/** Oubli desktop's "Add a favorite": an optional title and the address, which has to be an http(s) one. */
 @Composable
 private fun AddFavorite(favorites: Favorites, onDone: () -> Unit) {
     val p = LocalPalette.current

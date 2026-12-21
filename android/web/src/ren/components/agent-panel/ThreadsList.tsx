@@ -51,9 +51,9 @@ export function ThreadsList({ userId, destination, currentId, onOpen, onClose }:
     <ul className="max-h-64 space-y-1 overflow-y-auto scrollbar-thin">
       {threads.map((thread) => <li key={thread.id} className="group flex items-center gap-1">
         <button type="button" onClick={() => onOpen(thread.session_id)} aria-current={thread.session_id === currentId ? 'true' : undefined}
-          className={cn('flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-indigo-50 dark:hover:bg-surface-800',
-            thread.session_id === currentId && 'bg-indigo-50 dark:bg-surface-800')}>
-          {thread.last_agent === 'live' ? <MicIcon className="size-3.5 shrink-0 text-indigo-500" aria-label="Last written by Live" />
+          className={cn('flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-blurple-50 dark:hover:bg-surface-800',
+            thread.session_id === currentId && 'bg-blurple-50 dark:bg-surface-800')}>
+          {thread.last_agent === 'live' ? <MicIcon className="size-3.5 shrink-0 text-blurple-700 dark:text-blurple-300" aria-label="Last written by Live" />
             : <MessageSquareIcon className="size-3.5 shrink-0 text-ink-muted dark:text-ink-inverse-muted" aria-label="Last written by Chat" />}
           <span className="min-w-0 flex-1 truncate">{thread.title || 'Untitled thread'}</span>
           {thread.browser === 'cloud' && <CloudIcon className="size-3.5 shrink-0 text-amber-600" aria-label="Continued on the cloud browser" />}
@@ -61,7 +61,7 @@ export function ThreadsList({ userId, destination, currentId, onOpen, onClose }:
         </button>
         <button type="button" title="Add this thread to Oubli context" aria-label={`Add ${thread.title || 'thread'} to Oubli context`}
           onClick={() => void addContext({ kind: 'thread', sessionId: thread.session_id, title: thread.title || 'Chat thread' })}
-          className="shrink-0 rounded-md px-1.5 py-1 text-[11px] text-ink-muted opacity-0 hover:bg-indigo-50 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 dark:text-ink-inverse-muted dark:hover:bg-surface-800">+ Context</button>
+          className="shrink-0 rounded-md px-1.5 py-1 text-[11px] text-ink-muted opacity-0 hover:bg-blurple-50 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 dark:text-ink-inverse-muted dark:hover:bg-surface-800">+ Context</button>
       </li>)}
     </ul>
   </section>

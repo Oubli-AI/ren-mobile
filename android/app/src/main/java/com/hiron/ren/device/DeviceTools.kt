@@ -71,14 +71,14 @@ public class DeviceTools(
     public val names: Set<String> get() = tools.keys
 
     public suspend fun run(tool: String, input: JSONObject): ToolResult {
-        val entry = tools[tool] ?: return ToolResult.error("This phone has no tool named $tool. Update the Ren app.")
+        val entry = tools[tool] ?: return ToolResult.error("This phone has no tool named $tool. Update the Oubli app.")
         val missing = entry.permissions.filter {
             ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
             return ToolResult.error(
-                "Ren doesn't have permission for this on the phone (${missing.joinToString { it.substringAfterLast('.') }}). " +
-                    "Ask the user to open Ren › Settings › What Ren can use and allow it.",
+                "Oubli doesn't have permission for this on the phone (${missing.joinToString { it.substringAfterLast('.') }}). " +
+                    "Ask the user to open Oubli › Settings › What Oubli can use and allow it.",
             )
         }
         return try {

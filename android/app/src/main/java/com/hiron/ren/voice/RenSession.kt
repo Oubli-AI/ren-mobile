@@ -45,7 +45,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
- * The assistant overlay in the session's own window, over whatever app is showing. It starts Ren's voice agent as
+ * The assistant overlay in the session's own window, over whatever app is showing. It starts Oubli's voice agent as
  * soon as it opens, the same live conversation as the app's talk key (two-way audio the user can interrupt, and the
  * ElevenLabs voice agent's Matrix), with [TalkService] holding the microphone; typing sends to the text agent with
  * `ren.ask`. Both show from `ren.state`. A session window is not an activity, so the session owns the lifecycle, saved state and
@@ -64,7 +64,7 @@ public class RenSession(context: Context) :
     private val local = MutableStateFlow(AssistLocal())
     private var showing = false
 
-    /** Whether Ren's own screen was in front when the overlay opened; restored when it closes. */
+    /** Whether Oubli's own screen was in front when the overlay opened; restored when it closes. */
     private var appWasVisible = false
 
     /** Set when the overlay hands over to the app, which then owns `ren.visible`. */
@@ -150,7 +150,7 @@ public class RenSession(context: Context) :
         runtime.visible = true
         registry.currentState = Lifecycle.State.RESUMED
         val locked = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
-        // "Hey Ren" on a locked phone asks for the fingerprint first, in the app (ACTION_UNLOCK), then talks there.
+        // "Hey Oubli" on a locked phone asks for the fingerprint first, in the app (ACTION_UNLOCK), then talks there.
         if (locked && args?.getBoolean(RenVoiceService.HEY_REN) == true) return open(RenVoiceService.ACTION_UNLOCK)
         local.value = AssistLocal(locked = locked)
         if (!locked) talk()
@@ -192,7 +192,7 @@ public class RenSession(context: Context) :
         if (runtime.state.value.voice) quiet() else talk()
     }
 
-    /** Talks with Ren's voice agent, as the app's talk key does, once the microphone is allowed. */
+    /** Talks with Oubli's voice agent, as the app's talk key does, once the microphone is allowed. */
     private fun talk() {
         val typing = local.value.typing
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {

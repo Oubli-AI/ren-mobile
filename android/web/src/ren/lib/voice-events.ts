@@ -22,7 +22,7 @@ export interface LiveConnectionParams {
   effort: ReasoningEffort
   /** Panel session id for panel/build/search scopes; issue id for `issue:<id>`. */
   conversationId: string
-  /** Set for a Duplex conversation: what it opened for (Ask Ren's voice, Play Ren). */
+  /** Set for a Duplex conversation: what it opened for (Ask Oubli's voice, Play Oubli). */
   purpose?: DuplexPurpose | undefined
 }
 

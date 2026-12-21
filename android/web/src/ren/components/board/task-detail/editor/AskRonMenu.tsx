@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { NodeViewWrapper } from '@tiptap/react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowRight, X, Check, FileText, MessageSquare, Languages, Code, Maximize2, MoreHorizontal } from 'lucide-react'
@@ -167,10 +167,10 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
             className="flex flex-col w-full max-w-sm bg-surface-0 dark:bg-surface-800 backdrop-blur-xl border border-surface-200 dark:border-surface-700 shadow-xl rounded-2xl overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-surface-100 dark:border-surface-700/50 bg-gradient-to-r from-accent/5 to-transparent dark:from-accent-light/5">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-surface-100 dark:border-surface-700/50 bg-gradient-to-r from-blurple-600/5 to-transparent dark:from-blurple-400/5">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-accent/10 dark:bg-accent-light/10 flex items-center justify-center">
-                  <RenIcon size={14} className="text-accent dark:text-accent-light" />
+                <div className="w-7 h-7 rounded-lg bg-blurple-600/10 dark:bg-blurple-400/10 flex items-center justify-center">
+                  <OubliIcon size={14} className="text-blurple-700 dark:text-blurple-300" />
                 </div>
                 <span className="text-sm font-semibold text-ink dark:text-ink-inverse">Ask Oubli</span>
               </div>
@@ -197,8 +197,8 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
                     "group"
                   )}
                 >
-                  <div className="w-8 h-8 rounded-lg bg-surface-100 dark:bg-surface-700 flex items-center justify-center group-hover:bg-accent/10 dark:group-hover:bg-accent-light/10 transition-colors">
-                    <opt.icon size={16} className="text-ink-muted dark:text-ink-inverse-muted group-hover:text-accent dark:group-hover:text-accent-light transition-colors" />
+                  <div className="w-8 h-8 rounded-lg bg-surface-100 dark:bg-surface-700 flex items-center justify-center group-hover:bg-blurple-600/10 dark:group-hover:bg-blurple-400/10 transition-colors">
+                    <opt.icon size={16} className="text-ink-muted dark:text-ink-inverse-muted group-hover:text-blurple-700 dark:group-hover:text-blurple-300 transition-colors" />
                   </div>
                   <span>{opt.label}</span>
                 </button>
@@ -211,8 +211,8 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
                 onClick={() => setMode('input')}
                 className={cn(
                   "w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl",
-                  "bg-accent/10 dark:bg-accent-light/10 text-accent dark:text-accent-light",
-                  "hover:bg-accent/20 dark:hover:bg-accent-light/20",
+                  "bg-blurple-600/10 dark:bg-blurple-400/10 text-blurple-700 dark:text-blurple-300",
+                  "hover:bg-blurple-600/20 dark:hover:bg-blurple-400/20",
                   "text-sm font-medium transition-colors"
                 )}
               >
@@ -229,12 +229,12 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="flex flex-col w-full max-w-md bg-surface-0 dark:bg-surface-800 border border-accent/30 dark:border-accent-light/30 rounded-2xl shadow-xl overflow-hidden ring-2 ring-accent/10 dark:ring-accent-light/10"
+            className="flex flex-col w-full max-w-md bg-surface-0 dark:bg-surface-800 border border-blurple-600/30 dark:border-blurple-400/30 rounded-2xl shadow-xl overflow-hidden ring-2 ring-blurple-600/10 dark:ring-blurple-400/10"
           >
             {/* Header Row */}
             <div className="flex items-center justify-between px-3 py-2 border-b border-surface-100 dark:border-surface-700/50">
               <div className="flex items-center gap-2">
-                <RenIcon size={14} className="text-accent dark:text-accent-light" />
+                <OubliIcon size={14} className="text-blurple-700 dark:text-blurple-300" />
                 <span className="text-xs font-semibold text-ink-muted dark:text-ink-inverse-muted uppercase tracking-wider">Custom Prompt</span>
               </div>
               <button 
@@ -296,7 +296,7 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
                 className={cn(
                   "p-2 rounded-xl transition-all",
                   customPrompt.trim() 
-                    ? "bg-accent dark:bg-accent-light text-white hover:opacity-90" 
+                    ? "bg-blurple-600 dark:bg-blurple-400 text-white hover:opacity-90 dark:text-ink" 
                     : "bg-surface-100 dark:bg-surface-700 text-ink-muted dark:text-ink-inverse-muted"
                 )}
               >
@@ -319,15 +319,15 @@ Return ONLY the result text. Do not include "Here is the text" or quotes.`
               <motion.div
                 animate={{ rotate: 360 }}
                 transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-                className="absolute inset-0 rounded-full border-2 border-dashed border-accent/20 dark:border-accent-light/20"
+                className="absolute inset-0 rounded-full border-2 border-dashed border-blurple-600/20 dark:border-blurple-400/20"
               />
               <motion.div
                 animate={{ rotate: -360 }}
                 transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-                className="absolute inset-2 rounded-full border-2 border-accent/40 dark:border-accent-light/40 border-t-accent dark:border-t-accent-light"
+                className="absolute inset-2 rounded-full border-2 border-blurple-600/40 dark:border-blurple-400/40 border-t-accent dark:border-t-accent-light"
               />
               <div className="absolute inset-0 flex items-center justify-center">
-                <RenIcon size={20} className="text-accent dark:text-accent-light" />
+                <OubliIcon size={20} className="text-blurple-700 dark:text-blurple-300" />
               </div>
             </div>
              

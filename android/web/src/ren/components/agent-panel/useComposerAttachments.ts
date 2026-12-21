@@ -21,7 +21,7 @@ export interface ContextPreview { text: string; version: number }
  *   panel), named from its text and, past 300 characters, renamed when `POST /attachments/title` answers;
  * - every item picked in the context menu or with `@` is a card whose text is read when its preview opens and
  *   again at send, unless the user edited it in the preview (then the edit is what is sent);
- * - what another surface opens in Ren (`addGiven`: a selection, saved context) is a card that already carries its text.
+ * - what another surface opens in Oubli (`addGiven`: a selection, saved context) is a card that already carries its text.
  *
  * `forSend` turns them into what `POST /chat` carries as `prompt_attachments`.
  */
@@ -74,7 +74,7 @@ export function useComposerAttachments(draftKey: string, userId: string) {
       })
   }, [userId])
 
-  /** Attachments another surface opened in Ren, with their text; at most `ATTACHMENTS_MAX` in all. */
+  /** Attachments another surface opened in Oubli, with their text; at most `ATTACHMENTS_MAX` in all. */
   const addGiven = useCallback((items: PromptAttachment[]) => {
     const fresh = items.filter((item) => item.text.trim() && !givenRef.current.some((existing) => existing.id === item.id))
     const room = Math.max(0, ATTACHMENTS_MAX - pastesNow().length - contextsRef.current.length - givenRef.current.length)

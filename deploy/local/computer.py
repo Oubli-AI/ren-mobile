@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["fastmcp==3.4.0", "mcp==1.26.0", "websockets==15.0.1"]
 # ///
-"""The user's own computer on Ren's hub: Desktop Commander, the tools of the phone's work mode.
+"""The user's own computer on Oubli's hub: Desktop Commander, the tools of the phone's work mode.
 
 Run it on the computer (it needs uv and Node): ``REN_HUB_URL=wss://<host>/hub REN_HUB_TOKEN=<the hub's token> uv run
 deploy/local/computer.py``. It runs Desktop Commander over stdio, the version the workspace VM runs, with this user's

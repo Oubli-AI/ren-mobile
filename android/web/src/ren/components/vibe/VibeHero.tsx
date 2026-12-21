@@ -36,7 +36,7 @@ export function VibeHero() {
         <span className="tag-label tag-label-slash">Vibe</span>
         <span className="sticker">Live</span>
       </div>
-      <h1 className="ren-display relative mt-5 text-[clamp(52px,6.4vw,88px)] text-ink dark:text-ink-inverse">
+      <h1 className="oubli-display relative mt-5 text-[clamp(52px,6.4vw,88px)] text-ink dark:text-ink-inverse">
         Play, make, <span className="spray-halo inline-block"><Marker>remix.</Marker></span>
       </h1>
       <p className="relative mt-5 max-w-[34rem] text-[15.5px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
@@ -45,7 +45,7 @@ export function VibeHero() {
       <ul className="relative mt-6 flex flex-wrap gap-x-5 gap-y-2" aria-label="What the Vibe studio includes">
         {CAPABILITIES.map(({ label, icon: Icon }) => (
           <li key={label} className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted dark:text-ink-inverse-muted">
-            <Icon aria-hidden className="h-3.5 w-3.5 text-volt" strokeWidth={2.25} />{label}
+            <Icon aria-hidden className="h-3.5 w-3.5 text-ink-muted dark:text-ink-inverse-muted" strokeWidth={2.25} />{label}
           </li>
         ))}
       </ul>

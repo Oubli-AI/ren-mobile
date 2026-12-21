@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type CSSProperties } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Check, X } from 'lucide-react'
-import { OubliMark, RenWordmark } from '@/components/brand'
+import { OubliMark, OubliWordmark } from '@/components/brand'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { useOnboardingStore, INTERVIEW } from '@/stores/onboardingStore'
 import { useAuthStore } from '@/stores/authStore'
@@ -23,10 +23,10 @@ function applyOnboardingAnswers() {
   if (window.location.hash === '#onboarding') window.location.hash = ''
 }
 
-// Ren's house curve (docs/brand.md § Shape and depth: ease-out-expo)
+// Oubli's house curve (docs/brand.md § Shape and depth: ease-out-expo)
 const EASE = [0.19, 1, 0.22, 1] as const
 
-// Shimmer (AI Elements) reads shadcn v4 colour variables; map them onto Ren's tokens.
+// Shimmer (AI Elements) reads shadcn v4 colour variables; map them onto Oubli's tokens.
 const SHIMMER_VARS = {
   '--color-muted-foreground': 'hsl(var(--foreground) / 0.72)',
   '--color-background': 'hsl(var(--background))',
@@ -138,7 +138,7 @@ export function OnboardingPage() {
         <div className="relative z-10 flex items-center justify-between px-8 pt-10 sm:px-12">
           <div className="flex items-center gap-3">
             <OubliMark className="h-7 w-7 shadow-[0_4px_14px_-3px_rgba(0,0,0,0.4)]" />
-            <RenWordmark className="text-[25px] text-ink dark:text-ink-inverse" />
+            <OubliWordmark className="text-[25px] text-ink dark:text-ink-inverse" />
           </div>
           {currentStep === 'interview' && (
             <span className="font-mono text-[12px] font-medium tabular-nums tracking-[0.08em] text-ink-secondary dark:text-ink-inverse-secondary">
@@ -173,7 +173,7 @@ export function OnboardingPage() {
                     <p className="tag-label tag-label-slash">
                       Question {currentQuestionIndex + 1} of {INTERVIEW.length}
                     </p>
-                    <h2 className="font-display text-display-md font-extrabold tracking-[-0.035em] text-ink dark:text-ink-inverse sm:text-display-lg">
+                    <h2 className="font-display text-display-md font-medium tracking-[-0.035em] text-ink dark:text-ink-inverse sm:text-display-lg">
                       {currentInterview.question}
                     </h2>
                   </div>
@@ -193,7 +193,7 @@ export function OnboardingPage() {
                             ron-field min-w-full bg-transparent [.glass_&]:rounded-2xl [.glass_&]:pl-5
                             border-b-2 border-surface-200 dark:border-surface-700
                             focus:border-blurple-600 dark:focus:border-blurple-400
-                            font-display text-display-sm font-semibold tracking-[-0.025em]
+                            font-display text-display-sm font-medium tracking-[-0.025em]
                             text-ink dark:text-ink-inverse
                             py-4 pr-4 outline-none
                             transition-colors duration-200
@@ -223,7 +223,7 @@ export function OnboardingPage() {
                         <button
                           type="submit"
                           disabled={!inputValue.trim()}
-                          className="oubli-cta group inline-flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-semibold text-[#101115] disabled:pointer-events-none disabled:opacity-40"
+                          className="oubli-cta group inline-flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-semibold disabled:pointer-events-none disabled:opacity-40"
                         >
                           Next
                           <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
@@ -244,7 +244,7 @@ export function OnboardingPage() {
                   className="space-y-6"
                 >
                   <p className="tag-label tag-label-slash">Tuning</p>
-                  <h2 className="font-display text-display-md font-extrabold tracking-[-0.035em] text-ink dark:text-ink-inverse sm:text-display-lg">
+                  <h2 className="font-display text-display-md font-medium tracking-[-0.035em] text-ink dark:text-ink-inverse sm:text-display-lg">
                     Making Oubli yours<span className="text-volt">.</span>
                   </h2>
 
@@ -284,7 +284,7 @@ export function OnboardingPage() {
                   >
                     <Check className="h-7 w-7" strokeWidth={2.5} />
                   </motion.div>
-                  <h1 className="font-display text-display-lg font-extrabold tracking-[-0.035em] text-ink dark:text-ink-inverse">
+                  <h1 className="font-display text-display-lg font-medium tracking-[-0.035em] text-ink dark:text-ink-inverse">
                     You’re set<span className="text-volt">.</span>
                   </h1>
                   <p className="text-body-lg text-ink-secondary dark:text-ink-inverse-secondary">

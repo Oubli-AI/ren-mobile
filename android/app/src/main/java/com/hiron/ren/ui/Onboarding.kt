@@ -89,7 +89,7 @@ private val HEADLINE_MIN = 28.sp
 private val STAGE = Color(0xFF06071A)
 
 /**
- * Ren's first run, in ren desktop's order: ren://welcome (the opening, then Create account, then the interview), then
+ * Oubli's first run, in Oubli desktop's order: ren://welcome (the opening, then Create account, then the interview), then
  * [Onboarding], the phone's own setup. Each part is remembered, so a first run left halfway picks up where it was.
  */
 @Composable
@@ -123,9 +123,9 @@ private fun Welcome(runtime: RenRuntime, onDone: () -> Unit) {
 }
 
 /**
- * The phone's own setup, in three steps, each a list of what Ren can use with whether it is on, checked again whenever
- * the user comes back from one of Android's pages: what Ren needs to see the screen (in the order Android allows), the
- * messages, calls and day it reads, and Ren as the phone's browser, search engine and assistant.
+ * The phone's own setup, in three steps, each a list of what Oubli can use with whether it is on, checked again whenever
+ * the user comes back from one of Android's pages: what Oubli needs to see the screen (in the order Android allows), the
+ * messages, calls and day it reads, and Oubli as the phone's browser, search engine and assistant.
  */
 @Composable
 public fun Onboarding(runtime: RenRuntime, onFinish: () -> Unit) {
@@ -163,16 +163,16 @@ private fun AnimatedContentTransitionScope<Int>.stepMotion(slide: Int, reduce: B
         (slideOutHorizontally(move) { -dir * slide } + fadeOut(fade))
 }
 
-/** Each step's headline, ended by the volt stop, and the line under it. */
+/** Each step's headline, ended by the orange stop, and the line under it. */
 private fun stepCopy(step: Int): Pair<AnnotatedString, String> = when (step) {
     1 -> headline("See your screen") to "Android keeps these off until you turn them on, top to bottom. Each opens its own page; come back here after."
-    2 -> headline("Your messages and day") to "So Ren can catch you up and act for you. It asks before it sends or calls."
-    else -> headline("Make Ren yours") to "Links, searches and your assistant key, all in Ren."
+    2 -> headline("Your messages and day") to "So Oubli can catch you up and act for you. It asks before it sends or calls."
+    else -> headline("Make Oubli yours") to "Links, searches and your assistant key, all in Oubli."
 }
 
 private fun headline(text: String) = buildAnnotatedString {
     append(text)
-    appendVoltStop()
+    appendStop()
 }
 
 /** The display headline, left aligned, and its sub-line, which always holds two lines so the list stays put. */
@@ -186,7 +186,7 @@ private fun StepHeading(step: Int) {
             Modifier.fillMaxWidth().semantics { heading() },
             style = Headline.copy(color = p.ink),
             maxLines = 1,
-            inlineContent = voltStopContent(),
+            inlineContent = stopContent(),
             autoSize = TextAutoSize.StepBased(minFontSize = HEADLINE_MIN, maxFontSize = Headline.fontSize, stepSize = 1.sp),
         )
         Spacer(Modifier.height(8.dp))
@@ -268,7 +268,7 @@ private fun DefaultsStep(runtime: RenRuntime, onFinish: () -> Unit) {
     StepScaffold(keys = { StepKey("Done", onFinish) }) {
         RenCard(Modifier.enter(0), padding = PaddingValues(0.dp)) {
             DefaultRoleRows(context, refresh) { changes++ }
-            Toggle("Talk key", voice, "Shows the mic key, so you can talk to Ren out loud.") {
+            Toggle("Talk key", voice, "Shows the mic key, so you can talk to Oubli out loud.") {
                 voice = it
                 settings.voiceModel = it
             }
@@ -316,13 +316,13 @@ internal fun Context.holdsBrowserRole(): Boolean {
     return roles.isRoleAvailable(RoleManager.ROLE_BROWSER) && roles.isRoleHeld(RoleManager.ROLE_BROWSER)
 }
 
-/** Android's own prompt to make Ren the default browser, or null where the phone has no browser role. */
+/** Android's own prompt to make Oubli the default browser, or null where the phone has no browser role. */
 internal fun Context.browserRoleIntent(): Intent? {
     val roles = getSystemService(RoleManager::class.java) ?: return null
     return if (roles.isRoleAvailable(RoleManager.ROLE_BROWSER)) roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER) else null
 }
 
-/** Ren's own switch in Notification access (Android 11 and later), else the Notification access list. */
+/** Oubli's own switch in Notification access (Android 11 and later), else the Notification access list. */
 internal fun Context.openNotificationAccess() {
     if (Build.VERSION.SDK_INT >= 30) {
         val detail = Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
@@ -338,7 +338,7 @@ internal fun Context.openNotificationAccess() {
 
 /**
  * Opens one of Android's settings pages. Android's docs for these pages say a phone may not have one ("a matching Activity
- * may not exist, so ensure you safeguard against this"), so a missing page says so instead of crashing Ren.
+ * may not exist, so ensure you safeguard against this"), so a missing page says so instead of crashing Oubli.
  */
 internal fun Context.openSettingsPage(intent: Intent) {
     try {

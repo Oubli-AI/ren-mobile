@@ -106,11 +106,11 @@ class LauncherArtTest {
     }
 
     /**
-     * The Android 12+ splash as the platform lays it out: the icon's foreground at 240 dp on the ink stage, inside
-     * the 160 dp volt circle its icon background fills.
+     * The Android 12+ splash as the platform lays it out: the icon's foreground at 240 dp on the obsidian stage, inside
+     * the 160 dp obsidian circle its icon background fills.
      */
     @Test
-    fun theSplashIsTheLogotypeOnVolt() {
+    fun theSplashIsTheMonogramOnObsidian() {
         val w = px(411f)
         val h = px(891f)
         val sheet = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -143,7 +143,7 @@ class LauncherArtTest {
         fun icon(s: Int, fg: Int, bg: Int) = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888).also { b ->
             val c = Canvas(b)
             c.drawColor(bg)
-            context.getDrawable(R.drawable.ic_ren)!!.mutate().apply { setTint(fg); setBounds(0, 0, s, s) }.draw(c)
+            context.getDrawable(R.drawable.ic_oubli)!!.mutate().apply { setTint(fg); setBounds(0, 0, s, s) }.draw(c)
         }
         listOf(0xFF000000.toInt() to 0xFFFFFFFF.toInt(), 0xFFF2F1F6.toInt() to 0xFF1B1B1F.toInt()).forEachIndexed { row, (bg, fg) ->
             canvas.drawRect(0f, (row * stripH).toFloat(), sheet.width.toFloat(), ((row + 1) * stripH).toFloat(), Paint().apply { color = bg })
@@ -171,9 +171,9 @@ class LauncherArtTest {
         val sheet = Bitmap.createBitmap(gap + (s + gap) * 6, s + gap * 2, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sheet)
         canvas.drawColor(context.getColor(R.color.ren_bg))
-        (shortcuts + R.drawable.ren_mark + R.drawable.ic_ren).forEachIndexed { i, id ->
+        (shortcuts + R.drawable.oubli_mark + R.drawable.ic_oubli).forEachIndexed { i, id ->
             val d = context.getDrawable(id)!!.mutate()
-            if (id == R.drawable.ic_ren) d.setTint(context.getColor(R.color.ren_accent))
+            if (id == R.drawable.ic_oubli) d.setTint(context.getColor(R.color.ren_ink))
             val x = gap + i * (s + gap)
             d.setBounds(x, gap, x + s, gap + s)
             d.draw(canvas)
@@ -181,9 +181,9 @@ class LauncherArtTest {
         val _ = save(sheet, "icon-shortcuts")
     }
 
-    /** Ren's notifications each carry the Ren icon and volt. */
+    /** Oubli's notifications each carry the Oubli icon and the orange mark. */
     @Test
-    fun notificationsCarryTheRenIconAndVolt() {
+    fun notificationsCarryTheOubliIconAndMark() {
         shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         Notifications.createChannels(context)
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -193,8 +193,8 @@ class LauncherArtTest {
         val posted = manager.activeNotifications.map { it.notification }.filter { it.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
         assertEquals(2, posted.size)
         posted.forEach {
-            assertEquals(context.getColor(R.color.ren_accent), it.color)
-            assertEquals(R.drawable.ic_ren, it.smallIcon.resId)
+            assertEquals(context.getColor(R.color.ren_mark), it.color)
+            assertEquals(R.drawable.ic_oubli, it.smallIcon.resId)
         }
     }
 
@@ -229,7 +229,7 @@ class LauncherArtTest {
         }
         val waiting = render(RenWidgets.views(context, snap.copy(waiting = 2, lastReply = ""), panel = true), 360f, 200f, "widget-panel-waiting")
         assertEquals("2 waiting", waiting.findViewById<TextView>(R.id.status_text).text.toString())
-        assertEquals("Ren is waiting on your OK for 2 actions. Tap to review them.", waiting.findViewById<TextView>(R.id.last).text.toString())
+        assertEquals("Oubli is waiting on your OK for 2 actions. Tap to review them.", waiting.findViewById<TextView>(R.id.last).text.toString())
     }
 
     @Test

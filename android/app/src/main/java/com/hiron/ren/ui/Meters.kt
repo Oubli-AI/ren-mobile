@@ -67,7 +67,7 @@ import androidx.compose.ui.unit.dp
 public enum class TalkState { Idle, Listening }
 
 /**
- * The voice key of the dock and the overlay: a volt disc with a mic. [TalkState.Listening] turns it danger red with a
+ * The voice key of the dock and the overlay: an ink disc with a mic. [TalkState.Listening] turns it danger red with a
  * stop mark inside a thin ring, so a live microphone is never in doubt.
  */
 @Composable
@@ -100,7 +100,7 @@ public fun TalkKey(state: TalkState, onClick: () -> Unit, description: String, m
     }
 }
 
-/** A rounded-bar level meter in volt. [levels] run 0 to 1; louder bars are stronger. */
+/** A rounded-bar level meter in ink. [levels] run 0 to 1; louder bars are stronger. */
 @Composable
 public fun LevelMeter(levels: List<Float>, modifier: Modifier = Modifier, height: Dp = 56.dp) {
     val p = LocalPalette.current

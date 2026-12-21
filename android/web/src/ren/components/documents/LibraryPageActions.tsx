@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowUpRight, FolderInput, Loader2, Search } from 'lucide-react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAgentUi } from '@/context/AgentUiContext'
@@ -17,7 +17,7 @@ interface LibraryPage { title: string; parentId: string | null }
 
 /**
  * The library's actions on the open page: Add to project (a personal page) or Move to project, Open in project, and
- * Create project with Ren, which saves the page and starts a new chat with Ren asking it to build a project from it.
+ * Create project with Oubli, which saves the page and starts a new chat with Oubli asking it to build a project from it.
  */
 export function LibraryPageActions({ page, project, projects, subpages, blank, disabled, onMove, onOpenInProject, savePage }: {
   page: LibraryPage
@@ -44,7 +44,7 @@ export function LibraryPageActions({ page, project, projects, subpages, blank, d
     try {
       const saved = await savePage()
       if (!saved) { setNote({ alert: true, text: 'Save the page first: it has changes that could not be saved.' }); return }
-      // A new chat with Ren (not the agent of whatever chat is open), then the request goes to that chat.
+      // A new chat with Oubli (not the agent of whatever chat is open), then the request goes to that chat.
       usePanelAgentStore.getState().requestAgent(RON_AGENT)
       sendToAgentPanel(createProjectFromDocumentPrompt(saved, project))
       setNote({ alert: false, text: 'Oubli is creating the project in the Agent Panel. When it’s done, reload documents to see this page in it.' })
@@ -68,7 +68,7 @@ export function LibraryPageActions({ page, project, projects, subpages, blank, d
         <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 rounded-full" disabled={disabled || handing}
           title="Oubli reads this page, creates a project and its issues from it, and adds the page to that project"
           onClick={() => void createWithRen()}>
-          {handing ? <Loader2 className="animate-spin" /> : <RenIcon />}Create project with Oubli
+          {handing ? <Loader2 className="animate-spin" /> : <OubliIcon />}Create project with Oubli
         </Button>
       </div>
       {note && (
@@ -158,7 +158,7 @@ function MoveToProject({ page, project, projects, subpages, disabled, onMove }: 
         ) : (
           <div className="p-2">
             <p className="px-1.5 pb-2 pt-1 text-[13px] font-semibold text-popover-foreground">{verb} “{title}” to a project</p>
-            <label className="ron-field relative flex h-9 items-center rounded-xl border border-surface-200 bg-surface-0 focus-within:border-blurple-400 focus-within:ring-2 focus-within:ring-blurple-500/20 dark:border-surface-700 dark:bg-surface-850">
+            <label className="ron-field relative flex h-9 items-center rounded-xl border border-surface-200 bg-surface-0 focus-within:border-blurple-600 focus-within:ring-2 focus-within:ring-blurple-500/20 dark:border-surface-700 dark:bg-surface-850">
               <span className="sr-only">Find a project</span>
               <Search aria-hidden className="pointer-events-none absolute left-2.5 size-4 text-ink-muted dark:text-ink-inverse-muted" />
               <input autoFocus value={query} placeholder="Find a project" autoComplete="off" spellCheck={false}

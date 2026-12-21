@@ -65,7 +65,7 @@ public object ChatPage {
 
     private val BUSY = setOf(Activity.Thinking, Activity.Searching, Activity.Working, Activity.Texting, Activity.Emailing, Activity.Waiting)
 
-    /** The user's message is in and nothing of Ren's reply has arrived yet, or only its reasoning, still streaming. */
+    /** The user's message is in and nothing of Oubli's reply has arrived yet, or only its reasoning, still streaming. */
     public fun working(state: RenState): Boolean = state.activity in BUSY &&
         state.messages.lastOrNull()?.let { it.fromUser || (it.parts.isEmpty() && it.reasoning?.streaming == true) } == true
 
@@ -180,9 +180,9 @@ public object ChatPage {
 }
 
 /**
- * The conversation as ren desktop's agent panel draws it, on its Conversation, Message, Response, Chain of Thought
+ * The conversation as Oubli desktop's agent panel draws it, on its Conversation, Message, Response, Chain of Thought
  * and Tool, on the chat page. Its text follows the system font size.
- * Links open outside Ren; an image result opens full size here.
+ * Links open outside Oubli; an image result opens full size here.
  */
 @Composable
 public fun ChatView(state: RenState, modifier: Modifier = Modifier) {

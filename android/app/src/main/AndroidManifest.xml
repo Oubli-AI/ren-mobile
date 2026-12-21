@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
-    <!-- Usage access, which the user turns on in Android's settings: which apps they used, for ren's Context Agent. -->
+    <!-- Usage access, which the user turns on in Android's settings: which apps they used, for Oubli's Context Agent. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <!-- The assistant overlay listens with SpeechRecognizer, which requires it of the calling app. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -24,20 +24,20 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Installs and silently updates the Android apps OpenCode built for the ren account (Home's Applications). -->
+    <!-- Installs and silently updates the Android apps OpenCode built for the Oubli account (Home's Applications). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Web pages can ask for the camera or location through the browser's site-permission prompt. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" tools:ignore="PermissionImpliesUnsupportedChromeOsHardware" />
-    <!-- A page's getDisplayMedia: ren's screen recording, Teach Ren and the voice agent's screen share (ScreenCapture). -->
+    <!-- A page's getDisplayMedia: Oubli's screen recording, Teach Oubli and the voice agent's screen share (ScreenCapture). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <!-- The voice agent over another app (long-press Home): the microphone while no activity of Ren's is in front (TalkService). -->
+    <!-- The voice agent over another app (long-press Home): the microphone while no activity of Oubli's is in front (TalkService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Active text agent turns while another app is in front (ChatService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
-    <!-- Settings › What Ren can use › Keep Ren running: Android's "let app always run in background?" dialog. -->
+    <!-- Settings › What Oubli can use › Keep Oubli running: Android's "let app always run in background?" dialog. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -45,7 +45,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
-    <!-- Ren opens and lists the user's launcher apps by name. -->
+    <!-- Oubli opens and lists the user's launcher apps by name. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -94,7 +94,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Makes Ren selectable as the digital assistant (long-press Home/Power) on phones that do not run
+            <!-- Makes Oubli selectable as the digital assistant (long-press Home/Power) on phones that do not run
                  voice interaction services, such as low-RAM devices; there it opens the full app listening. -->
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
@@ -104,7 +104,7 @@
                 <action android:name="android.intent.action.VOICE_COMMAND" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Ren is a browser: web links open in a tab, and Android offers Ren for the browser role
+            <!-- Oubli is a browser: web links open in a tab, and Android offers Oubli for the browser role
                  (RoleManagerCompat.ROLE_BROWSER asks for VIEW, BROWSABLE, DEFAULT and the http scheme). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -118,13 +118,13 @@
                 <category android:name="android.intent.category.APP_BROWSER" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Ren's search answers other apps' web searches (Intent.ACTION_WEB_SEARCH, the query in SearchManager.QUERY);
-                 Android's app picker lets the user make Ren the default for them with "Always". -->
+            <!-- Oubli's search answers other apps' web searches (Intent.ACTION_WEB_SEARCH, the query in SearchManager.QUERY);
+                 Android's app picker lets the user make Oubli the default for them with "Always". -->
             <intent-filter>
                 <action android:name="android.intent.action.WEB_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- "Search with Ren" in every app's text selection menu (Intent.ACTION_PROCESS_TEXT). -->
+            <!-- "Search with Oubli" in every app's text selection menu (Intent.ACTION_PROCESS_TEXT). -->
             <intent-filter android:label="@string/search_with_ren">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -135,7 +135,7 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- "Add to Ren context" in the text selection menu, in Ren and in other apps. -->
+        <!-- "Add to Oubli context" in the text selection menu, in Oubli and in other apps. -->
         <activity
             android:name=".browser.ContextAddActivity"
             android:exported="true"
@@ -219,7 +219,7 @@
             </intent-filter>
         </service>
 
-        <!-- The digital assistant: long-press Home/Power opens Ren's overlay over the current app. -->
+        <!-- The digital assistant: long-press Home/Power opens Oubli's overlay over the current app. -->
         <service
             android:name=".voice.RenVoiceService"
             android:exported="true"

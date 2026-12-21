@@ -85,14 +85,14 @@ export function IssueContext({ entries, disabled, onRemove }: {
   return <section aria-label="Issue context" className="h-full overflow-y-auto px-8 py-7 text-ink dark:text-ink-inverse">
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h3 className="font-display text-lg font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">Context</h3>
+        <h3 className="font-display text-lg font-medium leading-tight tracking-tight text-ink dark:text-ink-inverse">Context</h3>
         {items.length > 0 && <span className={cn('text-[12px]', MUTED)}><span className="font-mono tabular-nums">{items.length}</span> item{items.length === 1 ? '' : 's'} · Oubli reads these with the issue</span>}
       </div>
       {!items.length && <div className="mt-5 flex flex-col items-center justify-center rounded-2xl border border-dashed border-surface-300 px-6 py-14 text-center dark:border-surface-700">
         <span className="flex size-11 items-center justify-center rounded-xl bg-surface-100 text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary">
           <Layers className="size-5" strokeWidth={1.75} aria-hidden />
         </span>
-        <p className="mt-4 font-display text-base font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">No context yet</p>
+        <p className="mt-4 font-display text-base font-medium leading-tight tracking-tight text-ink dark:text-ink-inverse">No context yet</p>
         <p className={cn('mt-1.5 max-w-sm text-[13px] leading-relaxed', MUTED)}>Collect links, searches, highlights, chat threads, pages, screenshots or recordings with the Oubli orb, then choose <span className="font-medium text-ink-secondary dark:text-ink-inverse-secondary">Send to issue</span>.</p>
       </div>}
       {items.length > 0 && <Accordion type="multiple" className="mt-5 space-y-2">
@@ -106,7 +106,7 @@ export function IssueContext({ entries, disabled, onRemove }: {
             <AccordionTrigger className="gap-3 py-3 font-sans hover:no-underline">
               <span className="flex min-w-0 flex-1 items-center gap-3">
                 <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-surface-100 px-1.5 font-mono text-[11px] font-medium text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary">
-                  {page && <FileText className="size-3 text-volt" />}{kindLabel(entry.kind)}
+                  {page && <FileText className="size-3 text-blurple-700 dark:text-blurple-300" />}{kindLabel(entry.kind)}
                 </span>
                 {addedAt && <time dateTime={entry.attachedAt || entry.added} className={cn('shrink-0 font-mono text-[11px] font-normal tabular-nums', MUTED)}>{addedAt}</time>}
                 <span className="min-w-0 truncate text-[13.5px] font-semibold text-ink dark:text-ink-inverse">{entry.title}</span>

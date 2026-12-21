@@ -1,6 +1,6 @@
 /**
  * The owner's two ElevenLabs agents, which the agent panel talks to directly with ElevenLabs' own SDK
- * (`@elevenlabs/react`), as ren mobile does with the Android SDK: the text agent while typing, the voice agent while
+ * (`@elevenlabs/react`), as Oubli mobile does with the Android SDK: the text agent while typing, the voice agent while
  * talking. ElevenLabs is the panel's default configuration; every other provider keeps the backend's agents and
  * Gemini Live for voice.
  *
@@ -25,12 +25,12 @@ export function sessionVariables(userId: string): Record<string, string> {
   return { user_id: userId, ...Object.fromEntries(PERMISSIONS.map((action) => [`perm_${action}`, 'prompt'])) }
 }
 
-/** The Ren browser tools defined on both agents as client tools, answered by the desktop's own tabs. */
+/** The Oubli browser tools defined on both agents as client tools, answered by the desktop's own tabs. */
 export const BROWSER_TOOLS = ['browser_tabs', 'browser_open', 'browser_navigate', 'browser_back', 'browser_forward', 'browser_reload',
   'browser_select', 'browser_close', 'browser_read', 'browser_click', 'browser_type', 'browser_scroll'] as const
 export type BrowserToolName = typeof BROWSER_TOOLS[number]
 
-/** `request_approval`'s answer, as ren mobile gives it. */
+/** `request_approval`'s answer, as Oubli mobile gives it. */
 export function approvalResult(approved: boolean): string {
   return JSON.stringify({ approved, remember_decision: false })
 }

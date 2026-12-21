@@ -159,7 +159,7 @@ export function LibraryPages({ documents, projects, listState, listError, signed
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="space-y-2 pb-3">
-        <label className="ron-field relative flex h-9 items-center rounded-xl border border-surface-200 bg-surface-0 transition-colors focus-within:border-blurple-400 focus-within:ring-2 focus-within:ring-blurple-500/20 dark:border-surface-800 dark:bg-surface-850 dark:focus-within:border-blurple-500">
+        <label className="ron-field relative flex h-9 items-center rounded-xl border border-surface-200 bg-surface-0 transition-colors focus-within:border-blurple-600 focus-within:ring-2 focus-within:ring-blurple-500/20 dark:border-surface-800 dark:bg-surface-850 dark:focus-within:border-blurple-400">
           <span className="sr-only">Search documents</span>
           <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-ink-muted dark:text-ink-inverse-muted" />
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search pages" autoComplete="off" spellCheck={false} enterKeyHint="search"

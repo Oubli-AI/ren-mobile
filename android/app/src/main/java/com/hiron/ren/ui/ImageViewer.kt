@@ -114,7 +114,7 @@ public object Share {
 
 /**
  * An image result full screen: pinch to zoom, Close and Open page across the top, and a caption over a soft dark
- * fade with its number and title in the display face, its source and size in Inter, and Share (the image itself, the
+ * fade with its number and title in the display face, its source and size in Switzer, and Share (the image itself, the
  * primary pill). A tap on the image hides or shows the caption; Back closes it.
  */
 @Composable

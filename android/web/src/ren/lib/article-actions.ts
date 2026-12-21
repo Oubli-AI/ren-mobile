@@ -1,5 +1,5 @@
 /**
- * Ask Ren on a Discover article: what Ren can do with the article the reader shows, where each action goes, and the
+ * Ask Oubli on a Discover article: what Oubli can do with the article the reader shows, where each action goes, and the
  * exact message it sends. The reader's `ArticleAgentActions` is the UI; this file is the contract.
  *
  * Agent actions never paste the article into the message: it rides as the conversation's native article attachment
@@ -91,7 +91,7 @@ export function chatMessage(prompt: string): string {
   return asked(prompt, 'Read the attached article and tell me what matters in it: what happened, why it matters, and what to watch next.')
 }
 
-/** Start a project: Ren reads the article and builds a project and its backlog with its workspace tools. */
+/** Start a project: Oubli reads the article and builds a project and its backlog with its workspace tools. */
 export function projectMessage(prompt: string, article: ArticleRef): string {
   return [
     `Start a project from the attached article ${articleRef(article)}.`,
@@ -113,7 +113,7 @@ export function codeMessage(prompt: string, article: ArticleRef): string {
 
 export const PERSONAL_DOCUMENTS = 'personal'
 
-/** Create a document: Ren writes the page and saves it where the user chose, with `create_document`. */
+/** Create a document: Oubli writes the page and saves it where the user chose, with `create_document`. */
 export function documentMessage(prompt: string, article: ArticleRef, project: { id: string; name: string; key: string } | null): string {
   const where = project
     ? `in the ${oneLine(project.name)} (${project.key}) project (project_id ${project.id})`
@@ -160,7 +160,7 @@ export function issueMessage(prompt: string, article: ArticleRef): string {
   ].join('\n')
 }
 
-/** The search Ren Search runs: keeps the story's context when the user types a custom question. */
+/** The search Oubli Search runs: keeps the story's context when the user types a custom question. */
 export function searchQuery(input: string, article?: Pick<ArticleRef, 'title'>): string {
   const cleaned = oneLine(input)
   if (!article) return cleaned.slice(0, 400)

@@ -13,9 +13,9 @@ import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 
 /**
- * The recognizer Android requires every assistant to name. Ren has no speech engine of its own, so it relays
+ * The recognizer Android requires every assistant to name. Oubli has no speech engine of its own, so it relays
  * each request to another recognizer on the phone ([Recognizers]). On Android 10 and 11 the assistant's
- * recognizer becomes the phone's default, so this keeps other apps' voice input working while Ren is the
+ * recognizer becomes the phone's default, so this keeps other apps' voice input working while Oubli is the
  * assistant; Android 12+ never makes it the default (`selectableAsDefault="false"`).
  */
 public class RenRecognitionService : RecognitionService() {
@@ -94,12 +94,12 @@ public class RenRecognitionService : RecognitionService() {
     }
 }
 
-/** Picks the speech recognizer Ren listens through. Ren's own [RenRecognitionService] is never picked. */
+/** Picks the speech recognizer Oubli listens through. Oubli's own [RenRecognitionService] is never picked. */
 public object Recognizers {
     /** A recognizer service on the phone; [preinstalled] ones ship with it. */
     public data class Candidate(val pkg: String, val cls: String, val preinstalled: Boolean = false)
 
-    /** The phone's default recognizer unless it is Ren's own, else a preinstalled one, else any other. */
+    /** The phone's default recognizer unless it is Oubli's own, else a preinstalled one, else any other. */
     public fun pick(own: String, default: String?, installed: List<Candidate>): Candidate? {
         val others = installed.filter { it.pkg != own }
         val preferred = default?.let(::parse)

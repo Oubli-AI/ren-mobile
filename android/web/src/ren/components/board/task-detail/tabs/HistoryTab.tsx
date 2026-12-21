@@ -6,7 +6,7 @@
  */
 
 import { useState, useMemo } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { Task, TaskHistoryEvent, TaskHistoryEventType } from '@/pages/types/task'
 import { Clock as ClockIcon, Settings as CogIcon, Plus as PlusIcon } from 'lucide-react'
@@ -99,12 +99,12 @@ export function HistoryTab({ task }: HistoryTabProps) {
           className="
             p-3 rounded-xl mb-4
             glass-bold
-            bg-gradient-to-r from-accent/5 via-accent/10 to-accent/5
-            border border-accent/10 dark:border-accent-light/10
+            bg-blurple-600/5 dark:bg-blurple-400/5
+            border border-blurple-600/10 dark:border-blurple-400/10
           "
         >
           <div className="flex items-start gap-2">
-            <RenIcon className="w-4 h-4 text-accent dark:text-accent-light mt-0.5 flex-shrink-0" />
+            <OubliIcon className="w-4 h-4 text-blurple-700 dark:text-blurple-300 mt-0.5 flex-shrink-0" />
             <p className="text-body-xs text-ink-secondary dark:text-ink-inverse-secondary leading-relaxed">
               This task was created {stats.daysActive} days ago, has been reassigned {stats.statusChanges} times, 
               and currently has {task.subtasks.filter(s => s.completed).length}/{task.subtasks.length} subtasks complete.
@@ -125,7 +125,7 @@ export function HistoryTab({ task }: HistoryTabProps) {
                 text-body-xs font-medium
                 transition-all duration-200
                 ${filter === type 
-                  ? 'glass-bold bg-accent/10 border-accent/20 text-accent dark:text-accent-light' 
+                  ? 'glass-bold bg-blurple-600/10 dark:bg-blurple-400/10 border-blurple-600/20 dark:border-blurple-400/20 text-blurple-700 dark:text-blurple-300' 
                   : 'glass-subtle text-ink-secondary dark:text-ink-inverse-secondary hover:bg-surface-100/50'
                 }
               `}
@@ -300,9 +300,9 @@ function HistoryEventCard({ event, index }: HistoryEventCardProps) {
 
 function ActorBadge({ actor }: { actor: TaskHistoryEvent['actor'] }) {
   const typeConfig = {
-    user: { bg: 'bg-accent dark:bg-accent-light', icon: null },
+    user: { bg: 'bg-blurple-600 dark:bg-blurple-400', icon: null },
     system: { bg: 'bg-surface-300 dark:bg-surface-600', icon: <CogIcon className="w-2.5 h-2.5" /> },
-    ai: { bg: 'bg-gradient-to-r from-accent to-accent-light', icon: <RenIcon className="w-2.5 h-2.5" /> },
+    ai: { bg: 'bg-blurple-600 dark:bg-blurple-400', icon: <OubliIcon className="w-2.5 h-2.5" /> },
   }
 
   const config = typeConfig[actor.type]
@@ -317,8 +317,7 @@ function ActorBadge({ actor }: { actor: TaskHistoryEvent['actor'] }) {
         w-4 h-4 rounded-full
         ${config.bg}
         flex items-center justify-center
-        text-white text-[8px] font-bold
-        shadow-sm
+        text-white dark:text-ink text-[8px] font-medium
       `}>
         {config.icon || actor.name.charAt(0).toUpperCase()}
       </span>
@@ -382,17 +381,17 @@ function getEventConfig(type: TaskHistoryEventType): {
     created: { dotColor: 'bg-success', dotIcon: <PlusIcon className="w-2 h-2 text-white" /> },
     status_changed: { dotColor: 'bg-info', dotIcon: null },
     priority_changed: { dotColor: 'bg-warning', dotIcon: null },
-    assignee_changed: { dotColor: 'bg-accent dark:bg-accent-light', dotIcon: null },
+    assignee_changed: { dotColor: 'bg-blurple-600 dark:bg-blurple-400', dotIcon: null },
     field_updated: { dotColor: 'bg-surface-400', dotIcon: null },
-    comment_added: { dotColor: 'bg-violet-500', dotIcon: null },
+    comment_added: { dotColor: 'bg-blurple-600 dark:bg-blurple-400', dotIcon: null },
     document_attached: { dotColor: 'bg-emerald-500', dotIcon: null },
     communication_logged: { dotColor: 'bg-sky-500', dotIcon: null },
-    ai_interaction: { dotColor: 'bg-gradient-to-r from-accent to-accent-light', dotIcon: null },
+    ai_interaction: { dotColor: 'bg-blurple-600 dark:bg-blurple-400', dotIcon: null },
     subtask_created: { dotColor: 'bg-surface-400', dotIcon: null },
     subtask_completed: { dotColor: 'bg-success', dotIcon: null },
     external_sync: { dotColor: 'bg-surface-400', dotIcon: null },
     due_date_changed: { dotColor: 'bg-warning', dotIcon: null },
-    label_added: { dotColor: 'bg-violet-500', dotIcon: null },
+    label_added: { dotColor: 'bg-blurple-600 dark:bg-blurple-400', dotIcon: null },
     label_removed: { dotColor: 'bg-surface-400', dotIcon: null },
   }
   

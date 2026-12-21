@@ -37,7 +37,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { MessageResponse } from '@/components/ai-elements/message'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { GridView } from '@/components/grid/GridView'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import { API_BASE_URL } from '@/lib/api-base'
@@ -86,7 +86,7 @@ const REPORT_MARKDOWN_COMPONENTS: NonNullable<ComponentProps<typeof MessageRespo
         }
       }}
       className={cn(
-        'cursor-pointer font-medium text-volt underline decoration-blurple-600/35 decoration-2 underline-offset-[3px] transition-colors hover:decoration-blurple-600 dark:decoration-blurple-400/35 dark:hover:decoration-blurple-400',
+        'cursor-pointer font-medium text-blurple-700 dark:text-blurple-300 underline decoration-blurple-600/35 decoration-2 underline-offset-[3px] transition-colors hover:decoration-blurple-600 dark:decoration-blurple-400/35 dark:hover:decoration-blurple-400',
         className,
       )}
     >
@@ -184,7 +184,7 @@ function TraceRow({
 
   const badgeStyles =
     entry.kind === 'skill'
-      ? 'bg-blurple-600/10 text-volt dark:bg-blurple-400/15'
+      ? 'bg-blurple-600/10 text-blurple-700 dark:text-blurple-300 dark:bg-blurple-400/15'
       : entry.kind === 'handoff'
         ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300'
         : 'bg-surface-100 text-ink-secondary dark:bg-surface-800 dark:text-ink-inverse-secondary'
@@ -220,7 +220,7 @@ function TraceRow({
                 className={cn(
                   'rounded-full px-2 py-px font-sans text-[10.5px] font-medium',
                   entry.status === 'running' || entry.status === 'executing'
-                    ? 'bg-blurple-600/10 text-volt dark:bg-blurple-400/15'
+                    ? 'bg-blurple-600/10 text-blurple-700 dark:text-blurple-300 dark:bg-blurple-400/15'
                     : entry.status === 'failed'
                       ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
                       : 'bg-surface-100 text-ink-muted dark:bg-surface-800 dark:text-ink-inverse-muted',
@@ -281,7 +281,7 @@ function TraceRow({
                     key={t.id}
                     className="inline-flex items-center gap-1 rounded-md border border-surface-200 bg-surface-50 px-2 py-0.5 font-sans text-[11px] text-ink-secondary dark:border-surface-700 dark:bg-surface-900 dark:text-ink-inverse-secondary"
                   >
-                    <Wrench className="h-2.5 w-2.5 text-volt" aria-hidden />
+                    <Wrench className="h-2.5 w-2.5 text-blurple-700 dark:text-blurple-300" aria-hidden />
                     <strong className="font-medium">{t.tool_name}</strong>
                     {t.input_preview && <span className="max-w-[220px] truncate">· {t.input_preview}</span>}
                   </span>
@@ -495,7 +495,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                     : 'text-ink-muted hover:bg-surface-50 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-850 dark:hover:text-ink-inverse',
                 )}
               >
-                <Icon className={cn('h-3.5 w-3.5', selected && 'text-volt')} aria-hidden />
+                <Icon className={cn('h-3.5 w-3.5', selected && 'text-blurple-700 dark:text-blurple-300')} aria-hidden />
                 <span>{label}</span>
                 {readyDot && !selected && (
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
@@ -558,7 +558,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                       ? `Open the ${kept} in Documents › Squad`
                       : `Saving the ${kept} to Documents › Squad`
                 }
-                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-blurple-600/35 bg-blurple-600/10 px-2.5 font-sans text-[11.5px] font-medium text-volt transition-colors hover:bg-blurple-600/15 disabled:opacity-60 dark:border-blurple-400/35 dark:bg-blurple-400/15 dark:hover:bg-blurple-400/25"
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-blurple-600/35 bg-blurple-600/10 px-2.5 font-sans text-[11.5px] font-medium text-blurple-700 dark:text-blurple-300 transition-colors hover:bg-blurple-600/15 disabled:opacity-60 dark:border-blurple-400/35 dark:bg-blurple-400/15 dark:hover:bg-blurple-400/25"
               >
                 {documentState === 'saving' || (!snapshot.document_id && documentState === 'idle') ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
@@ -582,7 +582,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                 title="Download scholarly PDF report"
                 className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-surface-200 bg-surface-0 px-2.5 font-sans text-[11.5px] font-medium text-ink-secondary transition-colors hover:bg-surface-50 hover:text-ink dark:border-surface-800 dark:bg-surface-850 dark:text-ink-inverse-secondary dark:hover:bg-surface-800 dark:hover:text-ink-inverse"
               >
-                <Download className="h-3.5 w-3.5 text-volt" aria-hidden />
+                <Download className="h-3.5 w-3.5 text-blurple-700 dark:text-blurple-300" aria-hidden />
                 {!compact && <span>Download PDF</span>}
               </button>
             )}
@@ -617,7 +617,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                     'inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-sans text-[11.5px] font-medium transition-colors',
                     saveState === 'saved'
                       ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                      : 'border-blurple-600/35 bg-blurple-600/10 text-volt hover:bg-blurple-600/15 dark:border-blurple-400/35 dark:bg-blurple-400/15 dark:hover:bg-blurple-400/25',
+                      : 'border-blurple-600/35 bg-blurple-600/10 text-blurple-700 dark:text-blurple-300 hover:bg-blurple-600/15 dark:border-blurple-400/35 dark:bg-blurple-400/15 dark:hover:bg-blurple-400/25',
                   )}
                 >
                   {saveState === 'saving' ? (
@@ -679,7 +679,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                 type="button"
                 onClick={() => openSourceInNewTab(deckEmbedUrl)}
                 title="Open Slidev presentation in a fullscreen browser tab"
-                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-blurple-600/35 bg-blurple-600/10 px-2.5 font-sans text-[11.5px] font-medium text-volt transition-colors hover:bg-blurple-600/15 dark:border-blurple-400/35 dark:bg-blurple-400/15 dark:hover:bg-blurple-400/25"
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-blurple-600/35 bg-blurple-600/10 px-2.5 font-sans text-[11.5px] font-medium text-blurple-700 dark:text-blurple-300 transition-colors hover:bg-blurple-600/15 dark:border-blurple-400/35 dark:bg-blurple-400/15 dark:hover:bg-blurple-400/25"
               >
                 <Maximize2 className="h-3.5 w-3.5" aria-hidden />
                 {!compact ? <span>Open Fullscreen Tab</span> : <span>Fullscreen</span>}
@@ -705,7 +705,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                 title="Download presentation deck as PDF"
                 className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-surface-200 bg-surface-0 px-2.5 font-sans text-[11.5px] font-medium text-ink-secondary transition-colors hover:bg-surface-50 hover:text-ink dark:border-surface-800 dark:bg-surface-850 dark:text-ink-inverse-secondary dark:hover:bg-surface-800 dark:hover:text-ink-inverse"
               >
-                <Download className="h-3.5 w-3.5 text-volt" aria-hidden />
+                <Download className="h-3.5 w-3.5 text-blurple-700 dark:text-blurple-300" aria-hidden />
                 {!compact ? <span>Download Deck PDF</span> : <span>Deck PDF</span>}
               </button>
             )}
@@ -747,7 +747,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-surface-200 bg-surface-50/80 px-3.5 py-2 dark:border-surface-800 dark:bg-surface-850/80">
                   <div className="flex min-w-0 items-center gap-2">
-                    <RenMark className="h-4 w-4 shrink-0" />
+                    <OubliMark className="h-4 w-4 shrink-0" />
                     <span className="truncate font-sans text-[12px] font-medium text-ink-secondary dark:text-ink-inverse-secondary">
                       Scholarly Publication PDF
                     </span>
@@ -755,7 +755,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                   <button
                     type="button"
                     onClick={() => openSourceInNewTab(reportPdfUrl)}
-                    className="inline-flex shrink-0 items-center gap-1 font-sans text-[12px] font-medium text-volt hover:underline"
+                    className="inline-flex shrink-0 items-center gap-1 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300 hover:underline"
                   >
                     <span>Open in browser tab</span>
                     <ExternalLink className="h-3 w-3" aria-hidden />
@@ -776,13 +776,13 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                 />
                 <div className="mb-5 flex items-center justify-between gap-3 border-b border-surface-100 pb-3.5 dark:border-surface-800">
                   <div className="flex items-center gap-2">
-                    <RenMark className="h-4 w-4 shrink-0" />
+                    <OubliMark className="h-4 w-4 shrink-0" />
                     <span className="font-sans text-[12.5px] font-semibold text-ink dark:text-ink-inverse">
                       Oubli Research Dossier
                     </span>
                   </div>
                   {isStreamingReport ? (
-                    <span className="inline-flex items-center gap-1.5 font-sans text-[12px] font-medium text-volt">
+                    <span className="inline-flex items-center gap-1.5 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300">
                       <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
                       Synthesizing &amp; typesetting PDF…
                     </span>
@@ -803,12 +803,12 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
             ) : snapshot.active ? (
               <div className="rounded-2xl border border-surface-200 bg-surface-50/70 p-6 dark:border-surface-800 dark:bg-surface-850/70">
                 <div className="flex items-center gap-3">
-                  <RenMark className="h-5 w-5 shrink-0" />
+                  <OubliMark className="h-5 w-5 shrink-0" />
                   <div>
-                    <p className="font-sans text-[12px] font-medium text-volt">
+                    <p className="font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300">
                       Formation in progress
                     </p>
-                    <h2 className="mt-0.5 font-display text-[17px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                    <h2 className="mt-0.5 font-display text-[17px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                       Gathering, cross-examining, and verifying primary evidence
                     </h2>
                   </div>
@@ -823,7 +823,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                 </p>
 
                 {snapshot.active_node_path.length > 0 && (
-                  <div className="mt-4 flex items-center gap-2 rounded-xl border border-blurple-500/30 bg-blurple-600/[0.06] px-3.5 py-2.5 font-sans text-[12px] font-medium text-volt dark:border-blurple-400/30 dark:bg-blurple-400/[0.12]">
+                  <div className="mt-4 flex items-center gap-2 rounded-xl border border-blurple-500/30 bg-blurple-600/[0.06] px-3.5 py-2.5 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300 dark:border-blurple-400/30 dark:bg-blurple-400/[0.12]">
                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
                     <span className="truncate">
                       Active: {snapshot.active_node_path.map(humanizeIdentifier).join(' › ')}
@@ -842,7 +842,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                         className="rounded-xl border border-surface-200 bg-surface-0 px-3.5 py-2.5 dark:border-surface-800 dark:bg-surface-900"
                       >
                         <div className="flex items-center justify-between gap-2 font-sans text-[12px]">
-                          <span className="font-medium text-volt">{sk.skill_name}</span>
+                          <span className="font-medium text-blurple-700 dark:text-blurple-300">{sk.skill_name}</span>
                           <span className="text-ink-muted dark:text-ink-inverse-muted">{sk.status}</span>
                         </div>
                         {(sk.summary || sk.task) && (
@@ -861,14 +861,14 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                     onClick={() => setActiveTab('trace')}
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-surface-200 bg-surface-0 px-3 font-sans text-[12px] font-medium text-ink transition-colors hover:bg-surface-100 dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse dark:hover:bg-surface-800"
                   >
-                    <Activity className="h-3.5 w-3.5 text-volt" aria-hidden />
+                    <Activity className="h-3.5 w-3.5 text-blurple-700 dark:text-blurple-300" aria-hidden />
                     Inspect live Formation Trace
                   </button>
                 </div>
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-surface-200 px-6 py-12 text-center dark:border-surface-800">
-                <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                <h3 className="font-display text-[16px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                   {made ? `No ${made.label.toLowerCase()} came out of this run.` : 'No synthesis report was generated for this run.'}
                 </h3>
                 <p className="mt-1.5 font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">
@@ -886,7 +886,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-surface-200 bg-surface-50/80 px-3.5 py-2 dark:border-surface-800 dark:bg-surface-850/80">
                   <div className="flex min-w-0 items-center gap-2">
-                    <Presentation className="h-4 w-4 shrink-0 text-volt" aria-hidden />
+                    <Presentation className="h-4 w-4 shrink-0 text-blurple-700 dark:text-blurple-300" aria-hidden />
                     <span className="truncate font-sans text-[12px] font-medium text-ink-secondary dark:text-ink-inverse-secondary">
                       {slidevPreviewUrl
                         ? 'Interactive Slidev Presentation · Use arrow keys to navigate slides'
@@ -896,7 +896,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                   <button
                     type="button"
                     onClick={() => openSourceInNewTab(deckEmbedUrl)}
-                    className="inline-flex shrink-0 items-center gap-1 font-sans text-[12px] font-medium text-volt hover:underline"
+                    className="inline-flex shrink-0 items-center gap-1 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300 hover:underline"
                   >
                     <span>Fullscreen tab</span>
                     <Maximize2 className="h-3 w-3" aria-hidden />
@@ -925,7 +925,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                           className="rounded-xl border border-surface-200 bg-surface-0 p-3.5 dark:border-surface-800 dark:bg-surface-850"
                         >
                           <div className="flex items-center gap-2">
-                            <span className="rounded-md bg-blurple-600/10 px-1.5 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-volt dark:bg-blurple-400/15">
+                            <span className="rounded-md bg-blurple-600/10 px-1.5 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-blurple-700 dark:text-blurple-300 dark:bg-blurple-400/15">
                               {String(slide.index).padStart(2, '0')}
                             </span>
                             <h3 className="truncate font-sans text-[13.5px] font-semibold text-ink dark:text-ink-inverse">
@@ -947,13 +947,13 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-surface-200 bg-surface-50/80 px-3.5 py-2.5 dark:border-surface-800 dark:bg-surface-850/80">
                   <div className="flex items-center gap-2">
-                    <Presentation className="h-4 w-4 text-volt" aria-hidden />
+                    <Presentation className="h-4 w-4 text-blurple-700 dark:text-blurple-300" aria-hidden />
                     <span className="font-sans text-[12.5px] font-medium text-ink dark:text-ink-inverse">
                       Slidev Markdown Deck ({parsedSlides.length || 1} slides)
                     </span>
                   </div>
                   {snapshot.active && (
-                    <span className="inline-flex items-center gap-1.5 font-sans text-[12px] font-medium text-volt">
+                    <span className="inline-flex items-center gap-1.5 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300">
                       <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
                       Building interactive Slidev bundle…
                     </span>
@@ -968,7 +968,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                         className="rounded-xl border border-surface-200 bg-surface-0 p-4 dark:border-surface-800 dark:bg-surface-850"
                       >
                         <div className="flex items-center gap-2">
-                          <span className="rounded-md bg-blurple-600/10 px-1.5 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-volt dark:bg-blurple-400/15">
+                          <span className="rounded-md bg-blurple-600/10 px-1.5 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-blurple-700 dark:text-blurple-300 dark:bg-blurple-400/15">
                             {String(slide.index).padStart(2, '0')}
                           </span>
                           <h3 className="truncate font-sans text-[14px] font-semibold text-ink dark:text-ink-inverse">
@@ -997,12 +997,12 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
             ) : snapshot.active ? (
               <div className="rounded-2xl border border-surface-200 bg-surface-50/70 p-6 dark:border-surface-800 dark:bg-surface-850/70">
                 <div className="flex items-center gap-3">
-                  <Presentation className="h-5 w-5 shrink-0 text-volt" aria-hidden />
+                  <Presentation className="h-5 w-5 shrink-0 text-blurple-700 dark:text-blurple-300" aria-hidden />
                   <div>
-                    <p className="font-sans text-[12px] font-medium text-volt">
+                    <p className="font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300">
                       Slidev deck queued
                     </p>
-                    <h2 className="mt-0.5 font-display text-[17px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                    <h2 className="mt-0.5 font-display text-[17px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                       The production graph builds the deck
                     </h2>
                   </div>
@@ -1014,7 +1014,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-surface-200 px-6 py-12 text-center dark:border-surface-800">
-                <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                <h3 className="font-display text-[16px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                   No Slidev presentation deck is attached to this run yet.
                 </h3>
                 <p className="mt-1.5 font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">
@@ -1055,7 +1055,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
 
             {filteredTrace.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-surface-200 px-6 py-12 text-center dark:border-surface-800">
-                <h3 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+                <h3 className="font-display text-[16px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
                   No trace events recorded yet.
                 </h3>
                 <p className="mt-1.5 font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">

@@ -101,8 +101,8 @@ class AppFlowTest {
         compose.onNode(hasText("Set up forwarding")).performScrollTo()
         shot("05-settings-call-answering")
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Back to Settings")).performClick()
-        compose.onNodeWithText("What Ren can use").performClick()
-        compose.onNode(hasText("Open Ren's app info")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("What Oubli can use").performClick()
+        compose.onNode(hasText("Open Oubli's app info")).performScrollTo().assertIsDisplayed()
         shot("06-settings-bottom")
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Back to Settings")).performClick()
         close()
@@ -112,7 +112,7 @@ class AppFlowTest {
     @Test
     fun firstRunOpensRensWelcomeThenWalksTheSetup() {
         val runtime = compose.activity.ren
-        // A fresh install opens on ren's first-run page, the whole screen, and the setup waits for it.
+        // A fresh install opens on Oubli's first-run page, the whole screen, and the setup waits for it.
         assertEquals(Addresses.WELCOME, runtime.browser.state.value.current?.url)
         assertEquals(1, webViews().size)
         assertEquals(0, compose.onAllNodesWithTextCount("See your screen."))
@@ -126,7 +126,7 @@ class AppFlowTest {
         compose.onNodeWithText("Your messages and day.").assertIsDisplayed()
         compose.onNodeWithText("Skip for now").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Make Ren yours.").assertIsDisplayed()
+        compose.onNodeWithText("Make Oubli yours.").assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
         compose.waitForIdle()
         assertTrue(runtime.settings.onboarded)
@@ -140,7 +140,7 @@ class AppFlowTest {
         compose.waitForIdle()
     }
 
-    /** Past ren's first-run page and the setup; the app then opens on the browser's home page. */
+    /** Past Oubli's first-run page and the setup; the app then opens on the browser's home page. */
     private fun skipOnboarding() {
         passWelcome()
         compose.onNodeWithText("Set up later in Settings").performClick()
@@ -216,7 +216,7 @@ class AppFlowTest {
         skipOnboarding()
         val runtime = compose.activity.ren
         runtime.settings.searchLevel = SearchLevel.High
-        // On home the bar is only Ask Ren; the bottom bar's Search opens the address bar.
+        // On home the bar is only Ask Oubli; the bottom bar's Search opens the address bar.
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Search")).performClick()
         compose.onNodeWithTag(ADDRESS_TAG).performTextInput("best ramen in reno")
         compose.onNodeWithTag(ADDRESS_TAG).performImeAction()
@@ -227,7 +227,7 @@ class AppFlowTest {
         compose.onNodeWithText("best ramen in reno").assertIsDisplayed()
     }
 
-    /** What another app hands Ren: a web search (Intent.ACTION_WEB_SEARCH) or selected text ("Search with Ren"). */
+    /** What another app hands Oubli: a web search (Intent.ACTION_WEB_SEARCH) or selected text ("Search with Oubli"). */
     @Test
     fun aWebSearchOrSelectedTextFromAnotherAppOpensRensSearchInANewTab() {
         skipOnboarding()

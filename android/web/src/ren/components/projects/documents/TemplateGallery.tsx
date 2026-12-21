@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import type { Extensions } from '@tiptap/core'
 import { Activity, BookOpen, Bug, ClipboardList, Cpu, File, Flag, RefreshCcw, Scale, Search, Sheet, Sun, Target, Users, type LucideIcon } from 'lucide-react'
 import { NotionEditor } from '@/components/board/task-detail/editor/NotionEditor'
@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 
 const ICONS: Record<TemplateIcon, LucideIcon> = {
   file: File, users: Users, target: Target, clipboard: ClipboardList, cpu: Cpu, refresh: RefreshCcw, activity: Activity,
-  scale: Scale, bug: Bug, search: Search, sun: Sun, flag: Flag, book: BookOpen, ren: RenIcon, sheet: Sheet,
+  scale: Scale, bug: Bug, search: Search, sun: Sun, flag: Flag, book: BookOpen, ren: OubliIcon, sheet: Sheet,
 }
 const noop = () => undefined
 
@@ -107,9 +107,9 @@ export function TemplateGallery({ open, onOpenChange, onChoose, mode, extensions
                     <div key={template.id} id={optionId(template)} role="option" aria-selected={active} data-template={template.id} tabIndex={-1}
                       onClick={() => setSelectedId(template.id)} onDoubleClick={() => use(template)}
                       className={cn('flex cursor-pointer items-start gap-3 rounded-xl px-2 py-2 transition-colors',
-                        active ? 'bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light' : 'hover:bg-surface-100 dark:hover:bg-surface-800')}>
+                        active ? 'bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/10 dark:text-blurple-300' : 'hover:bg-surface-100 dark:hover:bg-surface-800')}>
                       <span className={cn('mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg',
-                        active ? 'bg-accent text-white dark:bg-accent-light dark:text-surface-900' : 'bg-surface-100 text-ink-muted dark:bg-surface-800 dark:text-ink-inverse-muted')}>
+                        active ? 'bg-blurple-600 text-white dark:bg-blurple-400 dark:text-surface-900' : 'bg-surface-100 text-ink-muted dark:bg-surface-800 dark:text-ink-inverse-muted')}>
                         <Icon className="size-4" aria-hidden />
                       </span>
                       <span className="min-w-0">

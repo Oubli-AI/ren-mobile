@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { AlertTriangle, ChevronDown, RotateCw } from 'lucide-react'
 import { Shimmer } from '@/components/ai-elements/shimmer'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import type { SourceError } from '@/lib/search-api'
 import { cn } from '@/utils/cn'
 
@@ -17,7 +17,7 @@ export function Bar({ className }: { className?: string }) {
     <div
       className={cn(
         'rounded-md bg-surface-100 dark:bg-surface-800',
-        'bg-[linear-gradient(90deg,transparent,rgb(var(--ren-paper)/0.7),transparent)] dark:bg-[linear-gradient(90deg,transparent,rgb(var(--ren-ink)/0.06),transparent)]',
+        'bg-[linear-gradient(90deg,transparent,rgb(var(--oubli-paper)/0.7),transparent)] dark:bg-[linear-gradient(90deg,transparent,rgb(var(--oubli-ink)/0.06),transparent)]',
         'bg-[length:200%_100%] motion-safe:animate-shimmer',
         className,
       )}
@@ -27,7 +27,7 @@ export function Bar({ className }: { className?: string }) {
 
 /**
  * Agent activity as shimmer text (docs/brand.md § Shape and depth). The AI Elements Shimmer
- * paints with the shadcn v4 colour variables, so they are mapped onto Ren's tokens here: volt
+ * paints with the shadcn v4 colour variables, so they are mapped onto Oubli's tokens here: volt
  * for the agent, muted ink for secondary status. Plain text under reduced motion.
  */
 export function LiveText({ children, tone = 'volt', className }: {
@@ -48,7 +48,7 @@ export function LiveText({ children, tone = 'volt', className }: {
       className={cn(
         'inline-flex [--color-background:hsl(var(--background))]',
         tone === 'volt'
-          ? '[--color-muted-foreground:rgb(var(--ren-volt))]'
+          ? '[--color-muted-foreground:rgb(var(--oubli-ember))]'
           : '[--color-muted-foreground:hsl(var(--muted-foreground))]',
       )}
     >
@@ -157,8 +157,8 @@ export function EmptyState({ title, hint, action, children }: {
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
-      <RenMark className="h-10 w-10" />
-      <p className="mt-4 font-display text-xl font-bold tracking-[-0.02em] text-ink dark:text-ink-inverse">{title}</p>
+      <OubliMark className="h-10 w-10" />
+      <p className="mt-4 font-display text-xl font-medium tracking-[-0.02em] text-ink dark:text-ink-inverse">{title}</p>
       {hint && <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">{hint}</p>}
       {action && (
         <button

@@ -52,57 +52,6 @@ function useEditorialClock() {
   return stamp
 }
 
-/**
- * Smoked-obsidian atmospheric stage lighting:
- * - Dark mode: subtle incandescent electric-orange meridian glow kissing the upper horizon &
- *   warm bottom edge reflection, paired with a razor-thin vertical axis hairline and subtle film grain.
- * - Light mode: whisper-soft warm ember backlight over alabaster paper.
- * - Glass mode: stays transparent so native macOS vibrancy shines cleanly through.
- */
-function AmbientAtmosphere({ compact }: { compact: boolean }) {
-  const reduced = useReducedMotion()
-  return (
-    <motion.div
-      aria-hidden
-      initial={reduced ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 1.2, ease: EASE }}
-      className="pointer-events-none absolute inset-0 overflow-hidden [.glass_&]:opacity-35"
-    >
-      {/* Top incandescent ember veil */}
-      <div
-        className="absolute left-1/2 top-[-120px] h-[380px] w-[min(920px,125vw)] -translate-x-1/2 rounded-full blur-[72px] opacity-60 dark:opacity-100"
-        style={{
-          background:
-            'radial-gradient(closest-side, rgb(255 107 26 / 0.16) 0%, rgb(255 131 43 / 0.06) 46%, transparent 78%)',
-        }}
-      />
-      {/* Subtle lower-edge warm horizon glow (echoing Motivator's framed ember spill) */}
-      <div
-        className="absolute bottom-[-140px] left-1/2 hidden h-[300px] w-[min(1040px,120vw)] -translate-x-1/2 rounded-full blur-[84px] dark:block"
-        style={{
-          background:
-            'radial-gradient(closest-side, rgb(255 107 26 / 0.13) 0%, rgb(240 82 6 / 0.04) 55%, transparent 80%)',
-        }}
-      />
-      {/* Architectural vertical meridian hairline guiding down to the logotype */}
-      {!compact && (
-        <div
-          className="absolute left-1/2 top-0 h-[12vh] w-px -translate-x-1/2 bg-gradient-to-b from-ember-500/55 via-ink/10 to-transparent dark:from-ember-400/50 dark:via-white/[0.08]"
-        />
-      )}
-      {/* Precision right-edge vertical rail (echoing Motivator's minimalist margin gauge) */}
-      {!compact && (
-        <div className="absolute right-7 top-1/2 hidden -translate-y-1/2 flex-col items-center gap-2 lg:flex">
-          <span className="h-1.5 w-1.5 rounded-full border border-ember-500/80 bg-ember-500/30 shadow-[0_0_8px_rgba(255,107,26,0.6)]" />
-          <span className="h-24 w-px bg-gradient-to-b from-ember-500/50 via-ink/15 to-ink/10 dark:from-ember-400/55 dark:via-white/15 dark:to-white/10" />
-          <span className="h-1 w-1 rounded-full bg-ink/25 dark:bg-white/25" />
-        </div>
-      )}
-    </motion.div>
-  )
-}
-
 /** Oubli's environments, floating in a smoked-glass editorial capsule dock. */
 function EnvironmentDock({ compact = false }: { compact?: boolean }) {
   const { isSplitPane, tabId } = useTabPane()
@@ -215,8 +164,6 @@ export function SearchHome() {
         isSplitPane ? 'px-3 pb-3.5 pt-4' : 'px-6 pb-8 pt-[14vh]',
       )}
     >
-      <AmbientAtmosphere compact={isSplitPane} />
-
       {/* Four-corner editorial header strip (hidden inside compact split panes) */}
       {!isSplitPane && (
         <div
@@ -224,14 +171,13 @@ export function SearchHome() {
           className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-7 pt-5 sm:px-9"
         >
           <div className="flex items-center gap-3 font-mono text-[10.5px] uppercase tracking-[0.16em] text-ink-muted dark:text-ink-inverse-muted">
-            <span className="h-px w-6 bg-ember-500/75" />
+            <span className="h-px w-6 bg-ink/25 dark:bg-white/25" />
             <span className="tabular-nums">{clock.day}</span>
             <span className="opacity-40">·</span>
             <span className="tabular-nums text-ink-secondary dark:text-ink-inverse-secondary">{clock.time}</span>
           </div>
           <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-muted dark:text-ink-inverse-muted">
-            <span className="h-1.5 w-1.5 rounded-full bg-ember-500 shadow-[0_0_8px_rgba(255,107,26,0.9)]" />
-            <span>01 // HOME</span>
+            <span>Home</span>
           </div>
         </div>
       )}
@@ -242,14 +188,14 @@ export function SearchHome() {
           <OubliWordmark
             variant="hairline"
             className={cn(
-              'text-ink dark:text-ink-inverse dark:drop-shadow-[0_10px_36px_rgb(255_107_26/0.16)]',
+              'text-ink dark:text-ink-inverse',
               isSplitPane ? 'text-[38px]' : 'text-[58px] sm:text-[78px]',
             )}
           />
         </h1>
         {!isSplitPane && (
-          <p className="mt-4 font-masthead text-[9.5px] font-light uppercase tracking-[0.46em] text-ink-muted [text-indent:0.46em] dark:text-ink-inverse-muted">
-            Forget the busywork
+          <p className="mt-5 font-display text-[22px] font-normal tracking-[-0.02em] [word-spacing:0.08em] text-ink-secondary dark:text-ink-inverse-secondary">
+            Forget the busywork.
           </p>
         )}
       </motion.div>
@@ -266,7 +212,7 @@ export function SearchHome() {
           className={cn(
             'ron-field oubli-smoke-glass rounded-[22px] transition-all duration-250 ease-smooth',
             focused
-              ? 'border-ember-500/75 ring-[3px] ring-ember-500/15 dark:border-ember-400/70 dark:shadow-[0_22px_62px_-18px_rgba(255,107,26,0.28),inset_0_1px_0_rgba(255,255,255,0.14)] dark:ring-ember-400/15'
+              ? 'border-ember-500/75 dark:border-ember-400/70'
               : 'hover:border-surface-300 dark:hover:border-white/[0.15]',
           )}
         >
@@ -324,7 +270,7 @@ export function SearchHome() {
               className={cn(
                 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-200 ease-smooth',
                 canSubmit
-                  ? 'oubli-cta text-[#101115]'
+                  ? 'oubli-cta'
                   : 'bg-surface-100 text-ink-muted dark:bg-white/[0.06] dark:text-ink-inverse-muted',
               )}
             >

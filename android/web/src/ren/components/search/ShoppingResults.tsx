@@ -130,7 +130,7 @@ function ProductCard({ product, index }: { product: Product; index: number }) {
             <ShoppingBag className="h-6 w-6 text-ink-muted/50 dark:text-ink-inverse-muted/50" strokeWidth={1.5} />
           )}
         </span>
-        <span className="mt-2 line-clamp-2 block px-0.5 text-[13px] leading-snug text-ink decoration-accent/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">
+        <span className="mt-2 line-clamp-2 block px-0.5 text-[13px] leading-snug text-ink decoration-blurple-700/50 dark:decoration-blurple-300/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">
           {source.title || hostname(source.url)}
         </span>
         <span className="mt-1 flex items-baseline justify-between gap-2 px-0.5">
@@ -166,7 +166,7 @@ function LocalStoreCard({ store, index }: { store: AgentSearchResult; index: num
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
-            <span className="truncate text-[14px] font-medium text-ink decoration-accent/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">
+            <span className="truncate text-[14px] font-medium text-ink decoration-blurple-700/50 dark:decoration-blurple-300/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">
               {store.title || hostname(store.url)}
             </span>
             <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100 dark:text-ink-inverse-muted" />
@@ -175,7 +175,7 @@ function LocalStoreCard({ store, index }: { store: AgentSearchResult; index: num
             <span className="mt-0.5 flex items-center gap-2 text-[12px] text-ink-secondary dark:text-ink-inverse-secondary">
               {rating !== null && (
                 <span className="inline-flex items-center gap-1">
-                  <Star className="h-3 w-3 fill-accent text-accent dark:fill-accent-light dark:text-accent-light" />
+                  <Star className="h-3 w-3 fill-blurple-600 text-blurple-700 dark:fill-blurple-400 dark:text-blurple-300" />
                   <span className="font-medium tabular-nums text-ink dark:text-ink-inverse">{rating.toFixed(1)}</span>
                   {reviews !== null && <span className="text-ink-muted dark:text-ink-inverse-muted">({reviews.toLocaleString()})</span>}
                 </span>
@@ -276,7 +276,7 @@ export function ShoppingResults({
             {run.model && <span className="font-mono text-[10px] normal-case tracking-normal">{run.model}</span>}
             {streaming && (
               <>
-                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent motion-safe:animate-pulse dark:bg-accent-light" />
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-blurple-600 motion-safe:animate-pulse dark:bg-blurple-400" />
                 <span className="sr-only">, writing</span>
               </>
             )}

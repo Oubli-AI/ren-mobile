@@ -94,8 +94,8 @@ export function CommsTab({ task }: CommsTabProps) {
         <div className="
           ron-field relative
           glass-subtle rounded-xl
-          focus-within:border-accent dark:focus-within:border-accent-light
-          focus-within:ring-1 focus-within:ring-accent/20
+          focus-within:border-blurple-600 dark:focus-within:border-blurple-400
+          focus-within:ring-1 focus-within:ring-blurple-600/20 dark:focus-within:ring-blurple-400/20
           transition-all duration-200
         ">
           <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted dark:text-ink-inverse-muted" />
@@ -145,7 +145,7 @@ function QuickActions() {
   const actions = [
     { icon: <PhoneIcon size={14} />, label: 'Call', color: 'text-success', enabled: true },
     { icon: <MailIcon size={14} />, label: 'Email', color: 'text-info', enabled: true },
-    { icon: <VideoIcon size={14} />, label: 'Meet', color: 'text-accent dark:text-accent-light', enabled: true },
+    { icon: <VideoIcon size={14} />, label: 'Meet', color: 'text-blurple-700 dark:text-blurple-300', enabled: true },
   ]
 
   return (
@@ -199,7 +199,7 @@ function FilterPill({ active, onClick, icon, label, count }: FilterPillProps) {
         whitespace-nowrap
         transition-all duration-200
         ${active 
-          ? 'glass-bold bg-accent/10 border-accent/20 text-accent dark:text-accent-light' 
+          ? 'glass-bold bg-blurple-600/10 dark:bg-blurple-400/10 border-blurple-600/20 dark:border-blurple-400/20 text-blurple-700 dark:text-blurple-300' 
           : 'glass-subtle text-ink-secondary dark:text-ink-inverse-secondary hover:bg-surface-100/50'
         }
       `}
@@ -211,7 +211,7 @@ function FilterPill({ active, onClick, icon, label, count }: FilterPillProps) {
           px-1.5 py-0.5 rounded
           text-[9px] font-bold
           ${active 
-            ? 'bg-accent text-white dark:bg-accent-light dark:text-black' 
+            ? 'bg-blurple-600 text-white dark:bg-blurple-400 dark:text-black' 
             : 'bg-surface-200 dark:bg-surface-700'
           }
         `}>
@@ -237,8 +237,8 @@ function CommunicationCard({ communication, index }: CommunicationCardProps) {
   const typeConfig = {
     email: { icon: <MailIcon size={20} />, color: 'bg-info/10 text-info' },
     phone: { icon: <PhoneIcon size={20} />, color: 'bg-success/10 text-success' },
-    video: { icon: <VideoIcon size={20} />, color: 'bg-accent/10 text-accent dark:text-accent-light' },
-    message: { icon: <MessageIcon size={20} />, color: 'bg-violet-500/10 text-violet-500' },
+    video: { icon: <VideoIcon size={20} />, color: 'bg-blurple-600/10 text-blurple-700 dark:bg-blurple-400/15 dark:text-blurple-300' },
+    message: { icon: <MessageIcon size={20} />, color: 'bg-blurple-600/10 dark:bg-blurple-400/10 text-blurple-700 dark:text-blurple-300' },
     sms: { icon: <MessageIcon size={20} />, color: 'bg-emerald-500/10 text-emerald-500' },
     fax: { icon: <PrinterIcon size={20} />, color: 'bg-surface-300/50 text-ink-secondary dark:text-ink-inverse-secondary' },
     meeting: { icon: <CalendarIcon size={20} />, color: 'bg-warning/10 text-warning' },
@@ -281,7 +281,7 @@ function CommunicationCard({ communication, index }: CommunicationCardProps) {
             {/* Direction */}
             <span className={`
               w-4 h-4 flex items-center justify-center rounded-full bg-surface-100 dark:bg-surface-800
-              ${communication.direction === 'inbound' ? 'text-success' : 'text-accent dark:text-accent-light'}
+              ${communication.direction === 'inbound' ? 'text-success' : 'text-blurple-700 dark:text-blurple-300'}
             `}>
               {directionIcon}
             </span>
@@ -298,7 +298,7 @@ function CommunicationCard({ communication, index }: CommunicationCardProps) {
 
             {/* Unread indicator */}
             {!communication.isRead && (
-              <span className="w-2 h-2 rounded-full bg-accent dark:bg-accent-light shadow-glow-accent" />
+              <span className="w-2 h-2 rounded-full bg-blurple-600 dark:bg-blurple-400 shadow-glow-accent" />
             )}
           </div>
 
@@ -484,11 +484,11 @@ function EmptyCommsState({ filter }: { filter: FilterType }) {
         className="
           flex items-center gap-2
           px-4 py-2.5 rounded-lg
-          bg-accent dark:bg-accent-light
-          text-white
+          bg-blurple-600 dark:bg-blurple-400
+          text-white dark:text-ink
           text-body-sm font-medium
-          hover:shadow-glow-accent
-          transition-shadow duration-200
+          hover:opacity-90
+          transition-opacity duration-200
         "
       >
         <PlusIcon size={16} />

@@ -113,20 +113,20 @@ private val RowInset = 18.dp
 
 /** Settings' pages: each row of the index opens one, holding exactly that part of Settings. */
 private enum class SettingsPage(val title: String) {
-    Account("ren account"),
+    Account("Oubli account"),
     Browser("Browser & privacy"),
     Agents("Agents"),
     Permissions("Permissions"),
     Vault("Vault"),
     Connections("Connections"),
     Calls("Call answering"),
-    Access("What Ren can use"),
+    Access("What Oubli can use"),
     Remote("Remote tools"),
     About("About"),
 }
 
 /**
- * Settings: one big title, the ren account, then a row per part of Settings with what it is set to now. A row opens
+ * Settings: one big title, the Oubli account, then a row per part of Settings with what it is set to now. A row opens
  * its own page; Back returns to the list.
  */
 @Composable
@@ -185,12 +185,12 @@ private fun summary(page: SettingsPage, runtime: RenRuntime): String {
         SettingsPage.Account -> ""
         SettingsPage.Browser -> "${s.theme.label} · ${s.dnsMode.label} · Shields ${if (s.shieldsEnabled) "on" else "off"}"
         SettingsPage.Agents -> s.provider.label
-        SettingsPage.Permissions -> "What Ren asks you first"
+        SettingsPage.Permissions -> "What Oubli asks you first"
         SettingsPage.Vault -> "Logins, cards, bank accounts, tokens"
         SettingsPage.Connections -> "Vercel, Netlify, GitHub, GitLab, Supabase, Bitbucket"
-        SettingsPage.Calls -> "Ren's number and call forwarding"
-        SettingsPage.Access -> "What Ren can use on this phone"
-        SettingsPage.Remote -> "The phone on Ren's hub"
+        SettingsPage.Calls -> "Oubli's number and call forwarding"
+        SettingsPage.Access -> "What Oubli can use on this phone"
+        SettingsPage.Remote -> "The phone on Oubli's hub"
         SettingsPage.About -> "Version ${BuildConfig.VERSION_NAME}"
     }
 }
@@ -212,7 +212,7 @@ private fun PageRow(title: String, summary: String, onClick: () -> Unit) {
     }
 }
 
-/** The ren account at the top of Settings: the mark, who is signed in, and the one thing to do next. */
+/** The Oubli account at the top of Settings: the mark, who is signed in, and the one thing to do next. */
 @Composable
 private fun AccountCard(runtime: RenRuntime, onOpen: (String) -> Unit, onClick: () -> Unit) {
     val p = LocalPalette.current
@@ -221,12 +221,12 @@ private fun AccountCard(runtime: RenRuntime, onOpen: (String) -> Unit, onClick: 
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(p.card).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(LogoVolt), contentAlignment = Alignment.Center) {
-            Text("r.", style = Type.label.copy(fontFamily = Logo, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp), color = Color.White)
+        Box(Modifier.size(44.dp).clip(CircleShape).background(DarkPalette.bg), contentAlignment = Alignment.Center) {
+            OubliMonogram(DarkPalette.ink, height = 13.dp)
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("ren account", style = Type.label, color = p.ink)
+            Text("Oubli account", style = Type.label, color = p.ink)
             Text(if (account.signedIn) account.email else "Signed out", style = Type.caption, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         when {
@@ -324,7 +324,7 @@ private fun BrowserAndPrivacy(runtime: RenRuntime, refresh: Int) {
             s.darkWebPages = it
             runtime.applyBrowserPreferences()
         }
-        Toggle("Background audio", backgroundMedia, detail = "Keeps media playing in open tabs while Ren is in the background.") {
+        Toggle("Background audio", backgroundMedia, detail = "Keeps media playing in open tabs while Oubli is in the background.") {
             backgroundMedia = it
             s.backgroundMedia = it
         }
@@ -392,7 +392,7 @@ private fun permissionStatusLabel(name: String, status: SitePermissions.Status):
 @Composable
 private fun gutter(): Dp = if (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 360.dp) 16.dp else 20.dp
 
-/** Who runs the agents, the text model and its reasoning, the talk key and "Hey Ren". */
+/** Who runs the agents, the text model and its reasoning, the talk key and "Hey Oubli". */
 @Composable
 private fun Agents(runtime: RenRuntime, refresh: Int) {
     val s = runtime.settings
@@ -400,14 +400,14 @@ private fun Agents(runtime: RenRuntime, refresh: Int) {
     var voiceModel by remember(refresh) { mutableStateOf(s.voiceModel) }
     RenCard(padding = PaddingValues(0.dp)) {
         AgentChoice(runtime, refresh, Modifier.padding(horizontal = RowInset, vertical = 20.dp)) { provider = it }
-        Toggle("Talk key", voiceModel, detail = "Shows the mic key, so you can talk to Ren out loud.") {
+        Toggle("Talk key", voiceModel, detail = "Shows the mic key, so you can talk to Oubli out loud.") {
             voiceModel = it
             s.voiceModel = it
         }
     }
     RenCard(padding = PaddingValues(0.dp)) { HeyRenRows(runtime, refresh) }
     if (provider.strands != null) {
-        InfoStrip("${provider.label} runs Ren's text agent in Strands, talks on Gemini Live 1, and reaches the phone's tools through Settings › Remote tools.")
+        InfoStrip("${provider.label} runs Oubli's text agent in Strands, talks on Gemini Live 1, and reaches the phone's tools through Settings › Remote tools.")
     }
 }
 
@@ -427,10 +427,10 @@ private fun AgentPermissions(runtime: RenRuntime, refresh: Int) {
             }
         }
     }
-    InfoStrip("On: Ren does it without asking. Off: it asks you first. Changes apply from the next conversation.")
+    InfoStrip("On: Oubli does it without asking. Off: it asks you first. Changes apply from the next conversation.")
 }
 
-/** The link to Ren's hub: where it stands, and whether ren desktop is on the hub too. */
+/** The link to Oubli's hub: where it stands, and whether Oubli desktop is on the hub too. */
 @Composable
 private fun RemoteTools(runtime: RenRuntime) {
     val state by runtime.hub.state.collectAsStateWithLifecycle()
@@ -441,17 +441,17 @@ private fun RemoteTools(runtime: RenRuntime) {
         }.getOrElse { it.message ?: "Couldn't ask the hub" }
     }
     RenCard(padding = PaddingValues(0.dp)) {
-        Readout("Ren's hub", Notifications.hubStatus(state), Modifier.padding(horizontal = RowInset, vertical = 14.dp))
+        Readout("Oubli's hub", Notifications.hubStatus(state), Modifier.padding(horizontal = RowInset, vertical = 14.dp))
         Readout("Hub", runtime.settings.hubUrl.substringAfter("://"), Modifier.padding(horizontal = RowInset, vertical = 14.dp), mono = true)
         desktop?.let {
-            Readout("ren desktop", it, Modifier.padding(horizontal = RowInset, vertical = 14.dp))
+            Readout("Oubli desktop", it, Modifier.padding(horizontal = RowInset, vertical = 14.dp))
         }
     }
-    InfoStrip("Whenever Ren is open, this phone joins Ren's hub and stays on it in the background, so Ren's agents and ren desktop can use this phone's tools and its browser, and Ren can use ren desktop's.")
+    InfoStrip("Whenever Oubli is open, this phone joins Oubli's hub and stays on it in the background, so Oubli's agents and Oubli desktop can use this phone's tools and its browser, and Oubli can use Oubli desktop's.")
 }
 
 /**
- * The ren account, the same one as ren desktop's: signing in and ren's interview happen on Discover (ren desktop's own
+ * The Oubli account, the same one as Oubli desktop's: signing in and Oubli's interview happen on Discover (Oubli desktop's own
  * pages), and once both are done the Context widget appears over the browser.
  */
 @Composable
@@ -472,19 +472,19 @@ private fun Account(runtime: RenRuntime, onOpen: (String) -> Unit) {
             if (account.signedIn) Keycap("Sign out", { runtime.contextWidget.signOut() })
         }
     }
-    InfoStrip("Your ren account is the one you use in ren desktop. Signed in, Ren's Context Agent learns from the pages you open here, the apps you use and what Ren does on your phone, alongside what it learns on your computer.")
+    InfoStrip("Your Oubli account is the one you use in Oubli desktop. Signed in, Oubli's Context Agent learns from the pages you open here, the apps you use and what Oubli does on your phone, alongside what it learns on your computer.")
 }
 
 private const val SIGN_IN = "ren://discover#signin"
 private const val INTERVIEW = "ren://discover#onboarding"
 
-/** The colophon: the Ren wordmark, which build it is, who made it and where to get help. */
+/** The colophon: the Oubli wordmark, which build it is, who made it and where to get help. */
 @Composable
 private fun About() {
     val p = LocalPalette.current
     RenCard(padding = PaddingValues(0.dp)) {
         Column(Modifier.fillMaxWidth().padding(top = 32.dp, bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            RenWordmark(size = 40f)
+            OubliWordmark(size = 40f)
             Spacer(Modifier.height(12.dp))
             Text("Version ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}", style = Type.mono, color = p.ink2)
         }
@@ -503,11 +503,11 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
     RenCard(padding = PaddingValues(0.dp)) {
         Column(Modifier.padding(horizontal = RowInset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             RecessedField(
-                number, { number = it; s.answeringNumber = it }, label = "Ren's answering number", placeholder = "+17605550100",
+                number, { number = it; s.answeringNumber = it }, label = "Oubli's answering number", placeholder = "+17605550100",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             )
             Text(
-                "Anyone can call this number to reach Ren. To send your own calls to Ren, set up call forwarding on your " +
+                "Anyone can call this number to reach Oubli. To send your own calls to Oubli, set up call forwarding on your " +
                     "phone: choose when calls forward and enter this number. If your carrier keeps call forwarding in its " +
                     "own app or website, enter it there.",
                 style = Type.caption, color = p.ink2,
@@ -515,7 +515,7 @@ private fun CallAnswering(runtime: RenRuntime, refresh: Int) {
         }
         Column(Modifier.padding(start = RowInset, end = RowInset, top = 4.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Keycap("Copy", { copyToClipboard(context, "Ren's answering number", number.trim()) }, Modifier.weight(1f))
+                Keycap("Copy", { copyToClipboard(context, "Oubli's answering number", number.trim()) }, Modifier.weight(1f))
                 Keycap("Share", { shareLink(context, number.trim()) }, Modifier.weight(1f))
             }
             Keycap(
@@ -543,7 +543,7 @@ private fun Permissions(context: Context, refresh: Int, onChanged: () -> Unit) {
         DefaultRoleRows(context, refresh, onChanged)
         Row(Modifier.padding(horizontal = RowInset, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (missing.isNotEmpty()) Keycap("Allow all", { request.launch(missing.toTypedArray()) }, Modifier.weight(1f), tone = KeyTone.Accent)
-            Keycap("Open Ren's app info", {
+            Keycap("Open Oubli's app info", {
                 context.openSettingsPage(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             }, Modifier.weight(1f))
         }
@@ -554,7 +554,7 @@ private fun Permissions(context: Context, refresh: Int, onChanged: () -> Unit) {
 internal fun missingPermissions(context: Context): List<String> =
     PermissionGroups.ALL.flatMap { it.permissions }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
 
-/** Ren's texts, contacts, calendar, phone, microphone and notifications, then app usage and call screening, each with whether it is on. */
+/** Oubli's texts, contacts, calendar, phone, microphone and notifications, then app usage and call screening, each with whether it is on. */
 @Composable
 internal fun RuntimeAccessRows(context: Context, refresh: Int, onChanged: () -> Unit) {
     val icons = mapOf(
@@ -578,33 +578,33 @@ internal fun RuntimeAccessRows(context: Context, refresh: Int, onChanged: () -> 
     }
 }
 
-/** Ren as the phone's browser, search engine (where Android has that role) and assistant, each with whether it is. */
+/** Oubli as the phone's browser, search engine (where Android has that role) and assistant, each with whether it is. */
 @Composable
 internal fun DefaultRoleRows(context: Context, refresh: Int, onChanged: () -> Unit) {
     val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onChanged() }
     val roles = context.getSystemService(RoleManager::class.java)
     val browser = remember(refresh) { context.holdsBrowserRole() }
-    PermissionRow(Access(Icons.Outlined.Language, "Default browser", "Open links from every app in Ren"), browser) {
+    PermissionRow(Access(Icons.Outlined.Language, "Default browser", "Open links from every app in Oubli"), browser) {
         context.browserRoleIntent()?.let { role.launch(it) }
     }
     // Android's search engine role (RoleManager.ROLE_SEARCH_ENGINE, Android SDK 37.2), only on phones that have it.
     val searchRole = SEARCH_ENGINE_ROLE.takeIf { roles?.isRoleAvailable(it) == true }
     if (roles != null && searchRole != null) {
         val search = remember(refresh) { roles.isRoleHeld(searchRole) }
-        PermissionRow(Access(Icons.Outlined.Search, "Default search engine", "Search from every app with Ren"), search) {
+        PermissionRow(Access(Icons.Outlined.Search, "Default search engine", "Search from every app with Oubli"), search) {
             role.launch(roles.createRequestRoleIntent(searchRole))
         }
     }
     val assistant = remember(refresh) { roles?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true }
-    PermissionRow(Access(Icons.Outlined.RecordVoiceOver, "Default assistant", "Long-press Home or Power to talk to Ren"), assistant) {
+    PermissionRow(Access(Icons.Outlined.RecordVoiceOver, "Default assistant", "Long-press Home or Power to talk to Oubli"), assistant) {
         context.openSettingsPage(Intent(AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
     }
 }
 
 /**
- * What Ren needs to read the screen and the notifications, in the order Android lets them be turned on. For an app
- * installed from a downloaded file (Android 13 and later), Android greys out Ren's switches and shows "Restricted setting"
- * when one is tapped; only after that does Ren's app info offer ⋮ › Allow restricted settings (Android's
+ * What Oubli needs to read the screen and the notifications, in the order Android lets them be turned on. For an app
+ * installed from a downloaded file (Android 13 and later), Android greys out Oubli's switches and shows "Restricted setting"
+ * when one is tapped; only after that does Oubli's app info offer ⋮ › Allow restricted settings (Android's
  * EnhancedConfirmationManager). So the App operator comes first, then restricted settings, which also unlock texts and
  * app usage, then Notification access.
  */
@@ -614,11 +614,11 @@ internal fun ScreenAccessRows(context: Context, refresh: Int) {
     val connected by ScreenOperator.state.collectAsStateWithLifecycle()
     val operator = connected || remember(refresh) { accessibilityAccess(context) }
     val restrictedBlocked = remember(refresh, operator, listener) { restrictedSettingsBlocking(context, operator, listener) }
-    PermissionRow(Access(Icons.Outlined.TouchApp, "App operator", "Let Ren read the screen and tap and type in other apps: Accessibility › Installed apps › Ren app operator. If Android says Restricted setting, tap OK and do the next step"), operator) {
+    PermissionRow(Access(Icons.Outlined.TouchApp, "App operator", "Let Oubli read the screen and tap and type in other apps: Accessibility › Installed apps › Oubli app operator. If Android says Restricted setting, tap OK and do the next step"), operator) {
         context.openSettingsPage(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
     }
     if (restrictedBlocked) {
-        PermissionRow(Access(Icons.Outlined.Lock, "Restricted settings", "After Android says Restricted setting: Ren's app info › ⋮ › Allow restricted settings, then turn the App operator on"), false) {
+        PermissionRow(Access(Icons.Outlined.Lock, "Restricted settings", "After Android says Restricted setting: Oubli's app info › ⋮ › Allow restricted settings, then turn the App operator on"), false) {
             context.openSettingsPage(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
         }
     }
@@ -626,14 +626,14 @@ internal fun ScreenAccessRows(context: Context, refresh: Int) {
         context.openNotificationAccess()
     }
     // Android's own "let app always run in background?" dialog (battery Unrestricted), so the battery saver doesn't stop
-    // Ren, which takes the App operator down with it.
+    // Oubli, which takes the App operator down with it.
     val unrestricted = remember(refresh) { context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true }
-    PermissionRow(Access(Icons.Outlined.BatteryChargingFull, "Keep Ren running", "So the battery saver doesn't stop Ren and turn the App operator off"), unrestricted) {
+    PermissionRow(Access(Icons.Outlined.BatteryChargingFull, "Keep Oubli running", "So the battery saver doesn't stop Oubli and turn the App operator off"), unrestricted) {
         context.openSettingsPage(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null)))
     }
 }
 
-/** [ScreenAccessRows] as a sheet, opened from the agent panel while Ren can't see the screen. */
+/** [ScreenAccessRows] as a sheet, opened from the agent panel while Oubli can't see the screen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScreenAccessSheet(onDismiss: () -> Unit) {
@@ -646,7 +646,7 @@ internal fun ScreenAccessSheet(onDismiss: () -> Unit) {
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = p.raised, contentColor = p.ink) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Eyebrow("Let Ren see your screen")
+            Eyebrow("Let Oubli see your screen")
             Text("Android keeps these off until you turn them on, top to bottom. Each one opens its own Android page.", style = Type.caption, color = p.ink2)
             RenCard(padding = PaddingValues(0.dp)) { ScreenAccessRows(context, refresh) }
         }
@@ -673,7 +673,7 @@ internal fun restrictedSettingsBlocking(context: Context, operator: Boolean, lis
     return true
 }
 
-/** One thing Ren can use: a quiet glyph, what it is and why, then "On" with a sage dot or an Allow key; a hairline under it. */
+/** One thing Oubli can use: a quiet glyph, what it is and why, then "On" with a sage dot or an Allow key; a hairline under it. */
 @Composable
 internal fun PermissionRow(access: Access, granted: Boolean, onGrant: () -> Unit) {
     val p = LocalPalette.current
@@ -695,7 +695,7 @@ internal fun PermissionRow(access: Access, granted: Boolean, onGrant: () -> Unit
 @Composable
 internal fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) = PillGrid(options, selected, onSelect)
 
-/** A setting row: an Inter label, an optional grey [detail] under it and a slim switch; the whole row toggles. */
+/** A setting row: a Switzer label, an optional grey [detail] under it and a slim switch; the whole row toggles. */
 @Composable
 internal fun Toggle(label: String, value: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current

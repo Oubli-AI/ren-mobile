@@ -7,6 +7,13 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,11 +64,11 @@ import com.hiron.ren.core.Activity
 import com.hiron.ren.core.RenState
 
 /** The name the user sees and hears. */
-private const val BRAND = "Ren"
+private const val BRAND = "Oubli"
 
 /**
  * The bar across the top of the agent panel and the pages over the browser: one quiet row with the close key at the
- * start ([icon] and [label] when it goes back instead), [center] in the middle (Ren's state on the panel) and [end] at
+ * start ([icon] and [label] when it goes back instead), [center] in the middle (Oubli's state on the panel) and [end] at
  * the end, on the page's own background.
  */
 @Composable
@@ -81,7 +88,7 @@ public fun TopBar(
     }
 }
 
-/** What Ren is doing, as one mono word: secondary ink while it rests, its state's colour while it works. */
+/** What Oubli is doing, as one mono word: secondary ink while it rests, its state's colour while it works. */
 @Composable
 public fun StateWord(state: RenState) {
     val p = LocalPalette.current
@@ -99,22 +106,45 @@ public fun PageTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The logo: the ren. logotype as outlines, ink with a volt full stop. It is sized like text: [size] is the font size
- * whose x-height the letters match, as in ren desktop's `RenWordmark`. Read as "Ren".
+ * The logo: the OUBLI logotype as outlines, ink with the I in orange, the one mark. [size] sets its scale: the
+ * letters stand [LOGOTYPE_HEIGHT_EM] of it tall. Read as "Oubli".
  */
 @Composable
-internal fun RenWordmark(modifier: Modifier = Modifier, size: Float = 28f) {
+internal fun OubliWordmark(modifier: Modifier = Modifier, size: Float = 28f) {
     val p = LocalPalette.current
     val box = Modifier.size(width = (size * LOGOTYPE_WIDTH_EM).dp, height = (size * LOGOTYPE_HEIGHT_EM).dp)
     Box(modifier.clearAndSetSemantics { text = AnnotatedString(BRAND); heading() }) {
-        Icon(painterResource(R.drawable.ren_logotype), contentDescription = null, tint = p.ink, modifier = box)
-        Icon(painterResource(R.drawable.ren_logotype_dot), contentDescription = null, tint = p.accent, modifier = box)
+        Icon(painterResource(R.drawable.oubli_logotype), contentDescription = null, tint = p.ink, modifier = box)
+        Icon(painterResource(R.drawable.oubli_logotype_dot), contentDescription = null, tint = p.mark, modifier = box)
     }
 }
 
-/** The logotype's advance box in ems (docs/design/ren-logotype.json: 1506.7 by 554 font units). */
-private const val LOGOTYPE_WIDTH_EM = 1.5067f
-private const val LOGOTYPE_HEIGHT_EM = 0.554f
+/** The logotype's box in ems (docs/design/oubli-logotype.json: 5282 by 704 font units, wide and low). */
+private const val LOGOTYPE_HEIGHT_EM = 0.32f
+private const val LOGOTYPE_WIDTH_EM = LOGOTYPE_HEIGHT_EM * 5282f / 704f
+
+/**
+ * The monogram: the logotype's O and its I side by side (the launcher icon's two strokes), the O in [o] and the I in
+ * orange. [height] is the I's height.
+ */
+@Composable
+internal fun OubliMonogram(o: Color, modifier: Modifier = Modifier, height: Dp = 16.dp) {
+    val bar = LocalPalette.current.mark
+    Canvas(modifier.size(width = height * (18.9f / 10.4f), height = height).clearAndSetSemantics {}) {
+        val u = size.height / 10.4f
+        val stroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val ring = Path().apply {
+            moveTo(7.3f * u, 0f)
+            cubicTo(12.1f * u, 0f, 14.6f * u, 1.6f * u, 14.6f * u, 5.2f * u)
+            cubicTo(14.6f * u, 8.8f * u, 12.1f * u, 10.4f * u, 7.3f * u, 10.4f * u)
+            cubicTo(2.5f * u, 10.4f * u, 0f, 8.8f * u, 0f, 5.2f * u)
+            cubicTo(0f, 1.6f * u, 2.5f * u, 0f, 7.3f * u, 0f)
+            close()
+        }
+        drawPath(ring, o, style = stroke)
+        drawLine(bar, Offset(18.9f * u, 0f), Offset(18.9f * u, size.height), stroke.width, StrokeCap.Round)
+    }
+}
 
 /** A status pill: a dot and words that settle softly when they change. */
 @Composable
@@ -136,11 +166,11 @@ private data class Status(val text: String, val color: Color, val live: Boolean 
 private fun status(state: RenState, p: Palette): Status = when (state.activity) {
     Activity.Idle -> Status("Ready", p.ok)
     Activity.Listening -> Status("Listening", p.danger, live = true)
-    Activity.Thinking -> Status("Thinking", p.accent, live = true)
-    Activity.Searching -> Status("Searching", p.accent, live = true)
-    Activity.Working -> Status("Working", p.accent, live = true)
-    Activity.Texting -> Status("Texting", p.accent, live = true)
-    Activity.Emailing -> Status("Emailing", p.accent, live = true)
+    Activity.Thinking -> Status("Thinking", p.mark, live = true)
+    Activity.Searching -> Status("Searching", p.mark, live = true)
+    Activity.Working -> Status("Working", p.mark, live = true)
+    Activity.Texting -> Status("Texting", p.mark, live = true)
+    Activity.Emailing -> Status("Emailing", p.mark, live = true)
     Activity.Waiting -> Status("Needs your OK", p.amb, live = true)
     Activity.Done -> Status("Done", p.ok)
     Activity.Failed -> Status("Didn't finish", p.danger)

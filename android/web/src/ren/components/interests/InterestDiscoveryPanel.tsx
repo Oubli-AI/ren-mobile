@@ -1,5 +1,5 @@
 import { motion, AnimatePresence, useDragControls } from 'framer-motion'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { XMarkIcon, NewspaperIcon, CpuChipIcon, ArrowTopRightOnSquareIcon, ChevronRightIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useAgentUi } from '@/context/AgentUiContext'
@@ -147,9 +147,9 @@ export function InterestDiscoveryPanel() {
               <div className="flex min-w-0 items-center gap-3">
                 {/* Drag indicator */}
                 <DragHandleIcon className="w-4 h-4 text-ink-muted dark:text-ink-inverse-muted flex-shrink-0" />
-                <RenMark className="h-6 w-6 flex-shrink-0" />
+                <OubliMark className="h-6 w-6 flex-shrink-0" />
                 <div className="min-w-0">
-                  <h2 className="font-display text-[15px] font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse truncate">
+                  <h2 className="font-display text-[15px] font-medium leading-tight tracking-tight text-ink dark:text-ink-inverse truncate">
                     {selectedInterestLabel}
                   </h2>
                   <p className="text-[12px] leading-tight text-ink-secondary dark:text-ink-inverse-secondary">
@@ -217,7 +217,7 @@ export function InterestDiscoveryPanel() {
                   {/* Related Topics */}
                   {content.relatedTopics.length > 0 && (
                     <Section
-                      icon={<RenMark className="h-4 w-4" />}
+                      icon={<OubliMark className="h-4 w-4" />}
                       title="Related Topics"
                       description="Your other interests"
                     >
@@ -253,7 +253,7 @@ function Section({ icon, title, description, children }: SectionProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <div className="p-1.5 rounded-md bg-royal/10 dark:bg-royal-light/10 glass:bg-royal/15 text-royal dark:text-royal-light glass:text-royal">
+        <div className="p-1.5 rounded-md bg-blurple-600/10 dark:bg-blurple-400/10 glass:bg-royal/15 text-blurple-700 dark:text-blurple-300 glass:text-royal">
           {icon}
         </div>
         <div>
@@ -297,7 +297,7 @@ function StoryCard({ story, index }: StoryCardProps) {
     >
       <div className="flex items-start justify-between gap-4">
         <button type="button" onClick={() => openResult(story.url)} className="flex-1 space-y-2 text-left">
-          <h4 className="text-sm font-georgia text-ron-text dark:text-white glass:text-zinc-800 group-hover:text-royal transition-colors">
+          <h4 className="text-sm font-georgia text-ron-text dark:text-white glass:text-zinc-800 group-hover:text-blurple-700 dark:group-hover:text-blurple-300 transition-colors">
             {story.title}
           </h4>
           <p className="text-xs font-raleway font-raleway-light text-ron-text/60 dark:text-white/60 glass:text-zinc-600 line-clamp-2">
@@ -309,11 +309,11 @@ function StoryCard({ story, index }: StoryCardProps) {
           </div>
         </button>
         <div className="flex flex-col items-center gap-2 flex-shrink-0">
-          <ArrowTopRightOnSquareIcon className="w-4 h-4 text-ron-text/20 dark:text-white/20 glass:text-zinc-400 group-hover:text-royal transition-colors" />
+          <ArrowTopRightOnSquareIcon className="w-4 h-4 text-ron-text/20 dark:text-white/20 glass:text-zinc-400 group-hover:text-blurple-700 dark:group-hover:text-blurple-300 transition-colors" />
           <button type="button" title={busy || 'Add to context'} aria-label={`Add ${story.title} to context`}
             onClick={() => void addContext({ kind: 'article', url: story.url, title: story.title })}
             disabled={Boolean(busy)}
-            className="rounded p-0.5 text-ron-text/40 hover:bg-royal/10 hover:text-royal disabled:cursor-default disabled:opacity-40 dark:text-white/40">
+            className="rounded p-0.5 text-ron-text/40 hover:bg-blurple-600/10 dark:hover:bg-blurple-400/10 hover:text-blurple-700 dark:hover:text-blurple-300 disabled:cursor-default disabled:opacity-40 dark:text-white/40">
             <PlusIcon className="w-4 h-4" />
           </button>
         </div>
@@ -361,10 +361,10 @@ function AgentCard({ agent, index, interest }: AgentCardProps) {
         "flex flex-col"
       )}
     >
-      <div className="w-10 h-10 rounded-lg bg-royal/10 dark:bg-royal-light/10 glass:bg-royal/15 flex items-center justify-center mb-3">
+      <div className="w-10 h-10 rounded-lg bg-blurple-600/10 dark:bg-blurple-400/10 glass:bg-royal/15 flex items-center justify-center mb-3">
         {agent.saved
-          ? <CpuChipIcon className="w-5 h-5 text-royal dark:text-royal-light glass:text-royal" />
-          : <RenMark className="h-5 w-5" />}
+          ? <CpuChipIcon className="w-5 h-5 text-blurple-700 dark:text-blurple-300 glass:text-royal" />
+          : <OubliMark className="h-5 w-5" />}
       </div>
       <div className="flex-1">
         <h4 className="text-sm font-raleway font-raleway-bold text-ron-text dark:text-white glass:text-zinc-800">
@@ -377,13 +377,13 @@ function AgentCard({ agent, index, interest }: AgentCardProps) {
       {agent.capabilities.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-3">
           {agent.capabilities.slice(0, 2).map((cap) => (
-            <span key={cap} className="px-2 py-0.5 rounded text-[10px] font-raleway bg-royal/10 dark:bg-royal-light/10 glass:bg-royal/15 text-royal dark:text-royal-light glass:text-royal">
+            <span key={cap} className="px-2 py-0.5 rounded text-[10px] font-raleway bg-blurple-600/10 dark:bg-blurple-400/10 glass:bg-royal/15 text-blurple-700 dark:text-blurple-300 glass:text-royal">
               {cap}
             </span>
           ))}
         </div>
       )}
-      <div className="flex items-center gap-1 text-xs font-raleway text-royal dark:text-royal-light glass:text-royal opacity-0 group-hover:opacity-100 transition-opacity mt-3">
+      <div className="flex items-center gap-1 text-xs font-raleway text-blurple-700 dark:text-blurple-300 glass:text-royal opacity-0 group-hover:opacity-100 transition-opacity mt-3">
         <span>{agent.saved ? 'Use agent' : 'Review recommendation'}</span>
         <ChevronRightIcon className="w-3 h-3" />
       </div>

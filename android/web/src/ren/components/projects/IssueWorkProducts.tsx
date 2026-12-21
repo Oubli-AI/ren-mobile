@@ -9,7 +9,7 @@ const httpsUrl = (value: unknown) => {
 }
 
 export function IssueWorkProducts({ products }: { products: Record<string, unknown>[] }) {
-  return <section className="space-y-3"><h3 className="font-display text-lg font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">Attachments & work products</h3>
+  return <section className="space-y-3"><h3 className="font-display text-lg font-medium leading-tight tracking-tight text-ink dark:text-ink-inverse">Attachments & work products</h3>
     {!products.length && <p className="text-[13px] text-ink-muted dark:text-ink-inverse-muted">No saved work products yet.</p>}
     {products.map((product, index) => {
       const title = typeof product["title"] === 'string' ? product["title"] : `Attachment ${index + 1}`

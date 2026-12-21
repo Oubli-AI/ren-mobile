@@ -111,7 +111,7 @@ export function ExecuteTimeline({ issues, projects, now, onOpen }: ExecuteTimeli
                 {group.rows.map((row) => { const blocking = blockingFor(row.issue); return (
                   <li key={row.issue.id}>
                     <button type="button" onClick={() => onOpen(row.issue.id)}
-                      className={cn('grid w-full grid-cols-1 items-center gap-x-4 gap-y-1.5 rounded-lg px-1 py-2 text-left transition-colors hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 dark:hover:bg-surface-850', LABEL_COLUMN)}>
+                      className={cn('grid w-full grid-cols-1 items-center gap-x-4 gap-y-1.5 rounded-lg px-1 py-2 text-left transition-colors hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600/50 dark:focus-visible:ring-blurple-400/50 dark:hover:bg-surface-850', LABEL_COLUMN)}>
                       <span className="min-w-0">
                         <span className="flex min-w-0 items-center gap-2">
                           <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-muted dark:text-ink-inverse-muted">{issueKey(row.issue, byId)}</span>

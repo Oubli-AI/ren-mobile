@@ -59,7 +59,7 @@ export function DocumentsPage({ documentId }: { documentId: string | null }) {
         <header className="relative min-w-0">
           <div aria-hidden className="halftone pointer-events-none absolute -left-16 -top-12 h-44 w-[26rem] opacity-70 dark:opacity-50" />
           <span className="tag-label tag-label-slash relative">{guest ? 'Guest workspace' : 'Library'}</span>
-          <h1 className="ren-display relative mt-3 text-[44px] text-ink dark:text-ink-inverse sm:text-[56px]">
+          <h1 className="oubli-display relative mt-3 text-[44px] text-ink dark:text-ink-inverse sm:text-[56px]">
             Put it in{' '}<span className="spray-halo inline-block"><Marker>writing.</Marker></span>
           </h1>
           <p className="relative mt-3 max-w-2xl text-[14px] leading-6 text-ink-secondary dark:text-ink-inverse-secondary">

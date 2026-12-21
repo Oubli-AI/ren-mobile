@@ -1,7 +1,7 @@
 /**
  * The Build Studio: everything one Build conversation produced, beside the chat. Preview, Code and Project read the
  * conversation's workspace through `/build/*` (lib/build-api); Console and Plan read the conversation itself
- * (lib/build-insights); Git reads the workspace's repository. The workspace is re-read whenever one of Ren's tool
+ * (lib/build-insights); Git reads the workspace's repository. The workspace is re-read whenever one of Oubli's tool
  * calls finishes, every few seconds while it works, and after edits made here.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -35,8 +35,8 @@ const API_PORT = (() => { try { return Number(new URL(API_BASE_URL).port) || 80 
 const POLL_MS = 4000
 
 /**
- * Why a Studio button can't message Ren right now, or '' when it can. `sendMessage` turns text into steering while a
- * run is active and refuses it while Ren waits for an answer or a checkpoint resume, or after a recovery stop.
+ * Why a Studio button can't message Oubli right now, or '' when it can. `sendMessage` turns text into steering while a
+ * run is active and refuses it while Oubli waits for an answer or a checkpoint resume, or after a recovery stop.
  */
 function askBlockedReason(chat: WorkspaceChat): string {
   if (chat.recoveryRequired) return 'This conversation stopped before it finished. Start a new chat to keep building.'
@@ -52,7 +52,7 @@ export interface StudioExtraTab { id: string; label: string; icon: LucideIcon; p
 export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabel = 'Preview', previewBar, extraTabs = [] }: {
   chat: WorkspaceChat
   userId: string
-  /** A Studio button's message reached Ren: show the chat, where Ren replies (the narrow layout hides it). */
+  /** A Studio button's message reached Oubli: show the chat, where Oubli replies (the narrow layout hides it). */
   onAsked?: () => void
   /** The studio's name, for its label. */
   name?: string
@@ -71,7 +71,7 @@ export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabe
   // Live indicators follow the run itself: a tool call or plan step left open by a stopped run is not "running".
   const run: PlanRun = working ? 'working' : chat.status === 'interrupted' || chat.status === 'checkpointed' ? 'waiting' : 'stopped'
   const insights = useMemo(() => buildInsights(chat.messages, API_PORT), [chat.messages])
-  // Changes whenever one of Ren's tool calls finishes: the moment files may have changed on disk.
+  // Changes whenever one of Oubli's tool calls finishes: the moment files may have changed on disk.
   const toolSignal = useMemo(() => chat.messages.reduce((count, message) =>
     count + message.parts.filter((part) => part.kind === 'tool' && part.finished).length, 0), [chat.messages])
 
@@ -129,8 +129,8 @@ export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabe
   // Working in a pane keeps it open: the automatic choice stops moving the user (say from Code to a new Preview).
   const pin = useCallback(() => setPicked((current) => current ?? tab), [tab])
 
-  // Studio buttons (Git's "Ask Ren to start one", Project's Run) send a message at once: never as steering into a
-  // running task, never while Ren waits in the chat; and a message Ren could not take says so.
+  // Studio buttons (Git's "Ask Oubli to start one", Project's Run) send a message at once: never as steering into a
+  // running task, never while Oubli waits in the chat; and a message Oubli could not take says so.
   const askBlocked = askBlockedReason(chat)
   const [askNotice, setAskNotice] = useState('')
   const ask = useCallback(async (prompt: string) => {
@@ -166,7 +166,7 @@ export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabe
 
   const needsWorkspace = tab === 'preview' || tab === 'code' || tab === 'git' || tab === 'project'
   return (
-    // Shimmer (AI Elements) paints through shadcn v4 colour variables, mapped onto Ren's tokens for the whole Studio.
+    // Shimmer (AI Elements) paints through shadcn v4 colour variables, mapped onto Oubli's tokens for the whole Studio.
     <section ref={sectionRef} aria-label={`${name} studio`} className="ron-glass-panel flex h-full min-h-0 flex-col bg-surface-0 text-ink [--color-background:hsl(var(--background))] [--color-muted-foreground:hsl(var(--muted-foreground))] dark:bg-surface-900 dark:text-ink-inverse">
       <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-surface-200/80 bg-surface-0 px-2.5 dark:border-surface-800 dark:bg-surface-900">
         <nav role="tablist" aria-label="Studio" className="flex min-w-0 items-center gap-0.5 overflow-x-auto scrollbar-none">
@@ -176,14 +176,14 @@ export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabe
               className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-semibold transition-colors',
                 tab === id ? 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse'
                   : 'text-ink-muted hover:bg-surface-50 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-850 dark:hover:text-ink-inverse')}>
-              <Icon aria-hidden className={cn('h-4 w-4', tab === id && 'text-volt')} />
+              <Icon aria-hidden className={cn('h-4 w-4', tab === id && 'text-blurple-700 dark:text-blurple-300')} />
               <span className={cn(compact && tab !== id && 'sr-only')}>{label}</span>
               {badge(id)}
             </button>
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-1.5">
-          {working && <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-volt">
+          {working && <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-blurple-700 dark:text-blurple-300">
             <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-volt" /><span className={cn(compact && 'sr-only')}>Building</span></span>}
           <button type="button" className={barIconButton} onClick={refresh} title="Refresh" aria-label="Refresh the workspace">
             <RotateCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />

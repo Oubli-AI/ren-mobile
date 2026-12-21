@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/react'
 import { nanoid } from 'nanoid'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { cn } from '@/lib/utils'
 import { getSession } from '@/api/supabase'
 import { API_BASE_URL } from '@/pages/types/api'
@@ -22,7 +22,7 @@ import { RonDraftChat, type DraftAgent } from './RonDraftChat'
 const SUGGESTIONS = ['Write the description from the title', 'Add acceptance criteria', 'Research this and summarize the approach', 'Tighten the wording']
 const POLL_MS = 400
 
-/** Ren button recipes, merged over the shadcn variants. */
+/** Oubli button recipes, merged over the shadcn variants. */
 const BUTTON = 'h-8 gap-1.5 rounded-lg px-3 text-[13px] font-semibold shadow-none transition-colors duration-150 ease-out disabled:opacity-40'
 const PRIMARY = `${BUTTON} bg-blurple-600 text-white hover:bg-blurple-700 active:bg-blurple-800 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300`
 const SECONDARY = `${BUTTON} border border-surface-200 bg-surface-0 text-ink hover:bg-surface-50 hover:text-ink dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:hover:bg-surface-850 dark:hover:text-ink-inverse`
@@ -196,9 +196,9 @@ export function IssueDescriptionRon({ issueId, issueTitle, currentDescription, e
     return (
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" disabled={disabled}
-          className="h-8 gap-2 rounded-full border-surface-200 bg-surface-0 px-3.5 text-[13px] font-semibold text-ink shadow-none transition-colors duration-150 ease-out hover:border-blurple-300 hover:bg-blurple-50 hover:text-ink dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:hover:border-blurple-800 dark:hover:bg-blurple-950/40 dark:hover:text-ink-inverse"
+          className="h-8 gap-2 rounded-full border-surface-200 bg-surface-0 px-3.5 text-[13px] font-semibold text-ink shadow-none transition-colors duration-150 ease-out hover:border-blurple-600 hover:bg-blurple-50 hover:text-ink dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:hover:border-blurple-800 dark:hover:bg-blurple-950/40 dark:hover:text-ink-inverse"
           onClick={() => { setGoal(false); setNotice(''); setOpen(true) }}>
-          <RenMark className="size-4" />Ask Oubli to write
+          <OubliMark className="size-4" />Ask Oubli to write
         </Button>
         {notice && <p role="status" className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-400"><Check className="size-4 shrink-0" />{notice}</p>}
       </div>
@@ -220,7 +220,7 @@ export function IssueDescriptionRon({ issueId, issueTitle, currentDescription, e
 
   return <section className="space-y-3 rounded-2xl border border-surface-200 p-4 text-ink dark:border-surface-800 dark:text-ink-inverse" aria-label="Ask Oubli about this description">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="flex items-center gap-2 text-[13px] font-semibold text-ink dark:text-ink-inverse"><RenMark className="size-5" />Ask Oubli · Live</p>
+      <p className="flex items-center gap-2 text-[13px] font-semibold text-ink dark:text-ink-inverse"><OubliMark className="size-5" />Ask Oubli · Live</p>
       <div className="flex items-center gap-2">{modes}<Button type="button" variant="ghost" size="sm" className={GHOST} onClick={close}>Close</Button></div>
     </div>
     {modeNotice && <p role="status" className={WARNING}>{modeNotice}</p>}

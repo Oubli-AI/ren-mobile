@@ -123,7 +123,7 @@ export function searchDocuments(documents: ProjectDocumentSummary[], query: stri
 }
 
 /**
- * What "Create project with Ren" sends Ren in a new chat: read the page, create a project and its issues from it,
+ * What "Create project with Oubli" sends Oubli in a new chat: read the page, create a project and its issues from it,
  * then add the page to that project, with the workspace tools that do each step.
  */
 export function createProjectFromDocumentPrompt(document: { id: string; title: string }, currentProject?: { name: string; key: string } | null): string {

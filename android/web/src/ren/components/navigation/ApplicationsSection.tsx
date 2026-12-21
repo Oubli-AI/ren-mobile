@@ -33,7 +33,7 @@ export function AppIcon({ application }: { application: Application }) {
   const [failed, setFailed] = useState(0)
   const source = sources[failed]
   if (!source) {
-    return <span aria-hidden className="flex h-full w-full items-center justify-center bg-volt font-display text-[17px] font-semibold text-white dark:text-ink">
+    return <span aria-hidden className="flex h-full w-full items-center justify-center bg-volt font-display text-[17px] font-medium text-white dark:text-ink">
       {application.name.trim().charAt(0).toUpperCase() || '·'}
     </span>
   }
@@ -102,7 +102,7 @@ export function ApplicationsSection({ label }: { label: React.ReactNode }) {
           title={`Watch or Take Over Cloud Desktop (${CLOUD_DESKTOP_URL})`}
           className="flex w-full items-center gap-2 rounded-lg border border-surface-200 bg-surface-0/80 px-2.5 py-1.5 text-left text-[12px] font-medium text-ink transition-colors hover:bg-ink/[0.04] dark:border-surface-800 dark:bg-surface-850/70 dark:text-ink-inverse dark:hover:bg-ink-inverse/[0.06]"
         >
-          <MonitorPlay className="h-3.5 w-3.5 shrink-0 text-volt" />
+          <MonitorPlay className="h-3.5 w-3.5 shrink-0 text-ink-muted dark:text-ink-inverse-muted" />
           <span className="truncate">Cloud Desktop (24/7)</span>
         </button>
       </div>

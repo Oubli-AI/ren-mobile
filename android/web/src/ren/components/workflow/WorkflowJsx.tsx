@@ -50,7 +50,7 @@ export function Workflow({ title, children }: { title?: string; children?: React
     <figure className="my-1 space-y-2">
       {title && (
         <figcaption className="flex items-center gap-2 text-sm font-medium text-ink dark:text-ink-inverse">
-          <WorkflowIcon className="size-4 text-accent dark:text-accent-light" aria-hidden />
+          <WorkflowIcon className="size-4 text-blurple-700 dark:text-blurple-300" aria-hidden />
           {title}
           <span className="text-xs font-normal text-ink-muted dark:text-ink-inverse-muted">· {graph.steps.length} steps</span>
         </figcaption>

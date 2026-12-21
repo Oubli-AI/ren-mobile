@@ -1,7 +1,7 @@
 /**
  * What a build outcome's run made (`snapshot.application`, the app the App Builder's `register_application` listed
  * under Applications): a web app or website in a frame, with a way into a browser tab of its own, or an Android app
- * with its APK (`GET /context/applications/<id>/apk`), which Ren on the phone hands to Android's installer.
+ * with its APK (`GET /context/applications/<id>/apk`), which Oubli on the phone hands to Android's installer.
  */
 import { Download, ExternalLink } from 'lucide-react'
 import { AppIcon, applicationsUrl } from '@/components/navigation/ApplicationsSection'
@@ -18,7 +18,7 @@ export function DeepResearchApplication({ application, userId }: { application: 
             <AppIcon application={application} />
           </span>
           <div className="min-w-0">
-            <h2 className="truncate font-display text-[15px] font-semibold tracking-[-0.015em] text-ink dark:text-ink-inverse">
+            <h2 className="truncate font-display text-[15px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
               {application.name}
             </h2>
             <p className="line-clamp-2 font-sans text-[12px] text-ink-secondary dark:text-ink-inverse-secondary">
@@ -30,7 +30,7 @@ export function DeepResearchApplication({ application, userId }: { application: 
           <button
             type="button"
             onClick={() => openSourceInNewTab(application.location)}
-            className="inline-flex shrink-0 items-center gap-1 font-sans text-[12px] font-medium text-volt hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300 hover:underline"
           >
             <span>Open in browser tab</span>
             <ExternalLink className="h-3 w-3" aria-hidden />

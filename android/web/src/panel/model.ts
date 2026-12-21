@@ -91,12 +91,12 @@ export function tell(intent: Intent) {
   window.RenChat?.postMessage(JSON.stringify(intent))
 }
 
-/** Every attachment block ren's `attachmentBlock` writes, wherever it sits in a message (a closing tag inside one is escaped). */
+/** Every attachment block Oubli's `attachmentBlock` writes, wherever it sits in a message (a closing tag inside one is escaped). */
 const BLOCKS = /<attachment(?:\s+[a-z]+="[^"]*")*>\n[\s\S]*?\n<\/attachment>/g
 
 /**
  * A user message as the composer sent it (core/PromptAttachments.kt): what the user typed, then one block per pasted
- * or opened attachment. The bubble shows the typed text and the attachments as ren's cards.
+ * or opened attachment. The bubble shows the typed text and the attachments as Oubli's cards.
  */
 export function splitAttachments(text: string): { text: string; attachments: PromptAttachment[] } {
   const attachments: PromptAttachment[] = []

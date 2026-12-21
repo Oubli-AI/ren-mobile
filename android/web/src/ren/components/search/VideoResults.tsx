@@ -41,7 +41,7 @@ function VideoTile({ item, index }: { item: DiscoverItem; index: number }) {
             </span>
           )}
         </span>
-        <span className="mt-2 line-clamp-2 block px-0.5 text-[13.5px] font-medium leading-snug text-ink decoration-accent/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">
+        <span className="mt-2 line-clamp-2 block px-0.5 text-[13.5px] font-medium leading-snug text-ink decoration-blurple-700/50 dark:decoration-blurple-300/50 underline-offset-[3px] group-hover:underline dark:text-ink-inverse">
           {stripMarkup(item.title)}
         </span>
         {meta && <span className="mt-0.5 block truncate px-0.5 text-[12px] text-ink-muted dark:text-ink-inverse-muted">{meta}</span>}

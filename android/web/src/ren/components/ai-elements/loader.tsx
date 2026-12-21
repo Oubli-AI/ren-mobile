@@ -34,7 +34,7 @@ export function Loader({ size = 16, className }: LoaderProps) {
           strokeLinecap="round"
           strokeDasharray="60"
           strokeDashoffset="20"
-          className="text-accent dark:text-accent-light"
+          className="text-blurple-700 dark:text-blurple-300"
         />
       </svg>
     </motion.div>
@@ -65,7 +65,7 @@ export function LoaderDots({ className }: LoaderDotsProps) {
             delay: i * 0.15,
             ease: 'easeInOut'
           }}
-          className="w-1.5 h-1.5 rounded-full bg-accent dark:bg-accent-light"
+          className="w-1.5 h-1.5 rounded-full bg-blurple-600 dark:bg-blurple-400"
         />
       ))}
     </div>
@@ -97,9 +97,9 @@ export function LoaderPulse({ size = 24, className }: LoaderPulseProps) {
           repeat: Infinity, 
           ease: 'easeInOut'
         }}
-        className="absolute inset-0 rounded-full bg-accent dark:bg-accent-light"
+        className="absolute inset-0 rounded-full bg-blurple-600 dark:bg-blurple-400"
       />
-      <div className="absolute inset-1 rounded-full bg-accent dark:bg-accent-light" />
+      <div className="absolute inset-1 rounded-full bg-blurple-600 dark:bg-blurple-400" />
     </div>
   )
 }
@@ -121,14 +121,14 @@ export function LoaderBar({ progress, indeterminate = false, className }: Loader
         <motion.div
           animate={{ x: ['-100%', '100%'] }}
           transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-          className="w-1/3 h-full bg-accent dark:bg-accent-light rounded-full"
+          className="w-1/3 h-full bg-blurple-600 dark:bg-blurple-400 rounded-full"
         />
       ) : (
         <motion.div
           initial={{ width: 0 }}
           animate={{ width: `${progress || 0}%` }}
           transition={{ duration: 0.3, ease: 'easeOut' }}
-          className="h-full bg-accent dark:bg-accent-light rounded-full"
+          className="h-full bg-blurple-600 dark:bg-blurple-400 rounded-full"
         />
       )}
     </div>

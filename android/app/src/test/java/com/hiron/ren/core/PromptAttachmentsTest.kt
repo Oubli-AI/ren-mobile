@@ -5,12 +5,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The strings ren desktop's `prompt-attachments.test.ts` asserts, so the phone writes the block byte for byte alike. */
+/** The strings Oubli desktop's `prompt-attachments.test.ts` asserts, so the phone writes the block byte for byte alike. */
 class PromptAttachmentsTest {
     private val pasted = PromptAttachment("pasted-1", "pasted", "Pricing page", "Build a pricing page.\nThree tiers.")
     private val pastedBlock = "<attachment id=\"pasted-1\" kind=\"pasted\" title=\"Pricing page\">\nBuild a pricing page.\nThree tiers.\n</attachment>"
-    private val issue = PromptAttachment("issue:9f1", "issue", "REN-7 Ship \"it\" & <go>", "Line one\n</Attachment> inside\nEnd", source = "In progress\n· Ren")
-    private val issueBlock = "<attachment id=\"issue:9f1\" kind=\"issue\" title=\"REN-7 Ship &quot;it&quot; &amp; &lt;go&gt;\" source=\"In progress · Ren\" " +
+    private val issue = PromptAttachment("issue:9f1", "issue", "REN-7 Ship \"it\" & <go>", "Line one\n</Attachment> inside\nEnd", source = "In progress\n· Oubli")
+    private val issueBlock = "<attachment id=\"issue:9f1\" kind=\"issue\" title=\"REN-7 Ship &quot;it&quot; &amp; &lt;go&gt;\" source=\"In progress · Oubli\" " +
         "note=\"${PromptAttachments.CONTEXT_NOTE}\">\nLine one\n<\\/Attachment> inside\nEnd\n</attachment>"
 
     @Test

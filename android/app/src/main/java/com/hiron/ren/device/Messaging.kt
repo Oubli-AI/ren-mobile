@@ -219,7 +219,7 @@ public class Messaging(private val context: Context) {
             telecom.placeCall(Uri.fromParts("tel", number.trim(), null), Bundle())
             ToolResult.ok(JSONObject().put("calling", number.trim()))
         } catch (e: SecurityException) {
-            ToolResult.error("Ren isn't allowed to place calls. Ask the user to allow Phone in Ren › Settings › What Ren can use.")
+            ToolResult.error("Oubli isn't allowed to place calls. Ask the user to allow Phone in Oubli › Settings › What Oubli can use.")
         }
     }
 

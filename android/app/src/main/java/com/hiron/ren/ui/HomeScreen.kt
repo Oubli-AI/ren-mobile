@@ -132,7 +132,7 @@ import kotlinx.coroutines.flow.map
 import java.util.Calendar
 import java.util.Date
 
-/** One-tap requests on the dock, the widget and the launcher shortcuts: the things people ask Ren for most. */
+/** One-tap requests on the dock, the widget and the launcher shortcuts: the things people ask Oubli for most. */
 public enum class Quick(public val label: String, public val tag: String, public val detail: String, public val prompt: String) {
     CatchUp("Catch me up", "ALL", "What's waiting", "Catch me up: unread texts, missed calls, messages callers left, and anything waiting on me."),
     MyDay("My day", "CAL", "Today's calendar", "What's on my calendar today?"),
@@ -169,7 +169,7 @@ public fun HomeScreen(
     val keyboard = WindowInsets.isImeVisible
     val chatting = state.messages.isNotEmpty()
     val voice = runtime.settings.voiceModel
-    // Whether Android has Ren's App operator connected, and why it went off when Android's record says.
+    // Whether Android has Oubli's App operator connected, and why it went off when Android's record says.
     val context = LocalContext.current
     val operator by ScreenOperator.state.collectAsStateWithLifecycle()
     val blind = !operator
@@ -181,10 +181,10 @@ public fun HomeScreen(
     Column(Modifier.fillMaxSize().background(p.bg)) {
         AnimatedVisibility(state.approvals.isNotEmpty()) {
             val count = state.approvals.size
-            Banner(if (count == 1) "Ren is waiting on 1 action" else "Ren is waiting on $count actions", "Review", onReviewApprovals)
+            Banner(if (count == 1) "Oubli is waiting on 1 action" else "Oubli is waiting on $count actions", "Review", onReviewApprovals)
         }
         AnimatedVisibility(blind && state.approvals.isEmpty()) {
-            Banner(offReason ?: "Ren can't see your screen", "Set up") { setup = true }
+            Banner(offReason ?: "Oubli can't see your screen", "Set up") { setup = true }
         }
         if (matrix) AgentMatrixView(runtime.matrix, Modifier.fillMaxWidth().height(MATRIX_HEIGHT))
         if (chatting) {
@@ -265,7 +265,7 @@ private fun DotLine(text: String, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** The greeting: the page's one big line, left aligned with the volt full stop, and one quiet line under it. */
+/** The greeting: the page's one big line, left aligned with the orange stop, and one quiet line under it. */
 @Composable
 private fun Greeting(voice: Boolean, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
@@ -287,9 +287,9 @@ private fun Greeting(voice: Boolean, modifier: Modifier = Modifier) {
             buildAnnotatedString {
                 append("$lead\n")
                 append(lift)
-                appendVoltStop()
+                appendStop()
             },
-            style = Type.display.copy(fontSize = 44.sp, lineHeight = 44.sp), color = p.ink, inlineContent = voltStopContent(),
+            style = Type.display.copy(fontSize = 44.sp, lineHeight = 44.sp), color = p.ink, inlineContent = stopContent(),
         )
         Text(if (voice) "Type, talk, or pick one below." else "Type, or pick one below.", style = Type.body, color = p.ink2)
     }
@@ -323,8 +323,8 @@ public const val WORK_TAG: String = "work"
 public const val MODEL_TAG: String = "model"
 
 /**
- * Work mode, Claude Code's way of working on the phone: Ren works in a folder on the user's own computer through
- * Desktop Commander on Ren's hub. [onDone] gets the folder to start in, "" to stop, or null to leave it as it is.
+ * Work mode, Claude Code's way of working on the phone: Oubli works in a folder on the user's own computer through
+ * Desktop Commander on Oubli's hub. [onDone] gets the folder to start in, "" to stop, or null to leave it as it is.
  */
 @Composable
 private fun WorkDialog(folder: String?, onDone: (String?) -> Unit) {
@@ -338,7 +338,7 @@ private fun WorkDialog(folder: String?, onDone: (String?) -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Ren reads, edits and runs things in this folder on your computer, like a coding agent in a terminal.",
+                    "Oubli reads, edits and runs things in this folder on your computer, like a coding agent in a terminal.",
                     style = Type.body,
                     color = p.ink2,
                 )
@@ -362,7 +362,7 @@ private fun WorkDialog(folder: String?, onDone: (String?) -> Unit) {
     )
 }
 
-/** A pill on the dock: the model and Work, a flat fill with its touch area kept at 48dp; volt while [on]. */
+/** A pill on the dock: the model and Work, a flat fill with its touch area kept at 48dp; ink while [on]. */
 @Composable
 private fun QuickPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
     val p = LocalPalette.current
@@ -407,7 +407,7 @@ private fun QuickCard(quick: Quick, onClick: () -> Unit, modifier: Modifier = Mo
 }
 
 /**
- * The composer: a flat pill field that takes a volt edge and caret while focused.
+ * The composer: a flat pill field that takes an ink edge and an orange caret while focused.
  * [fieldModifier] goes on the text field itself.
  */
 @Composable
@@ -430,7 +430,7 @@ private fun ComposerField(
         singleLine = false,
         maxLines = 5,
         textStyle = Type.body.copy(color = p.ink),
-        cursorBrush = SolidColor(p.accent),
+        cursorBrush = SolidColor(p.mark),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { onSend() }),
         interactionSource = source,
@@ -475,7 +475,7 @@ private fun PasteAsAttachment(onPaste: (String) -> Unit, content: @Composable ()
     CompositionLocalProvider(LocalClipboard provides pasting, content = content)
 }
 
-/** ren desktop's attachment card: a paste's volt tile or the kind's icon, the title, its meta line, and remove. */
+/** Oubli desktop's attachment card: a paste's ink tile or the kind's icon, the title, its meta line, and remove. */
 @Composable
 private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
     val p = LocalPalette.current
@@ -515,8 +515,8 @@ private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
 
 /**
  * The dock: the quick requests as cards when [quick], the model pill ([model], which [onModel] opens), Work, the composer's
- * attachment cards (a paste, what Ask Ren opened), then the composer with its talk or send key. A paste becomes a card,
- * as in ren desktop's composer.
+ * attachment cards (a paste, what Ask Oubli opened), then the composer with its talk or send key. A paste becomes a card,
+ * as in Oubli desktop's composer.
  */
 @Composable
 private fun Dock(
@@ -577,7 +577,7 @@ private fun Dock(
         Row(Modifier.fillMaxWidth().padding(start = gutter, end = gutter - 4.dp, top = 8.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
             PasteAsAttachment(onPaste) { ComposerField(
                 text, { text = it },
-                placeholder = "Ask Ren anything",
+                placeholder = "Ask Oubli anything",
                 onSend = { send() },
                 modifier = Modifier.weight(1f),
                 fieldModifier = Modifier.focusRequester(focus).testTag(COMPOSER_TAG),
@@ -588,7 +588,7 @@ private fun Dock(
                 val unbounded = Modifier.wrapContentSize(unbounded = true)
                 when {
                     sendable -> SendKey(send, unbounded)
-                    voice -> TalkKey(if (listening) TalkState.Listening else TalkState.Idle, onListen, "Speak to Ren", unbounded)
+                    voice -> TalkKey(if (listening) TalkState.Listening else TalkState.Idle, onListen, "Speak to Oubli", unbounded)
                     else -> Box(
                         unbounded.alpha(0.4f).clearAndSetSemantics {
                             contentDescription = "Send"

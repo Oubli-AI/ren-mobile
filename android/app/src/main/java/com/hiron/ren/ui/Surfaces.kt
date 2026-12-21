@@ -106,7 +106,7 @@ internal fun Modifier.ring(color: Color, shape: Shape, show: Boolean, gap: Dp = 
 }
 
 /**
- * Text with a band of light sweeping across it: how Ren shows it is working. With motion reduced the text holds
+ * Text with a band of light sweeping across it: how Oubli shows it is working. With motion reduced the text holds
  * still in secondary ink.
  */
 @Composable
@@ -127,7 +127,7 @@ public fun ShimmerText(text: String, style: TextStyle, modifier: Modifier = Modi
     Text(text, modifier, style = style.copy(brush = brush), maxLines = 1)
 }
 
-/** One pass of the shimmer, as ren desktop's `shimmer` animation runs it. */
+/** One pass of the shimmer, as Oubli desktop's `shimmer` animation runs it. */
 private const val SHIMMER_MS = 2000
 
 /** The status dot: [size] across in [color]. [live] sets it in a soft ring of its own colour; nothing pulses. */
@@ -153,24 +153,24 @@ private fun EyebrowText(text: String, color: Color, modifier: Modifier = Modifie
     )
 }
 
-private const val VOLT_STOP = "volt-stop"
+private const val STOP = "stop"
 
 /**
- * The volt dot, the logotype's full stop, ending a one-word line or a hero heading in place of punctuation. It is read
+ * The orange dot ending a one-word line or a hero heading in place of punctuation. It is read
  * as [spoken] (a full stop by default), so the line still announces as a sentence.
  */
-internal fun AnnotatedString.Builder.appendVoltStop(spoken: String = ".") = appendInlineContent(VOLT_STOP, spoken)
+internal fun AnnotatedString.Builder.appendStop(spoken: String = ".") = appendInlineContent(STOP, spoken)
 
-/** The inline content that draws [appendVoltStop]: a volt dot sitting on the baseline. */
+/** The inline content that draws [appendStop]: a orange dot sitting on the baseline. */
 @Composable
-internal fun voltStopContent(): Map<String, InlineTextContent> {
+internal fun stopContent(): Map<String, InlineTextContent> {
     val p = LocalPalette.current
     return remember(p) {
         mapOf(
-            VOLT_STOP to InlineTextContent(Placeholder(0.26.em, 0.42.em, PlaceholderVerticalAlign.AboveBaseline)) {
+            STOP to InlineTextContent(Placeholder(0.26.em, 0.42.em, PlaceholderVerticalAlign.AboveBaseline)) {
                 Canvas(Modifier.fillMaxSize()) {
                     val r = size.width * 0.36f
-                    drawCircle(p.accent, r, Offset(size.width * 0.56f, size.height - r))
+                    drawCircle(p.mark, r, Offset(size.width * 0.56f, size.height - r))
                 }
             },
         )
@@ -199,7 +199,7 @@ public fun StatusTag(text: String, tone: Tone, modifier: Modifier = Modifier, ou
 }
 
 /**
- * A tag label: mono capitals in muted ink. With [dot], [Tone.Accent] leads it with the volt `//` and any other tone
+ * A tag label: mono capitals in muted ink. With [dot], [Tone.Accent] leads it with a short hairline and any other tone
  * with a dot in its colour.
  */
 @Composable
@@ -207,8 +207,8 @@ public fun Eyebrow(text: String, modifier: Modifier = Modifier, tone: Tone = Ton
     val p = LocalPalette.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (dot && tone == Tone.Accent) {
-            Text("//", style = Type.eyebrow.copy(letterSpacing = 0.em), color = p.accent, modifier = Modifier.clearAndSetSemantics {})
-            Spacer(Modifier.width(6.dp))
+            Box(Modifier.size(width = 12.dp, height = 1.dp).background(p.muted))
+            Spacer(Modifier.width(8.dp))
         } else if (dot) {
             SignalDot(tone.color())
             Spacer(Modifier.width(8.dp))
@@ -218,7 +218,7 @@ public fun Eyebrow(text: String, modifier: Modifier = Modifier, tone: Tone = Ton
 }
 
 /**
- * The card every surface is built from: a flat fill at the card radius, with no outline. [selected] draws a volt
+ * The card every surface is built from: a flat fill at the card radius, with no outline. [selected] draws an ink
  * border; [onClick] makes it pressable (its fill lightens while pressed).
  */
 @Composable
@@ -249,7 +249,7 @@ public fun RenCard(
 
 /**
  * A square icon well. The icon sits in [Tone.Neutral] grey; a status tone (green, amber, red) tints it, while the
- * other tones stay ink. [selected] fills the well with a volt wash.
+ * other tones stay ink. [selected] fills the well with an ink wash.
  */
 @Composable
 public fun IconWell(

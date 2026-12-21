@@ -69,7 +69,7 @@ private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 private val Headline = Type.display.copy(fontSize = 30.sp, lineHeight = 35.sp)
 
 /**
- * The native approval for an agent's `request_approval`: what Ren wants to do, an "Always allow" switch, and
+ * The native approval for an agent's `request_approval`: what Oubli wants to do, an "Always allow" switch, and
  * Deny or Approve. Approving needs biometrics or the device credential.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,7 +102,7 @@ public fun ApprovalSheet(request: ApprovalRequest, onAnswer: (String, ApprovalAn
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(request.action?.let(::iconFor) ?: Icons.Outlined.Key, contentDescription = null, tint = p.ink2, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Ren wants to: ${request.label}", style = Type.label, color = p.ink2)
+                Text("Oubli wants to: ${request.label}", style = Type.label, color = p.ink2)
             }
             Spacer(Modifier.height(10.dp))
             Text(request.details.ifBlank { request.label }, style = Headline, color = p.ink)
@@ -117,7 +117,7 @@ public fun ApprovalSheet(request: ApprovalRequest, onAnswer: (String, ApprovalAn
                 RenToggle(always, null)
             }
             Text(
-                "Ren won't ask again before this. You can change it in Settings › ${if (request.vaultItem != null) "Vault" else "Permissions"}.",
+                "Oubli won't ask again before this. You can change it in Settings › ${if (request.vaultItem != null) "Vault" else "Permissions"}.",
                 style = Type.caption, color = p.ink2, modifier = Modifier.padding(bottom = 4.dp),
             )
             error?.let { InfoStrip(it, Modifier.padding(top = 14.dp), icon = Icons.Outlined.WarningAmber, tone = Tone.Red) }
@@ -161,7 +161,7 @@ private fun DrawScope.glassEdge(color: Color) {
 }
 
 /** Asks for biometrics or the device credential under [title]; [onError] says why it didn't pass. */
-internal fun authenticate(activity: FragmentActivity, onOk: () -> Unit, onError: (String) -> Unit, title: String = "Approve Ren's action") {
+internal fun authenticate(activity: FragmentActivity, onOk: () -> Unit, onError: (String) -> Unit, title: String = "Approve Oubli's action") {
     val authenticators = if (Build.VERSION.SDK_INT >= 30) {
         BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
     } else {
