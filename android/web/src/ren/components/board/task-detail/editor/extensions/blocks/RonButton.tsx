@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import { Check, Pencil, Trash2 } from 'lucide-react'
@@ -106,7 +106,7 @@ function RonButtonView({ node, editor, selected, updateAttributes, deleteNode }:
       : <div className="flex items-center gap-2 px-3 py-2.5">
           <button type="button" disabled={!prompt} onClick={() => sendToAgentPanel(prompt)} title={prompt ? `Ask Oubli: ${prompt}` : 'This button has no prompt'}
             className="inline-flex min-w-0 items-center gap-2 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white shadow-sm hover:opacity-90 disabled:opacity-40">
-            <RenIcon className="size-3.5 shrink-0" /><span className="truncate">{label}</span>
+            <OubliIcon className="size-3.5 shrink-0" /><span className="truncate">{label}</span>
           </button>
           <p className="min-w-0 flex-1 truncate text-[12px] text-ink-muted dark:text-ink-inverse-muted" title={prompt}>{prompt}</p>
           {editor.isEditable && <div className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/button:opacity-100">

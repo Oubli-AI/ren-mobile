@@ -38,7 +38,7 @@ export function PageChange({ before, after }: { before: string | null; after: st
 }
 
 /**
- * The dream's review, on ren desktop's notice and over the whole screen on ren mobile: every page the dream would
+ * The dream's review, on Oubli desktop's notice and over the whole screen on Oubli mobile: every page the dream would
  * change, as it reads now and as it would read, the changed lines marked. Nothing the dream wrote is in memory yet:
  * the checked pages go in on Approve (`reviewDream`), the unchecked ones go back to the dreaming agent with their
  * comments, Later closes the review, and Discard all drops the whole dream.

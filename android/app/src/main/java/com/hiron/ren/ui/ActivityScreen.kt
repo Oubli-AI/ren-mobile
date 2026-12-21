@@ -51,7 +51,7 @@ import org.json.JSONObject
 /** The trace's display heading. */
 private val TraceTitle = Type.heading
 
-/** Times in the trace: small JetBrains Mono figures. */
+/** Times in the trace: small Fragment Mono figures. */
 private val TraceTime = Type.mono.copy(fontSize = 11.sp, lineHeight = 14.sp)
 
 /** The trace's first line (a kind's label and its time) starts this far down its row. */
@@ -61,7 +61,7 @@ private val TraceTop = 10.dp
 private val TraceText = Type.body.copy(fontSize = 14.sp, lineHeight = 20.sp)
 
 /**
- * What Ren did and what it has scheduled: pending reminders, then the activity log as a trace grouped by day
+ * What Oubli did and what it has scheduled: pending reminders, then the activity log as a trace grouped by day
  * (newest first), each day under an eyebrow.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -89,7 +89,7 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
         item(key = "log") {
             Row(Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 32.dp)) {
                 Text(
-                    "Everything Ren did", style = TraceTitle, color = p.ink,
+                    "Everything Oubli did", style = TraceTitle, color = p.ink,
                     modifier = Modifier.weight(1f).alignByBaseline().semantics { heading() },
                 )
                 Spacer(Modifier.width(12.dp))
@@ -102,7 +102,7 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
         if (state.log.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    "Nothing yet. Ask Ren for something and every step it takes shows up here.",
+                    "Nothing yet. Ask Oubli for something and every step it takes shows up here.",
                     color = p.ink2, style = Type.body, modifier = Modifier.padding(horizontal = gutter, vertical = 16.dp),
                 )
             }
@@ -119,14 +119,14 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
     }
 }
 
-/** What Ren is doing while an agent works on a request. */
+/** What Oubli is doing while an agent works on a request. */
 private val WORKING = setOf(Activity.Thinking, Activity.Working, Activity.Waiting)
 
 /** Screen gutters: 20dp, and 16dp on phones under 360dp wide. */
 @Composable
 private fun gutter(): Dp = if (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 360.dp) 16.dp else 20.dp
 
-/** Reminders Ren has set, soonest first, each with a cancel key. */
+/** Reminders Oubli has set, soonest first, each with a cancel key. */
 @Composable
 private fun Reminders(reminders: JSONArray, modifier: Modifier, onCancel: (String) -> Unit) {
     val p = LocalPalette.current
@@ -188,7 +188,7 @@ private fun kindLabel(word: String, locale: Locale): String = word.lowercase(loc
 
 /**
  * One step of the trace: the time in small mono figures, a dot in the kind's tone on a hairline spine (breathing
- * while Ren is still on it), the kind's label and what happened.
+ * while Oubli is still on it), the kind's label and what happened.
  */
 @Composable
 private fun TraceRow(e: LogEntry, at: String, first: Boolean, last: Boolean, live: Boolean, gutter: Dp) {

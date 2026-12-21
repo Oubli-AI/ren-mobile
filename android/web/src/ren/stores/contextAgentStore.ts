@@ -23,7 +23,7 @@ import { useInterestDiscoveryStore } from './interestDiscoveryStore'
 import { useInterestsStore } from './interestsStore'
 
 export type ContextTab = 'life' | 'interests' | 'context' | 'agents' | 'ask'
-/** One Context Agent turn on what the user did (a notification, phone activity, browsing, a review) and what Ren made of it. */
+/** One Context Agent turn on what the user did (a notification, phone activity, browsing, a review) and what Oubli made of it. */
 export interface LifeEntry { id: string; at: number; activity: string; reply: string }
 export interface AskTurn { id: string; question: string; answer: string; error?: string }
 /** `activity` while one of the user's own Ask questions is the running turn (background turns use other labels). */
@@ -70,9 +70,9 @@ interface ContextAgentState {
   runs: AgentRun[]
   /** The newest dream the user has not reviewed (`/context/dream`): the widget's memory notification. */
   dream: Dream | null
-  /** The dream's checklist is open (ren mobile gives the widget the whole screen for it). */
+  /** The dream's checklist is open (Oubli mobile gives the widget the whole screen for it). */
   reviewingDream: boolean
-  /** The dream whose notice the user hid until Ren is opened again (not persisted). */
+  /** The dream whose notice the user hid until Oubli is opened again (not persisted). */
   hiddenDream: string | null
   /** Agent id whose schedule is being saved, or whose Run now is starting. */
   scheduling: string | null
@@ -90,9 +90,9 @@ interface ContextAgentState {
   observeChat: (channel: string, user: string, assistant?: string) => void
   flushBrowsing: (force?: boolean) => Promise<void>
   flushReview: (force?: boolean) => Promise<void>
-  /** ren mobile: the apps the user used on the phone and what Ren did there, as one Context Agent turn. */
+  /** Oubli mobile: the apps the user used on the phone and what Oubli did there, as one Context Agent turn. */
   reportPhone: (activity: PhoneActivity) => Promise<void>
-  /** ren mobile: a live notification or text message posted on the phone; Context Agent reacts immediately. */
+  /** Oubli mobile: a live notification or text message posted on the phone; Context Agent reacts immediately. */
   alertNotification: (notification: PhoneNotification) => Promise<void>
   sendReply: (draft: ReplyDraft, text?: string) => Promise<void>
   dismissReply: (id: string) => void
@@ -114,7 +114,7 @@ interface ContextAgentState {
   markRunSeen: (runId: string) => Promise<void>
   refreshDream: () => Promise<void>
   setReviewingDream: (reviewing: boolean) => void
-  /** Hide the dream's notice until Ren is opened again; the dream still waits for review. */
+  /** Hide the dream's notice until Oubli is opened again; the dream still waits for review. */
   hideDream: () => void
   /** Close the dream's notification; topics marked wrong or commented go to the dreaming agent. Empty dismisses. */
   reviewDream: (topics: TopicReview[]) => Promise<void>
@@ -189,7 +189,7 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
     }
   }
 
-  /** An approved app: OpenCode builds it on Ren's workspace computer and the Context Agent lists it under Applications. */
+  /** An approved app: OpenCode builds it on Oubli's workspace computer and the Context Agent lists it under Applications. */
   const buildApp = async (recommendation: AgentRecommendation) => {
     const userId = get().userId
     if (isGuestUserId(userId)) { set({ error: 'Sign in to build apps.' }); return }

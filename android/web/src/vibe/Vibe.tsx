@@ -1,10 +1,10 @@
 /*
  * Vibe on the phone: the studio, where the user makes music, songs, sound effects, speech and voices with Gemini and
- * ElevenLabs (ren's core/studio.py on the server), and ren desktop's Vibe agent beside it. Everything made is
- * kept in the user's Vibe library, the agents' Vibe tools included, and a voice from the studio can become Ren's voice.
+ * ElevenLabs (Oubli's core/studio.py on the server), and Oubli desktop's Vibe agent beside it. Everything made is
+ * kept in the user's Vibe library, the agents' Vibe tools included, and a voice from the studio can become Oubli's voice.
  *
- * Live music is Lyria RealTime on ren's own session (`/vibe/music`), played by ren's music sink; the rest is one
- * request each (`/vibe/library`). The prompt is ren's PromptInput, as on ren's other pages; the music, voices and
+ * Live music is Lyria RealTime on Oubli's own session (`/vibe/music`), played by Oubli's music sink; the rest is one
+ * request each (`/vibe/library`). The prompt is Oubli's PromptInput, as on Oubli's other pages; the music, voices and
  * library draw with ElevenLabs UI's components (src/elevenlabs).
  */
 import type { ElevenLabs } from "@elevenlabs/elevenlabs-js"
@@ -203,14 +203,14 @@ export function Vibe() {
             )}
             {(mode === "speech" || mode === "voice") && (
               <div className="flex flex-col gap-2">
-                <VoicePicker voices={voices} value={voice} onValueChange={setVoice} placeholder={mode === "speech" ? "Pick a voice to speak in" : "Pick a voice for Ren"} />
+                <VoicePicker voices={voices} value={voice} onValueChange={setVoice} placeholder={mode === "speech" ? "Pick a voice to speak in" : "Pick a voice for Oubli"} />
                 {picked !== undefined && (
                   <Button size="sm" variant="outline" onClick={() => choose({ provider: using, id: picked.voiceId, name: picked.name ?? picked.voiceId })}>
-                    Make {picked.name} Ren's voice
+                    Make {picked.name} Oubli's voice
                   </Button>
                 )}
                 <p className="text-xs text-ink-muted dark:text-ink-inverse-muted">
-                  Ren's voice: {renVoice === null ? "the default" : `${renVoice.name} (${PROVIDERS[renVoice.provider]})`}
+                  Oubli's voice: {renVoice === null ? "the default" : `${renVoice.name} (${PROVIDERS[renVoice.provider]})`}
                 </p>
               </div>
             )}
@@ -376,7 +376,7 @@ function Track({ user, item, onForget, onChoose }: { user: string; item: Item; o
       </div>
       {item.kind === "voice" && item.voice !== null && (
         <Button size="sm" variant="ghost" onClick={() => onChoose({ provider: item.provider, id: item.voice ?? "", name: item.title })}>
-          Ren's voice
+          Oubli's voice
         </Button>
       )}
       <Button size="icon-sm" variant="ghost" aria-label="Delete" onClick={() => onForget(item)}>

@@ -1,7 +1,7 @@
 /*
- * What Electron supplies to ren's pages on the desktop, supplied by the app on the phone.
+ * What Electron supplies to Oubli's pages on the desktop, supplied by the app on the phone.
  *
- * The phone reaches the server's Ren, which checks Ren's pass: the app keeps it as the cookie `ren_token` on the server
+ * The phone reaches the server's Oubli, which checks Oubli's pass: the app keeps it as the cookie `ren_token` on the server
  * (browser/Browser.kt), which the pages' own calls carry (`credentials: "include"`). The RenHost web message listener
  * (which answers only the app's bundled pages) carries the favorite links, which the app keeps for its home page and
  * Discover alike, the theme and the rest below.
@@ -14,7 +14,7 @@ import { useAuthStore } from "@/stores/authStore"
 import type { Favorite } from "@/stores/favoritesStore"
 import { useOnboardingStore } from "@/stores/onboardingStore"
 
-/** The voice Ren speaks in, chosen in Vibe and kept by the app. */
+/** The voice Oubli speaks in, chosen in Vibe and kept by the app. */
 export interface RenVoice { provider: "gemini" | "elevenlabs"; id: string; name: string }
 
 /** What the app answers: `{"type":"favorites","favorites":[…]}`, `{"type":"theme","theme":…}` and the rest below. */
@@ -27,9 +27,9 @@ type Answer =
 
 /**
  * What the app tells the Context widget's page unasked: a page the phone's browser loaded, a search there, a chat
- * with Ren on the phone, a notification another app posted, what happened on the phone since the last report, and the
- * panel's Back and Settings' Sign out, and what the user added to Ren's context from the browser (a selection, a link, an
- * image, a video, or a screenshot of the page, which comes as a data URL in `text`), as ren desktop's context menu does.
+ * with Oubli on the phone, a notification another app posted, what happened on the phone since the last report, and the
+ * panel's Back and Settings' Sign out, and what the user added to Oubli's context from the browser (a selection, a link, an
+ * image, a video, or a screenshot of the page, which comes as a data URL in `text`), as Oubli desktop's context menu does.
  */
 export type AppEvent =
   | { type: "visit"; url: string; title: string }
@@ -199,7 +199,7 @@ function answerOf(data: string): Answer | null {
 
 let oauthCallback: ((url: string) => void) | null = null
 
-/** Hears the provider's redirect from the app's loopback listener, for ren's social sign-in (`src/oauth.ts`). */
+/** Hears the provider's redirect from the app's loopback listener, for Oubli's social sign-in (`src/oauth.ts`). */
 export function onOAuthCallback(handler: (url: string) => void) {
   oauthCallback = handler
 }
@@ -209,13 +209,13 @@ function oauthCallbackOf(data: string): string | null {
   return message !== null && message["type"] === "oauth-callback" && typeof message["url"] === "string" ? message["url"] : null
 }
 
-/** The phone's address for one of ren's: `ron://search?…` is `ren://search?…`. */
+/** The phone's address for one of Oubli's: `ron://search?…` is `ren://search?…`. */
 export function phoneAddress(url: string): string {
   return url.startsWith("ron://") ? `ren://${url.slice("ron://".length)}` : url
 }
 
 /**
- * The ElevenLabs agents' `browser_*` client tools in ren's pages, which Electron answers on the desktop
+ * The ElevenLabs agents' `browser_*` client tools in Oubli's pages, which Electron answers on the desktop
  * (`window.electron.agentBrowser`): the app answers them with the phone's own browser tools (`browser-tool`), the ones
  * its native ElevenLabs agents and the hub use.
  */
@@ -288,8 +288,8 @@ if (host !== undefined) {
 }
 
 /**
- * `getDisplayMedia` for ren's code on the phone, where Android's WebView has none: ren's screen recording (the Context
- * widget), Teach Ren and the voice agent's screen share. The app asks Android for the screen (`screen-start`), sends
+ * `getDisplayMedia` for Oubli's code on the phone, where Android's WebView has none: Oubli's screen recording (the Context
+ * widget), Teach Oubli and the voice agent's screen share. The app asks Android for the screen (`screen-start`), sends
  * each frame as a JPEG, and the page draws them on a canvas whose stream it returns. Stopping the track, or the page
  * going, tells the app to stop (`screen-stop`); the user stopping it from Android ends the track as a share ends.
  */
@@ -418,13 +418,13 @@ export async function oauthRedirect(): Promise<string | null> {
   return answer?.type === "oauth-redirect" ? answer.url : null
 }
 
-/** Who Vibe's library belongs to (the app's install id, as the agents know the user) and Ren's voice; null outside the app. */
+/** Who Vibe's library belongs to (the app's install id, as the agents know the user) and Oubli's voice; null outside the app. */
 export async function vibe(): Promise<{ user: string; voice: RenVoice | null } | null> {
   const answer = await ask("vibe")
   return answer?.type === "vibe" ? { user: answer.user, voice: answer.voice } : null
 }
 
-/** Makes [voice] Ren's voice: the app keeps it for the agents' next conversation. */
+/** Makes [voice] Oubli's voice: the app keeps it for the agents' next conversation. */
 export function setRenVoice(voice: RenVoice) {
   host?.postMessage(JSON.stringify({ type: "ren-voice", voice }))
 }
@@ -434,7 +434,7 @@ export function openOAuth(url: string) {
   host?.postMessage(JSON.stringify({ type: "oauth", url }))
 }
 
-/** Ask Ren from a page: the app opens its agent panel with [attachments] as cards in the composer and sends [text] when there is any. */
+/** Ask Oubli from a page: the app opens its agent panel with [attachments] as cards in the composer and sends [text] when there is any. */
 export function askRen(text: string, attachments: PromptAttachment[]) {
   host?.postMessage(JSON.stringify({ type: "ask", text, attachments }))
 }
@@ -481,7 +481,7 @@ HTMLAnchorElement.prototype.click = function () {
 }
 
 /**
- * Keeps the app told whether the page shows a full-screen dialog (ren's `aria-modal` portals: an open spreadsheet), so
+ * Keeps the app told whether the page shows a full-screen dialog (Oubli's `aria-modal` portals: an open spreadsheet), so
  * what the app floats over the page, the Context widget's orb, steps aside while it does.
  */
 if (host !== undefined) {
@@ -495,9 +495,9 @@ if (host !== undefined) {
 }
 
 /**
- * Keeps the app told which ren account the pages are signed in to and whether its interview is done, as ren desktop's
+ * Keeps the app told which Oubli account the pages are signed in to and whether its interview is done, as Oubli desktop's
  * App.tsx reads them (`useAuthStore`, `useOnboardingStore`): the app shows the Context widget only for a signed-in
- * account that finished the interview. Starts ren's sign-in check as App.tsx does.
+ * account that finished the interview. Starts Oubli's sign-in check as App.tsx does.
  */
 export function reportAccount() {
   let last = ""

@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dark: black and charcoal with no hue; volt 400 is the only colour. -->
+<!-- Dark: bone on obsidian; orange is the one mark. -->
 <resources>
-    <color name="ren_bg">#FF0C0C0C</color>
-    <color name="ren_card">#FF141414</color>
-    <color name="ren_field">#FF141414</color>
-    <color name="ren_tile">#FF1E1E1E</color>
-    <color name="ren_edge">#FF1E1E1E</color>
-    <color name="ren_ink">#FFF5F5F5</color>
-    <color name="ren_ink2">#FFBDBDBD</color>
-    <color name="ren_muted">#FF919191</color>
-    <color name="ren_accent">#FF8D98FE</color>
-    <color name="ren_accent_ink">#FF0B0C17</color>
+    <color name="ren_bg">#FF101115</color>
+    <color name="ren_card">#FF16181E</color>
+    <color name="ren_field">#FF16181E</color>
+    <color name="ren_tile">#FF1E2028</color>
+    <color name="ren_edge">#FF232630</color>
+    <color name="ren_ink">#FFF5F3EF</color>
+    <color name="ren_ink2">#FFB6B4AF</color>
+    <color name="ren_muted">#FF81807C</color>
+    <color name="ren_accent">#FFF5F3EF</color>
+    <!-- The one orange mark: the logotype's I, the notification tint. -->
+    <color name="ren_mark">#FFFF832B</color>
+    <color name="ren_accent_ink">#FF101115</color>
 </resources>

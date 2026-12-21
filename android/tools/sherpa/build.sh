@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds Hey Ren's two native libraries into app/src/main/jniLibs/arm64-v8a:
-# - ONNX Runtime 1.28.2 (the version sherpa-onnx 2.0.4 ships) with only the operators Hey Ren's three models use, listed
+# Builds Hey Oubli's two native libraries into app/src/main/jniLibs/arm64-v8a:
+# - ONNX Runtime 1.28.2 (the version sherpa-onnx 2.0.4 ships) with only the operators Hey Oubli's three models use, listed
 #   in ops.config by ONNX Runtime's tools/python/create_reduced_build_config.py from the keyword spotter, Silero VAD and
 #   NeMo SpeakerNet models and their optimized forms ("Reduce operator kernels",
 #   https://onnxruntime.ai/docs/build/custom.html);

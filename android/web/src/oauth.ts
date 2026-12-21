@@ -1,10 +1,10 @@
 /*
- * ren's social sign-in (Google, GitHub, Microsoft) on the phone, done as ren desktop's Electron does it
+ * Oubli's social sign-in (Google, GitHub, Microsoft) on the phone, done as Oubli desktop's Electron does it
  * (`loginWithOAuth` in its authStore): Supabase's PKCE flow with a loopback redirect,
- * `http://127.0.0.1:<port>/auth/callback`, which ren's Supabase project already allows for the desktop. The app
+ * `http://127.0.0.1:<port>/auth/callback`, which Oubli's Supabase project already allows for the desktop. The app
  * listens on that port (Electron's `auth.oauthRedirect`) and opens the provider's page in the phone's own browser
  * through a Custom Tab, since Google refuses sign-in inside an app's WebView. The code comes back to this page, which
- * holds the PKCE verifier, and ren's `handleDeepLinkCallback` exchanges it for the session.
+ * holds the PKCE verifier, and Oubli's `handleDeepLinkCallback` exchanges it for the session.
  */
 import { oauthRedirect, onOAuthCallback, openOAuth } from "./host"
 import { isSupabaseConfigured, supabase } from "@/api/supabase"
@@ -19,7 +19,7 @@ async function loginWithOAuth(provider: OAuthProvider) {
   }
   try {
     const redirectTo = await oauthRedirect()
-    if (redirectTo === null) throw new Error("Social sign-in runs in the Ren app.")
+    if (redirectTo === null) throw new Error("Social sign-in runs in the Oubli app.")
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: provider === "microsoft" ? "azure" : provider,
       // Supabase's Azure guide: request the email scope so the account has an email.
@@ -34,7 +34,7 @@ async function loginWithOAuth(provider: OAuthProvider) {
   }
 }
 
-/** Puts the phone's social sign-in behind ren's sign-in page's buttons, and takes the provider's answer. */
+/** Puts the phone's social sign-in behind Oubli's sign-in page's buttons, and takes the provider's answer. */
 export function phoneOAuth() {
   useAuthStore.setState({ loginWithOAuth })
   // A failure lands in the store's error, which the sign-in page shows; a success signs in, which closes it.

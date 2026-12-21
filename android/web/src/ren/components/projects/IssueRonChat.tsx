@@ -16,7 +16,7 @@ import { useComposerAttachments } from '@/components/agent-panel/useComposerAtta
 import { useContextSources } from '@/components/agent-panel/useContextSources'
 import { TeachSkill } from '@/components/agent-panel/TeachSkill'
 import { VoiceAgent } from '@/components/agent-panel/VoiceAgent'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { DEFAULT_RUNTIME_OPTIONS, panelStatusText } from '@/lib/panel-chat'
 import { allProjectPages } from '@/lib/projects-api'
 import { parsePanelCommand } from '@/lib/panel-commands'
@@ -400,7 +400,7 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
     <header className="flex-shrink-0 border-b border-surface-200 px-4 py-3 dark:border-surface-800">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <RenMark className="size-7" />
+          <OubliMark className="size-7" />
           <div className="min-w-0">
             <h2 className="truncate font-sans text-[14px] font-semibold leading-tight tracking-normal text-ink dark:text-ink-inverse" title={`${issueKey} · ${issue.title}`}>
               Oubli <span className={`font-normal ${MUTED}`}>· <span className="font-mono text-[12px] tracking-[0.02em]">{issueKey}</span> · {issue.title}</span>
@@ -440,9 +440,9 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
       }}>
         {!messages.length && !active && <div className="flex h-full min-h-40 flex-col justify-center px-3">
           <div className="mb-5 flex items-center" aria-hidden>
-            <RenMark className="size-11" />
+            <OubliMark className="size-11" />
           </div>
-          <h3 className="mb-2 font-display text-display-sm font-extrabold leading-[1.05] tracking-[-0.035em] text-ink dark:text-ink-inverse">How can I help?</h3>
+          <h3 className="mb-2 font-display text-display-sm font-medium leading-[1.05] tracking-[-0.035em] text-ink dark:text-ink-inverse">How can I help?</h3>
           <p className="max-w-md text-[14px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
             Ask me to edit this issue’s content, create child issues, link related issues, save work products, or work from its Context. I can’t change its status.
           </p>

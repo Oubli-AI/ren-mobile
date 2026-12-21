@@ -74,11 +74,11 @@ export function SubtaskCreationModal({ isOpen, onClose, onCreate }: SubtaskCreat
             >
               {/* Ambient glow */}
               <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-indigo-500/5 to-violet-500/5 dark:from-indigo-500/10 dark:to-violet-500/10 blur-3xl" />
+                <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-500/5 dark:bg-indigo-500/10 blur-3xl" />
               </div>
 
               {/* Top accent line */}
-              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 dark:via-indigo-400/60 to-transparent pointer-events-none z-10" />
+              <div className="absolute inset-x-0 top-0 h-px bg-indigo-500/50 dark:bg-indigo-400/60 pointer-events-none z-10" />
 
               <form onSubmit={handleSubmit} className="relative flex flex-col">
                 {/* Header */}
@@ -192,7 +192,7 @@ export function SubtaskCreationModal({ isOpen, onClose, onCreate }: SubtaskCreat
                     className={cn(
                       "px-4 py-2 rounded-xl",
                       "text-sm font-semibold text-white",
-                      "bg-gradient-to-r from-indigo-500 to-violet-600",
+                      "bg-indigo-500",
                       "shadow-lg shadow-indigo-500/25",
                       "hover:shadow-indigo-500/40",
                       "transition-all duration-200",

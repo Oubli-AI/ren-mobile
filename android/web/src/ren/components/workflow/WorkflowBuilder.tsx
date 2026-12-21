@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type DragEvent } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import {
   ReactFlowProvider, addEdge, useEdgesState, useNodesState, useReactFlow,
   type Connection as FlowConnection, type Edge as FlowEdge, type IsValidConnection, type OnNodesChange,
@@ -259,7 +259,7 @@ function BuilderBody({ initialTitle, initialGraph, onSave, onClose }: {
             <Panel position="bottom-center" className="ron-field mb-4 w-[min(640px,calc(100%-2rem))] rounded-2xl p-2 shadow-medium dark:shadow-dark-medium">
               <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); void askRon() }}>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light">
-                  {ronBusy ? <Loader2 className="size-4 animate-spin" /> : <RenIcon className="size-4" />}
+                  {ronBusy ? <Loader2 className="size-4 animate-spin" /> : <OubliIcon className="size-4" />}
                 </span>
                 <input aria-label="Ask Oubli to draw this workflow" value={ronPrompt} onChange={(event) => setRonPrompt(event.target.value)} disabled={ronBusy} maxLength={4000}
                   placeholder={nodes.length ? 'Ask Oubli to change this workflow, e.g. “add a legal review before launch”' : 'Describe the process and Oubli will draw it'}
@@ -371,7 +371,7 @@ function BuilderBody({ initialTitle, initialGraph, onSave, onClose }: {
                 <li className="flex gap-2"><MousePointerClick className="mt-0.5 size-4 shrink-0 text-accent" />Pick shapes from the left: decisions, waits, documents, data stores and more.</li>
                 <li className="flex gap-2"><CircleDot className="mt-0.5 size-4 shrink-0 text-accent" />Drag from a shape's right dot to another shape's left dot to connect them.</li>
                 <li className="flex gap-2"><Diamond className="mt-0.5 size-4 shrink-0 text-accent" />Select a shape or an arrow to edit it here; label the arrows out of a decision.</li>
-                <li className="flex gap-2"><RenIcon className="mt-0.5 size-4 shrink-0 text-accent" />Or ask Oubli below to draw or change the workflow for you.</li>
+                <li className="flex gap-2"><OubliIcon className="mt-0.5 size-4 shrink-0 text-accent" />Or ask Oubli below to draw or change the workflow for you.</li>
               </ul>
               {nodes.length > 0 && (
                 <div>

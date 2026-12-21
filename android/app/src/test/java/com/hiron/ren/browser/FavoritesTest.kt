@@ -8,7 +8,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The favorite links, with the rules of ren desktop's favorites store (`src/stores/favoritesStore.ts`). */
+/** The favorite links, with the rules of Oubli desktop's favorites store (`src/stores/favoritesStore.ts`). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FavoritesTest {
@@ -60,7 +60,7 @@ class FavoritesTest {
         val list = favorites()
         list.remove("github")
         assertEquals(Favorites.DEFAULTS.drop(1), favorites().list.value)
-        val fromDiscover = listOf(Favorite("fav-1", "Ren", "https://oubliai.com/"))
+        val fromDiscover = listOf(Favorite("fav-1", "Oubli", "https://oubliai.com/"))
         list.replace(fromDiscover)
         assertEquals(fromDiscover, favorites().list.value)
     }

@@ -1,5 +1,5 @@
 /*
- * The agent panel's chat (assets/ren/web/panel/ in the app): the conversation on ren desktop's own agent panel
+ * The agent panel's chat (assets/ren/web/panel/ in the app): the conversation on Oubli desktop's own agent panel
  * components. The app sends the chat once the page says it's ready.
  */
 import { applyTheme } from "../theme"

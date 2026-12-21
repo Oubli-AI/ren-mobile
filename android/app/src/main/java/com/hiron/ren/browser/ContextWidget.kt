@@ -25,9 +25,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The ren account the app's pages are signed in to, as they report it (ren desktop's auth and interview stores). */
+/** The Oubli account the app's pages are signed in to, as they report it (Oubli desktop's auth and interview stores). */
 public data class RenAccount(val signedIn: Boolean = false, val email: String = "", val surveyComplete: Boolean = false, val userId: String = "") {
-    /** ren desktop's Context widget is there for a signed-in account that finished the interview. */
+    /** Oubli desktop's Context widget is there for a signed-in account that finished the interview. */
     val contextReady: Boolean get() = signedIn && surveyComplete
 
     public companion object {
@@ -53,15 +53,15 @@ public enum class ContextLayout {
 /** An app the user had on screen, and for how many whole minutes, between two reports. */
 public data class AppUse(val name: String, val minutes: Int)
 
-/** What Ren did on the phone (the activity log), with when. */
+/** What Oubli did on the phone (the activity log), with when. */
 public data class PhoneAction(val text: String, val at: Long)
 
-/** Something the user said to Ren on the phone, and Ren's answer (empty while none came). */
+/** Something the user said to Oubli on the phone, and Oubli's answer (empty while none came). */
 public data class PhoneChat(val user: String, val assistant: String)
 
 /**
- * What happened on the phone between two reports: the apps the user used, what Ren did, the calls and texts (the
- * phone tools' `calls_recent` and `sms_list` rows, ren's `PhoneCall` and `PhoneSms`) and the chats with Ren.
+ * What happened on the phone between two reports: the apps the user used, what Oubli did, the calls and texts (the
+ * phone tools' `calls_recent` and `sms_list` rows, Oubli's `PhoneCall` and `PhoneSms`) and the chats with Oubli.
  */
 public class PhoneReport(
     public val apps: List<AppUse>,
@@ -72,7 +72,7 @@ public class PhoneReport(
 )
 
 /**
- * ren desktop's Context widget on the phone: one WebView on the bundled context page, which runs ren desktop's widget
+ * Oubli desktop's Context widget on the phone: one WebView on the bundled context page, which runs Oubli desktop's widget
  * and its Context Agent's store unmodified, kept alive while the app runs so the agent hears what the phone does even
  * while the widget is closed. The app tells the page about [visit]s and searches in its browser, every
  * [notification] another app posts and, at most every [REPORT_EVERY_MS], what happened on the phone since the last
@@ -91,7 +91,7 @@ public class ContextWidget(
     private val _account = MutableStateFlow(RenAccount())
     public val account: StateFlow<RenAccount> = _account.asStateFlow()
 
-    /** Ask Ren in the widget (saved context, a suggested agent): what it opens in the agent panel, and the prompt to send. */
+    /** Ask Oubli in the widget (saved context, a suggested agent): what it opens in the agent panel, and the prompt to send. */
     public var asked: (text: String, attachments: List<PromptAttachment>) -> Unit = { _, _ -> }
 
     private val _layout = MutableStateFlow(ContextLayout.None)
@@ -119,7 +119,7 @@ public class ContextWidget(
         return view ?: create().also { view = it }
     }
 
-    /** A page the phone's browser finished loading, or a search (ren desktop's search page tells its store the query). */
+    /** A page the phone's browser finished loading, or a search (Oubli desktop's search page tells its store the query). */
     public fun visit(url: String, title: String) {
         val shown = Browser.display(url)
         val query = Addresses.searchQuery(shown)
@@ -130,7 +130,7 @@ public class ContextWidget(
     }
 
     /**
-     * A notification another app posted (`notifications_list`'s row, ren's `PhoneNotification`): the Context Agent
+     * A notification another app posted (`notifications_list`'s row, Oubli's `PhoneNotification`): the Context Agent
      * reacts to each one at once, and drafts a reply to a message from a person.
      */
     public fun notification(json: JSONObject) {
@@ -142,7 +142,7 @@ public class ContextWidget(
     }
 
     /**
-     * Adds to Ren's context what the user picked in the browser, as ren desktop's page context menu does
+     * Adds to Oubli's context what the user picked in the browser, as Oubli desktop's page context menu does
      * (`ContextAddPayload`): a `selection`, `link`, `image` or `screenshot` (a PNG, as a data URL in [text]).
      */
     public fun addContext(kind: String, title: String, url: String, text: String = "") {
@@ -172,13 +172,13 @@ public class ContextWidget(
         page?.postMessage(JSONObject().put("type", "close").toString())
     }
 
-    /** Signs the ren account out of the app's pages (Settings › Account). */
+    /** Signs the Oubli account out of the app's pages (Settings › Account). */
     public fun signOut() {
         page?.postMessage(JSONObject().put("type", "sign-out").toString())
     }
 
     /**
-     * Another of the app's pages reported the account (ren's sign-in and interview run on the destinations page). The
+     * Another of the app's pages reported the account (Oubli's sign-in and interview run on the destinations page). The
      * widget's page reads them when it loads, so a change loads it again.
      */
     public fun accountChanged(account: RenAccount) {
@@ -223,7 +223,7 @@ public class ContextWidget(
         if (!_account.value.contextReady) return
         val until = now()
         val since = reportedAt()
-        // The first report starts the record: the agent hears about the phone from the sign-in on, as ren desktop's
+        // The first report starts the record: the agent hears about the phone from the sign-in on, as Oubli desktop's
         // does about browsing.
         if (since == 0L) return reported(until)
         if (until - since < REPORT_EVERY_MS) return
@@ -274,7 +274,7 @@ public class ContextWidget(
             val json = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
             if (isMainFrame && json != null) onMessage(json, reply)
         }
-        // Ren's pass as the cookie `ren_token` on the server, which the page's calls carry (`credentials: "include"`).
+        // Oubli's pass as the cookie `ren_token` on the server, which the page's calls carry (`credentials: "include"`).
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         CookieManager.getInstance().setCookie(Applications.API, "ren_token=${token()}; Path=/; Secure; HttpOnly; SameSite=None")
         loadUrl(PAGE)
@@ -284,14 +284,14 @@ public class ContextWidget(
         private const val ORIGIN_HOST = "appassets.androidplatform.net"
         private const val NOTIFICATIONS_HEARD: Int = 200
 
-        /** The chats with Ren on the phone, as ren's store names a chat's place (`observeChat`'s channel). */
-        private const val CHAT_CHANNEL: String = "Ren on the phone"
+        /** The chats with Oubli on the phone, as Oubli's store names a chat's place (`observeChat`'s channel). */
+        private const val CHAT_CHANNEL: String = "Oubli on the phone"
         private const val PAGE = "https://$ORIGIN_HOST/assets/ren/web/context/index.html"
 
-        /** ren desktop sends browsing once the oldest unsent page has waited three minutes (`browsingDue`); the phone's report keeps the same pace. */
+        /** Oubli desktop sends browsing once the oldest unsent page has waited three minutes (`browsingDue`); the phone's report keeps the same pace. */
         public const val REPORT_EVERY_MS: Long = 3 * 60_000L
 
-        /** ren desktop's browsing queue holds 40 pages (`recordVisit`); the phone keeps as many events for a page still loading. */
+        /** Oubli desktop's browsing queue holds 40 pages (`recordVisit`); the phone keeps as many events for a page still loading. */
         private const val WAITING_KEPT: Int = 40
     }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import type { Editor } from '@tiptap/react'
 import { nanoid } from 'nanoid'
 import { CornerDownRight, Loader2, Monitor, Replace, RotateCcw, Square, Target, X } from 'lucide-react'
@@ -216,7 +216,7 @@ export function RonDraftChat({
   return (
     <section aria-label="Ask Oubli to write" className="not-prose rounded-2xl border border-surface-200 bg-surface-0 shadow-subtle dark:border-surface-700 dark:bg-surface-900 dark:shadow-dark-subtle">
       <header className="flex items-center gap-2 border-b border-surface-200/80 px-3 py-2 dark:border-surface-800">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light"><RenIcon className="size-4" /></span>
+        <span className="flex size-7 items-center justify-center rounded-lg bg-accent/10 text-accent dark:bg-accent-light/10 dark:text-accent-light"><OubliIcon className="size-4" /></span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink dark:text-ink-inverse">Ask Oubli</p>
           <p className="truncate text-xs text-ink-muted dark:text-ink-inverse-muted">Oubli researches and drafts this {noun}; nothing changes until you insert or overwrite.</p>

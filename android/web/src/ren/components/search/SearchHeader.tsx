@@ -71,7 +71,7 @@ export function SearchHeader({ query, level, model, isRunning, startedAt, durati
 
         <h1
           title={query}
-          className="mt-4 line-clamp-2 font-display text-display-md font-extrabold tracking-[-0.035em] text-ink [overflow-wrap:anywhere] dark:text-ink-inverse md:text-display-lg"
+          className="mt-4 line-clamp-2 font-display text-display-md font-medium tracking-[-0.035em] text-ink [overflow-wrap:anywhere] dark:text-ink-inverse md:text-display-lg"
         >
           {query}
         </h1>

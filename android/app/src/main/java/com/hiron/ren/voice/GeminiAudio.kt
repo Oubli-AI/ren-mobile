@@ -15,9 +15,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * The phone's side of a Gemini Live conversation: the microphone as 16-bit PCM at 16 kHz, mono, and Ren's 16-bit
+ * The phone's side of a Gemini Live conversation: the microphone as 16-bit PCM at 16 kHz, mono, and Oubli's 16-bit
  * PCM at 24 kHz played as it arrives, the formats the Live API takes and sends. The voice-communication source and
- * usage turn on the phone's echo cancellation, so Ren doesn't hear itself.
+ * usage turn on the phone's echo cancellation, so Oubli doesn't hear itself.
  */
 public class GeminiAudio(private val scope: CoroutineScope) {
     private var record: AudioRecord? = null

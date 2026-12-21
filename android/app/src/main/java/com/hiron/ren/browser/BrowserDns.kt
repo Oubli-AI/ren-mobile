@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-/** How Ren resolves hostnames for OkHttp calls and WebView traffic; [wire] is the stored setting value. */
+/** How Oubli resolves hostnames for OkHttp calls and WebView traffic; [wire] is the stored setting value. */
 internal enum class DnsMode(
     internal val wire: String,
     internal val label: String,

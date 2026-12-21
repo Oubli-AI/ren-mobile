@@ -1,11 +1,11 @@
 /*
- * What ren desktop's BrowserLayout lays over every page, for the phone's mounts of ren's pages: the agent UI's
- * context, ren's agent panel (a page's Ask Ren and agent actions open it), the Live Music deck, the frame shown while
- * Ren views the screen, and the repair review's bridge. On the desktop they share one window with every tab; here each
+ * What Oubli desktop's BrowserLayout lays over every page, for the phone's mounts of Oubli's pages: the agent UI's
+ * context, Oubli's agent panel (a page's Ask Oubli and agent actions open it), the Live Music deck, the frame shown while
+ * Oubli views the screen, and the repair review's bridge. On the desktop they share one window with every tab; here each
  * bundled page carries them.
  *
- * ren's pages open tabs through its tab store, where Electron makes them browser tabs. Here a web page or a search
- * opens in a new tab of the phone's browser (`window.open`, which the browser turns into a tab), and one of ren's own
+ * Oubli's pages open tabs through its tab store, where Electron makes them browser tabs. Here a web page or a search
+ * opens in a new tab of the phone's browser (`window.open`, which the browser turns into a tab), and one of Oubli's own
  * pages (a project, Build, Documents) stays in this page, where the agent UI it was handed lives.
  */
 import { useEffect, type ReactNode } from "react"
@@ -19,13 +19,13 @@ import { useContextAgentStore } from "@/stores/contextAgentStore"
 import { useTabStore } from "@/stores/tabStore"
 import { phoneAddress } from "./host"
 
-/** ren desktop's addresses for its own pages, and the phone's for the ones the phone's browser opens. */
+/** Oubli desktop's addresses for its own pages, and the phone's for the ones the phone's browser opens. */
 const RON = "ron://"
 const SEARCH = "ron://search"
 
 /**
- * Follows ren's tab store as the phone's browser: a new tab for a web page or a search opens in the browser, and a
- * search the page moves to (Search deeper) loads in this tab. `stays` says which of ren's own addresses this page
+ * Follows Oubli's tab store as the phone's browser: a new tab for a web page or a search opens in the browser, and a
+ * search the page moves to (Search deeper) loads in this tab. `stays` says which of Oubli's own addresses this page
  * draws itself; any other opens in the browser.
  */
 export function followTabs(stays: (url: string) => boolean) {
@@ -47,7 +47,7 @@ export function followTabs(stays: (url: string) => boolean) {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  // What a page adds to Ren's context goes to the signed-in account's, as ContextBridge sets it on the desktop.
+  // What a page adds to Oubli's context goes to the signed-in account's, as ContextBridge sets it on the desktop.
   const userId = useAuthStore((state) => state.user?.id || "default")
   const setUser = useContextAgentStore((state) => state.setUser)
   useEffect(() => setUser(userId), [userId, setUser])

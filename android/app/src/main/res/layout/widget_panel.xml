@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ren's panel for the home screen: the logotype and status, Ren's latest reply, the search bar and quick keys. -->
+<!-- Oubli's panel for the home screen: the logotype and status, Oubli's latest reply, the search bar and quick keys. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
@@ -12,7 +12,7 @@
     android:paddingEnd="16dp"
     android:paddingBottom="10dp">
 
-    <!-- The ren. logotype (letters in ink, the full stop in volt) with the widget's name under it, as in the app's header.
+    <!-- The OUBLI logotype (letters in ink, the I in orange) with the widget's name under it, as in the app's header.
          The launcher inflates widgets with the platform's own views, so both layers take android:tint, not AppCompat's. -->
     <RelativeLayout
         android:layout_width="match_parent"
@@ -22,25 +22,25 @@
 
         <ImageView
             android:id="@+id/mark"
-            android:layout_width="48.2dp"
-            android:layout_height="17.7dp"
+            android:layout_width="75dp"
+            android:layout_height="10dp"
             android:layout_alignParentStart="true"
             android:layout_alignParentTop="true"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="6dp"
             android:contentDescription="@string/widget_mark"
-            android:src="@drawable/ren_logotype"
+            android:src="@drawable/oubli_logotype"
             android:tint="@color/ren_ink"
             tools:ignore="UseAppTint" />
 
         <ImageView
-            android:layout_width="48.2dp"
-            android:layout_height="17.7dp"
+            android:layout_width="75dp"
+            android:layout_height="10dp"
             android:layout_alignParentStart="true"
             android:layout_alignParentTop="true"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="6dp"
             android:importantForAccessibility="no"
-            android:src="@drawable/ren_logotype_dot"
-            android:tint="@color/ren_accent"
+            android:src="@drawable/oubli_logotype_dot"
+            android:tint="@color/ren_mark"
             tools:ignore="UseAppTint" />
 
         <!-- The status: a dot and the status in plain words. The dot is its own view so RemoteViews can tint it. -->
@@ -66,7 +66,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:fontFamily="@font/inter_ui"
+                android:fontFamily="@font/oubli_ui"
                 android:maxLines="1"
                 android:textColor="@color/ren_ink"
                 android:textFontWeight="500"
@@ -80,7 +80,7 @@
             android:layout_below="@id/mark"
             android:layout_marginTop="4dp"
             android:ellipsize="end"
-            android:fontFamily="@font/inter_ui"
+            android:fontFamily="@font/oubli_ui"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="@string/widget_unit"
@@ -88,14 +88,14 @@
             android:textSize="11sp" />
     </RelativeLayout>
 
-    <!-- Ren's latest word, set in the display face. The text here is what the widget picker's preview shows. -->
+    <!-- Oubli's latest word, set in the display face. The text here is what the widget picker's preview shows. -->
     <TextView
         android:id="@+id/last"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:ellipsize="end"
-        android:fontFamily="@font/bricolage_display"
+        android:fontFamily="@font/oubli_display"
         android:includeFontPadding="false"
         android:letterSpacing="-0.02"
         android:textFontWeight="700"
@@ -128,7 +128,7 @@
             android:layout_height="34dp"
             android:importantForAccessibility="no"
             android:padding="4dp"
-            android:src="@drawable/ren_mark" />
+            android:src="@drawable/oubli_mark" />
 
         <TextView
             android:id="@+id/ask"
@@ -136,7 +136,7 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:ellipsize="end"
-            android:fontFamily="@font/inter_ui"
+            android:fontFamily="@font/oubli_ui"
             android:gravity="center_vertical"
             android:maxLines="1"
             android:paddingStart="10dp"

@@ -81,9 +81,9 @@ export function ProjectDocuments({ project, startWithDraft, onDraftStarted, open
 }
 
 /**
- * Pages and the page editor (autosave with version checks, templates, Ask Ren, linked issues, publish as skill) for
+ * Pages and the page editor (autosave with version checks, templates, Ask Oubli, linked issues, publish as skill) for
  * one project's Docs or for the Documents library. The library adds My documents and a section per project, moving a
- * page into a project, and Create project with Ren; `onPageChange` lets its URL follow the open page.
+ * page into a project, and Create project with Oubli; `onPageChange` lets its URL follow the open page.
  */
 export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarted, openDocumentId, onIssueSelect, onPageChange, stacked = false }: {
   scope: DocumentScope
@@ -329,7 +329,7 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
     if (first) void openDocument(first.id)
   }, [listState, documents, startWithDraft, openDocumentId, pendingHandoff, status, openDocument])
 
-  // Consume a Document context handoff from `ArticleAgentActions` (`ron://read` or Discover `Ask Ren`).
+  // Consume a Document context handoff from `ArticleAgentActions` (`ron://read` or Discover `Ask Oubli`).
   useEffect(() => {
     if (!pendingHandoff || !request || listState !== 'ready') return
     if (!library && scopeProjectId !== pendingHandoff.projectId) return
@@ -451,7 +451,7 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
     }
   }
 
-  /** Create project with Ren: saves the open page (a draft is created): its id and saved title, or null. */
+  /** Create project with Oubli: saves the open page (a draft is created): its id and saved title, or null. */
   const savePage = async () => {
     const open = pageRef.current
     if (!open) return null
@@ -472,7 +472,7 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
 
   /**
    * Reload documents (library): the projects and the page list, and the open page when it changed elsewhere and holds
-   * nothing unsaved here. A page Ren added to a new project keeps its text: this session continues in that project.
+   * nothing unsaved here. A page Oubli added to a new project keeps its text: this session continues in that project.
    */
   const refresh = async () => {
     if (!request || refreshing) return
@@ -549,7 +549,7 @@ export function DocumentWorkspace({ scope, startWithDraft = false, onDraftStarte
   const deleteCount = confirmDelete ? documentSubtree(documents, confirmDelete.id).length - 1 : 0
   const pageProject = page ? projectOf(page.projectId) : null
   const pageIsBlank = !!page && !page.title.trim() && isBlank(page.content)
-  /** What Ask Ren is writing: the page in its project, or a personal page. */
+  /** What Ask Oubli is writing: the page in its project, or a personal page. */
   const writingTarget = (): RonWritingTarget => {
     const open = pageRef.current
     const title = open?.title ?? ''

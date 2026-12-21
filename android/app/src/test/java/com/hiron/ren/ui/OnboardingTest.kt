@@ -53,7 +53,7 @@ class OnboardingTest {
         compose.onNodeWithText("Restricted settings").assertIsDisplayed()
         compose.onNodeWithText("Notification access").assertIsDisplayed()
         compose.onNodeWithText("App operator").assertIsDisplayed()
-        compose.onNodeWithText("Keep Ren running").assertIsDisplayed()
+        compose.onNodeWithText("Keep Oubli running").assertIsDisplayed()
         shot("00a-onboarding-screen")
 
         tap("Continue")
@@ -63,7 +63,7 @@ class OnboardingTest {
         shot("00b-onboarding-messages")
 
         tap("Skip for now")
-        compose.onNodeWithText("Make Ren yours.").assertIsDisplayed()
+        compose.onNodeWithText("Make Oubli yours.").assertIsDisplayed()
         compose.onNodeWithText("Default browser").assertIsDisplayed()
         compose.onNodeWithText("Default assistant").assertIsDisplayed()
         shot("00c-onboarding-defaults")
@@ -87,7 +87,7 @@ class OnboardingTest {
         compose.onNodeWithText("Your messages and day.").assertIsDisplayed()
         shot("00bn-onboarding-messages-narrow")
         tap("Skip for now")
-        compose.onNodeWithText("Make Ren yours.").assertIsDisplayed()
+        compose.onNodeWithText("Make Oubli yours.").assertIsDisplayed()
         shot("00cn-onboarding-defaults-narrow")
     }
 
@@ -102,7 +102,7 @@ class OnboardingTest {
     fun theAppOperatorRowOpensAccessibility() {
         show()
         val allow = compose.onAllNodesWithText("Allow")
-        // App operator, Restricted settings, Notification access, Keep Ren running: the operator comes first, because
+        // App operator, Restricted settings, Notification access, Keep Oubli running: the operator comes first, because
         // Android offers Allow restricted settings only after its switch was tapped.
         allow[0].performClick()
         assertEquals(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(compose.activity).nextStartedActivity.action)
@@ -124,7 +124,7 @@ class OnboardingTest {
         tap("Continue")
         assertEquals(0, compose.onAllNodesWithText("Allow all").fetchSemanticsNodes().size)
         tap("Continue")
-        compose.onNodeWithText("Make Ren yours.").assertIsDisplayed()
+        compose.onNodeWithText("Make Oubli yours.").assertIsDisplayed()
     }
 
     @Test

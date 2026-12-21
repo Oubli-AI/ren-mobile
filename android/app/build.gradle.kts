@@ -10,7 +10,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The workspace VM's host, where Caddy serves ren's backend, the hub and the agents (deploy/vm's REN_HOST):
+// The workspace VM's host, where Caddy serves Oubli's backend, the hub and the agents (deploy/vm's REN_HOST):
 // `workspaceHost` in ren.local.properties, or REN_WORKSPACE_HOST, or else the server that runs it (the IONOS VPS).
 val workspaceHost: String = Properties().apply {
     rootProject.file("ren.local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
@@ -58,7 +58,7 @@ android {
                 storeFile = keystore
             }
         }
-        // Ren's release key, which never goes in git: `releaseStoreFile` (relative to android/), `releaseStorePassword`,
+        // Oubli's release key, which never goes in git: `releaseStoreFile` (relative to android/), `releaseStorePassword`,
         // `releaseKeyAlias` and `releaseKeyPassword` in ren.local.properties. Password managers know a browser by it.
         create("release") {
             val local = Properties().apply {
@@ -78,7 +78,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with Ren's release key when the build has it; without it the APK comes out unsigned.
+            // Signed with Oubli's release key when the build has it; without it the APK comes out unsigned.
             signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
         }
     }
@@ -128,7 +128,7 @@ kotlin {
     }
 }
 
-// Ren's bundled pages (android/web: ren desktop's search page, destinations and agent panel) are built by Vite into the app's assets,
+// Oubli's bundled pages (android/web: Oubli desktop's search page, destinations and agent panel) are built by Vite into the app's assets,
 // so an APK always carries the pages its sources describe. Needs Node and npm on the build machine.
 val web = rootProject.layout.projectDirectory.dir("web")
 val webInstall = tasks.register<Exec>("webInstall") {
@@ -141,7 +141,7 @@ val webBuild = tasks.register<Exec>("webBuild") {
     dependsOn(webInstall)
     workingDir = web.asFile
     commandLine("npm", "run", "build")
-    // The pages call ren's backend on the workspace host; Vite lets the environment override web/.env.
+    // The pages call Oubli's backend on the workspace host; Vite lets the environment override web/.env.
     environment("VITE_API_BASE_URL", "https://$workspaceHost")
     inputs.property("workspaceHost", workspaceHost)
     inputs.dir(web.dir("src"))
@@ -154,9 +154,9 @@ val webBuild = tasks.register<Exec>("webBuild") {
 }
 tasks.named("preBuild") { dependsOn(webBuild) }
 
-// sherpa-onnx (k2-fsa, Apache-2.0) hears "Hey Ren" and checks the voice on the phone. Its Kotlin classes come from the
+// sherpa-onnx (k2-fsa, Apache-2.0) hears "Hey Oubli" and checks the voice on the phone. Its Kotlin classes come from the
 // Android library on the project's GitHub releases (not on Maven Central): the build fetches it once, checks its SHA-256
-// and takes only its classes. Its native libraries are built by tools/sherpa/build.sh with only what Hey Ren's three
+// and takes only its classes. Its native libraries are built by tools/sherpa/build.sh with only what Hey Oubli's three
 // models use and sit in src/main/jniLibs, which keeps the app under 20 MB.
 val sherpaVersion = "2.0.4"
 val sherpaSha256 = "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087"

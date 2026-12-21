@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Bug, CircleAlert, CircleCheck, CircleMinus, CircleX, Clock, FileText, Layers, Maximize2, MessageSquare, Minimize2, Search, X, Zap } from 'lucide-react'
 import { cn } from '@/utils/cn'
 import type { Task } from '@/pages/types/task'
-import { RenMark, RenIcon } from '@/components/brand'
+import { OubliMark, OubliIcon } from '@/components/brand'
 import { TaskMetadataSidebar } from './TaskMetadataSidebar'
 import { DescriptionTab } from './tabs/DescriptionTab'
 import { RonTab } from './tabs/RonTab'
@@ -27,7 +27,7 @@ interface Tab {
 }
 
 const DESCRIPTION_TAB: Tab = { id: 'description', label: 'Description', icon: <FileText className="h-4 w-4" /> }
-const RON_TAB: Tab = { id: 'ron', label: 'Oubli', icon: <RenMark className="h-4 w-4" /> }
+const RON_TAB: Tab = { id: 'ron', label: 'Oubli', icon: <OubliMark className="h-4 w-4" /> }
 const COMMS_TAB: Tab = { id: 'comms', label: 'Comms', icon: <MessageSquare className="h-4 w-4" /> }
 const HISTORY_TAB: Tab = { id: 'history', label: 'History', icon: <Clock className="h-4 w-4" /> }
 
@@ -87,7 +87,7 @@ export function TaskDetailView({ task, onClose, onUpdate, onTaskClick, workspace
 
   // Focus moves into the sheet when it opens and back to what opened it (e.g. the issue card) when it closes.
   // Escape closes it. The listener is on the document in the bubble phase, so layers inside that handle
-  // Escape themselves (Radix popovers and dialogs, editor menus, text assist, the Ask Ren composer) mark the
+  // Escape themselves (Radix popovers and dialogs, editor menus, text assist, the Ask Oubli composer) mark the
   // event defaultPrevented first and keep the sheet open.
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -436,7 +436,7 @@ function TaskTypeIcon({ type }: { type: Task['type'] }) {
 
   switch (type) {
     case 'feature':
-      return <RenIcon className={iconClass} />
+      return <OubliIcon className={iconClass} />
     case 'bug':
       return <Bug className={iconClass} />
     case 'improvement':

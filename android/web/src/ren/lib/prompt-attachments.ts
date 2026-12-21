@@ -6,7 +6,7 @@
  *   title model answers (`POST /attachments/title`).
  * - Anything picked in the context menu or with `@` (a tab, a previous chat, an issue, a project, a date, an
  *   interest, a project page, a saved file) is an attachment too; its text is read when the message is sent.
- * - What another surface opens in Ren (Ask Ren on a selection, Ask Ren on saved context) is an attachment card in
+ * - What another surface opens in Oubli (Ask Oubli on a selection, Ask Oubli on saved context) is an attachment card in
  *   the panel's composer (`selectionAttachment`, `AgentUiContext.sendToAgentPanel`).
  *
  * The agent reads every attachment's full text: each one is a native text content block of the user message,
@@ -233,7 +233,7 @@ export function contextAttachment(item: ContextSource, text: string): PromptAtta
   }
 }
 
-/** Text selected on a page and opened with Ask Ren, as an attachment: the page's tab kind, with the page's address. */
+/** Text selected on a page and opened with Ask Oubli, as an attachment: the page's tab kind, with the page's address. */
 export function selectionAttachment(text: string, sourceUrl: string): PromptAttachment {
   const url = /^https?:/i.test(sourceUrl) ? sourceUrl.slice(0, 4096) : undefined
   return {

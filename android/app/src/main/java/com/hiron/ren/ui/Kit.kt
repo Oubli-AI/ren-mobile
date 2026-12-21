@@ -72,13 +72,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** How a key reads: a secondary key, or the one primary action in volt. */
+/** How a key reads: a secondary key, or the one primary action in ink. */
 public enum class KeyTone { Plain, Accent, Bare }
 
 private val KeyShape = RoundedCornerShape(Radius.card)
 
 /**
- * A button: a flat neutral fill that darkens while pressed. [KeyTone.Accent] is the volt primary. [tag] is a small
+ * A button: a flat neutral fill that darkens while pressed. [KeyTone.Accent] is the ink primary. [tag] is a small
  * quiet note after the label.
  */
 @Composable
@@ -212,7 +212,7 @@ public fun Odometer(text: String, style: TextStyle, color: Color, modifier: Modi
     ) { value -> Text(value, style = style, color = color, maxLines = 1, overflow = overflow) }
 }
 
-/** An input: a field fill and a hairline at rest; focused, a volt border, a soft volt ring and a volt caret. [label] sits above. */
+/** An input: a field fill and a hairline at rest; focused, an ink border and an orange caret. [label] sits above. */
 @Composable
 public fun RecessedField(
     value: String,
@@ -240,14 +240,14 @@ public fun RecessedField(
             singleLine = singleLine,
             maxLines = maxLines,
             textStyle = Type.body.copy(color = p.ink),
-            cursorBrush = SolidColor(p.accent),
+            cursorBrush = SolidColor(p.mark),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             visualTransformation = visualTransformation,
             interactionSource = source,
             decorationBox = { inner ->
                 Box(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).ring(p.accent.copy(alpha = 0.2f), shape, focused, width = 2.dp)
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .clip(shape).background(p.field)
                         .border(1.dp, if (focused) p.accent else p.line, shape)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -261,7 +261,7 @@ public fun RecessedField(
     }
 }
 
-/** A label/value row: a quiet label and its value. [mono] sets the value in JetBrains Mono, for codes, addresses and ids. */
+/** A label/value row: a quiet label and its value. [mono] sets the value in Fragment Mono, for codes, addresses and ids. */
 @Composable
 public fun Readout(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color? = null, mono: Boolean = false) {
     val p = LocalPalette.current

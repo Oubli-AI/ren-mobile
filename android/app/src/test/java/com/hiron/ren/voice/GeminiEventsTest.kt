@@ -14,7 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The chat built from the events Ren on the server sends, in the shapes Strands 1.64.0 gives them. */
+/** The chat built from the events Oubli on the server sends, in the shapes Strands 1.64.0 gives them. */
 class GeminiEventsTest {
     private fun replay(vararg events: String): RenState = events.map(::JSONObject).fold(RenState(), GeminiEvents::apply)
 

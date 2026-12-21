@@ -3,7 +3,7 @@ package com.hiron.ren.voice
 public enum class AgentMode { Voice, Text }
 
 /**
- * The conversation the app holds with Ren's agents, whichever provider runs them: [start] a voice or text
+ * The conversation the app holds with Oubli's agents, whichever provider runs them: [start] a voice or text
  * session, [sendText], [switchMode], [stop]. The screens use only these members.
  */
 public interface Assistant {
@@ -23,7 +23,7 @@ public interface Assistant {
 }
 
 /**
- * Who runs Ren's agents; the screens, tools and approvals are the same either way. Every provider but ElevenLabs is a
+ * Who runs Oubli's agents; the screens, tools and approvals are the same either way. Every provider but ElevenLabs is a
  * text model under the Strands agents on the workspace VM ([StrandsAgent]), named there by [strands].
  */
 public enum class Provider(public val label: String, public val strands: String?) {

@@ -6,7 +6,7 @@
  */
 
 import { useState, useMemo } from 'react'
-import { RenIcon } from '@/components/brand'
+import { OubliIcon } from '@/components/brand'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { Task, TaskHistoryEvent, TaskHistoryEventType } from '@/pages/types/task'
 import { Clock as ClockIcon, Settings as CogIcon, Plus as PlusIcon } from 'lucide-react'
@@ -99,12 +99,12 @@ export function HistoryTab({ task }: HistoryTabProps) {
           className="
             p-3 rounded-xl mb-4
             glass-bold
-            bg-gradient-to-r from-accent/5 via-accent/10 to-accent/5
+            bg-accent/5
             border border-accent/10 dark:border-accent-light/10
           "
         >
           <div className="flex items-start gap-2">
-            <RenIcon className="w-4 h-4 text-accent dark:text-accent-light mt-0.5 flex-shrink-0" />
+            <OubliIcon className="w-4 h-4 text-accent dark:text-accent-light mt-0.5 flex-shrink-0" />
             <p className="text-body-xs text-ink-secondary dark:text-ink-inverse-secondary leading-relaxed">
               This task was created {stats.daysActive} days ago, has been reassigned {stats.statusChanges} times, 
               and currently has {task.subtasks.filter(s => s.completed).length}/{task.subtasks.length} subtasks complete.
@@ -302,7 +302,7 @@ function ActorBadge({ actor }: { actor: TaskHistoryEvent['actor'] }) {
   const typeConfig = {
     user: { bg: 'bg-accent dark:bg-accent-light', icon: null },
     system: { bg: 'bg-surface-300 dark:bg-surface-600', icon: <CogIcon className="w-2.5 h-2.5" /> },
-    ai: { bg: 'bg-gradient-to-r from-accent to-accent-light', icon: <RenIcon className="w-2.5 h-2.5" /> },
+    ai: { bg: 'bg-accent', icon: <OubliIcon className="w-2.5 h-2.5" /> },
   }
 
   const config = typeConfig[actor.type]
@@ -387,7 +387,7 @@ function getEventConfig(type: TaskHistoryEventType): {
     comment_added: { dotColor: 'bg-violet-500', dotIcon: null },
     document_attached: { dotColor: 'bg-emerald-500', dotIcon: null },
     communication_logged: { dotColor: 'bg-sky-500', dotIcon: null },
-    ai_interaction: { dotColor: 'bg-gradient-to-r from-accent to-accent-light', dotIcon: null },
+    ai_interaction: { dotColor: 'bg-accent', dotIcon: null },
     subtask_created: { dotColor: 'bg-surface-400', dotIcon: null },
     subtask_completed: { dotColor: 'bg-success', dotIcon: null },
     external_sync: { dotColor: 'bg-surface-400', dotIcon: null },

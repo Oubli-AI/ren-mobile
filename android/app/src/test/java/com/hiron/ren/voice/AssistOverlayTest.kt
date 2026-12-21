@@ -68,7 +68,7 @@ class AssistOverlayTest {
     private val mine = AssistLocal(messageId = "m1", asked = asked)
     private val sent = RenState(activity = Activity.Thinking, messages = listOf(ChatMessage("m1", true, asked)))
 
-    /** The voice agent on, Ren listening, the user's words heard. */
+    /** The voice agent on, Oubli listening, the user's words heard. */
     private val talking = RenState(activity = Activity.Listening, voice = true, messages = listOf(ChatMessage("v1", true, "What's on my calendar tomorrow aft")))
 
     /** Text Dana, waiting on the approval the text agent asked for. */
@@ -136,7 +136,7 @@ class AssistOverlayTest {
         shot("assist-typing")
 
         ui = AssistModel.ui(AssistLocal(locked = true), RenState())
-        compose.onNodeWithText("Unlock and open Ren").assertIsDisplayed()
+        compose.onNodeWithText("Unlock and open Oubli").assertIsDisplayed()
         shot("assist-locked")
     }
 
@@ -157,9 +157,9 @@ class AssistOverlayTest {
             }
         }
         compose.onNodeWithTag(ASSIST_PANEL_TAG).performClick()
-        compose.onNodeWithContentDescription("Speak to Ren").performClick()
+        compose.onNodeWithContentDescription("Speak to Oubli").performClick()
         compose.onNodeWithText("Type").performClick()
-        compose.onNodeWithText("Open Ren").performClick()
+        compose.onNodeWithText("Open Oubli").performClick()
         compose.onNodeWithTag(ASSIST_SCRIM_TAG).performTouchInput { click(topCenter.copy(y = 40f)) }
         assertEquals(listOf("mic", "typing:true", "open", "dismiss"), calls)
 
@@ -176,7 +176,7 @@ class AssistOverlayTest {
         RuntimeEnvironment.setFontScale(1.3f)
         var ui by mutableStateOf(AssistModel.ui(AssistLocal(since = 0), talking))
         compose.setContent { RenTheme { Box(Modifier.fillMaxSize()) { SomeOtherApp(); AssistOverlay(ui) } } }
-        compose.onNodeWithText("Open Ren").assertIsDisplayed()
+        compose.onNodeWithText("Open Oubli").assertIsDisplayed()
         shot("assist-narrow-listening")
 
         ui = AssistModel.ui(AssistLocal(messageId = "m2", asked = "Text Dana that Friday at 9 works"), texting)
@@ -185,14 +185,14 @@ class AssistOverlayTest {
 
         ui = AssistModel.ui(AssistLocal(needsMic = true), RenState())
         compose.onNodeWithText("Allow mic").assertIsDisplayed()
-        compose.onNodeWithText("Open Ren").assertIsDisplayed()
+        compose.onNodeWithText("Open Oubli").assertIsDisplayed()
         shot("assist-narrow-mic")
     }
 
     @Test
     fun theIdleOverlayInvitesAQuestion() {
         compose.setContent { RenTheme { AssistOverlay(AssistUi(com.hiron.ren.ui.AssistPhase.Ready, status = "READY")) } }
-        compose.onNodeWithText("Ask Ren anything").assertIsDisplayed()
+        compose.onNodeWithText("Ask Oubli anything").assertIsDisplayed()
         compose.onNodeWithText("Ready").assertIsDisplayed()
     }
 }

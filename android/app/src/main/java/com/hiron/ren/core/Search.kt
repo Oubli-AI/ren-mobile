@@ -89,7 +89,7 @@ public data class VideoItem(
     val creator: String?,
     val publisher: String?,
     val age: String?,
-    /** Set only for `https://www.youtube.com/watch?v=` links; those play inside Ren. */
+    /** Set only for `https://www.youtube.com/watch?v=` links; those play inside Oubli. */
     val youtubeId: String?,
 ) : SearchItem
 
@@ -134,7 +134,7 @@ public data class SearchResults(
 public sealed class SearchError(override val message: String) : Exception(message) {
     public class Busy(public val retryAfter: Int?) : SearchError("Search is busy. Try again in a moment.")
     public data object NotSetUp : SearchError("Search isn't set up yet: add the Brave key in Settings.")
-    public data object Offline : SearchError("Ren can't reach Brave Search right now. Check your connection.")
+    public data object Offline : SearchError("Oubli can't reach Brave Search right now. Check your connection.")
     public class Failed(message: String) : SearchError(message)
 }
 

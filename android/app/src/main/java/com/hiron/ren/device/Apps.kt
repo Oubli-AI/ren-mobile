@@ -35,7 +35,7 @@ public class Apps(private val context: Context, private val isVisible: () -> Boo
             ?: return ToolResult.error("No installed app matches \"$app\". Use apps_list to see what's installed.")
         val intent = context.packageManager.getLaunchIntentForPackage(match.pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ?: return ToolResult.error("${match.label} can't be launched.")
-        return launch(intent, "Open ${match.label}", "Ren is ready to open ${match.label}.")
+        return launch(intent, "Open ${match.label}", "Oubli is ready to open ${match.label}.")
             .let { how -> ToolResult.ok(JSONObject().put("app", match.label).put("package", match.pkg).put("opened", how)) }
     }
 
@@ -77,7 +77,7 @@ public class Apps(private val context: Context, private val isVisible: () -> Boo
     }
 
     /**
-     * Starts [intent] directly when Android allows it (Ren on screen, or its accessibility service bound),
+     * Starts [intent] directly when Android allows it (Oubli on screen, or its accessibility service bound),
      * otherwise posts a notification the user taps. Returns "opened" or "notification".
      */
     private fun launch(intent: Intent, title: String, text: String): String {

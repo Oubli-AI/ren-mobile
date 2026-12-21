@@ -1,5 +1,5 @@
 /* ElevenLabs UI's Matrix paints its unlit cells var(--muted-foreground) as a whole colour, as shadcn's current tokens
-   are; ren's token is an HSL triplet (index.css), so around the Matrix it is ren's same colour, written whole. */
+   are; Oubli's token is an HSL triplet (index.css), so around the Matrix it is Oubli's same colour, written whole. */
 .elevenlabs-matrix {
   --muted-foreground: hsl(231 6% 44.1%);
 }

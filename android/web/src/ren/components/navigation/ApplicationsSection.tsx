@@ -33,7 +33,7 @@ export function AppIcon({ application }: { application: Application }) {
   const [failed, setFailed] = useState(0)
   const source = sources[failed]
   if (!source) {
-    return <span aria-hidden className="flex h-full w-full items-center justify-center bg-volt font-display text-[17px] font-semibold text-white dark:text-ink">
+    return <span aria-hidden className="flex h-full w-full items-center justify-center bg-volt font-display text-[17px] font-medium text-white dark:text-ink">
       {application.name.trim().charAt(0).toUpperCase() || '·'}
     </span>
   }

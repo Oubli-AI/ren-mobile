@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion, AnimatePresence, useDragControls } from 'framer-motion'
 import { Network, Pin, X } from 'lucide-react'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { BRAND } from '@/lib/brand'
 import { useContextAgentStore, type ContextTab } from '@/stores/contextAgentStore'
@@ -39,10 +39,10 @@ const TABS: { id: ContextTab; label: string }[] = [
   { id: 'ask', label: 'Ask' },
 ]
 
-// Ren's house curve (docs/brand.md § Shape and depth: ease-out-expo)
+// Oubli's house curve (docs/brand.md § Shape and depth: ease-out-expo)
 const EASE = [0.19, 1, 0.22, 1] as const
 
-// Shimmer (AI Elements) reads shadcn v4 colour variables; map them onto Ren's tokens.
+// Shimmer (AI Elements) reads shadcn v4 colour variables; map them onto Oubli's tokens.
 const SHIMMER_VARS = {
   '--color-muted-foreground': 'hsl(var(--foreground) / 0.72)',
   '--color-background': 'hsl(var(--background))',
@@ -209,7 +209,7 @@ function CollapsedOrb({ onClick }: { onClick: () => void }) {
         working && 'ring-2 ring-blurple-600 ring-offset-2 ring-offset-surface-0 hover:ring-2 hover:ring-blurple-600 dark:ring-blurple-400 dark:ring-offset-surface-900 dark:hover:ring-blurple-400',
       )}
     >
-      <RenMark className="h-[52px] w-[52px]" />
+      <OubliMark className="h-[52px] w-[52px]" />
       {showHoverPills && (
         <div ref={pillRowRef} className="pointer-events-none absolute -top-9 right-0 flex gap-1 whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
           {labels.map((label) => <span key={label} className="inline-flex h-6 items-center rounded-full border border-border bg-popover px-2.5 text-[12px] font-medium text-popover-foreground shadow-float">{label}</span>)}
@@ -335,8 +335,8 @@ function ExpandedPanel({ onClose }: { onClose: () => void }) {
             onLostPointerCapture={endNativeDrag}
           >
             <div className="flex min-w-0 items-center gap-2.5">
-              <RenMark className="h-6 w-6 flex-shrink-0" title={BRAND.name} />
-              <h2 className="font-display text-[15px] font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">Context</h2>
+              <OubliMark className="h-6 w-6 flex-shrink-0" title={BRAND.name} />
+              <h2 className="font-display text-[15px] font-medium leading-tight tracking-tight text-ink dark:text-ink-inverse">Context</h2>
               <p className="flex min-w-0 items-center gap-1.5 text-[12px] leading-tight text-ink-secondary dark:text-ink-inverse-secondary" aria-live="polite">
                 {recordingSince && <span aria-hidden className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-danger" />}
                 {working
@@ -406,7 +406,7 @@ function InterestsTab() {
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-100 text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary">
               <Network className="h-5 w-5" />
             </span>
-            <h3 className="mt-4 font-display text-lg font-bold tracking-tight text-ink dark:text-ink-inverse">Nothing mapped yet</h3>
+            <h3 className="mt-4 font-display text-lg font-medium tracking-tight text-ink dark:text-ink-inverse">Nothing mapped yet</h3>
             <p className="mt-1.5 max-w-xs text-[13px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
               Oubli builds your interest graph from the pages you visit and the context you save. Browse for a while, or add something in Context.
             </p>

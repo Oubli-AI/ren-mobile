@@ -34,7 +34,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** "Hey Ren" in Settings › Agents and in the phone's setup: the switch, which gets its listening model the first time. */
+/** "Hey Oubli" in Settings › Agents and in the phone's setup: the switch, which gets its listening model the first time. */
 @Composable
 internal fun HeyRenRows(runtime: RenRuntime, refresh: Int) {
     val context = LocalContext.current
@@ -42,8 +42,8 @@ internal fun HeyRenRows(runtime: RenRuntime, refresh: Int) {
     var on by remember(refresh) { mutableStateOf(runtime.settings.heyRen && heyRen.ready) }
     var getting by remember { mutableStateOf(false) }
     val assistant = remember(refresh) { context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true }
-    val detail = if (assistant) "Say “Hey Ren” to talk to Ren. A locked phone asks for your fingerprint first." else "Make Ren your default assistant first."
-    Toggle("Hey Ren", on, detail) { value ->
+    val detail = if (assistant) "Say “Hey Oubli” to talk to Oubli. A locked phone asks for your fingerprint first." else "Make Oubli your default assistant first."
+    Toggle("Hey Oubli", on, detail) { value ->
         if (value && !heyRen.ready) {
             getting = true
         } else {
@@ -67,7 +67,7 @@ private sealed interface Getting {
     data object Done : Getting
 }
 
-/** Allows the microphone and downloads the listening model once. [onClose] says whether "Hey Ren" can listen. */
+/** Allows the microphone and downloads the listening model once. [onClose] says whether "Hey Oubli" can listen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GetHeyRenSheet(runtime: RenRuntime, onClose: (Boolean) -> Unit) {
@@ -87,7 +87,7 @@ private fun GetHeyRenSheet(runtime: RenRuntime, onClose: (Boolean) -> Unit) {
             withContext(Dispatchers.IO) { heyRen.download(runtime.http) { step = Getting.Progress(it) } }
             Getting.Done
         } catch (e: IOException) {
-            Getting.Failed("Couldn't get Ren ready to hear you. Check the connection and try again.")
+            Getting.Failed("Couldn't get Oubli ready to hear you. Check the connection and try again.")
         }
     }
 
@@ -101,15 +101,15 @@ private fun GetHeyRenSheet(runtime: RenRuntime, onClose: (Boolean) -> Unit) {
             Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Eyebrow("Hey Ren")
+            Eyebrow("Hey Oubli")
             when (val now = step) {
                 Getting.Mic -> {
-                    Headline("Ren needs your mic")
-                    Text("To hear “Hey Ren”. What it hears stays on this phone.", style = Type.body, color = p.ink2)
+                    Headline("Oubli needs your mic")
+                    Text("To hear “Hey Oubli”. What it hears stays on this phone.", style = Type.body, color = p.ink2)
                     PrimaryKey("Allow mic", { ask.launch(Manifest.permission.RECORD_AUDIO) }, trailingArrow = false)
                 }
                 is Getting.Progress -> {
-                    Headline("Getting Ren ready to hear you")
+                    Headline("Getting Oubli ready to hear you")
                     LinearProgressIndicator(
                         progress = { now.progress },
                         modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
@@ -117,7 +117,7 @@ private fun GetHeyRenSheet(runtime: RenRuntime, onClose: (Boolean) -> Unit) {
                         trackColor = p.tile,
                         drawStopIndicator = {},
                     )
-                    Text("A one-time download of Ren's listening model. What it hears never leaves this phone.", style = Type.caption, color = p.ink2)
+                    Text("A one-time download of Oubli's listening model. What it hears never leaves this phone.", style = Type.caption, color = p.ink2)
                 }
                 is Getting.Failed -> {
                     Headline("That didn't work")
@@ -125,8 +125,8 @@ private fun GetHeyRenSheet(runtime: RenRuntime, onClose: (Boolean) -> Unit) {
                     PrimaryKey("Try again", { attempt++ }, trailingArrow = false)
                 }
                 Getting.Done -> {
-                    Headline("Ren is listening")
-                    Text("Say “Hey Ren” any time, even with the screen off.", style = Type.body, color = p.ink2)
+                    Headline("Oubli is listening")
+                    Text("Say “Hey Oubli” any time, even with the screen off.", style = Type.body, color = p.ink2)
                     PrimaryKey("Done", { onClose(true) }, trailingArrow = false)
                 }
             }

@@ -77,7 +77,7 @@ const QUIET = 'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] 
 
 /**
  * The project header's **Share** button: the people on the project as initials, and a popover listing
- * everyone with their role. The owner invites an existing Ren account by email and removes people; a
+ * everyone with their role. The owner invites an existing Oubli account by email and removes people; a
  * member can leave (and lands back on the Projects list). A guest workspace lives on one device, so a
  * guest is told that inviting needs an account.
  */

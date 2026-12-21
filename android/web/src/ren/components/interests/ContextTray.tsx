@@ -77,7 +77,7 @@ export function ContextTray() {
     if (fileInput.current) fileInput.current.value = ''
   }
 
-  /** Ask Ren: the chosen items open in the panel's composer as attachment cards, for the user's question. */
+  /** Ask Oubli: the chosen items open in the panel's composer as attachment cards, for the user's question. */
   const askRon = async (targets: ContextItem[]) => {
     const surface = (window as { contextSurface?: { dispatch?: (action: unknown) => Promise<unknown> } }).contextSurface
     if (surface?.dispatch) {

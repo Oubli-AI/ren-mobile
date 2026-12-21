@@ -4,7 +4,7 @@
  * that adds a row or changes one. A column's type (`gridColumns`) decides how a cell shows, what a tap on it starts
  * (a call, a text, an email, its link, its place on a map, as AppSheet's external actions do:
  * https://support.google.com/appsheet/answer/10107706) and which input the form gives it. A row also has the sheet's
- * buttons (`GridAction`), Ask Ren, which opens Ren with the row attached, and Make an issue; the same buttons work on
+ * buttons (`GridAction`), Ask Oubli, which opens Oubli with the row attached, and Make an issue; the same buttons work on
  * every row picked at once.
  */
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
@@ -257,9 +257,9 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
     const [from, to] = columns.flatMap((column, c) => (isDay(column.type) ? [cellDay(results?.[r]?.[c])] : []))
     return from ? [from, to && to > from ? to : from] : null
   }
-  /** A row as Ren and an issue read it: a line per cell. */
+  /** A row as Oubli and an issue read it: a line per cell. */
   const lines = (r: number) => columns.flatMap((column, c) => (text(r, c) ? [`${column.name}: ${text(r, c)}`] : [])).join('\n')
-  /** A row as a card in Ren's composer, as Ask Ren on a selection attaches one (`sendToAgentPanel`). */
+  /** A row as a card in Oubli's composer, as Ask Oubli on a selection attaches one (`sendToAgentPanel`). */
   const attached = (r: number): PromptAttachment => (
     { id: crypto.randomUUID(), kind: 'document', title: title(r), text: lines(r), source: `${sheet?.name ?? ''} in ${value.grid.title}` }
   )
@@ -474,14 +474,14 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
       ? <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">{stats.length > 0 && <Stats stats={stats} />}{body(view)}</div>
       : <div className="min-h-0 flex-1 overflow-y-auto px-4 py-10 text-center text-[13px] text-muted-foreground">
         {count > 0 ? 'No rows match.' : !open ? (columns.length > 0 ? 'This sheet has no rows yet.' : 'This sheet is empty.') : <>
-          <p className="font-display text-2xl font-bold tracking-tight text-ink dark:text-ink-inverse">Start with a ready sheet</p>
+          <p className="font-display text-2xl font-medium tracking-tight text-ink dark:text-ink-inverse">Start with a ready sheet</p>
           <p className="mt-1.5">Or bring in a file, add a row, or ask Oubli to build it.</p>
         </>}
         {count === 0 && open && (
           <div className="mx-auto mt-6 grid max-w-2xl grid-cols-1 gap-2 text-left min-[420px]:grid-cols-2 sm:grid-cols-3">
             {GRID_TEMPLATES.map((each) => (
               <button key={each.sheet.name} type="button" onClick={() => onGrid(each.sheet)}
-                className="flex items-start gap-2.5 rounded-xl border border-surface-200 p-3 text-left transition-colors duration-150 hover:border-blurple-300 hover:bg-blurple-50/50 dark:border-surface-800 dark:hover:border-blurple-400/40 dark:hover:bg-blurple-400/5">
+                className="flex items-start gap-2.5 rounded-xl border border-surface-200 p-3 text-left transition-colors duration-150 hover:border-blurple-600 hover:bg-blurple-50/50 dark:border-surface-800 dark:hover:border-blurple-400/40 dark:hover:bg-blurple-400/5">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blurple-50 text-blurple-600 dark:bg-blurple-400/10 dark:text-blurple-300"><Table2 className="size-4" /></span>
                 <span className="min-w-0">
                   <span className="block text-[13.5px] font-semibold text-ink dark:text-ink-inverse">{each.sheet.name}</span>
@@ -489,7 +489,7 @@ export function GridRows({ value, view, editable, leave, onShow, onWrite, onShee
                 </span>
               </button>
             ))}
-            <label className="col-span-full flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-surface-300 text-[13px] font-medium text-ink-secondary transition-colors duration-150 hover:border-blurple-300 hover:text-blurple-700 dark:border-surface-700 dark:text-ink-inverse-secondary dark:hover:text-blurple-300">
+            <label className="col-span-full flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-surface-300 text-[13px] font-medium text-ink-secondary transition-colors duration-150 hover:border-blurple-600 hover:text-blurple-700 dark:border-surface-700 dark:text-ink-inverse-secondary dark:hover:text-blurple-300">
               <Upload className="size-4" />Bring in a CSV file
               <input type="file" hidden accept=".csv,.tsv,.txt" onChange={(event) => {
                 const file = event.target.files?.[0]
@@ -617,7 +617,7 @@ function Row({ columns, title, picture, text, value, changes, tone, order, row, 
   order: readonly number[]
   row: number
   editable: boolean
-  /** What one tap does with the row: the sheet's buttons, Ask Ren and Make an issue. */
+  /** What one tap does with the row: the sheet's buttons, Ask Oubli and Make an issue. */
   buttons: ReactNode
   /** The rows of other sheets that name this one. */
   linked: ReactNode

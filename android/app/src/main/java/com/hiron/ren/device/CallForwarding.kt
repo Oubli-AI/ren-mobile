@@ -6,8 +6,8 @@ import android.content.Intent
 import android.telecom.TelecomManager
 
 /**
- * Call forwarding to Ren's answering line. Android gives ordinary apps no way to set or read the carrier's forwarding,
- * so the user sets it on the phone's own call settings page (or in the carrier's app), with Ren's number.
+ * Call forwarding to Oubli's answering line. Android gives ordinary apps no way to set or read the carrier's forwarding,
+ * so the user sets it on the phone's own call settings page (or in the carrier's app), with Oubli's number.
  */
 public object CallForwarding {
     /** Opens the phone's call settings page ([TelecomManager.ACTION_SHOW_CALL_SETTINGS]); null on success, otherwise why not. */

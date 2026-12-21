@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
 import { AppWindow, Clock, FolderKanban, MessageSquareReply, Smartphone, X } from 'lucide-react'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import { useAgentUi } from '@/context/AgentUiContext'
 import { openSignIn } from '@/lib/sign-in'
 import { useContextAgentStore } from '@/stores/contextAgentStore'
@@ -108,7 +108,7 @@ export function ReplyDraftNotice() {
     >
       <div className="ron-glass-panel rounded-xl border border-surface-200 bg-surface-0 p-3 text-ink shadow-float dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse">
         <div className="flex items-start gap-2.5">
-          <RenMark className="mt-0.5 h-6 w-6 flex-shrink-0" />
+          <OubliMark className="mt-0.5 h-6 w-6 flex-shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold">{draft.sender} · {draft.app}</p>
             {draft.incoming && <p className={cn('line-clamp-2', mutedText)}>{draft.incoming}</p>}

@@ -41,9 +41,9 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Ren's ElevenLabs agents, connected straight through the ElevenLabs Android SDK: [start] a voice or text
+ * Oubli's ElevenLabs agents, connected straight through the ElevenLabs Android SDK: [start] a voice or text
  * session, [sendText], [switchMode], [stop]. Every session starts with the user's id and their `perm_*` grants
- * as dynamic variables; the agents call the phone tools, `request_approval`, Ren's browser ([browse]) and, with a
+ * as dynamic variables; the agents call the phone tools, `request_approval`, Oubli's browser ([browse]) and, with a
  * [search], the search tools ([SearchTools]) as client tools; the voice agent also has its Matrix ([matrix]). The chat is
  * built from the session's server messages ([ChatEvents]).
  */
@@ -236,7 +236,7 @@ public class RenAgent(
 
     /** Adds the user's typed message to the conversation; returns its id. */
     private fun said(text: String): String {
-        // The user asking Ren anything lifts a Stop they pressed on the app operator.
+        // The user asking Oubli anything lifts a Stop they pressed on the app operator.
         ScreenOperator.resume()
         val message = ChatMessage("agent:" + UUID.randomUUID().toString().take(12), true, text)
         update { it.copy(messages = it.messages + message, activity = Activity.Thinking, lastError = null) }
@@ -258,19 +258,19 @@ public class RenAgent(
         update { RenStore.note(it.copy(lastError = error, activity = Activity.Failed), System.currentTimeMillis(), "error", error) }
 
     public companion object {
-        /** Ren's public ElevenLabs agents. */
+        /** Oubli's public ElevenLabs agents. */
         public val AGENTS: Map<AgentMode, String> = mapOf(
             AgentMode.Voice to "agent_2901m620nzwrev2r7ekqpydcxe25",
             AgentMode.Text to "agent_9601m623qa72ffs9cyy3ezc0p6tb",
         )
 
-        public const val NEEDS_MICROPHONE: String = "Ren needs the microphone to talk. Tap the mic to allow it."
+        public const val NEEDS_MICROPHONE: String = "Oubli needs the microphone to talk. Tap the mic to allow it."
         public const val COULD_NOT_START: String = "Couldn't reach the ElevenLabs agent. Check your connection and try again."
         public const val ENDED_BY_ELEVENLABS: String = "ElevenLabs ended the conversation: "
     }
 }
 
-/** The phone tools, `request_approval` and Ren's browser as ElevenLabs client tools. */
+/** The phone tools, `request_approval` and Oubli's browser as ElevenLabs client tools. */
 public object AgentTools {
     /** Every phone tool the agents call, by its client tool name. */
     public val NAMES: List<String> = listOf(
@@ -313,7 +313,7 @@ public object AgentTools {
     }
 
     /**
-     * Ren's browser tools ([BrowserTools], the same ones the phone serves on the hub) as client tools, each answer's
+     * Oubli's browser tools ([BrowserTools], the same ones the phone serves on the hub) as client tools, each answer's
      * text passed through [scrub]. `browser_screenshot` is left out: a client tool answers with text only.
      */
     internal fun browser(pages: BrowserTools, scrub: (String) -> String): Map<String, ClientTool> =

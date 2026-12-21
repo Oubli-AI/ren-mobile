@@ -108,7 +108,7 @@ public class MainActivity : FragmentActivity() {
     private var searchRequests by mutableIntStateOf(0)
     private var pendingWebPermissions: CompletableDeferred<Map<String, Boolean>>? = null
 
-    /** Glass's window blur is on (off while the phone saves battery): only then are Ren's surfaces see-through. */
+    /** Glass's window blur is on (off while the phone saves battery): only then are Oubli's surfaces see-through. */
     private var blurred by mutableStateOf(false)
     private val blurListener = Consumer<Boolean> { blurred = it }
 
@@ -120,7 +120,7 @@ public class MainActivity : FragmentActivity() {
     // Asked for from the assistant overlay, which has no activity to show the permission dialog itself.
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         when {
-            granted -> Toast.makeText(this, "Microphone on. Long-press Home to talk to Ren.", Toast.LENGTH_LONG).show()
+            granted -> Toast.makeText(this, "Microphone on. Long-press Home to talk to Oubli.", Toast.LENGTH_LONG).show()
             // Denied for good: only the app's settings page can turn it back on.
             !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) -> openSettingsPage(
                 Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
@@ -212,7 +212,7 @@ public class MainActivity : FragmentActivity() {
     }
 
     /**
-     * "Hey Ren" on a locked phone: shows over the lock screen and asks Android to unlock it, which on a secure lock
+     * "Hey Oubli" on a locked phone: shows over the lock screen and asks Android to unlock it, which on a secure lock
      * brings up its own unlock (the fingerprint, face or PIN), then talks; cancelled, it goes back behind the lock
      * (`KeyguardManager.requestDismissKeyguard`, which needs the activity shown over the lock screen).
      */
@@ -244,7 +244,7 @@ public class MainActivity : FragmentActivity() {
     /**
      * Opened as the assistant (long-press Home/Power), from a widget, a launcher shortcut, the assistant overlay, or
      * another app's web link, web search or selected text: talk, type, run a quick key, allow the overlay's microphone,
-     * open the link in a tab, or search. A quick key carries only its fixed name, so another app can at most ask Ren
+     * open the link in a tab, or search. A quick key carries only its fixed name, so another app can at most ask Oubli
      * one of those read-only questions.
      */
     private fun handle(intent: Intent?) {
@@ -257,7 +257,7 @@ public class MainActivity : FragmentActivity() {
                 val _ = ren.ask(it.prompt)
                 homeRequests++
             }
-            // A web link from another app, with Ren as the browser, or a pinned spreadsheet from the home screen: it
+            // A web link from another app, with Oubli as the browser, or a pinned spreadsheet from the home screen: it
             // opens in a new tab, in front.
             Intent.ACTION_VIEW -> intent.data?.takeIf { it.scheme == "http" || it.scheme == "https" || it.scheme == "ren" }?.let {
                 val _ = ren.browser.open(it.toString())
@@ -266,7 +266,7 @@ public class MainActivity : FragmentActivity() {
             RenWidgets.ACTION_SEARCH -> search(null)
             Intent.ACTION_WEB_SEARCH -> search(intent.getStringExtra(SearchManager.QUERY))
             Intent.ACTION_PROCESS_TEXT -> search(intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString())
-            // Answer on a call alert: the voice conversation opens on what Ren called about, with whichever provider is selected.
+            // Answer on a call alert: the voice conversation opens on what Oubli called about, with whichever provider is selected.
             ANSWER -> {
                 NotificationManagerCompat.from(this).cancel(intent.getIntExtra(Notifications.ALERT_ID, 0))
                 ren.agent.start(AgentMode.Voice, intent.getStringExtra(ANSWER))
@@ -315,7 +315,7 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
             else -> runtime.agent.switchMode(AgentMode.Voice)
         }
     }
-    // Ask Ren's voice and Play Ren talk with Gemini Live 1 Duplex once the microphone is allowed.
+    // Ask Oubli's voice and Play Oubli talk with Gemini Live 1 Duplex once the microphone is allowed.
     var duplexWaiting by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
     val duplexMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         duplexWaiting?.takeIf { granted }?.let { (purpose, page) -> runtime.strands.duplex(purpose, page) }
@@ -342,7 +342,7 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
     LaunchedEffect(focusRequests, homeRequests) {
         if (focusRequests > 0 || homeRequests > 0) panel = true
     }
-    // What a page opened with Ask Ren waits in the composer as cards: the panel opens on it.
+    // What a page opened with Ask Oubli waits in the composer as cards: the panel opens on it.
     val opens by runtime.opens.collectAsStateWithLifecycle()
     LaunchedEffect(opens) {
         if (opens > 0) panel = true
@@ -360,7 +360,7 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
             listen()
         }
     }
-    // First launch: ren's opening, an account and the interview, then the setup asks for what Ren uses, instead of making the user hunt through Settings.
+    // First launch: Oubli's opening, an account and the interview, then the setup asks for what Oubli uses, instead of making the user hunt through Settings.
     var onboarded by rememberSaveable { mutableStateOf(runtime.settings.onboarded) }
     val finish = {
         runtime.settings.onboarded = true
@@ -377,7 +377,7 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
                 onOpen = { page = it },
             )
             ContextOverlay(runtime)
-            // While Ren drives the browser in this turn, the panel takes the lower half, so the page it works on stays in view.
+            // While Oubli drives the browser in this turn, the panel takes the lower half, so the page it works on stays in view.
             val browsing = state.messages.lastOrNull()?.takeIf { !it.fromUser }?.parts.orEmpty().any { it is ToolStep && it.name.startsWith(BROWSER_TOOLS) }
             val height by animateFloatAsState(if (browsing) BROWSING_HEIGHT else 1f, tween(Motion.BASE, easing = Motion.Standard), label = "panel height")
             AnimatedVisibility(
@@ -414,7 +414,7 @@ public const val PANEL_TAG: String = "agent-panel"
 private const val BROWSER_TOOLS = "browser_"
 private const val BROWSING_HEIGHT = 0.5f
 
-/** The agent panel: Ren over the browser, full height, with the conversation and the composer. */
+/** The agent panel: Oubli over the browser, full height, with the conversation and the composer. */
 @Composable
 private fun AgentPanel(runtime: RenRuntime, state: RenState, listen: () -> Unit, onReviewApprovals: () -> Unit, focusRequests: Int, onClose: () -> Unit) {
     val p = LocalPalette.current
@@ -431,7 +431,7 @@ private fun AgentPanel(runtime: RenRuntime, state: RenState, listen: () -> Unit,
 }
 
 /**
- * ren desktop's Context widget over the browser, under the agent panel: its view takes only what the page shows (the
+ * Oubli desktop's Context widget over the browser, under the agent panel: its view takes only what the page shows (the
  * orb at the corner above the bottom bar, the orb with a finished run's notice, or the open panel over the whole
  * screen), and stays in place at no size while there is nothing to show, or while the page in front shows a full-screen
  * dialog (an open spreadsheet, whose row actions the orb would cover), so its Context Agent keeps hearing the phone.

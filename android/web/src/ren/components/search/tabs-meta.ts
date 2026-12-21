@@ -1,5 +1,5 @@
 /**
- * Shared metadata for the search results tabs. Ren uses one accent for every lens: volt,
+ * Shared metadata for the search results tabs. Oubli uses one accent for every lens: volt,
  * which follows the theme (blurple 600 on paper, 400 on ink). `hue` stays on the contract so
  * panels can tint small marks, and every tab resolves to the same volt colour.
  */
@@ -11,8 +11,8 @@ export interface TabMeta {
   hue: string
 }
 
-/** The one accent: volt, read from the theme's `--ren-volt` channels (docs/brand.md). */
-export const SEARCH_ACCENT = 'rgb(var(--ren-volt))'
+/** The one accent: volt, read from the theme's `--oubli-ember` channels (docs/brand.md). */
+export const SEARCH_ACCENT = 'rgb(var(--oubli-ember))'
 
 export const SEARCH_TABS: readonly TabMeta[] = [
   { id: 'agent', label: 'Answer', hue: SEARCH_ACCENT },
@@ -57,20 +57,20 @@ export function domainInitials(url: string): string {
 }
 
 /**
- * Deterministic tone per domain for initial-tile fallbacks, drawn from Ren's own theme tokens
+ * Deterministic tone per domain for initial-tile fallbacks, drawn from Oubli's own theme tokens
  * (volt, deep volt, soft volt, muted ink) so every tone follows Light, Dark and Glass.
  */
 const DOMAIN_PALETTE = [
-  'rgb(var(--ren-volt))',
-  'rgb(var(--ren-volt-deep))',
-  'rgb(var(--ren-volt-soft))',
+  'rgb(var(--oubli-ember))',
+  'rgb(var(--oubli-ember-deep))',
+  'rgb(var(--oubli-ember-soft))',
   'hsl(var(--muted-foreground))',
 ]
 
 export function domainHue(domain: string): string {
   let hash = 0
   for (let i = 0; i < domain.length; i += 1) hash = (hash * 31 + domain.charCodeAt(i)) >>> 0
-  return DOMAIN_PALETTE[hash % DOMAIN_PALETTE.length] ?? 'rgb(var(--ren-volt))'
+  return DOMAIN_PALETTE[hash % DOMAIN_PALETTE.length] ?? 'rgb(var(--oubli-ember))'
 }
 
 /**

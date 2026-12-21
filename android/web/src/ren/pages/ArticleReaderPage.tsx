@@ -193,7 +193,7 @@ export function ArticleReaderPage({ href }: { href: string }) {
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-100 text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary">
           <Newspaper className="h-5 w-5" />
         </span>
-        <h1 className="mt-4 font-display text-xl font-bold tracking-tight text-ink dark:text-ink-inverse">Nothing to read here</h1>
+        <h1 className="mt-4 font-display text-xl font-medium tracking-tight text-ink dark:text-ink-inverse">Nothing to read here</h1>
         <p role="alert" className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">{notice}</p>
         <button type="button" onClick={goDiscover}
           className="mt-6 inline-flex h-9 items-center gap-2 rounded-lg bg-blurple-600 px-3.5 text-[13px] font-semibold text-white transition-colors duration-150 ease-out hover:bg-blurple-700 active:bg-blurple-800 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300">
@@ -203,7 +203,7 @@ export function ArticleReaderPage({ href }: { href: string }) {
     </main>
   }
 
-  // Ask Ren sends the article as it is now; it waits for the full text while that is still being retrieved.
+  // Ask Oubli sends the article as it is now; it waits for the full text while that is still being retrieved.
   const favicon = story.favicon || undefined
   const image = meta?.image || story.heroImage
   const askRen = {

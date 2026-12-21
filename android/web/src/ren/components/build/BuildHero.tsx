@@ -30,7 +30,7 @@ export function BuildHero() {
         <span className="tag-label tag-label-slash">Build</span>
         <span className="sticker">Local-first</span>
       </div>
-      <h1 className="ren-display relative mt-5 text-[clamp(52px,6.4vw,88px)] text-ink dark:text-ink-inverse">
+      <h1 className="oubli-display relative mt-5 text-[clamp(52px,6.4vw,88px)] text-ink dark:text-ink-inverse">
         Let Oubli <span className="spray-halo inline-block"><Marker>cook.</Marker></span>
       </h1>
       <p className="relative mt-5 max-w-[34rem] text-[15.5px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">

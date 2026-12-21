@@ -72,8 +72,8 @@ class KitGalleryTest {
                             RenToggle(true, null, enabled = false)
                         }
                     }
-                    InfoStrip("Tapping below will open Android Assistant settings to select Ren.")
-                    InfoStrip("This came up while Ren was reading a message. Check it carefully.", icon = Icons.Outlined.WarningAmber, tone = Tone.Amber)
+                    InfoStrip("Tapping below will open Android Assistant settings to select Oubli.")
+                    InfoStrip("This came up while Oubli was reading a message. Check it carefully.", icon = Icons.Outlined.WarningAmber, tone = Tone.Amber)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Tone.entries.forEach { StatusTag(it.name, it) }
                     }
@@ -120,7 +120,7 @@ class KitGalleryTest {
                         LevelMeter(listOf(0.2f, 0.5f, 0.8f, 0.4f, 0.95f, 0.6f, 0.3f, 0.7f, 0.5f, 0.35f, 0.2f, 0.1f), Modifier.fillMaxWidth())
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        TalkKey(TalkState.Idle, {}, "Speak to Ren")
+                        TalkKey(TalkState.Idle, {}, "Speak to Oubli")
                         TalkKey(TalkState.Listening, {}, "Stop listening")
                         SendKey({})
                     }
@@ -131,7 +131,7 @@ class KitGalleryTest {
                 PrimaryKey("Connect", {})
             }
         }
-        compose.onNodeWithContentDescription("Speak to Ren").assertExists()
+        compose.onNodeWithContentDescription("Speak to Oubli").assertExists()
         shot(compose, compose.activity, "kit-gallery-meters")
     }
 }

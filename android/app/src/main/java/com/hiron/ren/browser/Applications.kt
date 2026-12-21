@@ -21,18 +21,18 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
 
-/** An app OpenCode built for the ren account: a web app at its https [location], or an Android app whose APK ren serves; or a spreadsheet the account pinned, at its page's address. */
+/** An app OpenCode built for the Oubli account: a web app at its https [location], or an Android app whose APK ren serves; or a spreadsheet the account pinned, at its page's address. */
 public data class RenApplication(val id: String, val name: String, val android: Boolean, val location: String, val icon: String)
 
 /**
- * The ren account's Applications (ren's `GET /context/applications`, which the Context Agent's `register_application`
+ * The Oubli account's Applications (Oubli's `GET /context/applications`, which the Context Agent's `register_application`
  * fills): Home lists them; a web app opens in a tab, an Android app's APK downloads and Android's installer opens on it.
  */
 public class Applications(private val context: Context, private val http: OkHttpClient, private val token: () -> String) {
     private val _list = MutableStateFlow<List<RenApplication>>(emptyList())
     public val list: StateFlow<List<RenApplication>> = _list.asStateFlow()
 
-    /** The signed-in ren account's id, as the pages report it; blank when signed out. */
+    /** The signed-in Oubli account's id, as the pages report it; blank when signed out. */
     public var userId: String = ""
         set(value) {
             if (value != field) _list.value = emptyList()
@@ -100,7 +100,7 @@ public class Applications(private val context: Context, private val http: OkHttp
     }
 
     public companion object {
-        /** ren desktop's backend on the workspace VM, which the app's pages call too (`VITE_API_BASE_URL`). */
+        /** Oubli desktop's backend on the workspace VM, which the app's pages call too (`VITE_API_BASE_URL`). */
         public val API: String = "https://${BuildConfig.WORKSPACE_HOST}"
         internal const val EXTRA_APP_NAME = "com.hiron.ren.extra.APP_NAME"
 

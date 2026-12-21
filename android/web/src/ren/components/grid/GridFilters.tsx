@@ -2,7 +2,7 @@
  * A sheet's columns, slices, color rules, bots and buttons, after AppSheet's (slices: https://support.google.com/appsheet/answer/10106592,
  * format rules: https://support.google.com/appsheet/answer/10106703, bots: https://support.google.com/appsheet/answer/11998993):
  * a slice shows only the rows that pass its tests, in every view; a color rule colors the cells of the rows that pass
- * its tests; a bot hands Ren rows to work on (`agent/api/core/grid_bots.py`); a button does something with a row at
+ * its tests; a bot hands Oubli rows to work on (`agent/api/core/grid_bots.py`); a button does something with a row at
  * one tap (`GridAction`). A test names a column, a comparison its type allows and a value, which the form takes with the
  * input of the column's type.
  */
@@ -83,7 +83,7 @@ const WHEN: readonly (readonly [When, string])[] = [
 ]
 const isEvent = (when: When): when is BotEvent => BOT_EVENTS.some((each) => each === when)
 
-/** When a bot runs and the rows it hands Ren, in words. */
+/** When a bot runs and the rows it hands Oubli, in words. */
 function botLine(bot: GridBot): string {
   const when = bot.schedule ? cadenceLabel(bot.schedule) : WHEN.find(([each]) => each === bot.on)?.[1] ?? ''
   return `${when} · ${bot.slice ? `Slice ${bot.slice}` : 'Every row'}`
@@ -402,7 +402,7 @@ export function RuleForm({ columns, rules, index, onSave, onCancel }: {
   </Form>
 }
 
-/** A bot: its name, when it runs, the rows it hands Ren, and what Ren does with them. */
+/** A bot: its name, when it runs, the rows it hands Oubli, and what Oubli does with them. */
 export function BotForm({ slices, bots, index, onSave, onCancel }: {
   slices: readonly GridSlice[]
   bots: readonly GridBot[]

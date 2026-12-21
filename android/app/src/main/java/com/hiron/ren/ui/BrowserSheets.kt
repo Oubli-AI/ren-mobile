@@ -304,7 +304,7 @@ internal fun FindInPageBar(
                 modifier = Modifier.weight(1f).focusRequester(focus),
                 singleLine = true,
                 textStyle = Type.body.copy(color = p.ink),
-                cursorBrush = SolidColor(p.accent),
+                cursorBrush = SolidColor(p.mark),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
@@ -375,7 +375,7 @@ private fun FindStepKey(icon: ImageVector, description: String, enabled: Boolean
 }
 
 /**
- * Full-bleed Ink & Volt error card shown when the active tab's main-frame navigation fails.
+ * Full-bleed Oubli error card shown when the active tab's main-frame navigation fails.
  */
 @Composable
 internal fun PageErrorCard(
@@ -412,7 +412,7 @@ internal fun PageErrorCard(
         }
         Spacer(Modifier.height(4.dp))
         PrimaryKey("Retry", onRetry, trailingArrow = false)
-        SecondaryKey("Search with Ren", onSearchWithRen, leading = Icons.Outlined.Search)
+        SecondaryKey("Search with Oubli", onSearchWithRen, leading = Icons.Outlined.Search)
         if (canGoBack) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TextKey("Back", onBack, leading = Icons.AutoMirrored.Outlined.ArrowBack)
@@ -422,7 +422,7 @@ internal fun PageErrorCard(
 }
 
 /**
- * Full-bleed Ink & Volt TLS warning card shown when a certificate check fails on the active tab.
+ * Full-bleed Oubli TLS warning card shown when a certificate check fails on the active tab.
  */
 @Composable
 internal fun SslWarningCard(
@@ -479,7 +479,7 @@ private fun sslErrorLabel(primaryError: Int): String = when (primaryError) {
 
 /**
  * Sheet for long-pressed links and images inside a tab's page. [addContext] (kind, title, URL), given while the Context
- * widget's account is ready, adds the link or image to Ren's context, as ren desktop's page context menu does.
+ * widget's account is ready, adds the link or image to Oubli's context, as Oubli desktop's page context menu does.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -520,13 +520,13 @@ internal fun ContextMenuSheet(
             Rule(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = p.line)
             if (addContext != null) {
                 if (linkUrl != null) {
-                    SheetActionRow(Icons.Outlined.BookmarkAdd, "Add link to Ren context") {
+                    SheetActionRow(Icons.Outlined.BookmarkAdd, "Add link to Oubli context") {
                         addContext("link", target.linkText?.trim()?.takeIf(String::isNotEmpty) ?: linkUrl, linkUrl)
                         onDismiss()
                     }
                 }
                 if (imageUrl != null) {
-                    SheetActionRow(Icons.Outlined.BookmarkAdd, "Add image to Ren context") {
+                    SheetActionRow(Icons.Outlined.BookmarkAdd, "Add image to Oubli context") {
                         addContext("image", tab.title.ifEmpty { imageUrl }, imageUrl)
                         onDismiss()
                     }

@@ -16,9 +16,9 @@ const card = 'rounded-xl border-surface-200 bg-surface-0 dark:border-surface-800
 
 export function ProjectPane({ workspace, blocked, onRun }: {
   workspace: BuildWorkspace
-  /** Why Ren can't take a message right now (it is working, or waiting for the user in the chat); empty when it can. */
+  /** Why Oubli can't take a message right now (it is working, or waiting for the user in the chat); empty when it can. */
   blocked: string
-  /** Ask Ren to run a package script. */
+  /** Ask Oubli to run a package script. */
   onRun: (script: string) => void
 }) {
   const pkg = workspace.package

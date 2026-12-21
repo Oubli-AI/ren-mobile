@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** The address bar's rules, with the cases of ren desktop's own `navigable-url.test.ts`. */
+/** The address bar's rules, with the cases of Oubli desktop's own `navigable-url.test.ts`. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AddressesTest {

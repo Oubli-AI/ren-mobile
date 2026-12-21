@@ -81,7 +81,7 @@ function TeachingWorkspace({ userId, agentId, apiBaseUrl = LIVE_API_BASE_URL, ch
   const [backendReady, setBackendReady] = useState(false)
   const [transcript, setTranscript] = useState('')
   const [artifact, setArtifact] = useState<{ path: string; content: string } | null>(null)
-  // Voice is capability-gated: offered when the observer's `ready` frame advertises `audio: true`. Ren watches on
+  // Voice is capability-gated: offered when the observer's `ready` frame advertises `audio: true`. Oubli watches on
   // Gemini Live 1 Duplex, which takes no typed turns, so the lesson is spoken.
   const [audioSupported, setAudioSupported] = useState(false)
   // True once the observer relays native bidi_audio_delta; until then the UI says Ron is observer-only (no voice).
@@ -272,7 +272,7 @@ function TeachingWorkspace({ userId, agentId, apiBaseUrl = LIVE_API_BASE_URL, ch
       stopMic()
       const outcome = classifyMediaError(cause)
       if (outcome === 'unavailable' && (cause as { name?: string })?.name === 'OverconstrainedError') useVoiceSettingsStore.getState().setMicDeviceId(undefined)
-      setMicError(outcome === 'denied' ? 'Microphone permission was denied. Ren needs it to talk with you.' : 'No usable microphone. Ren needs one to talk with you.')
+      setMicError(outcome === 'denied' ? 'Microphone permission was denied. Oubli needs it to talk with you.' : 'No usable microphone. Oubli needs one to talk with you.')
       return outcome
     }
   }

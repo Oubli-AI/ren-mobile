@@ -3,7 +3,7 @@ package com.hiron.ren.browser
 import android.net.Uri
 import mozilla.components.lib.publicsuffixlist.PublicSuffixList
 
-/** How hard a search works, as ren's search offers it (its `SEARCH_LEVELS`); [wire] is the level's name. */
+/** How hard a search works, as Oubli's search offers it (its `SEARCH_LEVELS`); [wire] is the level's name. */
 public enum class SearchLevel(public val wire: String, public val label: String) {
     Fast("fast", "Fast"),
     Medium("low", "Medium"),
@@ -21,7 +21,7 @@ public enum class SearchLevel(public val wire: String, public val label: String)
 
 /** Which search engine answers phrases typed in the address bar. */
 internal enum class SearchEngine(val wire: String, val label: String) {
-    Ren("ren", "Ren"),
+    Oubli("ren", "Oubli"),
     Brave("brave", "Brave"),
     DuckDuckGo("ddg", "DuckDuckGo"),
     Google("google", "Google"),
@@ -29,7 +29,7 @@ internal enum class SearchEngine(val wire: String, val label: String) {
     ;
 
     fun url(query: String, level: SearchLevel): String = when (this) {
-        Ren -> Addresses.searchUrl(query, level)
+        Oubli -> Addresses.searchUrl(query, level)
         Brave -> "https://search.brave.com/search?q=${Uri.encode(query)}"
         DuckDuckGo -> "https://duckduckgo.com/?q=${Uri.encode(query)}"
         Google -> "https://www.google.com/search?q=${Uri.encode(query)}"
@@ -37,16 +37,16 @@ internal enum class SearchEngine(val wire: String, val label: String) {
     }
 
     companion object {
-        val Default: SearchEngine = Ren
+        val Default: SearchEngine = Oubli
 
         fun of(wire: String?): SearchEngine? = entries.firstOrNull { it.wire == wire }
     }
 }
 
 /**
- * ren desktop's destinations after Home, as its sidebar lists them (`DESTINATIONS` in `navigation/destinations.ts`),
- * then [Agent], ren desktop's agent panel (`AgentPanel.tsx`: its threads, Memory, agent picker, voice, Teach Ren and
- * Live Music) on a page of its own; each is Ren's page at [address].
+ * Oubli desktop's destinations after Home, as its sidebar lists them (`DESTINATIONS` in `navigation/destinations.ts`),
+ * then [Agent], Oubli desktop's agent panel (`AgentPanel.tsx`: its threads, Memory, agent picker, voice, Teach Oubli and
+ * Live Music) on a page of its own; each is Oubli's page at [address].
  */
 public enum class Destination(public val tab: String) {
     Discover("discover"),
@@ -68,18 +68,18 @@ public enum class Destination(public val tab: String) {
 }
 
 /**
- * What the address bar does with what was typed, the way ren desktop's does (its `UrlBar.tsx` and
- * `navigable-url.ts`): an address loads, anything else is a search, and Ren's own pages are `ren://` addresses.
+ * What the address bar does with what was typed, the way Oubli desktop's does (its `UrlBar.tsx` and
+ * `navigable-url.ts`): an address loads, anything else is a search, and Oubli's own pages are `ren://` addresses.
  */
 public object Addresses {
     public const val HOME: String = "ren://home"
 
-    /** The first run's page: ren desktop's opening, then Create account, then the interview. */
+    /** The first run's page: Oubli desktop's opening, then Create account, then the interview. */
     public const val WELCOME: String = "ren://welcome"
     private const val SEARCH = "ren://search"
     private const val DESKTOP_PAGE = "ron://documents/"
 
-    /** The phone's address (`ren://documents#<page>`) for ren desktop's address of a page (`ron://documents/<page>`), which a pinned spreadsheet is listed by; any other address as it is. */
+    /** The phone's address (`ren://documents#<page>`) for Oubli desktop's address of a page (`ron://documents/<page>`), which a pinned spreadsheet is listed by; any other address as it is. */
     public fun page(url: String): String =
         if (url.startsWith(DESKTOP_PAGE)) "${Destination.Documents.address}#${url.removePrefix(DESKTOP_PAGE)}" else url
     private const val IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)"
@@ -189,7 +189,7 @@ public object Addresses {
         return "$host$path$search"
     }
 
-    /** Whether the page came over TLS or is one of Ren's own. */
+    /** Whether the page came over TLS or is one of Oubli's own. */
     public fun secure(url: String): Boolean = url.startsWith("https://") || url.startsWith("ren://")
 
     private fun hasExplicitPort(value: String): Boolean {

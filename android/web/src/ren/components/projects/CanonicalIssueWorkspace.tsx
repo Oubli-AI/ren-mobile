@@ -34,10 +34,10 @@ import { RelatedDocumentsField } from './RelatedDocumentsField'
 import { useIssueComments } from './useIssueComments'
 import { useIssueDocuments } from './useIssueDocuments'
 
-/** Ren writes Markdown and draws workflows: the description editor parses both, as project pages do. */
+/** Oubli writes Markdown and draws workflows: the description editor parses both, as project pages do. */
 const DESCRIPTION_EXTENSIONS = [WorkflowBlockExtension, Markdown]
 
-/** Compact action buttons for the workspace banner and panes (Ren button recipes, merged over the shadcn variants). */
+/** Compact action buttons for the workspace banner and panes (Oubli button recipes, merged over the shadcn variants). */
 const BUTTON = 'h-8 gap-1.5 rounded-lg px-3 text-[13px] font-semibold shadow-none transition-colors duration-150 ease-out disabled:opacity-40'
 const PRIMARY = `${BUTTON} bg-blurple-600 text-white hover:bg-blurple-700 active:bg-blurple-800 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300`
 const SECONDARY = `${BUTTON} border border-surface-200 bg-surface-0 text-ink hover:bg-surface-50 hover:text-ink dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:hover:bg-surface-850 dark:hover:text-ink-inverse`
@@ -336,7 +336,7 @@ export function CanonicalIssueWorkspace({ issue, project, onClose, onNavigate }:
               if (event.key === 'Enter') { event.preventDefault(); descriptionEditor?.commands.focus('start') }
               if (event.key === 's' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void save() }
             }}
-            className="block w-full resize-none bg-transparent font-display text-display-sm font-extrabold leading-[1.1] tracking-[-0.035em] text-ink placeholder:text-ink-muted/80 [field-sizing:content] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-60 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted/80" />}
+            className="block w-full resize-none bg-transparent font-display text-display-sm font-medium leading-[1.1] tracking-[-0.035em] text-ink placeholder:text-ink-muted/80 [field-sizing:content] focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-60 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted/80" />}
         </AssistField>
       </header>
       <div className="space-y-3">
@@ -407,7 +407,7 @@ function Section({ title, count, action, children }: { title: string; count?: nu
   return <section className="space-y-3">
     <div className="flex items-center justify-between gap-3">
       <div className="flex items-baseline gap-2">
-        <h3 className="font-display text-lg font-bold leading-tight tracking-tight text-ink dark:text-ink-inverse">{title}</h3>
+        <h3 className="font-display text-lg font-medium leading-tight tracking-tight text-ink dark:text-ink-inverse">{title}</h3>
         {!!count && <span className={cn('font-mono text-[11px] tabular-nums', MUTED)}>{count}</span>}
       </div>
       {action}

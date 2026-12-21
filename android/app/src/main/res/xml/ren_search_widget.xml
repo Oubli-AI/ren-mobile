@@ -6,7 +6,7 @@
     android:minHeight="60dp"
     android:minResizeWidth="180dp"
     android:minResizeHeight="60dp"
-    android:previewImage="@drawable/ren_mark"
+    android:previewImage="@drawable/oubli_mark"
     android:previewLayout="@layout/widget_search"
     android:resizeMode="horizontal"
     android:targetCellWidth="4"

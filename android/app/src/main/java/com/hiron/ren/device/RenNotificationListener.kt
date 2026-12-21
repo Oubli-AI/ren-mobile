@@ -12,7 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Reads the phone's notifications and replies to them through their own reply actions, which is how Ren
+ * Reads the phone's notifications and replies to them through their own reply actions, which is how Oubli
  * answers texts in any messaging app (SMS, WhatsApp, Signal, ...) without holding that app's account.
  */
 public class RenNotificationListener : NotificationListenerService() {
@@ -40,7 +40,7 @@ public class RenNotificationListener : NotificationListenerService() {
 
         public val connected: Boolean get() = instance != null
 
-        /** Every notification another app posts, as [list] lists it (`PhoneNotification` in ren's context-api). */
+        /** Every notification another app posts, as [list] lists it (`PhoneNotification` in Oubli's context-api). */
         @Volatile
         public var posted: (JSONObject) -> Unit = {}
 
@@ -117,8 +117,8 @@ public class RenNotificationListener : NotificationListenerService() {
         }
 
         private fun notConnected() = ToolResult.error(
-            "Ren can't see notifications yet. Ask the user to open Ren › Settings › What Ren can use › Notification access " +
-                "and turn Ren on.",
+            "Oubli can't see notifications yet. Ask the user to open Oubli › Settings › What Oubli can use › Notification access " +
+                "and turn Oubli on.",
         )
     }
 }

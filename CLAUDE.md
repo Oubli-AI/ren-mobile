@@ -3,7 +3,7 @@
 <!-- Tim's standing rules. Keep this section word for word the same in Oubli-AI/ren and Oubli-AI/ren-mobile. HTML comments like this one are stripped before Claude reads the file. -->
 ## Tim's rules
 
-Tim owns ren desktop and ren mobile and decides every change. These rules apply to every session in this repository and come before anything else in this file or in AGENTS.md. Where an older note says otherwise, these rules win.
+Tim owns Oubli desktop and Oubli mobile and decides every change. These rules apply to every session in this repository and come before anything else in this file or in AGENTS.md. Where an older note says otherwise, these rules win.
 
 ### Nothing changes before Tim approves it
 - Before you change code, configuration, a server, an ElevenLabs agent or anything else, show Tim the list of changes and wait. Change nothing until he approves the list in his own words.
@@ -29,7 +29,7 @@ Tim owns ren desktop and ren mobile and decides every change. These rules apply 
 ### How to build
 - As little code as possible. Reuse what exists. Simple over clever.
 - Never remove a feature Tim built, or any part of one, unless Tim himself says in his own words to remove that feature. "Simpler" or "don't over-engineer" is about how you build, never a reason to cut.
-- Build for both ren desktop (Oubli-AI/ren) and ren mobile (Oubli-AI/ren-mobile).
+- Build for both Oubli desktop (Oubli-AI/ren) and Oubli mobile (Oubli-AI/ren-mobile).
 - Mistral 5 Flash (`mistral-5-flash`) is the default everywhere, for every agent (Tim, 2026-12-17). The ElevenLabs agents stay a choice.
 - Back every technical claim with the doc page or source you read. If the docs don't say, write "unverified" and propose a test.
 
@@ -44,13 +44,13 @@ Tim owns ren desktop and ren mobile and decides every change. These rules apply 
 
 @AGENTS.md
 
-`AGENTS.md` holds the rules and the commands; `docs/agents-reference.md` is the source of truth for ren mobile's status
+`AGENTS.md` holds the rules and the commands; `docs/agents-reference.md` is the source of truth for Oubli mobile's status
 (the app was Emrys until 2026-11-12), what it can do, and the remaining work. Read the part you are changing before
 changing it. In short:
 
-- **Version:** app 0.5.0 (versionCode 13) on `main`; the ren mobile overhaul is PR #14. The app is a browser with ren's
+- **Version:** app 0.5.0 (versionCode 13) on `main`; the Oubli mobile overhaul is PR #14. The app is a browser with Oubli's
   search and an agent panel. It talks to the ElevenLabs agents directly; the owner's workspace VM is at
-  https://rivet.ron-ai.dev (Docker and Caddy; files in `deploy/vm/`) and runs Ren's hub, ren's search and the Strands
+  https://rivet.ron-ai.dev (Docker and Caddy; files in `deploy/vm/`) and runs Oubli's hub, Oubli's search and the Strands
   agents. The Fly app `rivet-assistant` is stopped.
 - **The owner's rules for this project:**
   - Mistral 5 Flash is the default everywhere (owner, 2026-12-17; it replaced the ElevenLabs agents, which stay a choice). Claude Code, Antigravity and Perplexity were
@@ -58,7 +58,7 @@ changing it. In short:
     ElevenLabs agents use the phone through their client tools.
   - Gemini, NVIDIA NIM and Mistral are optional providers (Settings › Agents), never a fallback. Their side is Strands only,
     written as the Strands harness and bidi docs write it: `create_harness()` for text, `BidiAgent` on gemini-live-1 for
-    voice, every vended tool, strict Strands types. They are the server's one Ren, ren desktop's own backend
+    voice, every vended tool, strict Strands types. They are the server's one Oubli, Oubli desktop's own backend
     (`deploy/vm/ren`), for the phone and the desktop (owner, 2026-12-18). The zero-harness rule is about ElevenLabs.
   - Use what ElevenLabs offers natively. Don't invent layers, prompts, timeouts or numbers around the agents, and don't change
     the agents' prompts or tools in ElevenLabs unless the owner asks.
@@ -83,20 +83,27 @@ Emrys 0.5.0 merges upstream 0.4.5 (every behaviour change kept), renames Rivet t
 the Noir design system (`docs/design/EMRYS_DESIGN.md`), a new robot, and ElevenLabs UI's Matrix, Orb and
 ShimmeringText on the stage (`docs/design/EMRYS_MATRIX.md`). It is all on `main`; branch from there.
 
-## Addendum, 2026-11-12: ren mobile
-Emrys is now **ren mobile** (app name Ren, app ID `com.hiron.ren`, the bridge `window.ren`), again with no
-compatibility layer. It follows ren desktop's Ink & Volt design as its Electron code implements it, its robot is Cato
-recoloured to volt, and it opens on a browser whose search page is ren desktop's own. The phone and ren desktop
-(`ImRonAI/TheBrowser`) each serve an MCP server through Ren's hub on the VM (FastMCP) and call each other through it;
-the Strands agents use the hub too. Code copied from ren desktop or Cato stays byte for byte under `android/web/src/ren`
-and `android/web/src/cato` (hash-checked); adapt around it, never edit it. See "ren mobile" in `docs/agents-reference.md`.
+## Addendum, 2026-11-12: Oubli mobile
+Emrys is now **Oubli mobile** (app name Oubli, app ID `com.hiron.ren`, the bridge `window.ren`), again with no
+compatibility layer. It follows Oubli desktop's Ink & Volt design as its Electron code implements it, its robot is Cato
+recoloured to volt, and it opens on a browser whose search page is Oubli desktop's own. The phone and Oubli desktop
+(`ImRonAI/TheBrowser`) each serve an MCP server through Oubli's hub on the VM (FastMCP) and call each other through it;
+the Strands agents use the hub too. Code copied from Oubli desktop or Cato stays byte for byte under `android/web/src/ren`
+and `android/web/src/cato` (hash-checked); adapt around it, never edit it. See "Oubli mobile" in `docs/agents-reference.md`.
 
 ## Addendum, 2026-12-03: desktop and mobile
-Tim, 2026-12-03: "This is desktop too, we're not only mobile anymore." Features are built for ren desktop
-(`Oubli-AI/ren`) and ren mobile. The phone still takes ren desktop's components by copying them into
+Tim, 2026-12-03: "This is desktop too, we're not only mobile anymore." Features are built for Oubli desktop
+(`Oubli-AI/ren`) and Oubli mobile. The phone still takes Oubli desktop's components by copying them into
 `android/web/src/ren` with `scripts/sync-ren.mjs` and mounting them; they are never edited there.
 
 ## Addendum, 2026-12-03: bold minimalism, no Cato
 The owner had Cato taken out of the phone app and every page redesigned in bold minimalism within Ink & Volt (see
-"Bold minimalism" in `docs/agents-reference.md`). `src/cato` and `src/robot` are gone; ren's pages are restyled at phone width from
+"Bold minimalism" in `docs/agents-reference.md`). `src/cato` and `src/robot` are gone; Oubli's pages are restyled at phone width from
 `android/web/src/phone.css`, never by editing `src/ren`.
+
+## Addendum, 2026-12-21: Oubli Editorial
+The owner had the look raised and every trace of ren's old one removed: Oubli desktop's new opening (`OpeningSequence`,
+no dark matter), one orange mark per view, ink as the main action's colour, and Oubli's own type (Clash Display,
+Switzer, Fragment Mono, Panchang) in the native app and its pages. The old purple, Bricolage Grotesque, Inter and
+JetBrains Mono are gone. See `docs/design/OUBLI_DESIGN.md`. The names that are wired or stored keep their spelling:
+`com.hiron.ren`, `window.ren`, `ren://`, `REN_*`, `X-Ren-Token`, the service and widget class names.

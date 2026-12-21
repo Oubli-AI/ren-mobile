@@ -14,9 +14,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
 
 /**
- * Ren's replies as readable text: the markdown the model writes (headings, bullets, bold, italics, code,
- * links) becomes styling instead of stray symbols, links read in volt, and citation markers like `[2]` become
- * small volt superscript figures. Anything unfinished mid-stream stays as typed until it closes.
+ * Oubli's replies as readable text: the markdown the model writes (headings, bullets, bold, italics, code,
+ * links) becomes styling instead of stray symbols, links read underlined in ink, and citation markers like `[2]` become
+ * small ink superscript figures. Anything unfinished mid-stream stays as typed until it closes.
  */
 public object Rich {
     private val INLINE = Regex(
@@ -33,7 +33,7 @@ public object Rich {
     private val BULLET = Regex("""^(\s*)[-*•]\s+""")
     private val HEADING = Regex("""^#{1,4}\s+""")
 
-    /** A citation figure: small Inter Medium with tabular figures, raised like a footnote mark. */
+    /** A citation figure: small Switzer Medium with tabular figures, raised like a footnote mark. */
     private val CITATION = SpanStyle(
         fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 0.68.em, fontFeatureSettings = "tnum", baselineShift = BaselineShift.Superscript,
     )

@@ -5,7 +5,7 @@ import { mutedText } from './contextUi'
 const time = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 
 /**
- * The life stream: what Ren is reading right now, then each thing it read (notifications, phone activity, browsing,
+ * The life stream: what Oubli is reading right now, then each thing it read (notifications, phone activity, browsing,
  * reviews) with what it made of it, newest first. It lives behind the Context orb, never on the main screen; tapping
  * an entry asks the Context Agent about it.
  */

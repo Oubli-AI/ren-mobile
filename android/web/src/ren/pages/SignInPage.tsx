@@ -4,7 +4,7 @@ import { ArrowRight } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/utils/cn'
 
-// Ren's house curve (docs/brand.md § Shape and depth: ease-out-expo)
+// Oubli's house curve (docs/brand.md § Shape and depth: ease-out-expo)
 const EASE = [0.19, 1, 0.22, 1] as const
 
 // Provider marks are drawn in currentColor so they sit in the ink system on every theme.
@@ -38,7 +38,7 @@ function MicrosoftIcon({ className }: { className?: string }) {
   )
 }
 
-const inputClass = 'block h-11 w-full rounded-lg border border-surface-200 bg-surface-0 px-3.5 text-[14px] text-ink placeholder:text-ink-muted transition-all duration-150 hover:border-surface-300 focus:border-ember-500 focus:outline-none focus:ring-2 focus:ring-ember-500/15 dark:border-white/[0.1] dark:bg-surface-850/90 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted dark:hover:border-white/[0.18] dark:focus:border-ember-400 dark:focus:ring-ember-400/20'
+const inputClass = 'block h-11 w-full rounded-none border-0 border-b border-ink/20 bg-transparent px-0 text-[15px] text-ink caret-ember-500 placeholder:text-ink-muted transition-colors duration-200 hover:border-ink/40 focus:border-ink focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 dark:border-white/20 dark:text-ink-inverse dark:placeholder:text-ink-inverse-muted dark:hover:border-white/40 dark:focus:border-ink-inverse'
 
 /** `startOnSignUp` opens the form on Create account, as a fresh install's first screen after the opening does. */
 export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onContinueAsGuest?: () => void; startOnSignUp?: boolean } = {}) {
@@ -83,14 +83,14 @@ export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onCon
   // The focused field's label turns volt.
   const labelClass = (field: string) => cn(
     'block font-mono text-[11px] font-medium uppercase tracking-[0.08em] transition-colors duration-150',
-    isFocused === field ? 'text-blurple-700 dark:text-blurple-300' : 'text-ink-secondary dark:text-ink-inverse-secondary',
+    isFocused === field ? 'text-ink dark:text-ink-inverse' : 'text-ink-secondary dark:text-ink-inverse-secondary',
   )
 
   return (
     <div className="space-y-7">
       {/* Header */}
       <motion.div {...rise(0)} key={isSignUp ? 'signup-header' : 'signin-header'}>
-        <h2 className="font-display text-display-sm font-extrabold tracking-[-0.035em] text-ink dark:text-ink-inverse">
+        <h2 className="font-display text-display-sm font-medium tracking-[-0.035em] text-ink dark:text-ink-inverse">
           {isSignUp ? 'Create your account' : 'Welcome back'}
         </h2>
         <p className="mt-2 text-[14px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
@@ -162,7 +162,7 @@ export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onCon
               Password
             </label>
             {!isSignUp && (
-              <a href="#" className="text-[12px] font-medium text-blurple-700 underline-offset-2 hover:underline dark:text-blurple-300">
+              <a href="#" className="link-underline text-[12px] font-medium text-ink-secondary hover:text-ink dark:text-ink-inverse-secondary dark:hover:text-ink-inverse">
                 Forgot password?
               </a>
             )}
@@ -184,7 +184,7 @@ export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onCon
         <button
           type="submit"
           disabled={isLoading}
-          className="oubli-cta !mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-semibold text-[#101115] disabled:pointer-events-none disabled:opacity-40"
+          className="oubli-cta !mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full px-4 text-[14px] font-medium disabled:pointer-events-none disabled:opacity-40"
         >
           {isLoading ? (
             <span className="flex items-center justify-center gap-2">
@@ -231,7 +231,7 @@ export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onCon
             key={provider}
             type="button"
             onClick={() => loginWithOAuth(provider)}
-            className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg border border-surface-200 bg-surface-0 px-3 text-[13px] font-semibold text-ink transition-colors duration-150 hover:border-surface-300 hover:bg-surface-50 active:translate-y-px dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse dark:hover:border-surface-700 dark:hover:bg-surface-850"
+            className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full border border-ink/15 bg-transparent px-3 text-[13px] font-medium text-ink transition-colors duration-200 hover:border-ink/50 dark:border-white/15 dark:text-ink-inverse dark:hover:border-white/50"
             aria-label={`Sign in with ${label}`}
           >
             <Icon className="h-4 w-4 flex-shrink-0" />
@@ -251,7 +251,7 @@ export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onCon
         <button
           type="button"
           onClick={toggleMode}
-          className="rounded font-semibold text-blurple-700 underline-offset-2 hover:underline dark:text-blurple-300"
+          className="link-underline font-medium text-ink dark:text-ink-inverse"
         >
           {isSignUp ? 'Sign in' : 'Create an account'}
         </button>
@@ -266,12 +266,12 @@ export function SignInPage({ onContinueAsGuest, startOnSignUp = false }: { onCon
         <button
           type="button"
           onClick={onContinueAsGuest}
-          className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-surface-300 px-4 text-[13px] font-semibold text-ink-secondary transition-colors duration-150 hover:border-blurple-500 hover:text-ink dark:border-surface-700 dark:text-ink-inverse-secondary dark:hover:border-blurple-400 dark:hover:text-ink-inverse"
+          className="group link-underline inline-flex items-center gap-2 pb-1 text-[14px] font-medium text-ink dark:text-ink-inverse"
         >
           Continue as guest
           <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
         </button>
-        <p className="mt-2.5 text-center text-[12px] leading-relaxed text-ink-secondary dark:text-ink-inverse-muted">
+        <p className="mt-3 text-[12px] leading-relaxed text-ink-muted dark:text-ink-inverse-muted">
           Guests can browse and talk to Oubli. Saving songs, playlists and specialists needs an account.
         </p>
       </motion.div>}

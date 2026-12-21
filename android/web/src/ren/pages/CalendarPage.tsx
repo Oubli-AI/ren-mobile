@@ -21,7 +21,7 @@ export function CalendarPage() {
       <header className="relative mb-2 min-w-0">
         <div aria-hidden className="halftone pointer-events-none absolute -left-16 -top-12 h-44 w-[26rem] opacity-70 dark:opacity-50" />
         <span className="tag-label tag-label-slash relative">Calendar</span>
-        <h1 className="ren-display relative mt-3 text-[40px] text-ink dark:text-ink-inverse sm:text-[52px]">
+        <h1 className="oubli-display relative mt-3 text-[40px] text-ink dark:text-ink-inverse sm:text-[52px]">
           Make time{' '}<span className="spray-halo inline-block"><Marker>behave.</Marker></span>
         </h1>
         <p className="relative mt-3 max-w-2xl text-[14px] leading-6 text-ink-secondary dark:text-ink-inverse-secondary">

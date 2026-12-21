@@ -1,6 +1,6 @@
 /*
- * ren://search on the phone: ren desktop's search results page, mounted as it is under what BrowserLayout lays over
- * ren's pages (`Shell`). The tab's address carries the query and the level, as it does on the desktop; Search deeper
+ * ren://search on the phone: Oubli desktop's search results page, mounted as it is under what BrowserLayout lays over
+ * Oubli's pages (`Shell`). The tab's address carries the query and the level, as it does on the desktop; Search deeper
  * loads the deeper search in this tab, and a result opens in a new one.
  */
 import "../host"
@@ -16,14 +16,14 @@ import { DEFAULT_SEARCH_LEVEL } from "@/lib/search-api"
 import { SearchResultsPage } from "@/pages/SearchResultsPage"
 import { useTabStore } from "@/stores/tabStore"
 
-/** This page's address the way ren desktop writes a search. */
+/** This page's address the way Oubli desktop writes a search. */
 const address = `ron://search${window.location.search}`
 const query = getSearchQueryFromRonUrl(address) ?? ""
 const level = getSearchLevelFromRonUrl(address) ?? DEFAULT_SEARCH_LEVEL
 
 applyTheme()
 
-// ren's tab store holds this search, so a deeper one replaces it here (ren's navigateTabByIdOrActive).
+// Oubli's tab store holds this search, so a deeper one replaces it here (ren's navigateTabByIdOrActive).
 useTabStore.getState().setTabs([], null)
 useTabStore.getState().createTab(address, true)
 followTabs(() => false)

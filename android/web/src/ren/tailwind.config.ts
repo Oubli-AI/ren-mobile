@@ -19,6 +19,22 @@ const EMBER = {
   '950': '#451304',
 }
 
+// The interface's working accent is ink, not colour: flat ink on paper in Light (500-900 and the 50-200 washes),
+// bone on obsidian in Dark (200-400 and the 900-950 washes). Orange stays the one mark (ember, volt).
+const INK_ACCENT = {
+  '50': '#F4F2EE',
+  '100': '#EAE7E1',
+  '200': '#DCD8D0',
+  '300': '#FFFFFF',
+  '400': '#F5F3EF',
+  '500': '#111114',
+  '600': '#111114',
+  '700': '#2E313B',
+  '800': '#3A3D48',
+  '900': '#1E2028',
+  '950': '#16181E',
+}
+
 // Smoked Obsidian neutrals: warm alabaster paper in Light (50-300), then deep velvety charcoal
 // and obsidian smoke in Dark (400-950). Warm enough to harmonize with Electric Orange, never blue.
 const SMOKE = {
@@ -110,7 +126,7 @@ const config: Config = {
         'accent-subtle': '#FFCCA0',
         ember: EMBER,
         volt: EMBER,
-        blurple: EMBER,
+        blurple: INK_ACCENT,
         indigo: EMBER,
         violet: EMBER,
         purple: EMBER,
@@ -187,11 +203,11 @@ const config: Config = {
       },
       fontSize: {
         // Editorial poster scale set in Clash Display: bold minimalism with crisp word spacing.
-        'display-2xl': ['4.5rem', { lineHeight: '0.96', letterSpacing: '-0.022em', fontWeight: '600' }],
-        'display-xl': ['3.75rem', { lineHeight: '0.98', letterSpacing: '-0.02em', fontWeight: '600' }],
-        'display-lg': ['3rem', { lineHeight: '1.02', letterSpacing: '-0.018em', fontWeight: '600' }],
-        'display-md': ['2.25rem', { lineHeight: '1.06', letterSpacing: '-0.015em', fontWeight: '600' }],
-        'display-sm': ['1.75rem', { lineHeight: '1.12', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'display-2xl': ['4.5rem', { lineHeight: '0.96', letterSpacing: '-0.04em', fontWeight: '500' }],
+        'display-xl': ['3.75rem', { lineHeight: '0.98', letterSpacing: '-0.035em', fontWeight: '500' }],
+        'display-lg': ['3rem', { lineHeight: '1.02', letterSpacing: '-0.03em', fontWeight: '500' }],
+        'display-md': ['2.25rem', { lineHeight: '1.06', letterSpacing: '-0.025em', fontWeight: '500' }],
+        'display-sm': ['1.75rem', { lineHeight: '1.12', letterSpacing: '-0.02em', fontWeight: '500' }],
         'body-xl': ['1.25rem', { lineHeight: '1.68', fontWeight: '400' }],
         'body-lg': ['1.125rem', { lineHeight: '1.65', fontWeight: '400' }],
         'body-md': ['0.96875rem', { lineHeight: '1.6', fontWeight: '400' }],
@@ -217,9 +233,9 @@ const config: Config = {
         sticker: '2px 2px 0 0 #111114',
         'sticker-inverse': '2px 2px 0 0 #F5F3EF',
         'sticker-volt': '3px 3px 0 0 #FF6B1A',
-        // Luminous Electric Orange glow — matching Motivator's radiant CTA on smoked obsidian.
-        'glow-accent': '0 6px 28px -4px rgb(255 107 26 / 0.48), 0 0 12px -2px rgb(255 131 43 / 0.3)',
-        'glow-accent-lg': '0 12px 52px -8px rgb(255 107 26 / 0.52), 0 0 24px -4px rgb(255 131 43 / 0.28)',
+        // The orange glow is retired (DESIGN.md: no glow). The names stay so no markup changes.
+        'glow-accent': 'none',
+        'glow-accent-lg': 'none',
         'dark-subtle': '0 1px 3px 0 rgb(0 0 0 / 0.42)',
         'dark-soft': '0 6px 20px -4px rgb(0 0 0 / 0.58)',
         'dark-medium': '0 12px 32px -6px rgb(0 0 0 / 0.72)',
@@ -253,10 +269,7 @@ const config: Config = {
         slideInRight: { '0%': { opacity: '0', transform: 'translateX(24px)' }, '100%': { opacity: '1', transform: 'translateX(0)' } },
         slideInLeft: { '0%': { opacity: '0', transform: 'translateX(-24px)' }, '100%': { opacity: '1', transform: 'translateX(0)' } },
         pulseSubtle: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.7' } },
-        pulseGlow: {
-          '0%, 100%': { boxShadow: '0 0 28px -4px rgba(255, 107, 26, 0.42)' },
-          '50%': { boxShadow: '0 0 46px -2px rgba(255, 131, 43, 0.62)' },
-        },
+        pulseGlow: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.72' } },
         shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
         slideIn: { '0%': { transform: 'translateX(100%)', opacity: '0' }, '100%': { transform: 'translateX(0)', opacity: '1' } },
         glow: { '0%, 100%': { opacity: '0.5' }, '50%': { opacity: '1' } },
@@ -335,15 +348,12 @@ const config: Config = {
           },
         },
         '.text-gradient': {
-          background: `linear-gradient(135deg, ${theme('colors.ember.500')} 0%, ${theme('colors.ember.300')} 100%)`,
-          '-webkit-background-clip': 'text',
-          '-webkit-text-fill-color': 'transparent',
-          'background-clip': 'text',
+          color: theme('colors.ember.500'),
         },
         '.divider-horizontal': {
           height: '1px',
-          background: `linear-gradient(90deg, transparent, ${theme('colors.surface.200')}, transparent)`,
-          '@apply dark:from-transparent dark:via-surface-700 dark:to-transparent': {},
+          background: theme('colors.surface.200'),
+          '@apply dark:bg-surface-700': {},
         },
         '.scrollbar-none': {
           '-ms-overflow-style': 'none',

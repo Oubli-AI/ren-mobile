@@ -9,7 +9,7 @@ const RUNS_CHECK_MS = 30_000
 /**
  * Feeds the Context Agent: displayed tabs' page visits (title + URL, never page content,
  * deduplicated per tab so clicking between split panes never re-queues duplicate turns),
- * the page context menu's "Add to Ren context" entries, and periodic run, dream, and review polling.
+ * the page context menu's "Add to Oubli context" entries, and periodic run, dream, and review polling.
  */
 export function ContextBridge() {
   const userId = useAuthStore((state) => state.user?.id || 'default')

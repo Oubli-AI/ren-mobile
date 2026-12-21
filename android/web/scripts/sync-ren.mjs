@@ -1,4 +1,4 @@
-// Copies ren desktop's files (the import closure of the entries below, type imports included) into android/web/src/ren
+// Copies Oubli desktop's files (the import closure of the entries below, type imports included) into android/web/src/ren
 // and src/data, unmodified, and writes their SHA256SUMS. Usage: node scripts/sync-ren.mjs <ren desktop checkout> .
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"

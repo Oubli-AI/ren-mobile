@@ -35,11 +35,11 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The phone's screen as a page's `getDisplayMedia` stream. Android's WebView has no `getDisplayMedia`, so ren's screen
- * recording (the Context widget), Teach Ren and the voice agent's screen share get the screen from here: Android's
+ * The phone's screen as a page's `getDisplayMedia` stream. Android's WebView has no `getDisplayMedia`, so Oubli's screen
+ * recording (the Context widget), Teach Oubli and the voice agent's screen share get the screen from here: Android's
  * screen-capture consent ([ScreenCaptureActivity]), a [MediaProjection] held while [ScreenCaptureService] runs (Android
  * 14 and later capture only from a foreground service of type mediaProjection), and a virtual display whose frames go
- * to the page as JPEG, which `src/host.ts` draws on a canvas whose stream it gives ren's code.
+ * to the page as JPEG, which `src/host.ts` draws on a canvas whose stream it gives Oubli's code.
  *
  * One page shares the screen at a time: a second [start] ends the first. Android asks for consent on every start.
  */
@@ -242,9 +242,9 @@ public class ScreenCaptureService : android.app.Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = NotificationCompat.Builder(this, Notifications.SERVER)
-            .setSmallIcon(R.drawable.ic_ren)
-            .setColor(getColor(R.color.ren_accent))
-            .setContentTitle("Ren is sharing your screen")
+            .setSmallIcon(R.drawable.ic_oubli)
+            .setColor(getColor(R.color.ren_mark))
+            .setContentTitle("Oubli is sharing your screen")
             .setContentText("Stop it from the page that asked, or from Android's status bar.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)

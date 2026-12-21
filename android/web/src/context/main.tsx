@@ -1,15 +1,15 @@
 /*
- * ren desktop's Context widget on the phone: its orb and panel (InterestsWidget) and what feeds its Context Agent
+ * Oubli desktop's Context widget on the phone: its orb and panel (InterestsWidget) and what feeds its Context Agent
  * (ContextBridge), unmodified, on a page the app lays over the browser. As on the desktop the agent learns from the
  * pages and searches the user visits, here the phone's browser (`visit`, `search`), and from the phone itself: chats
- * with Ren there (`chat`), every notification another app posts (`notification`, the Context Agent's [notification]
- * turn), and the apps the user used, their calls and texts and what Ren did there (`phone`, its [phone] turn). What the
- * user adds to Ren's context from the browser (`context-add`) is saved as ren desktop's context menu saves it.
+ * with Oubli there (`chat`), every notification another app posts (`notification`, the Context Agent's [notification]
+ * turn), and the apps the user used, their calls and texts and what Oubli did there (`phone`, its [phone] turn). What the
+ * user adds to Oubli's context from the browser (`context-add`) is saved as Oubli desktop's context menu saves it.
  *
- * It shows only for a signed-in ren account that finished the interview, on either device: the same account, context,
- * interview and interest graph as ren desktop's. The page tells the app what to make room for (`layout`): nothing, the
+ * It shows only for a signed-in Oubli account that finished the interview, on either device: the same account, context,
+ * interview and interest graph as Oubli desktop's. The page tells the app what to make room for (`layout`): nothing, the
  * orb, the orb with its notices (and their stack's `height`), or the open panel, which the dream's review takes too:
- * ren desktop's DreamReview over the whole screen, each page as it reads now and as the dream would write it.
+ * Oubli desktop's DreamReview over the whole screen, each page as it reads now and as the dream would write it.
  */
 import { askRen, onApp, reportAccount, tell } from "../host"
 import { applyTheme } from "../theme"
@@ -63,8 +63,8 @@ onApp((event) => {
 })
 
 /**
- * What the widget opens in Ren (Ask Ren on saved context, a suggested agent) goes to the app's agent panel: the
- * attachments as cards in its composer, a prompt sent with them. ren desktop's own panel reads the same queues.
+ * What the widget opens in Oubli (Ask Oubli on saved context, a suggested agent) goes to the app's agent panel: the
+ * attachments as cards in its composer, a prompt sent with them. Oubli desktop's own panel reads the same queues.
  */
 function AskRenBridge() {
   const { agentPanelQueuedPrompts, agentPanelQueuedAttachments, consumeAgentPanelPrompt, consumeAgentPanelAttachments } = useAgentUi()
@@ -97,7 +97,7 @@ function Widget() {
   }, [layout])
   useEffect(() => tell("layout", { layout, height }), [layout, height])
   if (!ready) return null
-  // ren desktop's BrowserLayout gives the widget the agent UI's context: a finished run's Review opens the panel.
+  // Oubli desktop's BrowserLayout gives the widget the agent UI's context: a finished run's Review opens the panel.
   return (
     <AgentUiProvider>
       <ContextBridge />
@@ -105,7 +105,7 @@ function Widget() {
       <InterestsWidget />
       {reviewing && dream && (
         <div className="fixed inset-3 z-50 flex flex-col rounded-xl border border-surface-200 bg-surface-0 p-3 text-ink shadow-float dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse">
-          <p className="text-[13px] font-semibold">Check what Ren wants to remember</p>
+          <p className="text-[13px] font-semibold">Check what Oubli wants to remember</p>
           <DreamReview key={dream.version} dream={dream} />
         </div>
       )}

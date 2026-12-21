@@ -1,5 +1,5 @@
 /**
- * Ren's destinations, shared by the sidebar and the home page's environment dock so both open a
+ * Oubli's destinations, shared by the sidebar and the home page's environment dock so both open a
  * destination the same way. Every destination has its own `ron://` URL so tabs stay independent and
  * a new `ron://home` tab always opens the Home search page.
  */
@@ -18,7 +18,7 @@ export const DESTINATIONS: readonly Destination[] = [
   { id: 'research', label: 'Squad', icon: Microscope, hint: 'Agent teams that make reports and decks', description: 'Agent teams that make reports and decks' },
   { id: 'execute', label: 'Execute', icon: Columns3, hint: 'Projects and issues' },
   { id: 'documents', label: 'Documents', icon: FileText, hint: 'Your pages' },
-  { id: 'library', label: 'Library', icon: Library, hint: 'Apps, games, sites and media Ren made' },
+  { id: 'library', label: 'Library', icon: Library, hint: 'Apps, games, sites and media Oubli made' },
   { id: 'calendar', label: 'Calendar', icon: Calendar, hint: 'Dates and schedule' },
   { id: 'vibe', label: 'Vibe', icon: Music2, hint: 'Games, pictures, clips and music' },
   { id: 'build', label: 'Build', icon: Hammer, hint: 'Build Agent workbench' },

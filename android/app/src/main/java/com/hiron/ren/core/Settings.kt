@@ -19,7 +19,7 @@ public class Settings(context: Context) {
     public val userId: String
         get() = prefs.getString("user_id", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("user_id", it).apply() }
 
-    /** Ren's Telnyx answering line, where call forwarding points. */
+    /** Oubli's Telnyx answering line, where call forwarding points. */
     public var answeringNumber: String
         get() = prefs.getString("answering_number", null) ?: BuildConfig.DEFAULT_ANSWERING_NUMBER
         set(value) = prefs.edit().putString("answering_number", value.trim()).apply()
@@ -35,12 +35,12 @@ public class Settings(context: Context) {
         get() = prefs.getString("favorites", null)
         set(value) = prefs.edit().putString("favorites", value).apply()
 
-    /** When the phone's activity last went to ren's Context Agent (epoch ms); 0 until the account is ready for it. */
+    /** When the phone's activity last went to Oubli's Context Agent (epoch ms); 0 until the account is ready for it. */
     public var phoneReportedAt: Long
         get() = prefs.getLong("phone_reported_at", 0L)
         set(value) = prefs.edit().putLong("phone_reported_at", value).apply()
 
-    /** When Android last connected Ren's app operator (epoch ms); 0 until it has. */
+    /** When Android last connected Oubli's app operator (epoch ms); 0 until it has. */
     public var operatorConnectedAt: Long
         get() = prefs.getLong("operator_connected_at", 0L)
         set(value) = prefs.edit().putLong("operator_connected_at", value).apply()
@@ -102,7 +102,7 @@ public class Settings(context: Context) {
         get() = prefs.getBoolean("https_first", true)
         set(value) = prefs.edit().putBoolean("https_first", value).apply()
 
-    /** The theme chosen in Settings › Browser: Light, Dark, Glass or System (ren desktop's four). */
+    /** The theme chosen in Settings › Browser: Light, Dark, Glass or System (Oubli desktop's four). */
     public var theme: ThemeChoice
         get() = ThemeChoice.of(prefs.getString("theme", null))
         set(value) = prefs.edit().putString("theme", value.wire).apply()
@@ -112,7 +112,7 @@ public class Settings(context: Context) {
         get() = prefs.getBoolean("dark_web_pages", false)
         set(value) = prefs.edit().putBoolean("dark_web_pages", value).apply()
 
-    /** Whether web pages keep playing audio and media when Ren moves to the background. */
+    /** Whether web pages keep playing audio and media when Oubli moves to the background. */
     internal var backgroundMedia: Boolean
         get() = prefs.getBoolean("background_media", false)
         set(value) = prefs.edit().putBoolean("background_media", value).apply()
@@ -141,18 +141,18 @@ public class Settings(context: Context) {
         get() = prefs.getBoolean("onboarded", false)
         set(value) = prefs.edit().putBoolean("onboarded", value).apply()
 
-    /** Talk to Ren out loud (the voice agent). Off: Home shows the keyboard and send key only. */
+    /** Talk to Oubli out loud (the voice agent). Off: Home shows the keyboard and send key only. */
     public var voiceModel: Boolean
         get() = prefs.getBoolean("voice_model", true)
         set(value) = prefs.edit().putBoolean("voice_model", value).apply()
 
-    /** "Hey Ren" opens Ren hands-free (Settings › Agents and the phone's setup). */
+    /** "Hey Oubli" opens Oubli hands-free (Settings › Agents and the phone's setup). */
     public var heyRen: Boolean
         get() = prefs.getBoolean("hey_ren", false)
         set(value) = prefs.edit().putBoolean("hey_ren", value).apply()
 
     /**
-     * Who runs Ren's agents: Mistral (the default, on Mistral 5 Flash, owner 2026-12-17), Gemini, NVIDIA NIM, DeepSeek,
+     * Who runs Oubli's agents: Mistral (the default, on Mistral 5 Flash, owner 2026-12-17), Gemini, NVIDIA NIM, DeepSeek,
      * Telnyx or xAI on the workspace VM, or the ElevenLabs agents.
      */
     public var provider: Provider
@@ -173,28 +173,28 @@ public class Settings(context: Context) {
 
     /**
      * Work mode: the folder on the user's own computer that the Strands agents work in, through Desktop Commander on
-     * Ren's hub (its `local_*` tools, `deploy/local/computer.py`); null is off.
+     * Oubli's hub (its `local_*` tools, `deploy/local/computer.py`); null is off.
      */
     public var workFolder: String?
         get() = prefs.getString("work_folder", null)
         set(value) = prefs.edit().putString("work_folder", value?.trim()?.ifEmpty { null }).apply()
 
-    /** The voice Ren speaks in with the Strands agents, chosen in Vibe; null is the agents' own. */
+    /** The voice Oubli speaks in with the Strands agents, chosen in Vibe; null is the agents' own. */
     public var renVoice: RenVoice?
         get() = prefs.getString("ren_voice", null)?.let { runCatching { RenVoice.of(JSONObject(it)) }.getOrNull() }
         set(value) = prefs.edit().putString("ren_voice", value?.json()?.toString()).apply()
 
-    /** The bearer token for the workspace VM: the Strands agents, Ren's hub and Ren's search. */
+    /** The bearer token for the workspace VM: the Strands agents, Oubli's hub and Oubli's search. */
     public var geminiToken: String
         get() = prefs.getString("gemini_token", null) ?: BuildConfig.DEFAULT_GEMINI_TOKEN
         set(value) = prefs.edit().putString("gemini_token", value.trim()).apply()
 
-    /** Whether the phone stays attached to Ren's hub (Settings › Remote tools). */
+    /** Whether the phone stays attached to Oubli's hub (Settings › Remote tools). */
     public var hubEnabled: Boolean
         get() = prefs.getBoolean("hub_enabled", false)
         set(value) = prefs.edit().putBoolean("hub_enabled", value).apply()
 
-    /** Ren's hub on the workspace VM, as a WebSocket base. */
+    /** Oubli's hub on the workspace VM, as a WebSocket base. */
     public var hubUrl: String
         get() = prefs.getString("hub_url", null) ?: DEFAULT_HUB_URL
         set(value) = prefs.edit().putString("hub_url", value.trim()).apply()
@@ -211,15 +211,15 @@ public class Settings(context: Context) {
         public const val PROMPT: String = "prompt"
         public const val AUTO: String = "auto"
 
-        /** Ren's hub on the owner's workspace VM. */
+        /** Oubli's hub on the owner's workspace VM. */
         public val DEFAULT_HUB_URL: String = "wss://${BuildConfig.WORKSPACE_HOST}/hub"
     }
 }
 
 /**
- * A voice from Vibe's studio (ren's `core/studio.py`): one of Gemini's or ElevenLabs' voices, built in or designed.
+ * A voice from Vibe's studio (Oubli's `core/studio.py`): one of Gemini's or ElevenLabs' voices, built in or designed.
  * Gemini Live speaks only Google's studio voices, so a designed Gemini voice (`voice_…`) or an ElevenLabs voice reads
- * Ren's typed replies aloud instead.
+ * Oubli's typed replies aloud instead.
  */
 public data class RenVoice(val provider: String, val id: String, val name: String) {
     /** Gemini Live can talk in it. */

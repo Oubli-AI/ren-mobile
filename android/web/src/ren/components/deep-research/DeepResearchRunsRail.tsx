@@ -1,10 +1,10 @@
 /**
  * Deep Research header bar and collapsible Runs drawer/rail.
- * Provides quick access to active & historical runs (including async runs launched by Ren
+ * Provides quick access to active & historical runs (including async runs launched by Oubli
  * via `deep_research_start`), status indicators, depth badges and deletion.
  */
 import { History, Plus, Trash2, X } from 'lucide-react'
-import { RenMark } from '@/components/brand'
+import { OubliMark } from '@/components/brand'
 import type { DeepResearchRunStatus, DeepResearchSnapshot } from '@/lib/deep-research-api'
 import { relativeTime } from '@/lib/threads-api'
 import { cn } from '@/utils/cn'
@@ -90,7 +90,7 @@ export function DeepResearchHeaderBar({
         {activeSnapshot ? (
           <div className="flex min-w-0 items-center gap-2">
             <span aria-hidden className="text-surface-300 dark:text-surface-700">/</span>
-            <RenMark className="h-4 w-4 shrink-0" />
+            <OubliMark className="h-4 w-4 shrink-0" />
             <span className="truncate font-sans text-[13px] font-semibold text-ink dark:text-ink-inverse">
               {activeSnapshot.title || activeSnapshot.query || 'Squad'}
             </span>
@@ -102,7 +102,7 @@ export function DeepResearchHeaderBar({
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-2">
-            <RenMark className="h-4 w-4 shrink-0" />
+            <OubliMark className="h-4 w-4 shrink-0" />
             <span className="truncate font-sans text-[13px] font-medium text-ink-secondary dark:text-ink-inverse-secondary">
               Squad
             </span>

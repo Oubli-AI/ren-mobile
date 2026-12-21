@@ -35,13 +35,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Ren's app operator: reads the screen as a numbered list of elements and taps, types or scrolls on them.
+ * Oubli's app operator: reads the screen as a numbered list of elements and taps, types or scrolls on them.
  *
  * Every action names both the element number from the last [read] and its visible label; the phone refuses
  * the action if the label no longer matches, so the brain's approval (which keys on the label, see
  * device_tools.py) always describes what is really tapped. Password fields are never read or typed into.
- * While Ren operates, a Stop button floats at the edge of every app; pressing it refuses all actions until the
- * user next speaks or types to Ren ([resume]).
+ * While Oubli operates, a Stop button floats at the edge of every app; pressing it refuses all actions until the
+ * user next speaks or types to Oubli ([resume]).
  */
 public class ScreenOperator : AccessibilityService() {
 
@@ -165,7 +165,7 @@ public class ScreenOperator : AccessibilityService() {
         private val _state = MutableStateFlow(false)
 
         /**
-         * Whether Android has the service connected. Android connects it a moment after it starts Ren's process, so the
+         * Whether Android has the service connected. Android connects it a moment after it starts Oubli's process, so the
          * screens follow this rather than reading [connected] once.
          */
         public val state: StateFlow<Boolean> = _state.asStateFlow()
@@ -173,7 +173,7 @@ public class ScreenOperator : AccessibilityService() {
         public val connected: Boolean get() = instance != null
 
         /**
-         * Why the operator went off, when Android's record of how Ren's process last ended says so: Android takes a
+         * Why the operator went off, when Android's record of how Oubli's process last ended says so: Android takes a
          * stopped app's accessibility service off its list (force stop), or leaves it unbound (Stop under Active apps, a
          * crash). Only an exit after the operator last connected counts; null when the record doesn't say.
          */
@@ -191,13 +191,13 @@ public class ScreenOperator : AccessibilityService() {
         /** What an [ApplicationExitInfo] reason means for the operator, in the user's words. */
         internal fun offCause(reason: Int): String? = when (reason) {
             ApplicationExitInfo.REASON_USER_REQUESTED ->
-                "Ren can't see your screen: Android turned the app operator off when Ren was stopped (Force stop, Stop under Active apps, or the battery saver)."
+                "Oubli can't see your screen: Android turned the app operator off when Oubli was stopped (Force stop, Stop under Active apps, or the battery saver)."
             ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR ->
-                "Ren can't see your screen: Android turned the app operator off when Ren crashed."
+                "Oubli can't see your screen: Android turned the app operator off when Oubli crashed."
             else -> null
         }
 
-        /** The user spoke or typed to Ren again, which is them asking: lifts a Stop. */
+        /** The user spoke or typed to Oubli again, which is them asking: lifts a Stop. */
         public fun resume() {
             stopped = false
         }
@@ -294,7 +294,7 @@ public class ScreenOperator : AccessibilityService() {
                 }
             }
             "type" -> when {
-                n.isPassword -> ToolResult.error("Ren never types into password fields. Ask the user to enter it.")
+                n.isPassword -> ToolResult.error("Oubli never types into password fields. Ask the user to enter it.")
                 !n.isEditable -> ToolResult.error("Element \"${labelOf(n)}\" is not a text field.")
                 text == null -> ToolResult.error("Say what text to type.")
                 else -> {
@@ -383,8 +383,8 @@ public class ScreenOperator : AccessibilityService() {
             if (stopped) ToolResult.error("The user pressed Stop. Don't operate apps again until they ask you to.") else null
 
         private fun notConnected() = ToolResult.error(
-            "Ren can't operate apps yet. Ask the user to open Ren › Settings › What Ren can use › App operator and turn on " +
-                "Ren's accessibility service.",
+            "Oubli can't operate apps yet. Ask the user to open Oubli › Settings › What Oubli can use › App operator and turn on " +
+                "Oubli's accessibility service.",
         )
     }
 }

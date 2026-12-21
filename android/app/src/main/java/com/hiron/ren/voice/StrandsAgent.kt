@@ -54,17 +54,17 @@ public data class TextModel(val id: String, val ownedBy: String)
 public data class Catalogue(val models: List<TextModel>, val default: String)
 
 /**
- * Ren on the server, with the text model on Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx or xAI:
- * - Text is the server's one Ren, the same agent ren desktop talks to (ren's `POST /chat` with `device` `phone`, so
+ * Oubli on the server, with the text model on Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx or xAI:
+ * - Text is the server's one Oubli, the same agent Oubli desktop talks to (Oubli's `POST /chat` with `device` `phone`, so
  *   the phone's tools are its own from the first message), streamed through Ktor's W3C SSE client
  *   (`GET /sessions/{id}/events` with `Last-Event-ID`, and `GET /sessions/{id}` snapshot hydration), while
- *   [ChatService] holds the active turn in the background. A message while Ren works steers it
- *   (`POST /sessions/{id}/steer`); a reply to Ren's question answers it (`interrupt_response`).
- * - Voice is the same Ren's Live agent, a `BidiAgent` on Gemini Live (ren's `/bidi` with `device` `phone`, on the same
+ *   [ChatService] holds the active turn in the background. A message while Oubli works steers it
+ *   (`POST /sessions/{id}/steer`); a reply to Oubli's question answers it (`interrupt_response`).
+ * - Voice is the same Oubli's Live agent, a `BidiAgent` on Gemini Live (Oubli's `/bidi` with `device` `phone`, on the same
  *   conversation as text), with this phone's microphone and speaker ([GeminiAudio]).
  *
- * The user's id is the signed-in ren account's ([account]), so the agents journal into and search the same second
- * brain as ren's pages and the Context widget; signed out, it is this install's id.
+ * The user's id is the signed-in Oubli account's ([account]), so the agents journal into and search the same second
+ * brain as Oubli's pages and the Context widget; signed out, it is this install's id.
  */
 public class StrandsAgent(
     private val context: Context,
@@ -94,7 +94,7 @@ public class StrandsAgent(
     private var lastEventId = 0L
     private var inFlight = false
 
-    // The questions Ren is waiting on (Strands interrupts); the user's next message answers them.
+    // The questions Oubli is waiting on (Strands interrupts); the user's next message answers them.
     @Volatile
     private var pendingInterrupts: List<String> = emptyList()
 
@@ -102,7 +102,7 @@ public class StrandsAgent(
     override var mode: AgentMode? = null
         private set
 
-    /** Opens Gemini Live 1 Duplex for Ask Ren's voice: the server's `ask` purpose, with the page [context] it is about. */
+    /** Opens Gemini Live 1 Duplex for Ask Oubli's voice: the server's `ask` purpose, with the page [context] it is about. */
     public fun duplex(purpose: String, context: JSONObject = JSONObject()): Unit = open(AgentMode.Voice, null, purpose, context)
 
     override fun start(mode: AgentMode, firstMessage: String?): Unit = open(mode, firstMessage, null, JSONObject())
@@ -203,7 +203,7 @@ public class StrandsAgent(
     override fun hasMicrophone(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    /** The [provider]'s live models, as Ren lists them from each provider itself (ren's `GET /models`). */
+    /** The [provider]'s live models, as Oubli lists them from each provider itself (Oubli's `GET /models`). */
     public suspend fun models(provider: Provider): Catalogue {
         val json = get("$REN/models".toHttpUrl())
         val models = json.getJSONArray("data")
@@ -223,8 +223,8 @@ public class StrandsAgent(
     }
 
     /**
-     * Ren's number answers with [provider], as the agent panel does: ElevenLabs' voice agent, or Ren's Live agent
-     * (ren's `PUT /call/answering`).
+     * Oubli's number answers with [provider], as the agent panel does: ElevenLabs' voice agent, or Oubli's Live agent
+     * (Oubli's `PUT /call/answering`).
      */
     public suspend fun answerWith(provider: Provider): Unit = withContext(Dispatchers.IO) {
         val choice = JSONObject()
@@ -439,7 +439,7 @@ public class StrandsAgent(
         http.newCall(sessionPost(conv, "cancel", JSONObject().put("user_id", uid))).execute().close()
     }
 
-    /** Sends [text] to Ren while it works on [conv]; false when no run is going (the text starts a turn instead). */
+    /** Sends [text] to Oubli while it works on [conv]; false when no run is going (the text starts a turn instead). */
     private fun steer(conv: String, uid: String, text: String): Boolean =
         http.newCall(sessionPost(conv, "steer", JSONObject().put("user_id", uid).put("message", text))).execute().use { it.isSuccessful }
 
@@ -515,12 +515,12 @@ public class StrandsAgent(
     }
 
     /**
-     * Ren's voice from Vibe: Gemini Live talks in it when it can; otherwise the VM reads each typed reply in it
+     * Oubli's voice from Vibe: Gemini Live talks in it when it can; otherwise the VM reads each typed reply in it
      * (`POST /gemini/vibe/speak`), since Live speaks only Google's studio voices.
      */
     private fun voice(mode: AgentMode): RenVoice? = settings.renVoice?.takeIf { it.live == (mode == AgentMode.Voice) }
 
-    /** Plays a typed reply the VM read aloud in Ren's voice. */
+    /** Plays a typed reply the VM read aloud in Oubli's voice. */
     private fun playAudio(bytes: ByteArray) {
         val file = File(context.cacheDir, "ren-voice")
         file.writeBytes(bytes)
@@ -543,7 +543,7 @@ public class StrandsAgent(
         update { it.copy(activity = Activity.Listening) }
     }
 
-    /** The voice: Ren's audio plays as it arrives, and a barge-in drops what hasn't played. */
+    /** The voice: Oubli's audio plays as it arrives, and a barge-in drops what hasn't played. */
     private fun sound(gen: Int, event: JSONObject) {
         when (event.optString("type")) {
             "bidi_audio_delta" -> audio.play(Base64.decode(event.optString("audio"), Base64.DEFAULT))
@@ -563,7 +563,7 @@ public class StrandsAgent(
 
     /** Adds the user's typed message to the conversation; returns its id. */
     private fun said(text: String): String {
-        // The user asking Ren anything lifts a Stop they pressed on the app operator.
+        // The user asking Oubli anything lifts a Stop they pressed on the app operator.
         ScreenOperator.resume()
         val message = ChatMessage("agent:" + UUID.randomUUID().toString().take(12), true, text)
         update { it.copy(messages = it.messages + message, activity = Activity.Thinking, lastError = null) }
@@ -580,7 +580,7 @@ public class StrandsAgent(
         update { RenStore.note(it.copy(lastError = error, activity = Activity.Failed), System.currentTimeMillis(), "error", error) }
 
     public companion object {
-        /** Ren on the server, the one agent ren desktop talks to; it checks Ren's pass in `X-Ren-Token`. */
+        /** Oubli on the server, the one agent Oubli desktop talks to; it checks Oubli's pass in `X-Ren-Token`. */
         public val REN: String = "https://${BuildConfig.WORKSPACE_HOST}"
         private const val REN_TOKEN = "X-Ren-Token"
 

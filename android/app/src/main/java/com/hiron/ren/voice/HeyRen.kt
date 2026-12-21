@@ -20,8 +20,8 @@ import java.io.InputStream
 import java.security.MessageDigest
 
 /**
- * "Hey Ren", all on the phone, with sherpa-onnx (k2-fsa, Apache-2.0). Android keeps its own low-power hotword to
- * preinstalled apps (`MANAGE_HOTWORD_DETECTION`), so Ren listens with sherpa-onnx's keyword spotter, which takes any
+ * "Hey Oubli", all on the phone, with sherpa-onnx (k2-fsa, Apache-2.0). Android keeps its own low-power hotword to
+ * preinstalled apps (`MANAGE_HOTWORD_DETECTION`), so Oubli listens with sherpa-onnx's keyword spotter, which takes any
  * phrase with no training (https://k2-fsa.github.io/sherpa/onnx/kws/index.html). The model downloads once, from
  * sherpa-onnx's own GitHub releases, into [dir]; nothing the microphone hears leaves the phone.
  */
@@ -30,7 +30,7 @@ internal class HeyRen(val dir: File) {
 
     init {
         // The voice check's models and the voice taught to it, from before it was taken out.
-        listOf("silero_vad.onnx", "speaker.onnx", "voice.json").forEach { File(dir, it).delete() }
+        listOf("silero_vad.onnx", "speaker.onnx", "voice.json", "kws/hey-ren.txt").forEach { File(dir, it).delete() }
     }
 
     /** The model is on the phone. */
@@ -70,8 +70,6 @@ internal class HeyRen(val dir: File) {
             part.inputStream().use { unpackKws(it) }
             part.delete()
         }
-        // sherpa-onnx's keyword file: the phrase as the model's BPE tokens (`sherpa-onnx-cli text2token`), then its name.
-        File(kws, KEYWORDS).writeText("▁HE Y ▁RE N @HEY_REN\n")
     }
 
     private fun ready(folder: File) = KWS_FILES.all { File(folder, it).exists() }
@@ -90,7 +88,11 @@ internal class HeyRen(val dir: File) {
     }
 
     /** Loads the model; [Ear.close] frees it. */
-    fun ear(): Ear = Ear(kws)
+    /** The spotter with the phrases it listens for, written beside the model each time so an update brings new ones. */
+    fun ear(): Ear {
+        File(kws, KEYWORDS).writeText(PHRASES)
+        return Ear(kws)
+    }
 
     /** The loaded keyword spotter, used as sherpa-onnx's Android keyword-spotting app (SherpaOnnxKws) uses it. */
     internal class Ear(kws: File) : AutoCloseable {
@@ -110,7 +112,7 @@ internal class HeyRen(val dir: File) {
         )
 
         /**
-         * Listens until [active] turns false and calls [onHeard] on each "Hey Ren": SherpaOnnxKws's MainActivity
+         * Listens until [active] turns false and calls [onHeard] on each "Hey Oubli": SherpaOnnxKws's MainActivity
          * (`initMicrophone`, `processSamples`), with its microphone settings and its 100 ms reads.
          */
         @RequiresPermission(Manifest.permission.RECORD_AUDIO)
@@ -158,7 +160,17 @@ internal class HeyRen(val dir: File) {
         const val DECODER = "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
         const val JOINER = "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
         const val TOKENS = "tokens.txt"
-        const val KEYWORDS = "hey-ren.txt"
+        const val KEYWORDS = "hey-oubli.txt"
+
+        /**
+         * sherpa-onnx's keyword file: each phrase as the model's BPE tokens (`sherpa-onnx-cli text2token` with the
+         * model's `bpe.model`), then its name. "Hey Oubli" as it is spelled and as it sounds ("oo-blee"), since the
+         * model spells what it hears in English; the app's first phrase stays so that it keeps answering to it.
+         */
+        const val PHRASES = "▁HE Y ▁O U B LI @HEY_OUBLI\n" +
+            "▁HE Y ▁O O B LE E @HEY_OOBLEE\n" +
+            "▁HE Y ▁O O B LY @HEY_OOBLY\n" +
+            "▁HE Y ▁RE N @HEY_REN\n"
         val KWS_FILES = setOf(ENCODER, DECODER, JOINER, TOKENS)
 
         const val RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download"

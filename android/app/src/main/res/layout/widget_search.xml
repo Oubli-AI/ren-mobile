@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ren's search bar for the home screen, after Home's search box: the ren. logotype, the invitation to search, and the
-     voice key. The bar opens Ren's search with the keyboard up; the logotype opens Home; the voice key talks to Ren. -->
+<!-- Oubli's search bar for the home screen, after Home's search box: the ren. logotype, the invitation to search, and the
+     voice key. The bar opens Oubli's search with the keyboard up; the logotype opens Home; the voice key talks to Oubli. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
@@ -18,7 +18,7 @@
         android:paddingStart="20dp"
         android:paddingEnd="8dp">
 
-        <!-- The logotype: letters in ink, the full stop in volt, as in the app's header. The launcher inflates widgets
+        <!-- The logotype: letters in ink, the I in orange, as in the app's header. The launcher inflates widgets
              with the platform's own views, so both layers take android:tint, not AppCompat's. -->
         <FrameLayout
             android:id="@+id/head"
@@ -27,21 +27,21 @@
             android:contentDescription="@string/app_name">
 
             <ImageView
-                android:layout_width="44dp"
-                android:layout_height="16.2dp"
+                android:layout_width="60dp"
+                android:layout_height="8dp"
                 android:layout_gravity="center_vertical"
                 android:importantForAccessibility="no"
-                android:src="@drawable/ren_logotype"
+                android:src="@drawable/oubli_logotype"
                 android:tint="@color/ren_ink"
                 tools:ignore="UseAppTint" />
 
             <ImageView
-                android:layout_width="44dp"
-                android:layout_height="16.2dp"
+                android:layout_width="60dp"
+                android:layout_height="8dp"
                 android:layout_gravity="center_vertical"
                 android:importantForAccessibility="no"
-                android:src="@drawable/ren_logotype_dot"
-                android:tint="@color/ren_accent"
+                android:src="@drawable/oubli_logotype_dot"
+                android:tint="@color/ren_mark"
                 tools:ignore="UseAppTint" />
         </FrameLayout>
 
@@ -59,7 +59,7 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:ellipsize="end"
-            android:fontFamily="@font/inter_ui"
+            android:fontFamily="@font/oubli_ui"
             android:gravity="center_vertical"
             android:maxLines="1"
             android:paddingStart="14dp"
