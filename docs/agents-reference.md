@@ -442,6 +442,12 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   is used, and when it goes the hub falls back to the one still open. On 2026-11-13 the emulator's link made the
   agents read the emulator's 21 apps instead of the owner's phone. Every device with the app open joins the hub (owner,
   2026-12-21: no switch), so close the app on a test device when it is done, and the hub goes back to the owner's phone.
+- **Crash log** (owner, 2026-12-21, after 0.5.71 closed on opening and no crash could be read without a cable): Oubli
+  keeps its own crash log. `Crashes.record` (in `RenApp.onCreate`) saves every uncaught crash to `last-crash.txt` with
+  Android's crash hook (`Thread.setDefaultUncaughtExceptionHandler`), then hands the crash to Android's own handler.
+  The phone serves it through the hub as the read-only tool `app_crashes`: that crash, and Android's records of why the
+  process closed (`ApplicationExitInfo`, with the system's trace for a freeze). The hub link runs in `HubService`, which
+  Android restarts after a crash, so the log can be read even when the app's screen crashes on opening.
 - **Screen access** (2026-11-14): Android starts Oubli's process in the background to bind the App operator
   (`ScreenOperator`) and the notification listener, after a reboot, an update or a reclaim. Starting `HubService` from
   `RenApp.onCreate` there threw `ForegroundServiceStartNotAllowedException` (Android 12+, "Background started FGS:
