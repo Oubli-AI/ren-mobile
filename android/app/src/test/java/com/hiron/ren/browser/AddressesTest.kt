@@ -114,12 +114,12 @@ class AddressesTest {
 
     @Test
     fun searchEnginesFormatQueriesAndPreserveDestinations() {
-        assertEquals(SearchEngine.Ren, SearchEngine.Default)
+        assertEquals(SearchEngine.Oubli, SearchEngine.Default)
         assertEquals(SearchEngine.DuckDuckGo, SearchEngine.of("ddg"))
         assertEquals(SearchEngine.Startpage, SearchEngine.of("startpage"))
         assertNull(SearchEngine.of("unknown"))
 
-        assertEquals("ren://search?q=a%20b&level=fast", SearchEngine.Ren.url("a b", SearchLevel.Fast))
+        assertEquals("ren://search?q=a%20b&level=fast", SearchEngine.Oubli.url("a b", SearchLevel.Fast))
         assertEquals("https://search.brave.com/search?q=a%20b", SearchEngine.Brave.url("a b", SearchLevel.Fast))
         assertEquals("https://duckduckgo.com/?q=a%20b", SearchEngine.DuckDuckGo.url("a b", SearchLevel.Fast))
         assertEquals("https://www.google.com/search?q=a%20b", SearchEngine.Google.url("a b", SearchLevel.Fast))
@@ -133,14 +133,14 @@ class AddressesTest {
     fun publicSuffixListNavigatesRealDomainsAndSearchesUnknownSuffixes() {
         val psl = PublicSuffixList(RuntimeEnvironment.getApplication())
         runBlocking {
-            assertEquals("https://example.com", Addresses.resolve("example.com", SearchLevel.Medium, SearchEngine.Ren, psl))
-            assertEquals("https://bbc.co.uk", Addresses.resolve("bbc.co.uk", SearchLevel.Medium, SearchEngine.Ren, psl))
-            assertEquals("https://bbc.co.uk/news", Addresses.resolve("bbc.co.uk/news", SearchLevel.Medium, SearchEngine.Ren, psl))
-            assertEquals("http://localhost:3000", Addresses.resolve("localhost:3000", SearchLevel.Medium, SearchEngine.Ren, psl))
-            assertEquals("http://192.168.1.1:8080", Addresses.resolve("192.168.1.1:8080", SearchLevel.Medium, SearchEngine.Ren, psl))
-            assertEquals("https://devbox:5173/app", Addresses.resolve("devbox:5173/app", SearchLevel.Medium, SearchEngine.Ren, psl))
-            assertEquals("ren://search?q=node.js&level=low", Addresses.resolve("node.js", SearchLevel.Medium, SearchEngine.Ren, psl))
-            assertEquals("ren://search?q=Dr.Smith&level=low", Addresses.resolve("Dr.Smith", SearchLevel.Medium, SearchEngine.Ren, psl))
+            assertEquals("https://example.com", Addresses.resolve("example.com", SearchLevel.Medium, SearchEngine.Oubli, psl))
+            assertEquals("https://bbc.co.uk", Addresses.resolve("bbc.co.uk", SearchLevel.Medium, SearchEngine.Oubli, psl))
+            assertEquals("https://bbc.co.uk/news", Addresses.resolve("bbc.co.uk/news", SearchLevel.Medium, SearchEngine.Oubli, psl))
+            assertEquals("http://localhost:3000", Addresses.resolve("localhost:3000", SearchLevel.Medium, SearchEngine.Oubli, psl))
+            assertEquals("http://192.168.1.1:8080", Addresses.resolve("192.168.1.1:8080", SearchLevel.Medium, SearchEngine.Oubli, psl))
+            assertEquals("https://devbox:5173/app", Addresses.resolve("devbox:5173/app", SearchLevel.Medium, SearchEngine.Oubli, psl))
+            assertEquals("ren://search?q=node.js&level=low", Addresses.resolve("node.js", SearchLevel.Medium, SearchEngine.Oubli, psl))
+            assertEquals("ren://search?q=Dr.Smith&level=low", Addresses.resolve("Dr.Smith", SearchLevel.Medium, SearchEngine.Oubli, psl))
             assertEquals("https://search.brave.com/search?q=foo.notatld", Addresses.resolve("foo.notatld", SearchLevel.Medium, SearchEngine.Brave, psl))
         }
     }

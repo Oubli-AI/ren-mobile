@@ -98,7 +98,7 @@
         android:fontFamily="@font/oubli_display"
         android:includeFontPadding="false"
         android:letterSpacing="-0.02"
-        android:textFontWeight="700"
+        android:textFontWeight="500"
         android:maxLines="2"
         android:paddingStart="2dp"
         android:paddingEnd="2dp"

@@ -422,7 +422,7 @@ public class Browser internal constructor(
     /** Takes the active tab to what was typed: an address loads and a phrase searches at [level]. */
     public fun go(typed: String, level: SearchLevel) {
         val id = _state.value.active ?: return
-        val engine = browserSettings?.searchEngine ?: SearchEngine.Ren
+        val engine = browserSettings?.searchEngine ?: SearchEngine.Oubli
         val psl = publicSuffixList
         val resolved = if (psl != null) {
             val prefetch = pslPrefetch ?: psl.prefetch().also { pslPrefetch = it }

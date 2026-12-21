@@ -124,7 +124,7 @@ public object Addresses {
     public fun searchLevel(url: String): SearchLevel? = if (url.startsWith(SEARCH)) SearchLevel.of(Uri.parse(url).getQueryParameter("level")) else null
 
     /** Where typed text goes: an address as typed (made loadable), or the search page for a phrase. */
-    public fun resolve(typed: String, level: SearchLevel): String = resolve(typed, level, SearchEngine.Ren)
+    public fun resolve(typed: String, level: SearchLevel): String = resolve(typed, level, SearchEngine.Oubli)
 
     /** Where typed text goes for the selected [engine]: an address as typed, or a search URL for a phrase. */
     internal fun resolve(typed: String, level: SearchLevel, engine: SearchEngine): String {

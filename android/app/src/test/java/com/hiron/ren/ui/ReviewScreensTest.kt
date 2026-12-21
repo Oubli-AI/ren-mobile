@@ -156,7 +156,7 @@ class ReviewScreensTest {
     @Config(qualifiers = "w411dp-h3800dp-xxhdpi")
     fun settingsWholePage() {
         settings()
-        listOf("ren account", "Browser & privacy", "Agents", "Permissions", "Vault", "Connections", "Call answering", "What Oubli can use", "Remote tools", "About")
+        listOf("Oubli account", "Browser & privacy", "Agents", "Permissions", "Vault", "Connections", "Call answering", "What Oubli can use", "Remote tools", "About")
             .forEach { compose.onNodeWithText(it).assertExists() }
         compose.mainClock.advanceTimeBy(800)
         shot(compose, compose.activity, "review-settings")

@@ -114,7 +114,7 @@ private val RowInset = 18.dp
 
 /** Settings' pages: each row of the index opens one, holding exactly that part of Settings. */
 private enum class SettingsPage(val title: String) {
-    Account("ren account"),
+    Account("Oubli account"),
     Browser("Browser & privacy"),
     Agents("Agents"),
     Permissions("Permissions"),

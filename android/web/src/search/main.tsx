@@ -23,7 +23,7 @@ const level = getSearchLevelFromRonUrl(address) ?? DEFAULT_SEARCH_LEVEL
 
 applyTheme()
 
-// Oubli's tab store holds this search, so a deeper one replaces it here (ren's navigateTabByIdOrActive).
+// Oubli's tab store holds this search, so a deeper one replaces it here (Oubli's navigateTabByIdOrActive).
 useTabStore.getState().setTabs([], null)
 useTabStore.getState().createTab(address, true)
 followTabs(() => false)
