@@ -26,6 +26,15 @@ Tim owns Oubli desktop and Oubli mobile and decides every change. These rules ap
 - Thinking stays on for every model, Gemini Live included. Never set or propose thinking off or minimal.
 - Custom layers already in the code stay until Tim names them for change or removal. Don't add new ones.
 
+### Direct native APIs — all agents (voice and text) — NON-NEGOTIABLE
+- **All agents, whether voice or text, MUST use direct native API calls.** No exceptions.
+- **What is in place right now (must stay in place on `main` and every VPS deployment):**
+  - **Direct native LLM SDKs (text & voice):** `RonMistralModel` (`strands.models.mistral.MistralModel`, never the `/v1/responses` preview), Anthropic (`AnthropicModel` / `AsyncAnthropic`), OpenAI (`OpenAIResponsesModel`), Google Gemini (`GeminiModel` and `GoogleGeminiLiveModel` for voice `BidiAgent`), xAI (`XaiModel`), Telnyx (`TelnyxModel`), NVIDIA NIM (`OpenAIModel` direct). Zero proxy/gateway/OpenRouter/custom wrapper indirection.
+  - **Direct Brave Search & Answers REST tools (`agent/api/core/web_tools.py`):** 7 inline `@tool` functions (`brave_web_search`, `brave_local_search`, `brave_news_search`, `brave_video_search`, `brave_image_search`, `brave_llm_context`, `brave_answers`) over the shared pooled `BraveClient` / `BraveAnswersClient` singletons, attached directly to both text agents (`panel_agent.py`) and voice agents (`live_tools.py`). **NEVER** spawn `@brave/brave-search-mcp-server` via stdio/`npx` (causes 30-second MCP initialization timeouts).
+  - **Lifespan-owned pooled HTTP/2 & remote MCP clients (`agent/api/core/provider_clients.py`, `agent/api/core/web_tools.py`):** pooled `shared_http_client` and `get_mcp_client(..., auto_reconnect=True, continue_on_error=True)` so hosted clients reuse already-initialized sessions instead of repeating `initialize` + `tools/list` handshakes on every turn.
+  - **Direct service integrations & VPS defaults:** direct Telnyx REST (`telnyx_texts.py`, `telnyx_auth.py`), direct OpenCode HTTP API (`coding_agent.py`, never CLI shellouts), negative-cached pending dream pointer (`dreaming.py`), bounded retry/recovery budgets (`retry_policy.py`), and cloud browser `RON_CLOUD_BROWSER=1` + `ELECTRON_DISABLE_GPU=1` + `--renderer-process-limit=4` (`emrys-browser-1`).
+- **HARD ENFORCEMENT RULE:** Do NOT block, revert, wrap, or replace direct native API calls with stdio MCP servers, CLI shellouts, or proxy layers, and do NOT deploy the VPS from any branch or commit that drops them. **NOBODY had better block it. We will shoot first and ask questions never.**
+
 ### How to build
 - As little code as possible. Reuse what exists. Simple over clever.
 - Never remove a feature Tim built, or any part of one, unless Tim himself says in his own words to remove that feature. "Simpler" or "don't over-engineer" is about how you build, never a reason to cut.
