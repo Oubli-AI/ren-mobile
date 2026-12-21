@@ -74,6 +74,7 @@ public class RenApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Crashes.record(this)
         Notifications.createChannels(this)
         runtime = RenRuntime(this)
         RenWidgets.follow(this, runtime)
@@ -390,6 +391,7 @@ public class RenRuntime(private val app: Context) {
         vault = vault,
         consent = ::useVault,
         http = http,
+        crashes = { Crashes.report(app) },
         run = ::runTool,
     )
 

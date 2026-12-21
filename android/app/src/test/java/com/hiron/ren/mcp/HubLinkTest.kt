@@ -6,6 +6,7 @@ import com.hiron.ren.browser.Browser
 import com.hiron.ren.browser.BrowserStore
 import com.hiron.ren.browser.Favorites
 import com.hiron.ren.browser.SearchLevel
+import com.hiron.ren.core.Crashes
 import com.hiron.ren.device.ToolResult
 import com.hiron.ren.testing.chase
 import com.hiron.ren.testing.vault
@@ -109,6 +110,7 @@ class HubLinkTest {
                 true
             },
             http = OkHttpClient(),
+            crashes = { Crashes.report(context) },
         ) { tool, input ->
             calls += tool to input.toString()
             answer
@@ -132,7 +134,7 @@ class HubLinkTest {
         attach()
         val names = client().listTools().tools.map { it.name }
         val browser = names.filter { it.startsWith("browser_") }
-        assertEquals(AgentTools.NAMES + AgentTools.REQUEST_APPROVAL + SearchTools.NAMES.keys + browser + listOf("vault_list", "vault_request"), names)
+        assertEquals(AgentTools.NAMES + AgentTools.REQUEST_APPROVAL + "app_crashes" + SearchTools.NAMES.keys + browser + listOf("vault_list", "vault_request"), names)
         assertEquals(
             listOf(
                 "browser_tabs", "browser_open", "browser_navigate", "browser_back", "browser_forward", "browser_reload", "browser_select",
@@ -147,7 +149,7 @@ class HubLinkTest {
     fun withoutSearchThePhoneServesNoSearchTools() = runBlocking {
         attach(searches = false)
         val names = client().listTools().tools.map { it.name }
-        assertEquals(AgentTools.NAMES + AgentTools.REQUEST_APPROVAL + names.filter { it.startsWith("browser_") } + listOf("vault_list", "vault_request"), names)
+        assertEquals(AgentTools.NAMES + AgentTools.REQUEST_APPROVAL + "app_crashes" + names.filter { it.startsWith("browser_") } + listOf("vault_list", "vault_request"), names)
     }
 
     @Test
@@ -157,6 +159,23 @@ class HubLinkTest {
         assertEquals(listOf("request_approval" to JSONObject().put("action_type", "send_messages").put("details", "Text Dana").toString()), calls)
         assertNotEquals(true, result.isError)
         assertEquals(listOf("""{"approved":true,"remember_decision":false}"""), result.content.filterIsInstance<TextContent>().map { it.text })
+    }
+
+    @Test
+    fun aCrashIsKeptAndServedThroughTheHubAfterAndroidsOwnHandler() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        val handed = mutableListOf<Throwable>()
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> handed += error }
+        Crashes.record(context)
+        val crash = IllegalStateException("The first screen failed")
+        Thread.getDefaultUncaughtExceptionHandler()?.uncaughtException(Thread.currentThread(), crash)
+        Thread.setDefaultUncaughtExceptionHandler(before)
+        assertEquals(listOf<Throwable>(crash), handed)
+        attach()
+        val result = client().callTool("app_crashes", emptyMap())
+        val report = JSONObject(result.content.filterIsInstance<TextContent>().single().text)
+        assertTrue(report.getString("last_crash").contains("IllegalStateException: The first screen failed"))
     }
 
     @Test

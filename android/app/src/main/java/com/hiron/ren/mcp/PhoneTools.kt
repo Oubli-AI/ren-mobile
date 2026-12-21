@@ -68,6 +68,13 @@ internal object PhoneTools {
         "details" to str("Exactly what will happen, in plain words the user can check, e.g. \"Text Dana at +1 801-555-0100: 'Friday at 9 works.'\""),
     )
 
+    /** `app_crashes`: Oubli's own crash log on the phone ([com.hiron.ren.core.Crashes]). */
+    val crashes: Tool = tool(
+        "app_crashes",
+        "Oubli's own crash log on this phone: the last crash's full error, and Android's records of why Oubli's process last closed.",
+        true, none(),
+    )
+
     private const val FRESHNESS = "Filter results by discovery time: pd (past day), pw (past week), pm (past month), py (past year)."
     private const val COUNT = "Number of results to return (1-20, default 10)."
 
