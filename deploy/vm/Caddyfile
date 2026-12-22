@@ -75,3 +75,9 @@ code.{$REN_HOST:rivet.ron-ai.dev} {
 {$REN_HOOKS_HOST:hooks.oubliai.com} {
 	reverse_proxy hooks:8090
 }
+
+# Server jobs (deploy/vm/jobs) for cloud sessions with the deploy token: Ubuntu's webhook on the host, on the Docker
+# bridge (deploy/vm/host/deploy-hook.sh). The token is checked by the host's oubli-deploy.
+deploy.{$REN_HOST:rivet.ron-ai.dev} {
+	reverse_proxy 172.17.0.1:9000
+}
