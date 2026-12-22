@@ -161,7 +161,7 @@ services:
         # Oubli's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:b3f0c0c
+    image: ren-browser:d54e835
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop
@@ -170,6 +170,10 @@ services:
       - SYS_ADMIN
     environment:
       DISPLAY: ":1"
+      # Oubli desktop's switches for a server window, as its deploy/systemd/ron-browser.service sets them
+      # (electron/main.ts: IS_CLOUD_BROWSER and DISABLE_GPU).
+      RON_CLOUD_BROWSER: "1"
+      ELECTRON_DISABLE_GPU: "1"
     mem_limit: 4g
     volumes:
       # Its cookies and sign-ins (Electron's userData).
