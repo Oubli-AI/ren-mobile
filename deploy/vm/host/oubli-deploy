@@ -25,11 +25,11 @@ flock -n 9 || { echo "another job is running"; exit 1; }
 repo=/opt/oubli-deploy/ren-mobile
 log="$logs/$(date -u +%Y%m%dT%H%M%SZ)-$job.log"
 echo "job $job at $commit, started $(date -u)" > "$log"
-if git -C "$repo" fetch -q origin main \
+if { git -C "$repo" fetch -q origin main \
   && { git -C "$repo" merge-base --is-ancestor "$commit" origin/main || { echo "$commit is not on main"; false; }; } \
   && git -C "$repo" -c advice.detachedHead=false checkout -q --detach "$commit" \
-  && [ -f "$repo/deploy/vm/jobs/$job.sh" ] \
-  && REPO="$repo" sh -eu "$repo/deploy/vm/jobs/$job.sh" >> "$log" 2>&1; then
+  && { [ -f "$repo/deploy/vm/jobs/$job.sh" ] || { echo "no job $job at $commit"; false; }; } \
+  && REPO="$repo" sh -eu "$repo/deploy/vm/jobs/$job.sh"; } >> "$log" 2>&1; then
   echo "finished $(date -u)" >> "$log"
 else
   echo "FAILED (exit $?) $(date -u)" >> "$log"

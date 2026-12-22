@@ -773,6 +773,17 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   rule, R8 renames the field, the token comes back blank and voice fails with "Couldn't reach the ElevenLabs agent".
   R8's own `-dontwarn` rules cover Ktor's `java.lang.management` check, under the phone's MCP server.
 
+### Deploying to the server
+
+Cloud sessions deploy without the owner's Mac. The server (IONOS, `/opt/emrys`) runs Ubuntu's `webhook` package
+(adnanh/webhook) on the Docker bridge, behind Caddy at `https://deploy.<REN_HOST>/hooks/`. `POST /hooks/run` with header
+`X-Oubli-Token` and JSON `{"commit": "<40-hex commit on main>", "job": "<name>"}` runs `deploy/vm/jobs/<name>.sh` from
+that commit, in `/opt/emrys`, one job at a time; `POST /hooks/log` with the token returns the latest job's log. The
+token is in the project's files (`server-deploy/token`), never in git; `deploy/vm/host/deploy-token.sha256` is its hash,
+which the server copied at setup. A job runs only when a session asks, at a commit it names, so a push to main deploys
+nothing by itself. Every change to the server is a job merged to main first. `deploy/vm/host/deploy-hook.sh` set it up
+once, from the IONOS remote console. `jobs/inspect.sh` only reads.
+
 ## Status (2026-10-31)
 
 | Area | State |
