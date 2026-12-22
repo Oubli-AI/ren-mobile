@@ -3,7 +3,7 @@
 # server desktop (display :1) instead of xvfb-run, so the user can watch it and sign in to sites at desktop.<REN_HOST>.
 # compose.yaml puts it in Oubli's network, where Oubli's `cloud` browser target finds it on loopback (3000, 8931, 9222).
 FROM debian:bookworm-slim
-ARG REN_COMMIT=d54e8355b522d19c7f8940a638bd8a0b7a632454
+ARG REN_COMMIT=31e6156c19fa9bbd875feb400e9e7b35d67b475f
 # Electron's Chromium system libraries, and libatomic1 for the Node build below (Oubli's image has it through build-essential).
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils \
         libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 libatk-bridge2.0-0 libdrm2 libxkbcommon0 \
