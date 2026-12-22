@@ -1,0 +1,36 @@
+#!/bin/sh
+# Webhook's command (/etc/webhook.conf): runs deploy/vm/jobs/$OUBLI_JOB.sh from commit $OUBLI_COMMIT, which must be on
+# Oubli-AI/ren-mobile main, one job at a time, logging to /var/log/oubli-deploy. OUBLI_JOB=log prints the latest log.
+# The caller's OUBLI_TOKEN must hash to /etc/oubli-deploy/token.sha256. A job runs in /opt/emrys with REPO set to the checkout.
+set -eu
+[ "$(printf %s "${OUBLI_TOKEN:-}" | sha256sum | cut -c1-64)" = "$(cat /etc/oubli-deploy/token.sha256)" ] \
+  || { echo "wrong token"; exit 1; }
+logs=/var/log/oubli-deploy
+job=${OUBLI_JOB:-}
+commit=${OUBLI_COMMIT:-}
+
+if [ "$job" = log ]; then
+  latest=$(ls -1t "$logs" | head -n 1)
+  [ -z "$latest" ] || { echo "== $latest"; tail -c 100000 "$logs/$latest"; }
+  exit 0
+fi
+
+case "$job" in '' | *[!a-z0-9-]*) echo "bad job"; exit 1 ;; esac
+case "$commit" in *[!0-9a-f]*) echo "bad commit"; exit 1 ;; esac
+[ ${#commit} -eq 40 ] || { echo "bad commit"; exit 1; }
+
+exec 9>/run/oubli-deploy.lock
+flock -n 9 || { echo "another job is running"; exit 1; }
+
+repo=/opt/oubli-deploy/ren-mobile
+log="$logs/$(date -u +%Y%m%dT%H%M%SZ)-$job.log"
+echo "job $job at $commit, started $(date -u)" > "$log"
+if { git -C "$repo" fetch -q origin main \
+  && { git -C "$repo" merge-base --is-ancestor "$commit" origin/main || { echo "$commit is not on main"; false; }; } \
+  && git -C "$repo" -c advice.detachedHead=false checkout -q --detach "$commit" \
+  && { [ -f "$repo/deploy/vm/jobs/$job.sh" ] || { echo "no job $job at $commit"; false; }; } \
+  && REPO="$repo" sh -eu "$repo/deploy/vm/jobs/$job.sh"; } >> "$log" 2>&1; then
+  echo "finished $(date -u)" >> "$log"
+else
+  echo "FAILED (exit $?) $(date -u)" >> "$log"
+fi

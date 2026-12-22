@@ -77,7 +77,8 @@ android/   Kotlin/Compose app (minSdk 29, targetSdk 36): the browser, the agent 
              components, unmodified), src/search (the phone's mount of the page), src/panel (the agent panel's chat)
 deploy/vm/ the workspace VM: compose.yaml, Caddyfile, computer/ (Desktop Commander over HTTP), hub/ (Oubli's
            hub), browser/ (Oubli's own browser: Oubli desktop's window on the server desktop, for every agent not started on the desktop), ren/ (Oubli desktop's backend, the one Oubli for the phone and the desktop), laptop/ (OpenCode config, workspace AGENTS.md),
-           host/ (the VM's Docker daemon, image prune timer and journald size)
+           host/ (the VM's Docker daemon, image prune timer, journald size and the deploy hook), jobs/ (what a cloud
+           session runs on the server through the deploy hook; see "Deploying to the server" in the reference)
 docs/      design/ (OUBLI_DESIGN.md: Oubli Editorial on the phone; oubli-logotype.json)
 scripts/   dev-install.sh (install dev builds in place with adb install -r, exempt from restricted settings on updates)
 .github/   CI: android.yml (tests, lint, release build)
