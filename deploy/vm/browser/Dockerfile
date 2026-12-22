@@ -41,4 +41,4 @@ RUN chown root:root /opt/app/ren/node_modules/electron/dist/chrome-sandbox \
     && chmod 4755 /opt/app/ren/node_modules/electron/dist/chrome-sandbox
 USER 1000:1000
 ENV HOME=/home/ren ELECTRON_PLAYWRIGHT_MCP_REQUIRE_APPROVAL=false
-CMD ["/opt/app/ren/node_modules/.bin/electron", "/opt/app/ren"]
+CMD ["/opt/app/ren/node_modules/.bin/electron", "--renderer-process-limit=4", "/opt/app/ren"]
