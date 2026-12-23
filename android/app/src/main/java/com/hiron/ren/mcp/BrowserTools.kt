@@ -41,7 +41,7 @@ internal class BrowserTools(
     private val consent: suspend (VaultItem, String) -> Boolean,
 ) {
     val tools: List<Tool> = listOf(
-        tool("browser_tabs", "The tabs of the browser in the Oubli app on the user's phone, the one they are looking at: id, address, title, and which is active. Use the browser_ tools for anything on the web, as the user would.", readOnly = true),
+        tool("browser_tabs", "The tabs of the browser in the Oubli app on the user's phone: id, address, title, whose it is (owner: user or oubli), and which you work in (active). Use the browser_ tools for anything on the web, as the user would; you work in your own tabs, behind the user's.", readOnly = true),
         tool("browser_open", "Open a new tab on an address or a search and make it active. Returns the tab.", false, listOf("url"),
             "url" to str("An address (example.com, https://…) or words to search for")),
         tool("browser_navigate", "Take a tab to an address or a search.", false, listOf("url"),
@@ -67,20 +67,18 @@ internal class BrowserTools(
 
     private suspend fun run(name: String, input: JSONObject): CallToolResult = when (name) {
         "browser_tabs" -> ok(tabs())
-        "browser_open" -> {
-            val id = browser.open()
-            browser.load(id, Addresses.resolve(input.getString("url"), level()))
-            settled(id)
-        }
+        "browser_open" -> open(input.getString("url"))
+        // One of the user's tabs stays where it is: Oubli takes the address to a tab of its own.
         "browser_navigate" -> tab(input).let { id ->
-            browser.select(id)
+            if (browser.state.value.tabs.firstOrNull { it.id == id }?.agent != true) return@let open(input.getString("url"))
+            browser.target(id)
             browser.load(id, Addresses.resolve(input.getString("url"), level()))
             settled(id)
         }
-        "browser_back" -> tab(input).let { browser.select(it); browser.back(); settled(it) }
-        "browser_forward" -> tab(input).let { browser.select(it); browser.forward(); settled(it) }
-        "browser_reload" -> tab(input).let { browser.select(it); browser.reload(); settled(it) }
-        "browser_select" -> tab(input).let { browser.select(it); ok(tabs()) }
+        "browser_back" -> tab(input).let { browser.target(it); browser.back(it); settled(it) }
+        "browser_forward" -> tab(input).let { browser.target(it); browser.forward(it); settled(it) }
+        "browser_reload" -> tab(input).let { browser.target(it); browser.reload(it); settled(it) }
+        "browser_select" -> tab(input).let { browser.target(it); ok(tabs()) }
         "browser_close" -> tab(input).let { browser.close(it); ok(tabs()) }
         "browser_read" -> read(tab(input))
         "browser_click" -> click(tab(input), input.getInt("ref"))
@@ -90,17 +88,27 @@ internal class BrowserTools(
         else -> CallToolResult.error("Unknown browser tool $name.")
     }
 
-    /** The tab a call names, or the active one. */
+    /** Opens one of Oubli's own tabs on [url], behind the user's, and works in it. */
+    private suspend fun open(url: String): CallToolResult {
+        val id = browser.open(select = false, agent = true)
+        browser.target(id)
+        browser.load(id, Addresses.resolve(url, level()))
+        return settled(id)
+    }
+
+    /** The tab a call names, or the one agents work in. */
     private fun tab(input: JSONObject): String {
         val state = browser.state.value
-        val named = input.optString("tab").takeIf(String::isNotEmpty) ?: return checkNotNull(state.active) { "No tab is open." }
+        val named = input.optString("tab").takeIf(String::isNotEmpty) ?: return checkNotNull(state.target) { "No tab is open." }
         return state.tabs.firstOrNull { it.id == named }?.id ?: error("No tab $named. Call browser_tabs for the open tabs.")
     }
 
     private fun tabs(): JSONObject {
         val state = browser.state.value
         val list = JSONArray()
-        state.tabs.forEach { list.put(JSONObject().put("id", it.id).put("url", it.url).put("title", it.label).put("active", it.id == state.active)) }
+        state.tabs.forEach {
+            list.put(JSONObject().put("id", it.id).put("url", it.url).put("title", it.label).put("owner", if (it.agent) "oubli" else "user").put("active", it.id == state.target))
+        }
         return JSONObject().put("tabs", list)
     }
 
@@ -171,12 +179,12 @@ internal class BrowserTools(
     }
 
     private suspend fun screenshot(): CallToolResult {
-        val id = browser.state.value.active ?: return CallToolResult.error("No tab is open.")
+        val id = browser.state.value.target ?: return CallToolResult.error("No tab is open.")
         if (browser.evaluate(id, "$PAGE_SCRIPT; ren.holdsSecret()") == "true") {
             return CallToolResult.error("A field on this page holds a value from the vault, so there's no picture of it. Read the page instead.")
         }
-        val png = browser.capture(id) ?: return CallToolResult.error("The active tab has no page on screen. Open Oubli's browser on a page first.")
-        return CallToolResult(content = listOf(ImageContent(Base64.encodeToString(png, Base64.NO_WRAP), "image/png"), TextContent(browser.state.value.current?.url.orEmpty())))
+        val png = browser.capture(id) ?: return CallToolResult.error("The tab isn't on screen, so there's no picture of it. Read the page instead.")
+        return CallToolResult(content = listOf(ImageContent(Base64.encodeToString(png, Base64.NO_WRAP), "image/png"), TextContent(browser.state.value.tabs.firstOrNull { it.id == id }?.url.orEmpty())))
     }
 
     private fun ok(data: JSONObject): CallToolResult = CallToolResult.success(data.toString())
