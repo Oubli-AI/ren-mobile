@@ -4,6 +4,7 @@
  * page. Pure functions only, so `node --experimental-strip-types` can test them.
  */
 import type { TaskStatus } from '@/components/ai-elements/task'
+import type { DiscoverItem } from './discover-feed'
 import type { ServerToolCall } from './panel-stream'
 
 const SEARCH_TOOLS: Record<string, string> = {
@@ -395,6 +396,10 @@ export function inlineCitations(text: string): { label: string; url: string }[] 
   const urls = Array.from(text.matchAll(/\[\[\d+\]\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g), (match) => match[1] ?? '')
   return [...new Set(urls)].map((url) => ({ label: citationLabel(undefined, url), url }))
 }
+
+/** The pictures an Images tab holds. */
+export const itemImages = (items: DiscoverItem[] = []): SearchView['images'] => items.flatMap(({ thumbnail, title, url }) =>
+  thumbnail ? [{ url: thumbnail, caption: trimStr(title), originUrl: url }] : [])
 
 /** The pictures an answer embeds: xAI's image search results arrive as Markdown images (https://docs.grok.com/developers/tools/web-search). */
 export function answerImages(text: string): SearchView['images'] {

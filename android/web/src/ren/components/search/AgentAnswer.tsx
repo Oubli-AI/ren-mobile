@@ -24,7 +24,7 @@ import { MessageResponse } from '@/components/ai-elements/message'
 import { OubliMark } from '@/components/brand'
 import type { AgentRunState, Citation, SearchConversationTurn } from '@/lib/search-api'
 import { AnswerResultSteps, ReasoningSteps, SearchSteps, ServerToolCallStep } from '@/components/shared/SearchSteps'
-import { answerImages, citationLabel, extractSearchView, isSearchToolCall } from '@/lib/search-view'
+import { answerImages, citationLabel, extractSearchView, isSearchToolCall, type SearchView } from '@/lib/search-view'
 import { AnswerSkeleton, LiveText, SourceErrorNotice } from './primitives'
 import { Favicon } from './ResultRow'
 import { hostname, stripCitationMarkers } from './tabs-meta'
@@ -79,9 +79,14 @@ function FollowUpQuestion({ question }: { question: string }) {
 
 /**
  * How the answer was found. A search tool's step holds its queries, results and pictures. xAI's own tools return no
- * results, so the sources the answer cites and the pictures it embeds follow as steps of their own.
+ * results, so the sources the answer cites and the pictures found (`pictures`, and any it embeds) follow as steps of
+ * their own.
  */
-function AnswerChain({ run, streaming }: { run: Pick<AgentRunState, 'text' | 'reasoning' | 'tools' | 'citations'>; streaming: boolean }) {
+function AnswerChain({ run, pictures = [], streaming }: {
+  run: Pick<AgentRunState, 'text' | 'reasoning' | 'tools' | 'citations'>
+  pictures?: SearchView['images'] | undefined
+  streaming: boolean
+}) {
   const shown = new Set<string | undefined>()
   const last = run.tools.at(-1)
   const steps = run.tools.map((step) => {
@@ -100,7 +105,8 @@ function AnswerChain({ run, streaming }: { run: Pick<AgentRunState, 'text' | 're
   })
   const sources = run.citations.filter((citation) => !shown.has(citation.url))
     .map((citation) => ({ label: citationLabel(citation.title, citation.url), url: citation.url }))
-  const images = answerImages(run.text)
+  const embedded = answerImages(run.text)
+  const images = [...embedded, ...pictures.filter(({ url }) => !embedded.some((image) => image.url === url))]
   if (!run.reasoning && !steps.length && !sources.length && !images.length) return null
   return (
     <ChainOfThought className="mb-5" defaultOpen>
@@ -152,6 +158,8 @@ function CitationsStrip({ citations }: { citations: Citation[] }) {
 
 export interface AgentAnswerProps {
   run: AgentRunState
+  /** The pictures the Search agent found for the first question, as its Images tab holds them. */
+  pictures?: SearchView['images'] | undefined
   turns?: SearchConversationTurn[]
   activeQuestion?: string | null
   effort?: string | null
@@ -164,6 +172,7 @@ export interface AgentAnswerProps {
 
 export function AgentAnswer({
   run,
+  pictures,
   turns = [],
   activeQuestion,
   effort,
@@ -194,7 +203,7 @@ export function AgentAnswer({
             <section key={turn.id} aria-label={`Turn ${index + 1}`}>
               {index > 0 && turn.question && <FollowUpQuestion question={turn.question} />}
               <AnswerCard streaming={false}>
-                <AnswerChain run={turn} streaming={false} />
+                <AnswerChain run={turn} pictures={index === 0 ? pictures : undefined} streaming={false} />
                 {turn.text && (
                   <div className={PROSE}>
                     <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode="static" isAnimating={false} parseIncompleteMarkdown={false}>{stripCitationMarkers(turn.text)}</MessageResponse>
@@ -211,7 +220,7 @@ export function AgentAnswer({
       {turns.length > 0 && activeQuestion && <FollowUpQuestion question={activeQuestion} />}
 
       <AnswerCard streaming={streaming} label={run.text ? 'Writing' : 'Searching'}>
-        <AnswerChain run={run} streaming={streaming} />
+        <AnswerChain run={run} pictures={turns.length ? undefined : pictures} streaming={streaming} />
 
         {(idle || streaming) && !run.text ? (
           <AnswerSkeleton />
