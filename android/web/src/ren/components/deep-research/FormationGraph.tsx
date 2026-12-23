@@ -15,7 +15,7 @@ import { SearchSteps } from '@/components/shared/SearchSteps'
 import { extractSearchView, isSearchToolCall } from '@/lib/search-view'
 import { SteerTarget, SteeringProvider, type PanelSteeringValue } from '@/components/agent-panel/AgentPanel'
 import { useReactFlow } from '@xyflow/react'
-import { ArrowLeft, ChevronRight, SearchIcon } from 'lucide-react'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import {
   Agent,
   AgentContent,
@@ -205,16 +205,7 @@ function SkillTask({ view }: { view: SkillView }) {
                       finished: !step.active,
                       status: failed ? 'error' : step.active ? 'running' : 'success',
                     })
-                    return (
-                      <ChainOfThoughtStep key={step.id} icon={SearchIcon} label={sv.title} description={sv.description} status={step.active ? 'active' : 'complete'}>
-                        <Task defaultOpen={step.active || sv.images.length > 0}>
-                          <TaskTrigger title={sv.title} description={sv.description} status={sv.status} />
-                          <TaskContent>
-                            <SearchSteps view={sv} />
-                          </TaskContent>
-                        </Task>
-                      </ChainOfThoughtStep>
-                    )
+                    return <SearchSteps key={step.id} view={sv} />
                   }
                   const toolState: LegacyToolState = step.active ? 'input-available' : failed ? 'output-error' : 'output-available'
                   const body = step.tool.output || step.tool.output_preview

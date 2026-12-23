@@ -9,7 +9,7 @@
  * face above their answers, and a native `PromptInput` composer carries the conversation.
  */
 import type { ReactNode } from 'react'
-import { CornerDownRight, GlobeIcon, SearchIcon, WrenchIcon } from 'lucide-react'
+import { CornerDownRight, WrenchIcon } from 'lucide-react'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import {
   PromptInput,
@@ -23,8 +23,8 @@ import {
 import { MessageResponse } from '@/components/ai-elements/message'
 import { OubliMark } from '@/components/brand'
 import type { AgentRunState, Citation, SearchConversationTurn } from '@/lib/search-api'
-import { renderSearchPills, SearchSteps } from '@/components/shared/SearchSteps'
-import { citationLabel, extractSearchView, isSearchToolCall } from '@/lib/search-view'
+import { AnswerResultSteps, ReasoningSteps, SearchSteps, ServerToolCallStep } from '@/components/shared/SearchSteps'
+import { answerImages, citationLabel, extractSearchView, isSearchToolCall } from '@/lib/search-view'
 import { AnswerSkeleton, LiveText, SourceErrorNotice } from './primitives'
 import { Favicon } from './ResultRow'
 import { hostname, stripCitationMarkers } from './tabs-meta'
@@ -78,38 +78,35 @@ function FollowUpQuestion({ question }: { question: string }) {
 }
 
 /**
- * How the answer was found. A search tool's step holds its queries, results and pictures; an answer that ran no tools
- * (Brave Answers, Exa) shows the sources it cites.
+ * How the answer was found. A search tool's step holds its queries, results and pictures. xAI's own tools return no
+ * results, so the sources the answer cites and the pictures it embeds follow as steps of their own.
  */
-function AnswerChain({ run, streaming }: { run: Pick<AgentRunState, 'reasoning' | 'tools' | 'citations'>; streaming: boolean }) {
-  const cited = run.tools.length ? [] : run.citations
-  if (!run.reasoning && !run.tools.length && !cited.length) return null
+function AnswerChain({ run, streaming }: { run: Pick<AgentRunState, 'text' | 'reasoning' | 'tools' | 'citations'>; streaming: boolean }) {
+  const shown = new Set<string | undefined>()
+  const steps = run.tools.map((step, index) => {
+    const running = streaming && step.status === null
+    // Strands' own tools carry their input as an object; xAI's as the JSON text xAI sent.
+    if (typeof step.input === 'string') {
+      return <ServerToolCallStep key={step.id} call={{ id: step.id, name: step.name, arguments: step.input }} active={running && !run.text && index === run.tools.length - 1} />
+    }
+    if (!isSearchToolCall(step.name, step.input)) {
+      return <ChainOfThoughtStep key={step.id} icon={WrenchIcon} label={step.name.replace(/_/g, ' ')} status={running ? 'active' : 'complete'} />
+    }
+    const view = extractSearchView({ name: step.name, input: step.input, output: step.output, finished: !running, status: step.status ?? undefined })
+    view.results.forEach((result) => shown.add(result.url))
+    return <SearchSteps key={step.id} view={view} />
+  })
+  const sources = run.citations.filter((citation) => !shown.has(citation.url))
+    .map((citation) => ({ label: citationLabel(citation.title, citation.url), url: citation.url }))
+  const images = answerImages(run.text)
+  if (!run.reasoning && !steps.length && !sources.length && !images.length) return null
   return (
-    <ChainOfThought className="mb-5" isStreaming={streaming}>
+    <ChainOfThought className="mb-5" defaultOpen>
       <ChainOfThoughtHeader />
       <ChainOfThoughtContent>
-        {run.reasoning && (
-          <ChainOfThoughtStep label="Reasoning" status={streaming ? 'active' : 'complete'}>
-            <p className="max-h-56 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed scrollbar-thin">{run.reasoning}</p>
-          </ChainOfThoughtStep>
-        )}
-        {run.tools.map((step) => {
-          const running = streaming && step.status === null
-          if (!isSearchToolCall(step.name, step.input)) {
-            return <ChainOfThoughtStep key={step.id} icon={WrenchIcon} label={step.name.replace(/_/g, ' ')} status={running ? 'active' : 'complete'} />
-          }
-          const view = extractSearchView({ name: step.name, input: step.input, output: step.output, finished: !running, status: step.status ?? undefined })
-          return (
-            <ChainOfThoughtStep key={step.id} icon={SearchIcon} label={view.title} description={view.description} status={running ? 'active' : 'complete'}>
-              <SearchSteps view={view} />
-            </ChainOfThoughtStep>
-          )
-        })}
-        {cited.length > 0 && (
-          <ChainOfThoughtStep icon={GlobeIcon} label={`Sources (${cited.length})`}>
-            {renderSearchPills(cited.map((citation) => ({ label: citationLabel(citation.title, citation.url), url: citation.url })))}
-          </ChainOfThoughtStep>
-        )}
+        <ReasoningSteps text={run.reasoning} active={streaming && !run.text && !steps.length} />
+        {steps}
+        <AnswerResultSteps sources={sources} images={images} />
       </ChainOfThoughtContent>
     </ChainOfThought>
   )

@@ -1,12 +1,9 @@
 import type { Experimental_GeneratedImage } from "ai";
+import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type ImageProps = Partial<Experimental_GeneratedImage> & {
-  className?: string | undefined;
-  alt?: string | undefined;
-  src?: string | undefined;
-};
+export type ImageProps = Partial<Experimental_GeneratedImage> & ComponentProps<"img">;
 
 export const Image = ({
   base64,

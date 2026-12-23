@@ -5,12 +5,11 @@ import { WebPreview, WebPreviewBody } from '@/components/ai-elements/web-preview
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import { Message, MessageContent, MessageResponse } from '@/components/ai-elements/message'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
-import { Task, TaskContent, TaskTrigger } from '@/components/ai-elements/task'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
 import { AudioLinesIcon, ChevronDownIcon, MicIcon, MicOffIcon, MonitorUpIcon, CameraIcon, SquareIcon, PauseIcon, PhoneIcon, RefreshCwIcon } from 'lucide-react'
 import { VoiceSettings } from './VoiceSettings'
-import { SearchSteps } from '@/components/shared/SearchSteps'
+import { SearchChain } from '@/components/shared/SearchSteps'
 import { extractSearchView, isSearchToolCall } from '@/lib/search-view'
 import { useVoiceSettingsStore } from '@/stores/voiceSettingsStore'
 import { DUPLEX_LIVE_MODEL, liveModelLabel, micConstraints, isMicUnavailableError, personaState, personaCaption } from '@/lib/voice-settings'
@@ -707,15 +706,7 @@ function LiveTranscript({
         finished: turn.final,
         status: failed ? 'error' : turn.final ? 'success' : 'running',
       })
-      const running = sv.status === 'running' || sv.status === 'pending'
-      return (
-        <Task key={turn.id} className="my-3" defaultOpen={running || sv.images.length > 0}>
-          <TaskTrigger title={sv.title} description={sv.description} status={sv.status} />
-          <TaskContent>
-            <SearchSteps view={sv} />
-          </TaskContent>
-        </Task>
-      )
+      return <SearchChain key={turn.id} view={sv} />
     })}
     {showChain && <ChainOfThought className="my-3 space-y-2 text-xs" defaultOpen={streaming} isStreaming={streaming}>
       <ChainOfThoughtHeader>{streaming ? 'Thinking…' : 'Chain of thought'}</ChainOfThoughtHeader>

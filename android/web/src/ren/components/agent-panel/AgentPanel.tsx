@@ -14,12 +14,11 @@ import { Artifact, ArtifactContent, ArtifactHeader, ArtifactTitle } from '@/comp
 import { CodeBlock, CodeBlockCopyButton } from '@/components/ai-elements/code-block'
 import { FileTree, FileTreeFile } from '@/components/ai-elements/file-tree'
 import { Message, MessageContent, MessageResponse } from '@/components/ai-elements/message'
-import { Task, TaskContent, TaskTrigger } from '@/components/ai-elements/task'
 import { Terminal, TerminalActions, TerminalContent, TerminalCopyButton, TerminalHeader, TerminalStatus, TerminalTitle } from '@/components/ai-elements/terminal'
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
 import { WebPreview, WebPreviewBody, WebPreviewNavigation, WebPreviewUrl } from '@/components/ai-elements/web-preview'
-import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
-import { displayValue, FIXER_AGENT, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type ServerToolCall, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
+import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
+import { displayValue, FIXER_AGENT, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type ChainOfThoughtPart, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
 import { UiView } from './UiView'
@@ -45,12 +44,12 @@ import { ELEVENLABS_PROVIDER } from '@/lib/elevenlabs-agents'
 import { Checkpoint, CheckpointIcon, CheckpointTrigger } from '@/components/ai-elements/checkpoint'
 import { PANEL_COMMANDS, parsePanelCommand } from '@/lib/panel-commands'
 import { RepairPanel } from './RepairPanel'
-import { renderSearchImages, renderSearchPills, SearchSteps } from '@/components/shared/SearchSteps'
-import { citationLabel, extractSearchView, isHttpUrl, isSearchRec, isSearchToolCall, parseJsonValue, SEARCH_NATIVE, trimStr, XAI_STEPS, type SearchView } from '@/lib/search-view'
+import { SearchChain, SearchSteps, ServerResearch } from '@/components/shared/SearchSteps'
+import { citationLabel, extractSearchView, isHttpUrl, isSearchRec, isSearchToolCall, reasoningSteps, SEARCH_NATIVE, splitServerToolCalls, trimStr } from '@/lib/search-view'
 import { useTextAssist } from '@/hooks/useTextAssist'
 import { TextAssist, handleAssistKey } from '@/components/shared/TextAssist'
 import { OubliMark } from '@/components/brand'
-import { ArrowLeft, ArrowUp, ArrowUpRight, GlobeIcon, Maximize2, Minimize2, SearchIcon, Square } from 'lucide-react'
+import { ArrowLeft, ArrowUp, ArrowUpRight, Maximize2, Minimize2, Square } from 'lucide-react'
 import { agentFromSelection, projectChoices, RON_AGENT, specialistChoices, type AgentChoice } from '@/lib/panel-agents'
 import { createContextClient } from '@/lib/context-api'
 import { API_BASE_URL } from '@/lib/api-base'
@@ -1353,17 +1352,7 @@ function ThinkChain({ tool, steps, running }: { tool: ToolPart; steps: ThinkStep
               finished: step.tool.finished,
               status: step.tool.status,
             })
-            const stepRunning = sv.status === 'running' || sv.status === 'pending'
-            return (
-              <ChainOfThoughtStep key={step.key} icon={SearchIcon} label={sv.title} description={sv.description} status={stepRunning ? 'active' : 'complete'}>
-                <Task defaultOpen={stepRunning || sv.images.length > 0}>
-                  <TaskTrigger title={sv.title} description={sv.description} status={sv.status} />
-                  <TaskContent>
-                    <SearchSteps view={sv} />
-                  </TaskContent>
-                </Task>
-              </ChainOfThoughtStep>
-            )
+            return <SearchSteps key={step.key} view={sv} />
           }
           const stepFailed = step.tool.status === 'error' || step.tool.status === 'failed'
           const stepState = step.tool.finished ? (stepFailed ? 'output-error' : 'output-available') : (step.active || streaming ? 'input-available' : 'input-streaming')
@@ -1437,15 +1426,9 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
         finished: part.finished,
         status: part.status,
       })
-      const running = sv.status === 'running' || sv.status === 'pending'
       return <>
         {mcpApp && <McpAppView app={mcpApp} part={part} onSendMessage={handleMcpMessage} />}
-        <Task className="my-3" defaultOpen={running || sv.images.length > 0}>
-          <TaskTrigger title={path ? `${sv.title} · ${path}` : sv.title} description={sv.description} status={sv.status} />
-          <TaskContent>
-            <SearchSteps view={sv} />
-          </TaskContent>
-        </Task>
+        <SearchChain view={sv} path={path} />
       </>
     }
     const failed = part.status === 'error' || part.status === 'failed'
@@ -1477,98 +1460,49 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
     }
     return <NativeToolCard part={part} path={path} streaming={streaming} />
   }
-  if (part.kind === 'chain_of_thought') {
-    const streaming = status === 'running'
-    const steps = part.serverToolCalls.map((call: ServerToolCall) => {
-      const canonical = call.name.trim().toLowerCase()
-      const args = parseJsonValue(call.arguments)
-      const pills: string[] = []
-      const imgs: SearchView['images'] = []
-      const addPill = (s?: string) => {
-        if (s && !pills.includes(s)) pills.push(s)
-      }
-      if (isSearchRec(args)) {
-        for (const key of ['query', 'q', 'queries', 'keywords', 'collection_id', 'collection_ids']) {
-          const vals = Array.isArray(args[key]) ? args[key] : [args[key]]
-          for (const val of vals) addPill(trimStr(val))
-        }
-        for (const key of ['username', 'handle', 'user', 'usernames', 'handles']) {
-          const vals = Array.isArray(args[key]) ? args[key] : [args[key]]
-          for (const val of vals) {
-            const s = trimStr(val)
-            if (s) addPill(s.startsWith('@') ? s : `@${s}`)
-          }
-        }
-        for (const key of ['thread_id', 'post_id', 'tweet_id']) {
-          const s = trimStr(args[key])
-          if (s) addPill(`#${s}`)
-        }
-        for (const key of ['image_url', 'image', 'url', 'urls']) {
-          const vals = Array.isArray(args[key]) ? args[key] : [args[key]]
-          for (const val of vals) {
-            const s = trimStr(val)
-            if (!s) continue
-            if ((key.startsWith('image') || canonical === 'view_image') && isHttpUrl(s)) imgs.push({ url: s })
-            addPill(isHttpUrl(s) ? citationLabel(undefined, s) : s)
-          }
-        }
-      } else if (call.arguments.trim() && call.arguments.trim() !== '{}') {
-        addPill(call.arguments.trim())
-      }
-      return {
-        id: call.id,
-        label: XAI_STEPS[canonical] ?? call.name.replace(/_/g, ' '),
-        pills,
-        imgs,
-        desc: isSearchRec(args) ? (trimStr(args['instructions']) ?? trimStr(args['prompt'])) : undefined,
-      }
-    })
-    const seen = new Set<string>()
-    const cites: SearchView['results'] = []
-    for (const cit of part.citations) {
-      const url = cit.location.web.url
-      if (url && !seen.has(url)) {
-        seen.add(url)
-        cites.push({ label: citationLabel(cit.title, url, cit.location.web.domain), url })
-      }
-    }
-    const desc = [
-      steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : '',
-      cites.length ? `${cites.length} source${cites.length === 1 ? '' : 's'}` : '',
-    ].filter(Boolean).join(' · ') || undefined
-    return (
-      <Task className="my-3" defaultOpen={streaming || steps.some((s) => s.imgs.length > 0)}>
-        <TaskTrigger title={steps.length ? 'Research & Grounding' : 'Grounded Sources'} description={desc} status={streaming ? 'running' : 'success'} />
-        <TaskContent>
-          {steps.map((s) => (
-            <ChainOfThoughtStep key={s.id} icon={SearchIcon} label={s.label} description={s.desc} status="complete">
-              {s.pills.length > 0 && (
-                <ChainOfThoughtSearchResults>
-                  {s.pills.map((p) => <ChainOfThoughtSearchResult key={p}>{p}</ChainOfThoughtSearchResult>)}
-                </ChainOfThoughtSearchResults>
-              )}
-              {s.imgs.length > 0 && renderSearchImages(s.imgs)}
-            </ChainOfThoughtStep>
-          ))}
-          {cites.length > 0 && (
-            <ChainOfThoughtStep icon={GlobeIcon} label={`Sources (${cites.length})`} status={streaming ? 'active' : 'complete'}>
-              {renderSearchPills(cites)}
-            </ChainOfThoughtStep>
-          )}
-        </TaskContent>
-      </Task>
-    )
-  }
   if (part.kind === 'retry') return <div className="my-3 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20 p-2 text-xs"><p className="font-medium">{part.text}</p></div>
-  if (part.discarded) return <details className="my-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><summary className="cursor-pointer">Discarded attempt · {part.kind === 'reasoning' ? 'reasoning' : 'draft'}</summary><pre className="mt-2 whitespace-pre-wrap break-words opacity-60">{part.text}</pre></details>
-  if (part.kind === 'reasoning') return <ReasoningChain text={part.text} path={path} streaming={status === 'running'} />
+  if ('discarded' in part && part.discarded) return <details className="my-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><summary className="cursor-pointer">Discarded attempt · {part.kind === 'reasoning' ? 'reasoning' : 'draft'}</summary><pre className="mt-2 whitespace-pre-wrap break-words opacity-60">{part.text}</pre></details>
+  // A model call that searched is one Chain of Thought, above its answer, where its first part is.
+  const call = modelCall(allParts, part)
+  const searched = call.some((said) => said.kind === 'chain_of_thought' || splitServerToolCalls(said.text).calls.length > 0)
+  const research = searched && call[0] === part ? <Research call={call} streaming={status === 'running'} /> : null
+  if (part.kind === 'chain_of_thought') return research
+  if (part.kind === 'reasoning') return searched ? research : <ReasoningChain text={part.text} path={path} streaming={status === 'running'} />
   if (part.kind === 'activity' && part.node?.phase === 'start') return <SteerTarget agent={part.node.id}><details className="my-2 text-xs"><summary className="cursor-pointer truncate">{part.text.split('\n')[0] || 'Activity'}{path ? ` · ${path}` : ''}</summary><pre className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap break-words">{part.text}</pre></details></SteerTarget>
   if (part.kind === 'activity') return <details className="my-2 text-xs"><summary className="cursor-pointer truncate">{part.text.split('\n')[0] || 'Activity'}{path ? ` · ${path}` : ''}</summary><pre className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap break-words">{part.text}</pre></details>
   if (isUser) {
     const article = parseArticle(part.text)
     return article ? <ArticleAttachmentCard article={article} /> : <p className="text-body-sm leading-relaxed whitespace-pre-wrap">{part.text}</p>
   }
-  return <div className="my-2">{path && <p className="text-[10px] text-ink-muted dark:text-ink-inverse-muted">Node · {path}</p>}<MessageResponse>{part.text}</MessageResponse></div>
+  const { text } = splitServerToolCalls(part.text)
+  return <div className="my-2">
+    {path && <p className="text-[10px] text-ink-muted dark:text-ink-inverse-muted">Node · {path}</p>}
+    {research}
+    {text.trim() && <MessageResponse>{text}</MessageResponse>}
+  </div>
+}
+
+type SaidPart = ChainOfThoughtPart | Exclude<PanelPart, ToolPart | NativePart | ChainOfThoughtPart>
+
+/**
+ * What the model call `part` belongs to said, in order: its reasoning, its text and its Chain of Thought part, which
+ * closes it. A tool call closes one that has none.
+ */
+function modelCall(parts: PanelPart[], part: PanelPart): SaidPart[] {
+  const own = parts.filter((other) => JSON.stringify(other.path) === JSON.stringify(part.path) && !('discarded' in other && other.discarded))
+  const closes = own.map((other, index) => other.kind === 'chain_of_thought' ||
+    (other.kind === 'tool' && own.slice(index + 1).find((later) => later.kind !== 'tool')?.kind !== 'chain_of_thought'))
+  const at = own.indexOf(part)
+  const end = closes.indexOf(true, at)
+  return own.slice(closes.slice(0, at).lastIndexOf(true) + 1, end < 0 ? undefined : end + 1)
+    .filter((other): other is SaidPart => other.kind === 'reasoning' || other.kind === 'text' || other.kind === 'chain_of_thought')
+}
+
+function Research({ call, streaming }: { call: SaidPart[]; streaming: boolean }) {
+  const chain = call.find((said) => said.kind === 'chain_of_thought')
+  return <ServerResearch streaming={streaming} calls={chain?.serverToolCalls}
+    said={call.flatMap((said) => said.kind === 'reasoning' || said.kind === 'text' ? [{ kind: said.kind, text: said.text }] : [])}
+    sources={chain?.citations.map(({ title, location: { web } }) => ({ label: citationLabel(title, web.url, web.domain), url: web.url }))} />
 }
 
 const NATIVE_LABELS: Record<string, string> = {
@@ -1630,15 +1564,7 @@ export function NativeToolCard({ part, path, streaming = false }: { part: Native
       finished: nativeStatus !== 'running',
       status: nativeStatus,
     })
-    const running = sv.status === 'running'
-    return (
-      <Task className="my-3" defaultOpen={running || sv.images.length > 0}>
-        <TaskTrigger title={path ? `${sv.title} · ${path}` : sv.title} description={sv.description} status={sv.status} />
-        <TaskContent>
-          <SearchSteps view={sv} />
-        </TaskContent>
-      </Task>
-    )
+    return <SearchChain view={sv} path={path} />
   }
   const label = NATIVE_LABELS[part.itemType] ?? part.itemType.replace(/^response\./, '').replace(/[._]/g, ' ')
   const item = part.item
@@ -1671,32 +1597,13 @@ export function NativeToolCard({ part, path, streaming = false }: { part: Native
   </Tool>
 }
 
-/** Split streamed reasoning into steps. Providers (Gemini, xAI) emit summaries as
- *  `**Heading**\n\nbody` blocks; anything unstructured becomes one step. */
-function reasoningSteps(text: string): { label: string; body: string }[] {
-  const steps: { label: string; body: string }[] = []
-  const pattern = /\*\*([^*\n]+)\*\*\s*/g
-  let match: RegExpExecArray | null
-  let cursor = 0
-  let label = ''
-  while ((match = pattern.exec(text)) !== null) {
-    const body = text.slice(cursor, match.index).trim()
-    if (label || body) steps.push({ label: label || 'Thinking', body })
-    label = (match[1] ?? '').trim()
-    cursor = pattern.lastIndex
-  }
-  const tail = text.slice(cursor).trim()
-  if (label || tail) steps.push({ label: label || 'Thinking', body: tail })
-  return steps
-}
-
 function ReasoningChain({ text, path, streaming }: { text: string; path: string; streaming: boolean }) {
   const steps = useMemo(() => reasoningSteps(text), [text])
   if (!steps.length) return null
   return <ChainOfThought className="my-3 space-y-2 text-xs" defaultOpen={streaming} isStreaming={streaming}>
     <ChainOfThoughtHeader>{streaming ? 'Thinking…' : 'Chain of Thought'}{path ? ` · ${path}` : ''}</ChainOfThoughtHeader>
     <ChainOfThoughtContent>
-      {steps.map((step, index) => <ChainOfThoughtStep key={`${index}-${step.label}`} label={step.label}
+      {steps.map((step, index) => <ChainOfThoughtStep key={index} label={step.label ?? 'Thinking'}
         status={streaming && index === steps.length - 1 ? 'active' : 'complete'}>
         {step.body && <p className="whitespace-pre-wrap break-words text-xs text-ink-muted dark:text-ink-inverse-muted">{step.body}</p>}
       </ChainOfThoughtStep>)}
