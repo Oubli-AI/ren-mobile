@@ -109,7 +109,7 @@ services:
       # SUPABASE_URL and SUPABASE_ANON_KEY (Oubli's publishable key), for Projects signed in to a Oubli account;
       # SUPABASE_SERVICE_ROLE_KEY for stored and scheduled agents; HF_TOKEN for the storage bucket; EXA_API_KEY and
       # BRIGHTDATA_API_KEY for Oubli's agents' web tools (no Tavily or Olostep key: owner, 2026-12-05); SEMANTIC_SCHOLAR_API_KEY for
-      # the Scholarly tab and ASTA_API_KEY for Ai2's tools over the same papers; TELNYX_API_KEY,
+      # the Scholarly tab and ASTA_API_KEY for Ai2's tools over the same papers (both optional); TELNYX_API_KEY,
       # TELNYX_ELEVENLABS_CONNECTION and TELNYX_TEXML_APPLICATION for who answers Oubli's number; ELEVENLABS_TOOLS_API_KEY
       # for Vibe's ElevenLabs tools (not the ElevenLabs agents); TELNYX_MCP_AUTHORIZATION for Oubli's phone line on phone
       # conversations and calls (RON_COMPUTER_MCP_URL and RON_COMPUTER_MCP_TOKEN, set below, are Oubli's own desktop);
