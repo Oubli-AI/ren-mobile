@@ -811,6 +811,12 @@ again. Nothing reloads by itself. The full load is estimated, not measured, at 1
 `QW_ENABLE_INGEST_V2` is off because ingest V2 answered the loader's files with 503 when they came back to back; with
 V1 the same files loaded and a remade index held each document once.
 
+Semantic Scholar's papers come live and are not indexed. The Scholarly tab asks its Academic Graph API
+(`/graph/v1/paper/search`) with `SEMANTIC_SCHOLAR_API_KEY` and shows its papers first, then the index's others. The agents
+use Ai2's own MCP server for it (`https://asta-tools.allen.ai/mcp/v1`) with `ASTA_API_KEY`. Both keys are free on request
+and go in the server's `ren.env`; without a key that part is off. Its licence asks for the credit line under the results,
+and some of its data carries non-commercial terms (semanticscholar.org/product/api/license).
+
 ## Status (2026-10-31)
 
 | Area | State |
