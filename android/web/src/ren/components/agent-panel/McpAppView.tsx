@@ -37,15 +37,19 @@ const DEFAULT_SANDBOX_ORIGIN = 'http://127.0.0.1:8935'
 const SANDBOX_PROXY_READY: McpUiSandboxProxyReadyNotification['method'] =
   'ui/notifications/sandbox-proxy-ready'
 
-function currentThemeMode(): 'light' | 'dark' {
-  if (typeof document === 'undefined') return 'light'
-  return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+function currentThemeState(): { mode: 'light' | 'dark'; glass: boolean } {
+  if (typeof document === 'undefined') return { mode: 'light', glass: false }
+  const { classList } = document.documentElement
+  return {
+    mode: classList.contains('dark') ? 'dark' : 'light',
+    glass: classList.contains('glass'),
+  }
 }
 
-function buildHostContext(mode: 'light' | 'dark', width: number, height: number): McpUiHostContext {
+function buildHostContext(mode: 'light' | 'dark', glass: boolean, width: number, height: number): McpUiHostContext {
   return {
     theme: mode,
-    styles: { variables: renHostStyleVariables(mode) },
+    styles: { variables: renHostStyleVariables(mode, glass) },
     displayMode: 'inline',
     availableDisplayModes: ['inline'],
     platform: 'desktop',
@@ -164,9 +168,9 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
       if (cancelled || !iframe.contentWindow) return
 
       const width = containerRef.current?.clientWidth ?? 640
-      const mode = currentThemeMode()
+      const { mode, glass } = currentThemeState()
       const bridge = new AppBridge(null, HOST_INFO, HOST_CAPABILITIES, {
-        hostContext: buildHostContext(mode, width, DEFAULT_MCP_APP_HEIGHT),
+        hostContext: buildHostContext(mode, glass, width, DEFAULT_MCP_APP_HEIGHT),
       })
       activeBridge = bridge
       bridgeRef.current = bridge
@@ -255,9 +259,9 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
       }
 
       themeObserver = new MutationObserver(() => {
-        const nextMode = currentThemeMode()
+        const { mode: nextMode, glass: nextGlass } = currentThemeState()
         const nextWidth = containerRef.current?.clientWidth ?? 640
-        void bridge.sendHostContextChange(buildHostContext(nextMode, nextWidth, heightRef.current))
+        void bridge.sendHostContextChange(buildHostContext(nextMode, nextGlass, nextWidth, heightRef.current))
       })
       themeObserver.observe(document.documentElement, {
         attributes: true,
@@ -297,7 +301,7 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
   return (
     <section
       ref={containerRef}
-      className="my-3 overflow-hidden rounded-xl border border-surface-200 bg-surface-0 dark:border-surface-700 dark:bg-surface-900"
+      className="ron-glass-panel my-3 overflow-hidden rounded-xl border border-surface-200 bg-surface-0 dark:border-surface-700 dark:bg-surface-900"
       aria-label={`Interactive ${app.toolName}`}
     >
       <header className="flex items-center justify-between border-b border-surface-200 px-3 py-1.5 text-xs font-medium text-ink-secondary dark:border-surface-700 dark:text-ink-inverse-secondary">
