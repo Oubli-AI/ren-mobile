@@ -101,7 +101,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:804c35b
+    image: ren-api:ca49b8c
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
