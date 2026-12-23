@@ -793,8 +793,21 @@ which the server copied at setup. A job runs only when a session asks, at a comm
 nothing by itself. Every change to the server is a job merged to main first. `deploy/vm/host/deploy-hook.sh` set it up
 once, from the IONOS remote console. `inspect`, `memory`, `check` and the `epmcp*` jobs only read. A deploy is `backup`
 (files, env files, Oubli's data volume and the running images as files: the hourly prune removes unused images whatever
-their tags), `build` (both images beside the running ones, Oubli's code and electron-playwright-mcp from GitHub),
-`swap-stop`, then `swap-start`; `restore` goes back to the newest backup. The log `/hooks/log` returns is the last 100 kB.
+their tags), `build` (Oubli's, its browser's and God's Eye View's images beside the running ones, Oubli's code and
+electron-playwright-mcp from GitHub), `swap-stop` (which also puts the Caddyfile in `conf/`), then `swap-start` (which
+reloads Caddy); `restore` goes back to the newest backup. The log `/hooks/log` returns is the last 100 kB.
+
+### God's Eye View
+
+Owner, 2026-12-23: God's Eye View (github.com/bilawalsidhu/gods-eye-view, MIT) runs on the server, unmodified, for
+every agent, with its own drawer that opens slowly. `deploy/vm/globe` builds it at one commit with its README's
+`npm ci`, `npm run doctor`, `npm run dev` and its MCP guide's `npm run build:panel`, and no keys. Its MCP server
+(`/mcp`, an MCP App: `show_in_gods_eye_view` carries `ui://gods-eye-view/globe`) answers only requests from its own
+machine, so the `globe` service runs in Oubli's network: Oubli's `RON_GLOBE_MCP_URL` (`http://localhost:4173/mcp`) puts
+it in Oubli's `McpAppRegistry`, so every Strands agent gets its `globe_*` tools, and Oubli desktop's agent panel (and
+the phone's copy of it) shows the globe in a drawer that slides up over the foot of the panel. The ElevenLabs agents
+reach it at `https://<REN_HOST>/globe/mcp` with Oubli's pass: Caddy sends it to socat on 4174, which hands it over from
+loopback, with God's Eye View's own Host and none of the forwarding headers or Origin.
 
 ### Oubli's search engine
 
