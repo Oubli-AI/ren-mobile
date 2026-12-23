@@ -27,6 +27,10 @@ export interface Tab {
   isDisplayed?: boolean | undefined
   isSplitDetached?: boolean | undefined
   splitPane?: SplitPaneSlot | null | undefined
+  /** One of Oubli's own tabs ('agent'), which it works in without taking the person's screen. */
+  owner?: 'user' | 'agent' | undefined
+  isAgentCurrent?: boolean | undefined
+  isWatched?: boolean | undefined
 }
 
 interface TabState {

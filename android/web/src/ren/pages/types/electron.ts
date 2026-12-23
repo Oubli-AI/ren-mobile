@@ -87,6 +87,12 @@ export type TabSummary = {
   title: string
   favicon?: string
   isActive: boolean
+  /** The person's tab ('user') or one of Oubli's own ('agent'). */
+  owner?: 'user' | 'agent'
+  /** The tab Oubli works on, the one shown beside the person's while they watch, and whether its page is loading. */
+  isAgentCurrent?: boolean
+  isWatched?: boolean
+  isLoading?: boolean
   isDisplayed?: boolean
   isSplitDetached?: boolean
   splitPane?: SplitPaneSlot | null
@@ -163,6 +169,8 @@ export interface ElectronWindow {
       onSplitUpdated?: (callback: (split: SplitState) => void) => () => void
       navigateTab?: (tabId: string, url: string) => Promise<{ success: boolean; url?: string; isExternal?: boolean }>
       previewSplitDrop?: (zone: SplitDropZone | null) => void
+      /** Watch Oubli: show Oubli's tab `tabId` beside the person's; `null` stops watching. */
+      watchAgent?: (tabId: string | null) => Promise<boolean>
       getContext: (tabId: string) => Promise<{ success: boolean; context?: TabContext; error?: string }>
       onUpdated: (callback: (tabs: TabSummary[]) => void) => () => void
     }
