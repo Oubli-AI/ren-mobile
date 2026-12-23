@@ -147,51 +147,75 @@ export function isSafeMcpAppLink(url: string): boolean {
 }
 
 /**
- * Oubli host style variables passed via `AppBridge` hostContext
- * so Prefab and custom HTML MCP Apps seamlessly match the host theme.
+ * Oubli Obsidian Smoke & Electric Orange host style variables passed via `AppBridge`
+ * `hostContext` so Prefab and custom HTML MCP Apps dynamically track Light, Dark, and
+ * Glass modes using only the 77 official `McpUiStyles` keys.
  */
-export function renHostStyleVariables(mode: 'light' | 'dark'): McpUiStyles {
+export function renHostStyleVariables(mode: 'light' | 'dark', glass: boolean = false): McpUiStyles {
   const dark = mode === 'dark'
+  const bgPrimary = glass ? 'transparent' : dark ? '#101115' : '#FAF9F7'
+  const bgSecondary = glass
+    ? dark
+      ? 'rgb(14 16 22 / 0.58)'
+      : 'rgb(250 249 247 / 0.44)'
+    : dark
+      ? '#16181E'
+      : '#F4F2EE'
+  const bgTertiary = glass
+    ? dark
+      ? 'rgb(255 255 255 / 0.055)'
+      : 'rgb(17 17 20 / 0.048)'
+    : dark
+      ? '#1E2028'
+      : '#EAE7E1'
+  const borderPrimary = glass
+    ? dark
+      ? 'rgb(255 255 255 / 0.095)'
+      : 'rgb(17 17 20 / 0.09)'
+    : dark
+      ? '#2E313B'
+      : '#DCD8D0'
+  const emberPrimary = dark ? '#FF832B' : '#F05206'
   return {
-    '--color-background-primary': dark ? '#0c101b' : '#ffffff',
-    '--color-background-secondary': dark ? '#131929' : '#f6f7fb',
-    '--color-background-tertiary': dark ? '#1c2438' : '#eceff7',
-    '--color-background-inverse': dark ? '#f4f6fb' : '#0e1424',
-    '--color-background-ghost': dark ? 'rgba(12,16,27,0)' : 'rgba(255,255,255,0)',
-    '--color-background-info': dark ? '#1b2448' : '#eef1ff',
-    '--color-background-danger': dark ? '#45141c' : '#fef2f2',
-    '--color-background-success': dark ? '#113322' : '#f0fdf4',
-    '--color-background-warning': dark ? '#422c0c' : '#fefce8',
-    '--color-background-disabled': dark ? 'rgba(19,25,41,0.5)' : 'rgba(246,247,251,0.6)',
-    '--color-text-primary': dark ? '#f4f6fb' : '#0e1424',
-    '--color-text-secondary': dark ? '#b0bacd' : '#4b556d',
-    '--color-text-tertiary': dark ? '#7d89a3' : '#6d7790',
-    '--color-text-inverse': dark ? '#0e1424' : '#f4f6fb',
-    '--color-text-ghost': dark ? 'rgba(176,186,205,0.5)' : 'rgba(75,85,109,0.5)',
-    '--color-text-info': dark ? '#8d99ff' : '#4353ff',
-    '--color-text-danger': dark ? '#f87171' : '#b91c1c',
-    '--color-text-success': dark ? '#4ade80' : '#15803d',
-    '--color-text-warning': dark ? '#fbbf24' : '#a16207',
-    '--color-text-disabled': dark ? 'rgba(244,246,251,0.45)' : 'rgba(14,20,36,0.45)',
-    '--color-border-primary': dark ? '#252f47' : '#dce1ee',
-    '--color-border-secondary': dark ? '#1c2438' : '#eaedf6',
-    '--color-border-tertiary': dark ? '#161d2f' : '#f1f3f9',
-    '--color-border-inverse': dark ? 'rgba(14,20,36,0.25)' : 'rgba(255,255,255,0.25)',
-    '--color-border-ghost': dark ? 'rgba(37,47,71,0)' : 'rgba(220,225,238,0)',
-    '--color-border-info': dark ? '#4353ff' : '#a7b2ff',
-    '--color-border-danger': dark ? '#991b1b' : '#fca5a5',
-    '--color-border-success': dark ? '#166534' : '#86efac',
-    '--color-border-warning': dark ? '#854d0e' : '#fde047',
-    '--color-border-disabled': dark ? 'rgba(37,47,71,0.5)' : 'rgba(220,225,238,0.5)',
-    '--color-ring-primary': dark ? '#7c8aff' : '#4f5dff',
-    '--color-ring-secondary': dark ? '#64748b' : '#94a3b8',
-    '--color-ring-inverse': dark ? '#0c101b' : '#ffffff',
-    '--color-ring-info': dark ? '#7c8aff' : '#4f5dff',
-    '--color-ring-danger': dark ? '#ef4444' : '#dc2626',
-    '--color-ring-success': dark ? '#22c55e' : '#16a34a',
-    '--color-ring-warning': dark ? '#eab308' : '#ca8a04',
-    '--font-sans': 'Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
-    '--font-mono': '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
+    '--color-background-primary': bgPrimary,
+    '--color-background-secondary': bgSecondary,
+    '--color-background-tertiary': bgTertiary,
+    '--color-background-inverse': dark ? '#F5F3EF' : '#111114',
+    '--color-background-ghost': dark ? 'rgba(16,17,21,0)' : 'rgba(250,249,247,0)',
+    '--color-background-info': dark ? 'rgba(255,107,26,0.14)' : 'rgba(240,82,6,0.09)',
+    '--color-background-danger': dark ? 'rgba(245,85,93,0.14)' : 'rgba(230,50,60,0.08)',
+    '--color-background-success': dark ? 'rgba(38,208,124,0.14)' : 'rgba(30,185,107,0.09)',
+    '--color-background-warning': dark ? 'rgba(247,201,72,0.15)' : 'rgba(217,155,8,0.1)',
+    '--color-background-disabled': dark ? 'rgba(22,24,30,0.5)' : 'rgba(244,242,238,0.6)',
+    '--color-text-primary': dark ? '#F5F3EF' : '#111114',
+    '--color-text-secondary': dark ? '#B6B4AF' : '#4C4A47',
+    '--color-text-tertiary': dark ? '#81807C' : '#76736E',
+    '--color-text-inverse': dark ? '#101115' : '#FAF9F7',
+    '--color-text-ghost': dark ? 'rgba(182,180,175,0.5)' : 'rgba(76,74,71,0.5)',
+    '--color-text-info': emberPrimary,
+    '--color-text-danger': dark ? '#F5555D' : '#E6323C',
+    '--color-text-success': dark ? '#26D07C' : '#1EB96B',
+    '--color-text-warning': dark ? '#F7C948' : '#D99B08',
+    '--color-text-disabled': dark ? 'rgba(245,243,239,0.45)' : 'rgba(17,17,20,0.45)',
+    '--color-border-primary': borderPrimary,
+    '--color-border-secondary': dark ? 'rgba(245,243,239,0.08)' : '#EAE7E1',
+    '--color-border-tertiary': dark ? 'rgba(245,243,239,0.05)' : '#F4F2EE',
+    '--color-border-inverse': dark ? 'rgba(17,17,20,0.2)' : 'rgba(255,255,255,0.25)',
+    '--color-border-ghost': dark ? 'rgba(46,49,59,0)' : 'rgba(220,216,208,0)',
+    '--color-border-info': dark ? 'rgba(255,131,43,0.42)' : 'rgba(240,82,6,0.34)',
+    '--color-border-danger': dark ? 'rgba(245,85,93,0.36)' : 'rgba(230,50,60,0.3)',
+    '--color-border-success': dark ? 'rgba(38,208,124,0.34)' : 'rgba(30,185,107,0.3)',
+    '--color-border-warning': dark ? 'rgba(247,201,72,0.36)' : 'rgba(217,155,8,0.34)',
+    '--color-border-disabled': dark ? 'rgba(46,49,59,0.5)' : 'rgba(220,216,208,0.5)',
+    '--color-ring-primary': emberPrimary,
+    '--color-ring-secondary': dark ? '#81807C' : '#76736E',
+    '--color-ring-inverse': dark ? '#101115' : '#FAF9F7',
+    '--color-ring-info': emberPrimary,
+    '--color-ring-danger': dark ? '#F5555D' : '#E6323C',
+    '--color-ring-success': dark ? '#26D07C' : '#1EB96B',
+    '--color-ring-warning': dark ? '#F7C948' : '#D99B08',
+    '--font-sans': 'Switzer, -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
+    '--font-mono': '"Fragment Mono", ui-monospace, Menlo, monospace',
     '--font-weight-normal': '400',
     '--font-weight-medium': '500',
     '--font-weight-semibold': '600',
@@ -219,16 +243,16 @@ export function renHostStyleVariables(mode: 'light' | 'dark'): McpUiStyles {
     '--font-heading-2xl-line-height': '40px',
     '--font-heading-3xl-line-height': '48px',
     '--border-radius-xs': '4px',
-    '--border-radius-sm': '6px',
+    '--border-radius-sm': '8px',
     '--border-radius-md': '10px',
-    '--border-radius-lg': '12px',
-    '--border-radius-xl': '16px',
+    '--border-radius-lg': '14px',
+    '--border-radius-xl': '18px',
     '--border-radius-full': '9999px',
     '--border-width-regular': '1px',
-    '--shadow-hairline': dark ? '0 1px 2px rgba(0,0,0,0.4)' : '0 1px 2px rgba(14,20,36,0.06)',
-    '--shadow-sm': dark ? '0 2px 6px rgba(0,0,0,0.45)' : '0 2px 6px rgba(14,20,36,0.08)',
-    '--shadow-md': dark ? '0 6px 18px rgba(0,0,0,0.5)' : '0 6px 18px rgba(14,20,36,0.1)',
-    '--shadow-lg': dark ? '0 12px 32px rgba(0,0,0,0.6)' : '0 12px 32px rgba(14,20,36,0.14)',
+    '--shadow-hairline': dark ? '0 1px 2px rgba(0,0,0,0.42)' : '0 1px 2px rgba(17,17,20,0.05)',
+    '--shadow-sm': dark ? '0 2px 8px rgba(0,0,0,0.48)' : '0 2px 8px rgba(17,17,20,0.06)',
+    '--shadow-md': dark ? '0 10px 28px -8px rgba(0,0,0,0.68)' : '0 8px 24px -8px rgba(17,17,20,0.12)',
+    '--shadow-lg': dark ? '0 24px 60px -18px rgba(0,0,0,0.85)' : '0 22px 54px -18px rgba(17,17,20,0.22)',
   }
 }
 
