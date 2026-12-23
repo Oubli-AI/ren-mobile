@@ -5,7 +5,7 @@ cp "$backup/compose.yaml" compose.yaml && cp "$backup/ren/Dockerfile" ren/Docker
 for image in $(grep -o 'ren-\(api\|browser\):[0-9a-z-]*' compose.yaml); do
   docker image inspect "$image" > /dev/null 2>&1 || gunzip -c "$backup/$(echo "$image" | tr ':' '-').tar.gz" | docker load
 done
-docker compose up -d --no-build ren browser
+docker compose up -d --no-build --no-deps ren browser
 docker stop emrys-quickwit-1 emrys-quickwit-load-1 2>/dev/null || true
 sleep 60
 docker compose ps -a
