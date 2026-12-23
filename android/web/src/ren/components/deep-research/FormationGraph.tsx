@@ -20,6 +20,7 @@ import {
   Agent,
   AgentContent,
   AgentHeader,
+  AgentInstructions,
 } from '@/components/ai-elements/agent'
 import { Canvas } from '@/components/ai-elements/canvas'
 import {
@@ -76,12 +77,15 @@ import {
   LEAD_NODE_ID,
   nodePathKey,
   steerDeepResearchRun,
+  type DeepResearchHandoff,
   type DeepResearchSnapshot,
+  type FormationStepDesign,
   type FormationTopologyNode,
 } from '@/lib/deep-research-api'
 import {
   agentTranscript,
   deriveNodeState,
+  handoffsTo,
   isFormation,
   layoutScope,
   leafAgents,
@@ -93,6 +97,7 @@ import {
   type AgentTranscript,
   type SkillStepView,
   type SkillView,
+  type ToolStepView,
   type TextStepView,
 } from '@/lib/deep-research-graph'
 import { cn } from '@/utils/cn'
@@ -102,6 +107,7 @@ const KIND_LABELS: Record<string, string> = {
   agent: 'Agent',
   swarm: 'Swarm',
   graph: 'Graph',
+  workflow: 'Workflow',
 }
 
 interface FormationGraphContextValue {
@@ -174,7 +180,45 @@ function textStep(step: TextStepView, conclusion = false) {
   )
 }
 
-/** One `subagent` run: a Task whose content is that sub-agent's Chain of Thought. */
+/** One tool call, live: what the agent gave the tool, and what came back. */
+function ToolStep({ step }: { step: ToolStepView }) {
+  const { tool, active } = step
+  const failed = tool.status === 'failed'
+  if (isSearchToolCall(tool.tool_name, tool.input)) {
+    return (
+      <SearchSteps
+        view={extractSearchView({
+          name: tool.tool_name,
+          input: tool.input,
+          output: tool.output,
+          outputPreview: tool.output_preview || undefined,
+          finished: !active,
+          status: failed ? 'error' : active ? 'running' : 'success',
+        })}
+      />
+    )
+  }
+  const toolState: LegacyToolState = active ? 'input-available' : failed ? 'output-error' : 'output-available'
+  const body = tool.output || tool.output_preview
+  return (
+    <ChainOfThoughtStep label={`Tool: ${tool.tool_name}`} status={active ? 'active' : 'complete'}>
+      <Tool>
+        <ToolHeader type="dynamic-tool" toolName={tool.tool_name} state={toolState} />
+        <ToolContent>
+          <ToolInput input={tool.input} />
+          {!active && (
+            <ToolOutput
+              output={failed ? null : (body || '(empty result)')}
+              errorText={failed ? (body || 'Tool failed') : undefined}
+            />
+          )}
+        </ToolContent>
+      </Tool>
+    </ChainOfThoughtStep>
+  )
+}
+
+/** One `subagent` or `use_skill` run: a Task whose content is that sub-agent's Chain of Thought. */
 function SkillTask({ view }: { view: SkillView }) {
   const { skill } = view
   const status: TaskStatus = skill.status === 'running' ? 'running' : skill.status === 'failed' ? 'error' : 'success'
@@ -194,42 +238,7 @@ function SkillTask({ view }: { view: SkillView }) {
             <ChainOfThoughtContent>
               {view.steps.length === 0 && <p className={MUTED}>{view.active ? 'Starting…' : 'No steps were recorded.'}</p>}
               {view.steps.map((step: SkillStepView) => {
-                if (step.kind === 'tool') {
-                  const failed = step.tool.status === 'failed'
-                  if (isSearchToolCall(step.tool.tool_name, step.tool.input)) {
-                    const sv = extractSearchView({
-                      name: step.tool.tool_name,
-                      input: step.tool.input,
-                      output: step.tool.output,
-                      outputPreview: step.tool.output_preview || undefined,
-                      finished: !step.active,
-                      status: failed ? 'error' : step.active ? 'running' : 'success',
-                    })
-                    return <SearchSteps key={step.id} view={sv} />
-                  }
-                  const toolState: LegacyToolState = step.active ? 'input-available' : failed ? 'output-error' : 'output-available'
-                  const body = step.tool.output || step.tool.output_preview
-                  return (
-                    <ChainOfThoughtStep
-                      key={step.id}
-                      label={`Tool: ${step.tool.tool_name}`}
-                      status={step.active ? 'active' : 'complete'}
-                    >
-                      <Tool>
-                        <ToolHeader type="dynamic-tool" toolName={step.tool.tool_name} state={toolState} />
-                        <ToolContent>
-                          <ToolInput input={step.tool.input} />
-                          {!step.active && (
-                            <ToolOutput
-                              output={failed ? null : (body || '(empty result)')}
-                              errorText={failed ? (body || 'Tool failed') : undefined}
-                            />
-                          )}
-                        </ToolContent>
-                      </Tool>
-                    </ChainOfThoughtStep>
-                  )
-                }
+                if (step.kind === 'tool') return <ToolStep key={step.id} step={step} />
                 return textStep(step, !view.active && step === last && step.kind === 'text')
               })}
             </ChainOfThoughtContent>
@@ -240,7 +249,7 @@ function SkillTask({ view }: { view: SkillView }) {
   )
 }
 
-/** The agent's own reasoning and narration between its subagent calls. */
+/** The agent's own reasoning, narration and tool calls between its sub-agents. */
 function OwnChain({ steps }: { steps: Array<Exclude<AgentStepView, SkillView>> }) {
   const streaming = steps.some((step) => step.kind !== 'pass' && step.active)
   return (
@@ -250,12 +259,47 @@ function OwnChain({ steps }: { steps: Array<Exclude<AgentStepView, SkillView>> }
         {steps.map((step) =>
           step.kind === 'pass' ? (
             <ChainOfThoughtStep key={step.id} label={`Pass ${step.pass}`} description="This agent ran again." />
+          ) : step.kind === 'tool' ? (
+            <ToolStep key={step.id} step={step} />
           ) : (
             textStep(step)
           ),
         )}
       </ChainOfThoughtContent>
     </ChainOfThought>
+  )
+}
+
+/** What the lead gave the agent: its instructions, its task and its tools. */
+function AgentDesign({ design, skill }: { design: FormationStepDesign; skill: string | undefined }) {
+  return (
+    <Task className="w-full min-w-0" defaultOpen={false}>
+      <TaskTrigger className="min-w-0 [&>div]:min-w-0 [&_svg]:shrink-0" title="What the lead gave it" />
+      <TaskContent>
+        <TaskItem className="space-y-3">
+          <AgentInstructions className="whitespace-pre-wrap break-words [&_*]:text-xs">{design.system_prompt}</AgentInstructions>
+          <div className="space-y-1">
+            <span className="text-xs font-medium">Task</span>
+            <p className={cn('whitespace-pre-wrap break-words', MUTED)}>{design.user_prompt}</p>
+          </div>
+          <p className={cn('break-words', MUTED)}>
+            {[skill && `Skill: ${skill}`, design.specialist && `Specialist: ${design.specialist}`, design.tools.length > 0 && `Tools: ${design.tools.join(', ')}`]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </TaskItem>
+      </TaskContent>
+    </Task>
+  )
+}
+
+/** The message another agent handed its work over with. */
+function HandoffNote({ handoff, className }: { handoff: DeepResearchHandoff; className?: string }) {
+  return (
+    <p className={cn('break-words rounded-lg border border-sky-500/25 bg-sky-500/[0.06] px-2.5 py-1.5 text-xs text-ink-secondary dark:text-ink-inverse-secondary', className)}>
+      <span className="font-semibold text-sky-700 dark:text-sky-300">From {humanizeIdentifier(handoff.from_node)}: </span>
+      {handoff.message}
+    </p>
   )
 }
 
@@ -339,9 +383,22 @@ function FormationCard({ data }: { data: FormationNodeData }) {
 function AgentCard({ data }: { data: FormationNodeData }) {
   const { snapshot, onToggle } = useFormationGraph()
   const { node, path, pathKey, expanded } = data
-  const { status } = deriveNodeState(snapshot, path)
+  const { status, nodeSnap } = deriveNodeState(snapshot, path)
   const streaming = status === 'executing'
+  const handoffs = handoffsTo(snapshot, path)
+  const handedOver = handoffs[handoffs.length - 1]
+  const { design } = node
+  const signOff = nodeSnap?.sign_off
+  const role = [
+    design?.specialist ? 'Specialist' : 'Agent',
+    node.skill,
+    design?.makes && `makes the ${humanizeIdentifier(design.makes).toLowerCase()}`,
+    signOff ? (signOff.approved ? 'you approved it' : 'you said no') : design?.sign_off && 'waits for your approval',
+  ].filter(Boolean)
   const transcript = useMemo(() => agentTranscript(snapshot, path), [snapshot, path])
+  // The tool the agent is using now; its answer and its other calls are in the activity below.
+  const last = transcript.steps[transcript.steps.length - 1]
+  const using = last?.kind === 'tool' && last.active ? last.tool : last?.kind === 'skill' && last.active ? last.steps.findLast((step) => step.kind === 'tool')?.tool : undefined
   const excerpt = transcript.latestText.length > 480 ? `…${transcript.latestText.slice(-480)}` : transcript.latestText
 
   return (
@@ -369,22 +426,26 @@ function AgentCard({ data }: { data: FormationNodeData }) {
       <NodeHeader className={CARD_HEADER}>
         <NodeTitle className={CARD_TITLE}>{node.label}</NodeTitle>
         <NodeDescription className={CARD_DESCRIPTION}>
-          Agent{node.skill ? ` · ${node.skill}` : ''}
+          {role.join(' · ')}
         </NodeDescription>
         <NodeAction className="absolute right-3 top-3 p-0">{getStatusBadge(nodeToolState(status))}</NodeAction>
       </NodeHeader>
       <NodeContent className="h-[72px] overflow-hidden !p-3">
         {streaming && (
-          <Shimmer as="p" className="text-xs">
-            Streaming…
+          <Shimmer as="p" className="truncate text-xs">
+            {using ? [using.tool_name, using.input_preview].filter(Boolean).join(' · ') : 'Streaming…'}
           </Shimmer>
         )}
         {excerpt ? (
           <div className="max-h-24 overflow-hidden text-xs [&_*]:text-xs [&_*]:leading-snug">
             <MessageResponse isAnimating={streaming}>{excerpt}</MessageResponse>
           </div>
-        ) : streaming ? null : (
-          <p className={MUTED}>No output yet</p>
+        ) : streaming ? null : nodeSnap?.error ? (
+          <p className="line-clamp-3 text-xs text-rose-700 dark:text-rose-300">{nodeSnap.error}</p>
+        ) : handedOver ? (
+          <HandoffNote handoff={handedOver} className="line-clamp-3 border-0 bg-transparent p-0" />
+        ) : (
+          <p className={cn('line-clamp-3', MUTED)}>{node.description || 'No output yet'}</p>
         )}
       </NodeContent>
       <Accordion collapsible onValueChange={() => onToggle(pathKey)} type="single" value={expanded ? 'agent' : ''}>
@@ -402,6 +463,8 @@ function AgentCard({ data }: { data: FormationNodeData }) {
               <AgentContent className="nodrag nopan nowheel flex h-[340px] cursor-auto select-text flex-col space-y-0 p-0">
                 <Conversation>
                   <ConversationContent className="gap-3 px-3 pb-3 pt-1">
+                    {design && <AgentDesign design={design} skill={node.skill} />}
+                    {handoffs.map((handoff) => <HandoffNote key={handoff.id} handoff={handoff} />)}
                     <AgentWork executing={streaming} transcript={transcript} />
                   </ConversationContent>
                   <ConversationScrollButton />
@@ -419,16 +482,20 @@ function AgentCard({ data }: { data: FormationNodeData }) {
 /** Room for the Panel above the graph and the Controls beside it. */
 const FIT_VIEW = { padding: { top: '72px', right: '32px', bottom: '32px', left: '72px' }, maxZoom: 1 } as const
 
+type Fit = Parameters<ReturnType<typeof useReactFlow>['fitView']>[0]
+
 /** Fits the graph again after an agent opens or closes, once its accordion has finished moving. */
-function RefitOnChange({ signal }: { signal: string }) {
+function RefitOnChange({ signal, fit }: { signal: string; fit: Fit }) {
   const { fitView } = useReactFlow()
   const first = useRef(true)
+  const latest = useRef(fit)
+  latest.current = fit
   useEffect(() => {
     if (first.current) {
       first.current = false
       return
     }
-    const timer = window.setTimeout(() => void fitView({ ...FIT_VIEW, duration: 250 }), 220)
+    const timer = window.setTimeout(() => void fitView({ ...latest.current, duration: 250 }), 220)
     return () => window.clearTimeout(timer)
   }, [signal, fitView])
   return null
@@ -479,11 +546,17 @@ function useSquadSteering(snapshot: DeepResearchSnapshot): PanelSteeringValue {
 
 export interface FormationGraphProps {
   snapshot: DeepResearchSnapshot
+  /** The page is a phone's width. */
+  narrow: boolean
 }
 
-export function FormationGraph({ snapshot }: FormationGraphProps) {
+export function FormationGraph({ snapshot, narrow }: FormationGraphProps) {
   const topology = snapshot.formation
-  const [scopePath, setScopePath] = useState<string[]>([])
+  // Until the user picks a level, the newest team's own graph shows; the way back leads to every team of the run.
+  const [chosen, setScopePath] = useState<string[] | null>(null)
+  const newest = topology.nodes[topology.nodes.length - 1]
+  const follows = newest && isFormation(newest) && !topology.nodes.some((node) => node.id === LEAD_NODE_ID) ? newest.id : ''
+  const scopePath = useMemo(() => chosen ?? (follows ? [follows] : []), [chosen, follows])
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
 
   const scopeKey = nodePathKey(scopePath)
@@ -557,6 +630,11 @@ export function FormationGraph({ snapshot }: FormationGraphProps) {
 
   const steering = useSquadSteering(snapshot)
 
+  // A narrow page can't show a whole formation at a size anyone can read, so it opens on who is working.
+  const working = narrow ? nodes.filter((node) => deriveNodeState(snapshot, node.data.path).status === 'executing') : []
+  const focus = narrow ? (working.length > 0 ? working : nodes.slice(0, 1)).map(({ id }) => ({ id })) : []
+  const fit: Fit = narrow ? { ...FIT_VIEW, minZoom: 0.7, nodes: focus } : FIT_VIEW
+
   if (!scope || nodes.length === 0) return null
   const parent = trail.length > 1 ? trail[trail.length - 2] : null
   const scopeStatus = scope.path.length > 0 ? deriveNodeState(snapshot, scope.path).status : snapshot.status
@@ -572,9 +650,9 @@ export function FormationGraph({ snapshot }: FormationGraphProps) {
           edgeTypes={edgeTypes}
           elementsSelectable
           fitView
-          fitViewOptions={FIT_VIEW}
+          fitViewOptions={fit}
           key={scopeKey || 'root'}
-          minZoom={0.25}
+          minZoom={0.15}
           nodes={nodes}
           nodesConnectable={false}
           nodesDraggable={false}
@@ -584,7 +662,10 @@ export function FormationGraph({ snapshot }: FormationGraphProps) {
           selectionOnDrag={false}
         >
           <Controls />
-          <RefitOnChange signal={[...expanded].sort().join('|')} />
+          <RefitOnChange
+            fit={fit}
+            signal={[...expanded, ...nodes.map((node) => `${node.id}@${node.position.x},${node.position.y}`), ...focus.map(({ id }) => `at ${id}`)].sort().join('|')}
+          />
           <Panel
             className="flex items-center gap-1 rounded-xl border-surface-200 bg-surface-0 p-1 shadow-soft dark:border-surface-800 dark:bg-surface-850"
             position="top-left"

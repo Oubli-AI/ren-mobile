@@ -123,7 +123,10 @@ function Destinations() {
   const activeTab = useNavigationStore((state) => state.activeTab)
   const shown = url === "ron://library" || url === "ron://library/" ? "library" : activeTab
   const current = useRef<HTMLSpanElement>(null)
-  useEffect(() => current.current?.scrollIntoView({ block: "nearest", inline: "center" }), [shown])
+  // In braces: scrollIntoView returns a promise in newer WebViews, which React would call as the effect's cleanup.
+  useEffect(() => {
+    void current.current?.scrollIntoView({ block: "nearest", inline: "center" })
+  }, [shown])
   const item = "inline-flex h-11 shrink-0 items-center gap-2 border-b-2 text-[14px] font-semibold"
   return (
     <nav aria-label="Destinations" className="overflow-x-auto px-6 pt-2">

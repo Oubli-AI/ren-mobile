@@ -101,7 +101,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:fedf10e
+    image: &ren-image ren-api:05c9b94
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
@@ -113,6 +113,8 @@ services:
       # TELNYX_ELEVENLABS_CONNECTION and TELNYX_TEXML_APPLICATION for who answers Oubli's number; ELEVENLABS_TOOLS_API_KEY
       # for Vibe's ElevenLabs tools (not the ElevenLabs agents); TELNYX_MCP_AUTHORIZATION for Oubli's phone line on phone
       # conversations and calls (RON_COMPUTER_MCP_URL and RON_COMPUTER_MCP_TOKEN, set below, are Oubli's own desktop);
+      # DEEPGRAM_API_KEY for Squad's podcast and Deepgram's MCP server; LIVEKIT_URL, LIVEKIT_API_KEY and
+      # LIVEKIT_API_SECRET for Squad's live rooms;
       # REN_HUB_TOKEN, Oubli's pass (computer.env's EMRYS_GEMINI_TOKEN), which Oubli checks on every call from outside.
       - ren.env
     environment:
@@ -156,6 +158,22 @@ services:
       - ren_data:/home/ren/data
       # The shared home, read-only: ren serves the APKs OpenCode builds in /config/workspace to the phone.
       - laptop_home:/config:ro
+
+  # Squad's live voices (Oubli desktop's agent/rooms): a round table's speakers and a podcast's hosts, who join LiveKit
+  # Cloud's rooms from here. It dials out and opens no port. Started once ren.env has LIVEKIT_URL, LIVEKIT_API_KEY,
+  # LIVEKIT_API_SECRET and DEEPGRAM_API_KEY (jobs/swap-start.sh).
+  rooms:
+    image: *ren-image
+    profiles: [rooms]
+    command: [/opt/rooms/bin/python, -m, agent.rooms.worker, start]
+    restart: unless-stopped
+    env_file:
+      - search.env
+      - ren.env
+    environment:
+      RON_DEEP_RESEARCH_ARTIFACTS_DIR: /home/ren/data/deep-research/artifacts
+    volumes:
+      - ren_data:/home/ren/data
 
   # Oubli's search engine: Quickwit's own image, unchanged, reached only over the compose network. Its MCP server is on main
   # after 0.9.3, so the image is the `edge` build of 2026-12-01, pinned by digest.

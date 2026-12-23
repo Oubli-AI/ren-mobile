@@ -28,6 +28,9 @@ function RunStatusDot({ status, active }: { status: DeepResearchRunStatus; activ
   if (status === 'failed') {
     return <span className="h-2 w-2 shrink-0 rounded-full bg-rose-500" aria-label="Failed" />
   }
+  if (status === 'waiting') {
+    return <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-label="Waiting for you" />
+  }
   return <span className="h-2 w-2 shrink-0 rounded-full bg-surface-400 dark:bg-surface-600" aria-label="Cancelled" />
 }
 

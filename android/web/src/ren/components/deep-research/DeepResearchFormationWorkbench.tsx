@@ -18,6 +18,8 @@ const MODES = [
 export interface DeepResearchFormationWorkbenchProps {
   snapshot: DeepResearchSnapshot
   view: FormationViewMode
+  /** The page is a phone's width. */
+  narrow: boolean
   onViewChange: (view: FormationViewMode) => void
   onCancel: () => void
 }
@@ -25,6 +27,7 @@ export interface DeepResearchFormationWorkbenchProps {
 export function DeepResearchFormationWorkbench({
   snapshot,
   view,
+  narrow,
   onViewChange,
   onCancel,
 }: DeepResearchFormationWorkbenchProps) {
@@ -70,7 +73,7 @@ export function DeepResearchFormationWorkbench({
       {view === 'graph' ? (
         <div className="min-h-0 flex-1">
           {/* Keyed by run: a different run starts at its root graph with every agent closed. */}
-          <FormationGraph key={snapshot.session_id} snapshot={snapshot} />
+          <FormationGraph key={snapshot.session_id} snapshot={snapshot} narrow={narrow} />
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">

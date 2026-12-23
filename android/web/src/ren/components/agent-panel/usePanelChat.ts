@@ -26,7 +26,8 @@ const waitForFollow = (signal: AbortSignal, delay: number) => new Promise<void>(
   signal.addEventListener('abort', finish, { once: true })
   if (signal.aborted) finish()
 })
-function loadSavedSession(key: string): { id: string; fresh: boolean } {
+function loadSavedSession(key: string, runId?: string): { id: string; fresh: boolean } {
+  if (runId) return { id: runId, fresh: false }
   try {
     const existing = localStorage.getItem(key)
     if (existing) return { id: existing, fresh: false }
@@ -43,6 +44,8 @@ interface Selection {
   destination?: AgentDestination
   /** Required for `destination: 'issue'`: the issue whose agent this conversation talks to. */
   issueId?: string
+  /** Required for `destination: 'squad'`: the run whose lead this conversation talks to; its id is the session's. */
+  runId?: string | undefined
   attachments?: ArticleAttachment[]
   model: string
   provider: string
@@ -57,13 +60,13 @@ interface Selection {
 export function usePanelChat(selection: Selection) {
   const destination = selection.destination ?? 'panel'
   const userId = useAuthStore((store) => store.user?.id || 'default')
-  const issueId = selection.issueId
+  const { issueId, runId } = selection
   // One remembered conversation per user (and per issue for an issue chat).
-  const sessionKey = panelSessionKey(userId, destination, issueId)
+  const sessionKey = panelSessionKey(userId, destination, issueId, runId)
   // Locally minted session IDs have never been posted yet, so skip the guaranteed-404 GET /sessions/{id}.
   const freshSessions = useRef<Set<string>>(new Set())
   const [sessionId, setSessionId] = useState(() => {
-    const initial = loadSavedSession(sessionKey)
+    const initial = loadSavedSession(sessionKey, runId)
     if (initial.fresh) freshSessions.current.add(initial.id)
     return initial.id
   })
@@ -198,7 +201,7 @@ export function usePanelChat(selection: Selection) {
   useEffect(() => {
     if (owner.current !== sessionKey) {
       owner.current = sessionKey
-      const next = loadSavedSession(sessionKey)
+      const next = loadSavedSession(sessionKey, runId)
       if (next.fresh) freshSessions.current.add(next.id)
       setSessionId(next.id)
       return
@@ -265,7 +268,7 @@ export function usePanelChat(selection: Selection) {
       abort.abort()
       controller.current?.abort()
     }
-  }, [sessionId, sessionKey, userId, destination, commit, replay, sessionUrl, syncBrowser, restoreVersion])
+  }, [sessionId, sessionKey, runId, userId, destination, commit, replay, sessionUrl, syncBrowser, restoreVersion])
 
   /** Switch this agent to a thread: a brand-new id (`newChat`) or an existing one from the Threads list. */
   const openThread = useCallback((id: string) => {

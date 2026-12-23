@@ -3,32 +3,77 @@
  * Oubli's multi-agent skill formation research environment.
  *
  * - Idle (`sessionId === null` and no selected run): centered hero + `.ron-field` composer +
- *   depth selector + 4 one-click starter briefs.
- * - Active / Completed run: two full-width tabs, `Formation` (the agent graph, or the stage list)
- *   and `Report Studio`, which a run that writes no report names after what it makes (DataGrid, Web App, Website,
- *   Mobile App).
+ *   depth selector, any of the outputs, 4 one-click starter briefs, and the rooms this account was invited to.
+ * - A run: the chat with its lead beside the `Formation` (the agent graph, or the stage list) and the `Outputs`
+ *   (one tab for each). Below 760px of page width the three take turns behind one switch.
  * - Polls `/deep-research/runs` every 5s while mounted so async runs launched by Oubli or any
  *   specialist/issue/live agent via `deep_research_start` surface automatically.
  */
 import { useEffect, useRef, useState } from 'react'
-import { FileText, GitFork } from 'lucide-react'
+import { GitFork, LayoutTemplate, MessageSquare, type LucideIcon } from 'lucide-react'
+import { AgentWorkspace } from '@/components/agent-panel/AgentPanel'
+import type { WorkspaceChat } from '@/components/agent-panel/usePanelChat'
 import {
   DeepResearchFormationWorkbench,
   DeepResearchHeaderBar,
   DeepResearchHero,
   DeepResearchReportStudio,
   DeepResearchRunsRail,
-  madeOutcome,
+  InvitedRoom,
+  SquadInvitations,
+  type OpenInvitation,
 } from '@/components/deep-research'
 import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { useElementWidth } from '@/hooks/useElementWidth'
-import { DEFAULT_SQUAD_OUTCOME, emptyDeepResearchSnapshot, researchUrl } from '@/lib/deep-research-api'
+import { emptyDeepResearchSnapshot, researchUrl } from '@/lib/deep-research-api'
 import { useDeepResearchStore, useResearchUserId } from '@/stores/deepResearchStore'
 import { cn } from '@/utils/cn'
 
 /** Dock the Runs rail inline only when the page is wide enough to keep the workbench roomy beside it. */
 const DOCK_RAIL_MIN_WIDTH = 1160
 const POLL_RUNS_MS = 5000
+/** Below this width the chat, the formation and the outputs take turns, as Build's chat and Studio do. */
+const SPLIT_MIN_WIDTH = 760
+
+type Pane = 'chat' | 'formation' | 'outputs'
+
+function PaneSwitch({ panes, shown, working, hasOutput, onShow }: {
+  panes: ReadonlyArray<readonly [Pane, string, LucideIcon]>; shown: Pane; working: boolean; hasOutput: boolean; onShow: (pane: Pane) => void
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Squad run"
+      className="flex h-11 shrink-0 items-center justify-center border-b border-surface-200 bg-surface-0 px-3 dark:border-surface-800 dark:bg-surface-900"
+    >
+      <div className="inline-flex items-center rounded-full bg-surface-100 p-0.5 dark:bg-surface-800">
+        {panes.map(([id, label, Icon]) => {
+          const selected = shown === id
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => onShow(id)}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors',
+                selected
+                  ? 'bg-surface-0 text-ink shadow-sm dark:bg-surface-900 dark:text-ink-inverse'
+                  : 'text-ink-muted hover:text-ink dark:text-ink-inverse-muted dark:hover:text-ink-inverse',
+              )}
+            >
+              <Icon className={cn('h-3.5 w-3.5', selected && 'text-blurple-700 dark:text-blurple-300')} aria-hidden />
+              <span>{label}</span>
+              {id === 'formation' && working && !selected && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-volt" aria-hidden />}
+              {id === 'outputs' && hasOutput && !selected && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 
 export function DeepResearchPage({ sessionId = null }: { sessionId?: string | null }) {
   const { tabId, isSplitPane } = useTabPane()
@@ -41,13 +86,14 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
     preferredModel,
     formationView,
     outcomes,
-    preferredOutcome,
+    preferredOutcomes,
+    unavailable,
     runs,
     snapshotsBySession,
     starting,
     error,
     setPreferredDepth,
-    setPreferredOutcome,
+    setPreferredOutcomes,
     setPreferredModel,
     setFormationView,
     setActiveSession,
@@ -65,7 +111,9 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
   const workspaceWidth = useElementWidth(workspaceRef)
 
   const [railOpen, setRailOpen] = useState(false)
-  const [pane, setPane] = useState<'formation' | 'studio'>('formation')
+  const [pane, setPane] = useState<Pane>('chat')
+  const [chat, setChat] = useState<WorkspaceChat | null>(null)
+  const [invitedRoom, setInvitedRoom] = useState<OpenInvitation | null>(null)
 
   // Initial status + runs fetch, plus periodic 5s poll for background agent-started runs.
   useEffect(() => {
@@ -94,25 +142,37 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
       }))
     : null
 
-  // What a run that writes no report makes: its Studio tab carries that name and shows the spreadsheet, or the
-  // app OpenCode built.
-  const made = madeOutcome(activeSnapshot?.outcome)
+  // A message to the lead starts a turn of a run that had ended: follow it.
+  const leadWorking = chat?.sessionId === effectiveSessionId && chat?.status === 'running'
+  useEffect(() => {
+    if (effectiveSessionId && leadWorking) void openRun(effectiveSessionId, userId, { syncUrl: false })
+  }, [effectiveSessionId, leadWorking, userId, openRun])
 
-  // Switch to the Studio tab when the final report, the spreadsheet, the artifacts or the app are ready.
-  const hasStudioOutput = Boolean(
+  const hasOutput = Boolean(
     activeSnapshot &&
       (activeSnapshot.report_markdown.trim() ||
         activeSnapshot.slidev_markdown.trim() ||
         activeSnapshot.grid_json.trim() ||
-        activeSnapshot.artifacts?.report_pdf_url ||
-        activeSnapshot.artifacts?.slidev_preview_url ||
-        activeSnapshot.application),
+        activeSnapshot.artifacts.report_pdf_url ||
+        activeSnapshot.artifacts.slidev_preview_url ||
+        activeSnapshot.artifacts.podcast_url ||
+        activeSnapshot.artifacts.round_table_url ||
+        Object.keys(activeSnapshot.applications).length > 0),
   )
+  // The outputs open when the run ends with something to show.
   useEffect(() => {
-    if (activeSnapshot && !activeSnapshot.active && hasStudioOutput) {
-      setPane('studio')
-    }
-  }, [activeSnapshot?.session_id, activeSnapshot?.active, hasStudioOutput])
+    if (activeSnapshot && !activeSnapshot.active && hasOutput) setPane('outputs')
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the run ends, not with each change after it
+  }, [activeSnapshot?.session_id, activeSnapshot?.active, hasOutput])
+
+  const narrow = workspaceWidth > 0 && workspaceWidth < SPLIT_MIN_WIDTH
+  // Beside the chat there are two panes; a wide page has no pane of its own for it.
+  const shown: Pane = !narrow && pane === 'chat' ? 'formation' : pane
+  const panes = [
+    ...(narrow ? [['chat', 'Chat', MessageSquare] as const] : []),
+    ['formation', 'Formation', GitFork] as const,
+    ['outputs', 'Outputs', LayoutTemplate] as const,
+  ]
 
   const dockedRail = railOpen && pageWidth >= DOCK_RAIL_MIN_WIDTH
   const overlayRail = railOpen && !dockedRail
@@ -178,13 +238,18 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
         )}
 
         <div ref={workspaceRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {!activeSnapshot ? (
+          {!activeSnapshot && invitedRoom ? (
+            <InvitedRoom room={invitedRoom} onClose={() => setInvitedRoom(null)} />
+          ) : !activeSnapshot ? (
+            <>
+            <SquadInvitations onOpen={setInvitedRoom} />
             <DeepResearchHero
               userId={userId}
               depth={preferredDepth}
               depths={depths}
-              outcome={outcomes.includes(preferredOutcome) ? preferredOutcome : DEFAULT_SQUAD_OUTCOME}
-              outcomes={outcomes}
+              outcomes={preferredOutcomes}
+              offered={outcomes}
+              unavailable={unavailable}
               preferredModel={preferredModel}
               defaultSelection={defaultSelection}
               starting={starting}
@@ -192,15 +257,15 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
               error={error}
               containerWidth={workspaceWidth || pageWidth}
               onDepthChange={setPreferredDepth}
-              onOutcomeChange={setPreferredOutcome}
+              onOutcomesChange={setPreferredOutcomes}
               onModelChange={setPreferredModel}
-              onSubmit={({ query, depth, outcome, context, provider, modelId, reasoningEffort }) => {
-                setPane('formation')
+              onSubmit={({ query, depth, outcomes, context, provider, modelId, reasoningEffort }) => {
+                setPane('chat')
                 void startRun({
                   query,
                   userId,
                   depth,
-                  outcome,
+                  outcomes,
                   context,
                   provider,
                   modelId,
@@ -213,77 +278,37 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
                 })
               }}
             />
+            </>
           ) : (
-            <>
-              <div
-                  role="tablist"
-                  aria-label="Squad workbench panes"
-                  className="flex h-11 shrink-0 items-center justify-center border-b border-surface-200 bg-surface-0 px-3 dark:border-surface-800 dark:bg-surface-900"
-                >
-                  <div className="inline-flex items-center rounded-full bg-surface-100 p-0.5 dark:bg-surface-800">
-                    {(
-                      [
-                        ['formation', 'Formation', GitFork],
-                        ['studio', made?.label ?? 'Report Studio', made?.icon ?? FileText],
-                      ] as const
-                    ).map(([id, label, Icon]) => {
-                      const selected = pane === id
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          role="tab"
-                          aria-selected={selected}
-                          onClick={() => setPane(id)}
-                          className={cn(
-                            'inline-flex h-7 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors',
-                            selected
-                              ? 'bg-surface-0 text-ink shadow-sm dark:bg-surface-900 dark:text-ink-inverse'
-                              : 'text-ink-muted hover:text-ink dark:text-ink-inverse-muted dark:hover:text-ink-inverse',
-                          )}
-                        >
-                          <Icon className={cn('h-3.5 w-3.5', selected && 'text-blurple-700 dark:text-blurple-300')} aria-hidden />
-                          <span>{label}</span>
-                          {id === 'formation' && activeSnapshot.active && pane !== 'formation' && (
-                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-volt" aria-hidden />
-                          )}
-                          {id === 'studio' && Boolean(activeSnapshot.report_markdown.trim() || activeSnapshot.application) && pane !== 'studio' && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-              </div>
-
+            <div className="flex min-h-0 flex-1 flex-col">
+              {narrow && <PaneSwitch panes={panes} shown={shown} working={activeSnapshot.active} hasOutput={hasOutput} onShow={setPane} />}
               <div className="flex min-h-0 flex-1">
                 <div
                   className={cn(
                     'min-h-0 min-w-0 flex-col',
-                    pane === 'formation' ? 'flex flex-1' : 'hidden',
+                    !narrow ? 'flex w-[clamp(340px,38%,460px)] shrink-0 border-r border-surface-200 dark:border-surface-800' : shown === 'chat' ? 'flex flex-1' : 'hidden',
                   )}
                 >
+                  <AgentWorkspace destination="squad" runId={activeSnapshot.session_id} onChat={setChat} />
+                </div>
+                <div className={cn('min-h-0 min-w-0 flex-1 flex-col', shown === 'chat' ? 'hidden' : 'flex')}>
+                  {!narrow && <PaneSwitch panes={panes} shown={shown} working={activeSnapshot.active} hasOutput={hasOutput} onShow={setPane} />}
                   {/* Mounted only while shown: the canvas measures and fits itself to a visible box. */}
-                  {pane === 'formation' && (
+                  {shown === 'formation' && (
                     <DeepResearchFormationWorkbench
                       snapshot={activeSnapshot}
                       view={formationView}
+                      narrow={narrow}
                       onViewChange={setFormationView}
                       onCancel={() => void cancelRun(activeSnapshot.session_id, userId)}
                     />
                   )}
-                </div>
-
-                <div
-                  className={cn(
-                    'min-h-0 min-w-0 flex-1 flex-col',
-                    pane === 'studio' ? 'flex' : 'hidden',
-                  )}
-                >
-                  <DeepResearchReportStudio snapshot={activeSnapshot} userId={userId} />
+                  <div className={cn('min-h-0 min-w-0 flex-1 flex-col', shown === 'outputs' ? 'flex' : 'hidden')}>
+                    <DeepResearchReportStudio key={activeSnapshot.session_id} snapshot={activeSnapshot} userId={userId} />
+                  </div>
                 </div>
               </div>
-            </>
+            </div>
           )}
         </div>
       </div>

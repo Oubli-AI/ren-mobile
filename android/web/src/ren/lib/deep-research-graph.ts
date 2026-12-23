@@ -8,8 +8,8 @@
  *   adds a fixed height and moves only the cards under it.
  * - `scopeEdges`: `temporary` until an edge's source has started, `animated` after (as `graph-run.ts`).
  * - `nodeToolState`: node status as the tool state the vendored `getStatusBadge` renders.
- * - `agentTranscript`: one agent's work (reasoning, subagent sub-agents with their tool calls,
- *   text) as ordered steps plus the final output.
+ * - `agentTranscript`: one agent's work (reasoning, its tool calls, its sub-agents with their tool
+ *   calls, text) as ordered steps plus the final output.
  *
  * Pure module (relative `.ts` imports only) so `node --experimental-strip-types --test` runs it.
  */
@@ -313,7 +313,7 @@ export function scopeEdges(
 /** Node status as the tool state the vendored `getStatusBadge` (ai-elements/tool) renders. */
 export function nodeToolState(
   status: DeepResearchNodeStatus,
-): 'input-streaming' | 'input-available' | 'output-available' | 'output-error' {
+): 'input-streaming' | 'input-available' | 'approval-requested' | 'output-available' | 'output-error' {
   switch (status) {
     case 'executing':
       return 'input-available'
@@ -321,8 +321,9 @@ export function nodeToolState(
       return 'output-available'
     case 'failed':
     case 'cancelled':
-    case 'interrupted':
       return 'output-error'
+    case 'interrupted':
+      return 'approval-requested'
     default:
       return 'input-streaming'
   }
@@ -363,12 +364,12 @@ export interface PassView {
   pass: number
 }
 
-export type AgentStepView = TextStepView | SkillView | PassView
+export type AgentStepView = TextStepView | ToolStepView | SkillView | PassView
 
 export interface AgentTranscript {
-  /** The work: reasoning, narration and subagent sub-agents, in order. */
+  /** The work: reasoning, narration, tool calls and sub-agents, in order. */
   steps: AgentStepView[]
-  /** What the agent wrote after its last subagent call: its result. */
+  /** What the agent wrote after its last call: its result. */
   output: string
   outputActive: boolean
   /** The newest text the agent or one of its sub-agents wrote: what the collapsed card previews. */
@@ -396,6 +397,13 @@ function skillSteps(skill: DeepResearchSkillExecution): SkillStepView[] {
   return steps
 }
 
+/** The handoffs that brought work to the step at `path`, each with the message it carried. */
+export function handoffsTo(snapshot: DeepResearchSnapshot, path: readonly string[]): DeepResearchHandoff[] {
+  const scope = nodePathKey(path.slice(0, -1))
+  const id = path[path.length - 1]
+  return snapshot.handoffs.filter((handoff) => handoff.to_node === id && handoff.message && nodePathKey(handoff.node_path) === scope)
+}
+
 /** The transcript of the agent at `path`, ready to render. */
 export function agentTranscript(snapshot: DeepResearchSnapshot, path: readonly string[]): AgentTranscript {
   const key = nodePathKey(path)
@@ -406,11 +414,12 @@ export function agentTranscript(snapshot: DeepResearchSnapshot, path: readonly s
   )
 
   const parts = node?.activity ?? []
+  const toolsById = new Map((node?.tools ?? []).map((tool) => [tool.id, tool]))
 
-  // Text after the last subagent call (or repeat pass) is the agent's result; the rest is its work.
+  // Text after the last call (or repeat pass) is the agent's result; the rest is its work.
   let boundary = -1
   parts.forEach((part, index) => {
-    if (part.kind === 'skill' || part.kind === 'pass') boundary = index
+    if (part.kind === 'skill' || part.kind === 'tool' || part.kind === 'pass') boundary = index
   })
 
   const steps: AgentStepView[] = []
@@ -423,6 +432,9 @@ export function agentTranscript(snapshot: DeepResearchSnapshot, path: readonly s
       const skill = skillsById.get(part.skill_id)
       if (!skill) return
       steps.push({ kind: 'skill', id: part.id, skill, steps: skillSteps(skill), active: skill.status === 'running' })
+    } else if (part.kind === 'tool') {
+      const tool = toolsById.get(part.tool_id)
+      if (tool) steps.push({ kind: 'tool', id: part.id, tool, active: tool.status === 'running' })
     } else if (part.kind === 'text' && index > boundary) {
       output += part.text
     } else if (part.text.trim()) {
@@ -436,7 +448,7 @@ export function agentTranscript(snapshot: DeepResearchSnapshot, path: readonly s
   let latestText = output
   if (!latestText.trim()) {
     for (const step of [...steps].reverse()) {
-      if (step.kind === 'pass') continue
+      if (step.kind === 'pass' || step.kind === 'tool') continue
       const text =
         step.kind === 'skill'
           ? [...step.steps].reverse().find((inner): inner is TextStepView => inner.kind !== 'tool')?.text
