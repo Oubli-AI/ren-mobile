@@ -54,15 +54,43 @@ const getSupabaseConfig = (): SupabaseConfig => {
 
 let supabaseInstance: SupabaseClient | null = null
 
+function createAuthStorage() {
+  if (typeof window === 'undefined' || !window.electron?.secrets) return undefined
+  const secrets = window.electron.secrets
+  return {
+    getItem: async (key: string): Promise<string | null> => {
+      const encrypted = await secrets.get(key)
+      if (encrypted !== null) return encrypted
+      const legacy = window.localStorage.getItem(key)
+      if (legacy !== null) {
+        const migrated = await secrets.set(key, legacy)
+        if (migrated) window.localStorage.removeItem(key)
+        return legacy
+      }
+      return null
+    },
+    setItem: async (key: string, value: string): Promise<void> => {
+      const ok = await secrets.set(key, value)
+      if (!ok) window.localStorage.setItem(key, value)
+    },
+    removeItem: async (key: string): Promise<void> => {
+      await secrets.remove(key)
+      window.localStorage.removeItem(key)
+    },
+  }
+}
+
 export function getSupabaseClient(): SupabaseClient {
   if (!supabaseInstance) {
     const config = getSupabaseConfig()
+    const storage = createAuthStorage()
     supabaseInstance = createClient(config.url, config.anonKey, {
       auth: {
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,
         flowType: 'pkce',
+        ...(storage ? { storage } : {}),
       },
     })
   }

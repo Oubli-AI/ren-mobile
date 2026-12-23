@@ -1,12 +1,13 @@
 /**
  * Search Results Page — "Brief"
  *
- * One query fans out to seven sources (Brave web/news/videos/images/places at maximum
- * counts + the search agent at the chosen depth + a domain-restricted shopping
+ * One query fans out to nine sources (Brave web/news/videos/images/places at maximum
+ * counts + Quickwit's scholarly and entertainment indexes + the search agent at the chosen depth + a domain-restricted shopping
  * agent) and the page assembles itself live around the results:
  *
  * - The Lens Bar: a sticky underline tab row with live counts and per-source status
- *   (Answer / Web / News / Images / Videos / Places / Shopping).
+ *   (Answer / Web / News / Images / Videos / Places / Scholarly / Entertainment /
+ *   Shopping).
  * - The Web tab ranks by provenance — Consensus (agent ∩ Brave), Agent picks, then
  *   the breadth of Brave — as truncated two-line rows beside an "At a glance" rail.
  * - One volt accent throughout; no per-lens tinting.
@@ -44,6 +45,7 @@ import { LocalResults } from '@/components/search/LocalResults'
 import { NewsResults } from '@/components/search/NewsResults'
 import { ImageMasonry } from '@/components/search/ImageMasonry'
 import { VideoResults } from '@/components/search/VideoResults'
+import { WorkResults } from '@/components/search/WorkResults'
 import { ShoppingResults } from '@/components/search/ShoppingResults'
 
 export interface SearchResultsPageProps {
@@ -56,7 +58,7 @@ export interface SearchResultsPageProps {
 
 const PANEL_KEY: Record<SearchTab, string> = {
   agent: 'panel-agent', web: 'panel-web', local: 'panel-local', news: 'panel-news',
-  images: 'panel-images', videos: 'panel-videos', shopping: 'panel-shopping',
+  images: 'panel-images', videos: 'panel-videos', scholarly: 'panel-scholarly', entertainment: 'panel-entertainment', shopping: 'panel-shopping',
 }
 
 export function SearchResultsPage({ query, level, contextId = null, onBack }: SearchResultsPageProps) {
@@ -143,7 +145,7 @@ export function SearchResultsPage({ query, level, contextId = null, onBack }: Se
   const hue = tabHue(activeTab)
 
   const lenses = useMemo<Record<SearchTab, LensState>>(() => {
-    const sectionLens = (kind: 'news' | 'videos' | 'places'): LensState => {
+    const sectionLens = (kind: 'news' | 'videos' | 'places' | 'scholarly' | 'entertainment'): LensState => {
       const section = run.sections[kind]
       if (!section) return { status: 'pending', count: null }
       if (section.status === 'error') return { status: 'error', count: null }
@@ -177,6 +179,8 @@ export function SearchResultsPage({ query, level, contextId = null, onBack }: Se
         count: imageCount,
       },
       videos: sectionLens('videos'),
+      scholarly: sectionLens('scholarly'),
+      entertainment: sectionLens('entertainment'),
       shopping: {
         status: run.shopping.status === 'idle' ? 'pending' : run.shopping.status,
         count: run.shopping.sources.length || null,
@@ -298,6 +302,9 @@ export function SearchResultsPage({ query, level, contextId = null, onBack }: Se
               {activeTab === 'news' && <NewsResults state={run} onRetry={fire} onOpenWeb={openWeb} />}
               {activeTab === 'images' && <ImageMasonry state={run} hue={hue} onRetry={fire} />}
               {activeTab === 'videos' && <VideoResults state={run} onRetry={fire} />}
+              {(activeTab === 'scholarly' || activeTab === 'entertainment') && (
+                <WorkResults key={activeTab} kind={activeTab} state={run} onRetry={fire} onOpenWeb={openWeb} />
+              )}
               {activeTab === 'shopping' && (
                 <ShoppingResults
                   run={run.shopping}

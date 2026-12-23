@@ -108,7 +108,8 @@ services:
       - search.env
       # SUPABASE_URL and SUPABASE_ANON_KEY (Oubli's publishable key), for Projects signed in to a Oubli account;
       # SUPABASE_SERVICE_ROLE_KEY for stored and scheduled agents; HF_TOKEN for the storage bucket; EXA_API_KEY and
-      # BRIGHTDATA_API_KEY for Oubli's agents' web tools (no Tavily or Olostep key: owner, 2026-12-05); TELNYX_API_KEY,
+      # BRIGHTDATA_API_KEY for Oubli's agents' web tools (no Tavily or Olostep key: owner, 2026-12-05); SEMANTIC_SCHOLAR_API_KEY for
+      # the Scholarly tab and ASTA_API_KEY for Ai2's tools over the same papers; TELNYX_API_KEY,
       # TELNYX_ELEVENLABS_CONNECTION and TELNYX_TEXML_APPLICATION for who answers Oubli's number; ELEVENLABS_TOOLS_API_KEY
       # for Vibe's ElevenLabs tools (not the ElevenLabs agents); TELNYX_MCP_AUTHORIZATION for Oubli's phone line on phone
       # conversations and calls (RON_COMPUTER_MCP_URL and RON_COMPUTER_MCP_TOKEN, set below, are Oubli's own desktop);
@@ -146,11 +147,37 @@ services:
       RON_BROWSER_DEFAULT: cloud
       # Memory dreaming runs on this one production server.
       RON_MEMORY_DREAMING: "1"
+      # Oubli's own search engine, for the Search page and every agent.
+      RON_QUICKWIT_URL: http://quickwit:7280
     mem_limit: 4g
     volumes:
       - ren_data:/home/ren/data
       # The shared home, read-only: ren serves the APKs OpenCode builds in /config/workspace to the phone.
       - laptop_home:/config:ro
+
+  # Oubli's search engine: Quickwit's own image, unchanged, reached only over the compose network. Its MCP server is on main
+  # after 0.9.3, so the image is the `edge` build of 2026-12-01, pinned by digest.
+  quickwit:
+    image: quickwit/quickwit@sha256:b51ce0fcea2c5c207d094ba06e0247769c0c3409c785dd9eb55760874ca2de8a
+    command: run
+    restart: unless-stopped
+    environment:
+      # Ingest V1 (quickwit.io/docs/main-branch/ingest-data/ingest-api): V2 answers 503 to files the size of the loader's.
+      QW_ENABLE_INGEST_V2: "false"
+    volumes:
+      - quickwit_data:/quickwit/qwdata
+
+  # Fills its indexes from open datasets; started by jobs/load-search.sh, and gone on with after a failure.
+  quickwit-load:
+    build: ./quickwit
+    profiles: [load]
+    command: [entertainment, places, scholarly]
+    restart: on-failure
+    depends_on: [quickwit]
+    environment:
+      QW_CLUSTER_ENDPOINT: http://quickwit:7280
+    volumes:
+      - quickwit_load:/load/state
 
   # Oubli's own browser: Oubli desktop's window on the server desktop (display :1, watched and signed in to at
   # desktop.<REN_HOST>), in Oubli's network so Oubli's `cloud` browser target reaches it on loopback.
@@ -181,6 +208,8 @@ services:
 
 volumes:
   ren_data:
+  quickwit_data:
+  quickwit_load:
   browser_profile:
   caddy_data:
   caddy_config:

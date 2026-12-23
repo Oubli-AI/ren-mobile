@@ -5,7 +5,7 @@
 import { youtubeVideoId, type Story, type StoryDiscussion, type StoryVideo } from './articles.ts'
 import type { FeedRequestBody } from './discover-profile.ts'
 
-export type ItemKind = 'article' | 'video' | 'image' | 'place' | 'discussion' | 'web' | 'rich'
+export type ItemKind = 'article' | 'video' | 'image' | 'place' | 'discussion' | 'web' | 'rich' | 'scholarly' | 'entertainment'
 export interface RichAnswer {
   vertical: string
   subtype: string
@@ -29,6 +29,8 @@ export interface DiscoverItem {
   place?: Record<string, unknown> | null
   discussion?: { forum?: string | null; answers?: number | null; score?: string | number | null; question?: string | null; top_comment?: string | null } | null
   rich?: RichAnswer | null
+  /** From Quickwit's indexes. Scholarly: all four; entertainment: `type` (film, album, novel, video game…). */
+  work?: { type?: string | null; topic?: string | null; cited_by_count?: number | null; pdf_url?: string | null; database?: string | null } | null
   /** Brave's `extra_snippets`, `article`, `faq`/`qa`, `is_live`/`breaking`, `thumbnail.original` (see core/brave_search.py). */
   snippets?: string[] | null
   author?: string | null
@@ -41,7 +43,7 @@ export interface DiscoverItem {
 }
 export interface FeedSectionError { code: string; message: string; status?: number | null; retry_after?: number | null }
 export interface FeedSection {
-  kind: 'news' | 'videos' | 'images' | 'web' | 'places' | 'rich'
+  kind: 'news' | 'videos' | 'images' | 'web' | 'places' | 'rich' | 'scholarly' | 'entertainment'
   q: string | null
   status: 'ok' | 'error'
   items: DiscoverItem[]
