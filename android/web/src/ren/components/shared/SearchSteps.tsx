@@ -51,14 +51,14 @@ const Badges = ({ items }: { items: SearchView['results'] }) => items.length > 0
   </ChainOfThoughtSearchResults>
 )
 
-/** Pictures side by side, square as in the docs' example; whole, one under another, on a phone. Each opens its page, or itself. */
+/** Pictures side by side, square as in the docs' example; two across on a phone. Each opens its page, or itself. */
 const Pictures = ({ images }: { images: SearchView['images'] }) => images.length > 0 && (
-  <ChainOfThoughtSearchResults className="grid items-start sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
+  <ChainOfThoughtSearchResults className="grid grid-cols-2 items-start sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
     {images.map((image) => (
       <ChainOfThoughtImage key={image.url} caption={image.caption}>
         <a href={image.originUrl ?? image.url} target="_blank" rel="noopener noreferrer">
           <Image src={image.url} alt={image.caption ?? 'Search result'} loading="lazy" referrerPolicy="no-referrer"
-            className="max-h-56 border sm:aspect-square sm:w-[150px] sm:object-cover" />
+            className="aspect-square w-[150px] border object-cover" />
         </a>
       </ChainOfThoughtImage>
     ))}
