@@ -149,6 +149,8 @@ services:
       RON_MEMORY_DREAMING: "1"
       # Oubli's own search engine, for the Search page and every agent.
       RON_QUICKWIT_URL: http://quickwit:7280
+      # God's Eye View's globe for every agent (the `globe` service, on this container's loopback).
+      RON_GLOBE_MCP_URL: http://localhost:4173/mcp
     mem_limit: 4g
     volumes:
       - ren_data:/home/ren/data
@@ -188,7 +190,7 @@ services:
         # Oubli's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:3c96ff7
+    image: ren-browser:5a30168
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop
@@ -207,6 +209,17 @@ services:
     depends_on:
       - ren
       - laptop
+
+  # God's Eye View (github.com/bilawalsidhu/gods-eye-view), unmodified: its live globe and its MCP server, in Oubli's
+  # network because that server answers only its own machine. Oubli reaches it at localhost:4173; Caddy's /globe route,
+  # for the ElevenLabs agents, at ren:4174 (see globe/Dockerfile).
+  globe:
+    build: ./globe
+    image: oubli-globe:f08086c
+    restart: unless-stopped
+    network_mode: service:ren
+    depends_on:
+      - ren
 
 volumes:
   ren_data:

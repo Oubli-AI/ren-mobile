@@ -21,6 +21,7 @@ import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfTho
 import { displayValue, FIXER_AGENT, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type ChainOfThoughtPart, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
+import { GLOBE_SERVER, GlobeChip, GlobeDrawer } from './GlobeDrawer'
 import { UiView } from './UiView'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { ContextMentionList, ContextPicker, type ContextItem } from './ContextPicker'
@@ -795,6 +796,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
               </>}
               </>}
             </div>
+            <GlobeDrawer />
           </section>
         </Transition.Child>
       </div>
@@ -1417,6 +1419,9 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
   if (part.kind === 'tool') {
     const mcpApp = mcpAppFromToolPart(part)
     const handleMcpMessage = onSendMessage ?? ((text: string) => onUiAction(mcpApp?.toolName ?? part.name, 'message', { text }))
+    const appView = mcpApp && (mcpApp.server === GLOBE_SERVER
+      ? <GlobeChip app={mcpApp} part={part} onSendMessage={handleMcpMessage} live={status === 'running'} />
+      : <McpAppView app={mcpApp} part={part} onSendMessage={handleMcpMessage} />)
     if (isSearchToolCall(part.name, part.input)) {
       const sv = extractSearchView({
         name: part.name,
@@ -1427,14 +1432,14 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
         status: part.status,
       })
       return <>
-        {mcpApp && <McpAppView app={mcpApp} part={part} onSendMessage={handleMcpMessage} />}
+        {appView}
         <SearchChain view={sv} path={path} />
       </>
     }
     const failed = part.status === 'error' || part.status === 'failed'
     const toolState = part.finished ? failed ? 'output-error' : 'output-available' : status === 'running' ? 'input-available' : 'input-streaming'
     return <>
-      {mcpApp && <McpAppView app={mcpApp} part={part} onSendMessage={handleMcpMessage} />}
+      {appView}
       <Tool className="my-3 overflow-hidden border-surface-200 dark:border-surface-700">
         <ToolHeader type="dynamic-tool" toolName={part.name} title={repairToolTitle(part) ?? part.name} state={toolState} />
         {!part.finished && status !== 'running' && <p className="px-3 pb-2 text-xs text-ink-muted dark:text-ink-inverse-muted">{status === 'interrupted' || status === 'checkpointed' ? 'Paused' : 'No result received'} </p>}

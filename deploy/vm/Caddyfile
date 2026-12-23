@@ -42,6 +42,24 @@
 		}
 		respond 401
 	}
+	# God's Eye View's MCP server (globe/Dockerfile), for the ElevenLabs agents, behind Oubli's pass. It answers only
+	# requests that look local, so the proxy sends its own Host and none of the forwarding headers its README lists, nor the caller's Origin.
+	@globe path /globe/*
+	handle @globe {
+		@token header Authorization "Bearer {$EMRYS_GEMINI_TOKEN}"
+		handle @token {
+			uri strip_prefix /globe
+			reverse_proxy ren:4174 {
+				header_up Host localhost:4173
+				header_up -X-Forwarded-For
+				header_up -X-Forwarded-Proto
+				header_up -X-Forwarded-Host
+				header_up -Via
+				header_up -Origin
+			}
+		}
+		respond 401
+	}
 	# The server's Oubli, for the phone and Oubli desktop, on every path they call. Oubli checks its pass itself on every call
 	# and WebSocket (Oubli's core/server_pass.py). /a2a stays loopback-only, as Oubli desktop keeps it.
 	handle /a2a* {
