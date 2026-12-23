@@ -1,16 +1,19 @@
 /*
  * The conversation the way Oubli desktop's agent panel draws it, rendering search tools and provider server-side
- * search with native AI Elements `<Task>` and `<ChainOfThought>` subcomponents from src/ren.
+ * search with AI Elements' `<ChainOfThought>` from src/ren.
  */
+import { GlobeIcon, ImageIcon, SearchIcon } from "lucide-react"
 import { useMemo } from "react"
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from "@/components/ai-elements/chain-of-thought"
+import { Image } from "@/components/ai-elements/image"
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
-import { Task, TaskContent, TaskTrigger } from "@/components/ai-elements/task"
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@/components/ai-elements/tool"
 import { SentAttachments } from "@/components/agent-panel/PromptAttachments"
-import { type ChainPart, type Message as ChatMessage, type Reasoning, type Step, splitAttachments, tell, useChat } from "./model"
-import { isSearchStep, parseSearchStep, parseXaiChain } from "./search"
+import { ServerResearch } from "@/components/shared/SearchSteps"
+import { citationLabel, reasoningSteps, splitServerToolCalls } from "@/lib/search-view"
+import { type Message as ChatMessage, type Part, type Reasoning, type Step, splitAttachments, tell, useChat } from "./model"
+import { isSearchStep, parseSearchStep } from "./search"
 
 export function PanelChat() {
   const chat = useChat()
@@ -46,14 +49,10 @@ function Bubble({ message }: { message: ChatMessage }) {
       return (
         <Message from="assistant">
           <MessageContent variant="flat" className="min-w-0 w-full">
-            {message.reasoning !== null && <ReasoningChain reasoning={message.reasoning} />}
-            {message.parts.map((part) =>
-              part.type === "text" ? (
-                <div className="my-2" key={part.id}>
-                  <MessageResponse>{part.text}</MessageResponse>
-                </div>
-              ) : part.type === "chain" ? (
-                <ChainCard key={part.id} chain={part} />
+            {message.reasoning !== null && !searched(message.parts, 0) && <ReasoningChain reasoning={message.reasoning} />}
+            {message.parts.map((part, index) =>
+              part.type === "text" || part.type === "chain" ? (
+                <Said key={part.id} parts={message.parts} index={index} reasoning={message.reasoning} />
               ) : isSearchStep(part) ? (
                 <SearchCard key={part.id} step={part} />
               ) : (
@@ -84,24 +83,6 @@ function UserBubble({ text }: { text: string }) {
   )
 }
 
-/** Reasoning split at its bold labels into steps, as Oubli's `reasoningSteps`. */
-function reasoningSteps(text: string): { label: string; body: string }[] {
-  const steps: { label: string; body: string }[] = []
-  const pattern = /\*\*([^*\n]+)\*\*\s*/g
-  let match: RegExpExecArray | null
-  let cursor = 0
-  let label = ""
-  while ((match = pattern.exec(text)) !== null) {
-    const body = text.slice(cursor, match.index).trim()
-    if (label || body) steps.push({ label: label || "Thinking", body })
-    label = (match[1] ?? "").trim()
-    cursor = pattern.lastIndex
-  }
-  const tail = text.slice(cursor).trim()
-  if (label || tail) steps.push({ label: label || "Thinking", body: tail })
-  return steps
-}
-
 function ReasoningChain({ reasoning }: { reasoning: Reasoning }) {
   const steps = useMemo(() => reasoningSteps(reasoning.text), [reasoning.text])
   return (
@@ -110,8 +91,8 @@ function ReasoningChain({ reasoning }: { reasoning: Reasoning }) {
       <ChainOfThoughtContent>
         {steps.map((step, index) => (
           <ChainOfThoughtStep
-            key={`${index}-${step.label}`}
-            label={step.label}
+            key={index}
+            label={step.label ?? "Thinking"}
             status={reasoning.streaming && index === steps.length - 1 ? "active" : "complete"}
           >
             {step.body && <p className="whitespace-pre-wrap break-words text-xs text-ink-muted dark:text-ink-inverse-muted">{step.body}</p>}
@@ -150,112 +131,104 @@ function parsed(input: string): unknown {
   }
 }
 
-/** A model call's server-side search tool calls and web citations, rendered directly with `<Task>` + `<ChainOfThought>` subcomponents. */
-function ChainCard({ chain }: { chain: ChainPart }) {
-  const parsedChain = useMemo(() => parseXaiChain(chain), [chain])
-  const count = parsedChain.citations.length
+/**
+ * What the model call that the part at `index` belongs to said: its text and its chain part, which closes it. A tool call
+ * closes one that has none, as Oubli's `modelCall`.
+ */
+function modelCall(parts: Part[], index: number): Exclude<Part, { type: "tool" }>[] {
+  const closes = parts.map((part, at) => part.type === "chain" ||
+    (part.type === "tool" && parts.slice(at + 1).find((later) => later.type !== "tool")?.type !== "chain"))
+  const end = closes.indexOf(true, index)
+  return parts.slice(closes.slice(0, index).lastIndexOf(true) + 1, end < 0 ? undefined : end + 1).filter((part) => part.type !== "tool")
+}
+
+/** Whether that model call searched with its provider's own tools. */
+const searched = (parts: Part[], index: number) =>
+  modelCall(parts, index).some((part) => part.type === "chain" || splitServerToolCalls(part.text).calls.length > 0)
+
+/** A text or chain part. A model call that searched is one Chain of Thought, above its answer, where its first part is. */
+function Said({ parts, index, reasoning }: { parts: Part[]; index: number; reasoning: Reasoning | null }) {
+  const part = parts[index]
+  const call = modelCall(parts, index)
+  const chain = call.find((said) => said.type === "chain")
+  const text = part?.type === "text" ? splitServerToolCalls(part.text).text : ""
   return (
-    <Task className="my-3" defaultOpen={count > 0}>
-      <TaskTrigger
-        title="Web & X Research"
-        description={count > 0 ? `${count} cited sources` : `${parsedChain.steps.length} search steps`}
-        status="success"
-      />
-      <TaskContent>
-        {parsedChain.steps.map((step) => (
-          <ChainOfThoughtStep key={step.id} label={step.label} status="complete">
-            {step.pills.length > 0 && (
-              <ChainOfThoughtSearchResults>
-                {step.pills.map((pill) => <ChainOfThoughtSearchResult key={pill}>{pill}</ChainOfThoughtSearchResult>)}
-              </ChainOfThoughtSearchResults>
-            )}
-            {step.imageUrl !== undefined && (
-              <ChainOfThoughtImage caption={step.label}>
-                <a href={step.imageUrl} className="block max-h-full max-w-full">
-                  <img src={step.imageUrl} alt={step.label} loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
-                </a>
-              </ChainOfThoughtImage>
-            )}
-          </ChainOfThoughtStep>
-        ))}
-        {parsedChain.citations.length > 0 && (
-          <ChainOfThoughtStep label={`Sources (${parsedChain.citations.length})`} status="complete">
+    <>
+      {call[0] === part && searched(parts, index) && (
+        <ServerResearch
+          said={[
+            ...(reasoning !== null && searched(parts, 0) && modelCall(parts, 0)[0] === part ? [{ kind: "reasoning" as const, text: reasoning.text }] : []),
+            ...call.flatMap((said) => (said.type === "text" ? [{ kind: "text" as const, text: said.text }] : [])),
+          ]}
+          calls={chain?.serverToolCalls}
+          sources={chain?.citations.map(({ title, url }) => ({ label: citationLabel(title ?? undefined, url), url }))}
+          streaming={chain === undefined && index === parts.length - 1}
+        />
+      )}
+      {text.trim() && <div className="my-2"><MessageResponse>{text}</MessageResponse></div>}
+    </>
+  )
+}
+
+/** Any search tool (`brave_*`, `exa_*`, `search_engine`, `places_search`, phone search tools), as Oubli's `SearchChain`. */
+function SearchCard({ step }: { step: Step }) {
+  const search = useMemo(() => parseSearchStep(step), [step])
+  const pending = step.state === "running"
+  const failed = step.state === "failed"
+  const [query, ...queries] = search.queries
+  return (
+    <ChainOfThought className="my-3" defaultOpen={pending || search.pictures.length > 0 || failed}>
+      <ChainOfThoughtHeader>{search.title}</ChainOfThoughtHeader>
+      <ChainOfThoughtContent>
+        <ChainOfThoughtStep
+          icon={SearchIcon}
+          label={query === undefined ? search.title : `Searching for “${query}”`}
+          status={pending && search.pills.length === 0 && search.pictures.length === 0 ? "active" : "complete"}
+        >
+          {queries.length > 0 && (
             <ChainOfThoughtSearchResults>
-              {parsedChain.citations.map((pill) => (
-                <ChainOfThoughtSearchResult key={pill.url ?? pill.label} title={pill.title}>
-                  {pill.url ? <a href={pill.url} className="hover:underline">{pill.label}</a> : pill.label}
+              {queries.map((q) => <ChainOfThoughtSearchResult key={q}>{q}</ChainOfThoughtSearchResult>)}
+            </ChainOfThoughtSearchResults>
+          )}
+        </ChainOfThoughtStep>
+        {search.pills.length > 0 && (
+          <ChainOfThoughtStep icon={GlobeIcon} label={`Found ${search.pills.length} ${search.pills.length === 1 ? "source" : "sources"}`} status={pending ? "active" : "complete"}>
+            <ChainOfThoughtSearchResults>
+              {search.pills.map((pill) => (
+                <ChainOfThoughtSearchResult key={pill.url ?? pill.label} title={pill.title} className="max-w-full">
+                  {pill.url ? <a href={pill.url} className="truncate">{pill.label}</a> : <span className="truncate">{pill.label}</span>}
                 </ChainOfThoughtSearchResult>
               ))}
             </ChainOfThoughtSearchResults>
           </ChainOfThoughtStep>
         )}
-      </TaskContent>
-    </Task>
-  )
-}
-
-/** Any search tool (`brave_*`, `exa_*`, `search_engine`, `places_search`, phone search tools), rendered directly with `<Task>` + `<ChainOfThought>` subcomponents. */
-function SearchCard({ step }: { step: Step }) {
-  const search = useMemo(() => parseSearchStep(step), [step])
-  const pending = step.state === "running"
-  const failed = step.state === "failed"
-  const hasBody = search.queries.length > 0 || search.pills.length > 0 || search.pictures.length > 0 || Boolean(search.summary) || failed
-  return (
-    <Task className="my-3" defaultOpen={pending || search.pictures.length > 0 || failed}>
-      <TaskTrigger title={search.title} description={search.description} status={search.status} />
-      {hasBody && (
-        <TaskContent>
-          {search.queries.length > 0 && (
-            <ChainOfThoughtStep label="Searching for" status={pending && search.pills.length === 0 ? "active" : "complete"}>
-              <ChainOfThoughtSearchResults>
-                {search.queries.map((q) => <ChainOfThoughtSearchResult key={q}>{q}</ChainOfThoughtSearchResult>)}
-              </ChainOfThoughtSearchResults>
-            </ChainOfThoughtStep>
-          )}
-          {search.pills.length > 0 && (
-            <ChainOfThoughtStep label={`Sources (${search.pills.length})`} status={pending ? "active" : "complete"}>
-              <ChainOfThoughtSearchResults>
-                {search.pills.map((pill) => (
-                  <ChainOfThoughtSearchResult key={pill.url ?? pill.label} title={pill.title}>
-                    {pill.url ? <a href={pill.url} className="hover:underline">{pill.label}</a> : pill.label}
-                  </ChainOfThoughtSearchResult>
-                ))}
-              </ChainOfThoughtSearchResults>
-            </ChainOfThoughtStep>
-          )}
-          {search.pictures.length > 0 && (
-            <ChainOfThoughtStep label="Visual results" status={pending ? "active" : "complete"}>
-              <div className="grid grid-cols-2 gap-3">
-                {search.pictures.map((pic, idx) => (
-                  <ChainOfThoughtImage key={`${pic.imageUrl}-${idx}`} caption={pic.title}>
-                    {pic.localIndex !== undefined ? (
-                      <button
-                        type="button"
-                        aria-label={pic.title ?? "Image result"}
-                        className="block max-h-full max-w-full"
-                        onClick={() => tell({ type: "image", step: step.id, n: pic.localIndex ?? 1 })}
-                      >
-                        <img src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
-                      </button>
-                    ) : (
-                      <a href={pic.originUrl ?? pic.imageUrl} aria-label={pic.title ?? "Visual result"} className="relative block max-h-full max-w-full">
-                        <img src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
-                        {pic.duration !== undefined && (
-                          <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-xs text-white">{pic.duration}</span>
-                        )}
-                      </a>
-                    )}
-                  </ChainOfThoughtImage>
-                ))}
-              </div>
-            </ChainOfThoughtStep>
-          )}
-          {search.summary !== undefined && (
-            <p className="whitespace-pre-wrap break-words text-xs text-ink-muted dark:text-ink-inverse-muted">{search.summary}</p>
-          )}
-          {failed && <p className="text-xs text-red-600 dark:text-red-400">{step.output ?? step.detail ?? `${search.title} failed.`}</p>}
-        </TaskContent>
-      )}
-    </Task>
+        {search.pictures.length > 0 && (
+          <ChainOfThoughtStep icon={ImageIcon} label={`Found ${search.pictures.length} ${search.pictures.length === 1 ? "picture" : "pictures"}`} status={pending ? "active" : "complete"}>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-3 gap-y-1">
+              {search.pictures.map((pic, idx) => (
+                <ChainOfThoughtImage key={`${pic.imageUrl}-${idx}`} caption={pic.title}>
+                  {pic.localIndex !== undefined ? (
+                    <button type="button" aria-label={pic.title ?? "Image result"} onClick={() => tell({ type: "image", step: step.id, n: pic.localIndex ?? 1 })}>
+                      <Image src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-56 border" />
+                    </button>
+                  ) : (
+                    <a href={pic.originUrl ?? pic.imageUrl} aria-label={pic.title ?? "Visual result"} className="relative">
+                      <Image src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-56 border" />
+                      {pic.duration !== undefined && (
+                        <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-xs text-white">{pic.duration}</span>
+                      )}
+                    </a>
+                  )}
+                </ChainOfThoughtImage>
+              ))}
+            </div>
+          </ChainOfThoughtStep>
+        )}
+        {search.summary !== undefined && <ChainOfThoughtStep label="Summary" description={<span className="whitespace-pre-wrap break-words">{search.summary}</span>} />}
+        {failed && (
+          <ChainOfThoughtStep label="The search failed" description={<span className="text-red-600 dark:text-red-400">{step.output ?? step.detail ?? `${search.title} failed.`}</span>} />
+        )}
+      </ChainOfThoughtContent>
+    </ChainOfThought>
   )
 }

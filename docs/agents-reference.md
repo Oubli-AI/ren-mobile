@@ -919,8 +919,9 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   - **The chat** (`ChatView.kt`, `android/web/src/panel/`): the conversation the way Oubli desktop's agent panel
     (`AgentPanel.tsx`) draws it, on Oubli desktop's own components in `android/web/src/ren` (Conversation, Message,
     MessageResponse, Chain of Thought, Tool): the user's messages in a contained bubble, Oubli's flat, its reasoning as a
-    chain of thought split at its bold labels, a search as Oubli's web search card (what it searched for, its sources,
-    its pictures) and any other tool as Oubli's tool card. The app sends the chat as JSON (`ChatPage.payload`,
+    chain of thought split at its bold labels, a search as Oubli's `SearchChain` (what it searched for, its sources,
+    its pictures), a provider's own search tools (xAI's) with Oubli desktop's `ServerResearch` (its calls, the sources the
+    answer cites, its pictures) and any other tool as Oubli's tool card. The app sends the chat as JSON (`ChatPage.payload`,
     `src/panel/model.ts`).
   - **Approval sheet** (`ApprovalSheet.kt`): see `request_approval` above.
   - **Activity** (`ActivityScreen.kt`): pending reminders, then the activity log grouped by day.

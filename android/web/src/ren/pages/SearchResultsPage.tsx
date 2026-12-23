@@ -32,6 +32,7 @@ import {
 } from '@/lib/search-api'
 import { buildSearchRonUrl } from '@/components/chrome/UrlBar'
 import { searchMarkdown } from '@/lib/context-api'
+import { itemImages } from '@/lib/search-view'
 import { useContextAgentStore } from '@/stores/contextAgentStore'
 import { searchAttachments } from '@/stores/searchAttachmentsStore'
 import { ATTACHMENT_KIND_LABELS } from '@/lib/prompt-attachments'
@@ -277,6 +278,7 @@ export function SearchResultsPage({ query, level, contextId = null, onBack }: Se
               {activeTab === 'agent' && (
                 <AgentAnswer
                   run={run.agent}
+                  pictures={run.meta?.provider === 'xai' ? itemImages(run.sections.images?.items) : undefined}
                   turns={run.turns}
                   activeQuestion={run.activeQuestion}
                   effort={run.effort}

@@ -4,6 +4,8 @@
  * page. Pure functions only, so `node --experimental-strip-types` can test them.
  */
 import type { TaskStatus } from '@/components/ai-elements/task'
+import type { DiscoverItem } from './discover-feed'
+import type { ServerToolCall } from './panel-stream'
 
 const SEARCH_TOOLS: Record<string, string> = {
   brave_web_search: 'Brave Web Search',
@@ -45,15 +47,27 @@ export const SEARCH_NATIVE: Record<string, string> = {
   'response.reasoning.image_search_results': 'Image results',
 }
 
-export const XAI_STEPS: Record<string, string> = {
-  web_search: 'Web search',
-  x_keyword_search: 'X keyword search',
-  x_semantic_search: 'X semantic search',
-  x_user_search: 'X user search',
-  x_thread_fetch: 'X thread fetch',
-  browse_page: 'Browse page',
-  view_image: 'View image',
-  collections_search: 'Collections search',
+const sentence = (doing: string, word: string, alone = doing) => (subject?: string) => subject ? `${doing} ${word}${subject}` : alone
+
+/** What each of xAI's own tools, and Strands' `web_fetch`, is doing, by the names its calls carry (https://docs.grok.com/developers/tools/tool-usage-details). */
+const XAI_STEPS: Record<string, (subject?: string) => string> = {
+  web_search: sentence('Searching the web', 'for '),
+  web_search_with_snippets: sentence('Searching the web', 'for '),
+  search_images: sentence('Searching for pictures', 'of '),
+  browse_page: sentence('Reading', '', 'Reading a page'),
+  web_fetch: sentence('Reading', '', 'Reading a page'),
+  open_page: sentence('Reading', '', 'Reading a page'),
+  open_page_with_find: sentence('Reading', '', 'Reading a page'),
+  view_image: sentence('Looking at a picture', 'from '),
+  x_keyword_search: sentence('Searching X', 'for '),
+  x_semantic_search: sentence('Searching X', 'for '),
+  x_user_search: sentence('Searching X', 'for people matching '),
+  x_thread_fetch: () => 'Reading a thread on X',
+  view_x_video: () => 'Watching a video on X',
+  code_execution: () => 'Running code',
+  collections_search: sentence('Searching your collections', 'for '),
+  imagine_text_to_image: sentence('Creating a picture', 'of '),
+  imagine_image_to_image: () => 'Editing a picture',
 }
 
 const X_SKIP = new Set([
@@ -327,4 +341,71 @@ export function extractSearchView(params: {
     images,
     summary,
   }
+}
+
+/** One of xAI's own tool calls as a step: xAI returns the call and its arguments, never its result. */
+export interface ServerToolStep {
+  label: string
+  description?: string | undefined
+  pills: SearchView['results']
+  images: SearchView['images']
+}
+
+export function serverToolStep(call: ServerToolCall): ServerToolStep {
+  const canonical = call.name.trim().toLowerCase()
+  const args = asSearchRec(call.arguments)
+  const strings = (...keys: string[]) => [...new Set(keys.flatMap((key) => args[key]).map(trimStr).filter((value) => value !== undefined))]
+  const pages = strings('image_url', 'image', 'url', 'urls').filter(isHttpUrl)
+  const queries = strings('query', 'q', 'queries', 'keywords')
+  // xAI documents no argument names: a call without a query is about its first text argument.
+  const asked = queries[0] ?? strings(...Object.keys(args))[0] ?? (parseJsonValue(call.arguments) ? undefined : trimStr(call.arguments))
+  const subject = pages[0] ? citationLabel(undefined, pages[0]) : asked && `“${asked}”`
+  return {
+    label: XAI_STEPS[canonical]?.(subject) ?? call.name.replace(/_/g, ' '),
+    description: trimStr(args['instructions']) ?? (pages.length ? trimStr(args['prompt']) : undefined),
+    pills: [
+      ...queries.slice(1).map((label) => ({ label })),
+      ...pages.map((url) => ({ label: url.replace(/^https?:\/\/(www\.)?|\/$/g, ''), url })),
+      ...strings('username', 'handle', 'user', 'usernames', 'handles').map((name) => ({ label: name.startsWith('@') ? name : `@${name}` })),
+      ...strings('thread_id', 'post_id', 'tweet_id', 'collection_id', 'collection_ids').map((id) => ({ label: `#${id}` })),
+    ],
+    images: canonical === 'view_image' ? pages.map((url) => ({ url })) : [],
+  }
+}
+
+/** Reasoning as steps. Providers (Gemini, xAI) write it as `**Heading**` blocks; text without a heading is one step. */
+export function reasoningSteps(text: string): { label?: string | undefined; body: string }[] {
+  const [lead = '', ...blocks] = text.split(/\*\*([^*\n]+)\*\*\s*/)
+  const steps: { label?: string | undefined; body: string }[] = lead.trim() ? [{ body: lead.trim() }] : []
+  for (let i = 0; i < blocks.length; i += 2) steps.push({ label: blocks[i]?.trim(), body: (blocks[i + 1] ?? '').trim() })
+  return steps
+}
+
+/** Text without the lines `strands_xai` writes into it for each server-side tool call (`[xAI Tool: name(args)]`), and those calls. */
+export function splitServerToolCalls(text: string): { text: string; calls: ServerToolCall[] } {
+  const calls: ServerToolCall[] = []
+  const rest = text.replace(/\n\[xAI Tool: ([\w.]+)\((.*)\)\]\n/g, (_line, name: string, args: string) => {
+    calls.push({ id: `call-${calls.length}`, name, arguments: args })
+    return ''
+  })
+  return { text: rest, calls }
+}
+
+/** The sources an answer links inline, as xAI writes them: `[[1]](url)` (https://docs.grok.com/developers/tools/citations). */
+export function inlineCitations(text: string): { label: string; url: string }[] {
+  const urls = Array.from(text.matchAll(/\[\[\d+\]\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g), (match) => match[1] ?? '')
+  return [...new Set(urls)].map((url) => ({ label: citationLabel(undefined, url), url }))
+}
+
+/** The pictures an Images tab holds. */
+export const itemImages = (items: DiscoverItem[] = []): SearchView['images'] => items.flatMap(({ thumbnail, title, url }) =>
+  thumbnail ? [{ url: thumbnail, caption: trimStr(title), originUrl: url }] : [])
+
+/** The pictures an answer embeds: xAI's image search results arrive as Markdown images (https://docs.grok.com/developers/tools/web-search). */
+export function answerImages(text: string): SearchView['images'] {
+  const images: SearchView['images'] = []
+  for (const [, caption, url] of text.matchAll(/!\[([^\]]*)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g)) {
+    if (url && !images.some((image) => image.url === url)) images.push({ url, caption: trimStr(caption) })
+  }
+  return images
 }

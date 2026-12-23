@@ -1355,3 +1355,17 @@ body > div[dir] {
   .oubli-forget { animation: none; opacity: 0; }
   .oubli-settle { animation: none; }
 }
+
+/* Pictures an answer puts together (Streamdown's `image-wrapper`): a row of squares, as in its Chain of Thought. */
+@media (min-width: 640px) {
+  p > [data-streamdown='image-wrapper']:not(:only-child) {
+    margin: 0.25rem 0.25rem 0.25rem 0;
+  }
+  p > [data-streamdown='image-wrapper']:not(:only-child) > img {
+    width: 150px;
+    max-height: none;
+    margin: 0;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+}

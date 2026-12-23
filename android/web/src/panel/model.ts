@@ -39,7 +39,9 @@ export type WebCitation = { title: string | null; url: string }
 /** A model call's Strands citations and server-side tool calls, for AI Elements' Chain of Thought. */
 export type ChainPart = { type: "chain"; id: string; serverToolCalls: ServerToolCall[]; citations: WebCitation[] }
 
-export type Part = { type: "text"; id: string; text: string } | ({ type: "tool" } & Step) | ChainPart
+export type TextPart = { type: "text"; id: string; text: string }
+
+export type Part = TextPart | ({ type: "tool" } & Step) | ChainPart
 
 export type Reasoning = { text: string; streaming: boolean; seconds: number | null }
 

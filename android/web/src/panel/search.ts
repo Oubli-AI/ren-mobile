@@ -1,6 +1,5 @@
-/* Search tool classification and result extraction for the agent panel's Task + ChainOfThought display. */
-import type { TaskStatus } from "@/components/ai-elements/task"
-import type { ChainPart, Step } from "./model"
+/* Search tool classification and result extraction for the agent panel's Chain of Thought. */
+import type { Step } from "./model"
 
 export interface SearchPill {
   label: string
@@ -18,19 +17,10 @@ export interface SearchPicture {
 
 export interface ParsedMobileSearch {
   title: string
-  description?: string | undefined
-  status: TaskStatus
   queries: string[]
   pills: SearchPill[]
   pictures: SearchPicture[]
   summary?: string | undefined
-}
-
-export interface ParsedChainStep {
-  id: string
-  label: string
-  pills: string[]
-  imageUrl?: string | undefined
 }
 
 const TITLES: Record<string, string> = {
@@ -61,17 +51,6 @@ const TITLES: Record<string, string> = {
   place_search: "Places Search",
   answers: "Brave Answers",
   llm_context: "Brave Grounded Context",
-}
-
-const XAI_STEPS: Record<string, string> = {
-  web_search: "Web search",
-  x_keyword_search: "X keyword search",
-  x_semantic_search: "X semantic search",
-  x_user_search: "X user search",
-  x_thread_fetch: "X thread fetch",
-  browse_page: "Browse page",
-  view_image: "View image",
-  collections_search: "Collections search",
 }
 
 const X_NON_USER_SEGMENTS = new Set([
@@ -297,45 +276,11 @@ export function parseSearchStep(step: Step): ParsedMobileSearch {
   }
 
   if (step.output && step.state !== "failed") ingest(step.output)
-  const description = step.state === "failed" ? (step.output ?? step.detail ?? "Search failed") : queries[0]
   return {
     title: TITLES[canonical] ?? step.label,
-    ...(description ? { description } : {}),
-    status: step.state === "running" ? "running" : step.state === "failed" ? "error" : "success",
     queries,
     pills,
     pictures,
     ...(summary ? { summary } : {}),
   }
-}
-
-export function parseXaiChain(chain: ChainPart): { steps: ParsedChainStep[]; citations: SearchPill[] } {
-  const steps = chain.serverToolCalls.map((call) => {
-    const args = tryJson(call.arguments)
-    const pills: string[] = []
-    let imageUrl: string | undefined
-    if (isRecord(args)) {
-      for (const key of ["query", "q", "handle", "username", "from_user"]) {
-        const val = asString(args[key])
-        if (val) pills.push(key === "query" || key === "q" ? val : `@${val.replace(/^@/, "")}`)
-      }
-      const url = asString(args["url"]) ?? asString(args["image_url"])
-      if (url && call.name === "view_image" && isHttpUrl(url)) imageUrl = url
-      else if (url) pills.push(isHttpUrl(url) ? formatSourceLabel(undefined, url) : url)
-    } else if (call.arguments.trim()) {
-      pills.push(call.arguments.trim())
-    }
-    return {
-      id: call.id,
-      label: XAI_STEPS[call.name] ?? call.name.replace(/_/g, " "),
-      pills,
-      ...(imageUrl ? { imageUrl } : {}),
-    }
-  })
-  const citations = chain.citations.map((citation) => ({
-    label: formatSourceLabel(citation.title, citation.url),
-    url: citation.url,
-    ...(citation.title ? { title: citation.title } : {}),
-  }))
-  return { steps, citations }
 }
