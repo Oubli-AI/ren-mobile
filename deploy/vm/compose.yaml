@@ -101,7 +101,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:0558d20
+    image: ren-api:79a54a6
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
@@ -188,7 +188,7 @@ services:
         # Oubli's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:b3f0c0c
+    image: ren-browser:79a54a6
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop
@@ -197,6 +197,8 @@ services:
       - SYS_ADMIN
     environment:
       DISPLAY: ":1"
+      # Electron without hardware acceleration on the server's display (Oubli desktop's electron/main.ts, DISABLE_GPU).
+      ELECTRON_DISABLE_GPU: "1"
     mem_limit: 4g
     volumes:
       # Its cookies and sign-ins (Electron's userData).
