@@ -156,7 +156,12 @@ public object ChatEvents {
         val failed = event.optBoolean("is_error") || event.optBoolean("is_blocked")
         val results = if (kind == null || failed) null else results(kind, event.optString("full_tool_result"))
         return changeStep(state, event.optString("tool_call_id"), event.optString("tool_name"), event.optString("tool_type")) { step ->
-            step.copy(state = if (failed) ToolState.Failed else ToolState.Done, search = step.search ?: results)
+            step.copy(
+                state = if (failed) ToolState.Failed else ToolState.Done,
+                search = step.search ?: results,
+                // The chat page opens the globe's drawer on the view God's Eye View answered with.
+                output = if ("globe_" in step.name) event.optString("full_tool_result") else step.output,
+            )
         }
     }
 

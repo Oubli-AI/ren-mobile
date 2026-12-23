@@ -795,7 +795,8 @@ once, from the IONOS remote console. `inspect`, `memory`, `check` and the `epmcp
 (files, env files, Oubli's data volume and the running images as files: the hourly prune removes unused images whatever
 their tags), `build` (Oubli's, its browser's and God's Eye View's images beside the running ones, Oubli's code and
 electron-playwright-mcp from GitHub), `swap-stop` (which also puts the Caddyfile in `conf/`), then `swap-start` (which
-reloads Caddy); `restore` goes back to the newest backup. The log `/hooks/log` returns is the last 100 kB.
+reloads Caddy); `restore` goes back to the newest backup. When only Oubli desktop's screens changed, `build` then
+`swap-browser` replaces the server's Oubli window alone, and Oubli keeps running. The log `/hooks/log` returns is the last 100 kB.
 
 ### God's Eye View
 
@@ -804,8 +805,13 @@ every agent, with its own drawer that opens slowly. `deploy/vm/globe` builds it 
 `npm ci`, `npm run doctor`, `npm run dev` and its MCP guide's `npm run build:panel`, and no keys. Its MCP server
 (`/mcp`, an MCP App: `show_in_gods_eye_view` carries `ui://gods-eye-view/globe`) answers only requests from its own
 machine, so the `globe` service runs in Oubli's network: Oubli's `RON_GLOBE_MCP_URL` (`http://localhost:4173/mcp`) puts
-it in Oubli's `McpAppRegistry`, so every Strands agent gets its `globe_*` tools, and Oubli desktop's agent panel (and
-the phone's copy of it) shows the globe in a drawer that slides up over the foot of the panel. The ElevenLabs agents
+it in Oubli's `McpAppRegistry`, so every Strands agent gets its `globe_*` tools. The globe shows in a drawer that holds
+Oubli's own Embed tabs, a tab per view: it slides in beside the chat on desktop and up from the bottom on the phone, in
+the app's own chat (`src/panel`, every agent, the ElevenLabs ones included) and on Oubli's pages (`src/shell.tsx`). The
+links the tools return are the server's own `localhost`, so a tap on one opens the drawer. The chat page draws it like
+Oubli's pages do: the sandbox origin (`McpAppSandbox.kt`), and the workspace's cookie for the globe's calls, which is a
+third-party cookie to the bundled page (`ChatView.kt`). ElevenLabs' `full_tool_result` is passed to the chat for the
+globe's tools only (`ChatEvents.kt`), since its short result has no view in it. The ElevenLabs agents
 reach it at `https://<REN_HOST>/globe/mcp` with Oubli's pass: Caddy sends it to socat on 4174, which hands it over from
 loopback, with God's Eye View's own Host and none of the forwarding headers or Origin.
 

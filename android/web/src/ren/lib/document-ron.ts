@@ -292,6 +292,7 @@ export function tabSummary(node: DocNode): { kind: TabKind; title: string } {
   if (node.type === 'youtube') return { kind: 'youtube', title: '' }
   if (node.type === 'media') return { kind: attrs["kind"] === 'audio' ? 'audio' : 'video', title: text(attrs["title"]) }
   if (node.type === 'pdf') return { kind: 'pdf', title: text(attrs["name"]) }
+  if (node.type === 'mcpApp') return { kind: 'web', title: text(attrs["title"]) }
   return { kind: 'workflow', title: text(attrs["title"]) }
 }
 

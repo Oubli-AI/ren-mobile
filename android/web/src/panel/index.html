@@ -6,7 +6,7 @@
     <!-- The page runs only its own bundle; pictures come from the search results. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self' %VITE_API_BASE_URL%; frame-src https://sandbox.androidplatform.net"
     />
     <title>Oubli</title>
   </head>

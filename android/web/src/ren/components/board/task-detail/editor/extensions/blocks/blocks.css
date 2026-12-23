@@ -135,5 +135,7 @@
 .oubli-embed-tabs .ron-block { @apply m-0 rounded-none border-0 ring-0; }
 .oubli-embed-tabs .ron-block-header { display: none; }
 .oubli-embed-tabs [data-workflow-block] { @apply m-0 rounded-none border-0 bg-transparent; }
+.oubli-embed-tabs [data-mcp-app] { @apply m-0 rounded-none border-0; }
+.oubli-embed-tabs [data-mcp-app] > header { display: none; }
 .oubli-embed-tabs div[data-youtube-video] { @apply m-0; }
 .oubli-embed-tabs div[data-youtube-video] iframe { @apply rounded-none; }
