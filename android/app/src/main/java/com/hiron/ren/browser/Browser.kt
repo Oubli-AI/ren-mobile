@@ -163,6 +163,8 @@ public data class BrowserTab(
     val blockedCount: Int = 0,
     val error: PageError? = null,
     val sslWarning: SslWarning? = null,
+    /** One of Oubli's own tabs, which agents work in without taking the user's screen. */
+    val agent: Boolean = false,
 ) {
     /** The tab is on Oubli's home page, which the app draws itself. */
     val home: Boolean get() = url == Addresses.HOME
@@ -176,8 +178,21 @@ public data class BrowserTab(
         }
 }
 
-public data class BrowserState(val tabs: List<BrowserTab> = emptyList(), val active: String? = null) {
+public data class BrowserState(
+    val tabs: List<BrowserTab> = emptyList(),
+    val active: String? = null,
+    /** The tab agents work in: one of Oubli's own, or one of the user's they were asked to work in. */
+    val agentTab: String? = null,
+    /** The user's tab to go back to when they stop watching Oubli; set while they watch. */
+    val beforeWatch: String? = null,
+) {
     val current: BrowserTab? get() = tabs.firstOrNull { it.id == active }
+
+    /** The tab agents work in: [agentTab], or the user's active tab. */
+    val target: String? get() = agentTab?.takeIf { id -> tabs.any { it.id == id } } ?: active
+
+    /** The user is watching Oubli: the screen shows one of Oubli's tabs. */
+    val watching: Boolean get() = beforeWatch != null && current?.agent == true
 }
 
 /** A file a page wants to save, waiting for the user's yes. */
@@ -311,14 +326,14 @@ public class Browser internal constructor(
     }
 
     /** Opens a tab on [url] (home by default) and returns its id. */
-    public fun open(url: String = Addresses.HOME, select: Boolean = true, incognito: Boolean = false): String {
+    public fun open(url: String = Addresses.HOME, select: Boolean = true, incognito: Boolean = false, agent: Boolean = false): String {
         val id = UUID.randomUUID().toString()
         if (select && _findState.value.active) {
             clearFind()
         }
         change {
             it.copy(
-                tabs = it.tabs + BrowserTab(id = id, url = Addresses.HOME, incognito = incognito),
+                tabs = it.tabs + BrowserTab(id = id, url = Addresses.HOME, incognito = incognito, agent = agent),
                 active = if (select) id else it.active,
             )
         }
@@ -332,6 +347,28 @@ public class Browser internal constructor(
             clearFind()
         }
         change { if (it.tabs.any { tab -> tab.id == id }) it.copy(active = id) else it }
+    }
+
+    /** Makes [id] the tab agents work in, without changing what the user sees; while they watch, the screen follows. */
+    public fun target(id: String) {
+        val state = _state.value
+        val tab = state.tabs.firstOrNull { it.id == id } ?: return
+        change { it.copy(agentTab = id) }
+        if (state.watching && tab.agent) select(id)
+    }
+
+    /** Watch Oubli: shows Oubli's tab; again, the user's tab from before. */
+    public fun watch(on: Boolean) {
+        val state = _state.value
+        if (on) {
+            val id = state.agentTab?.takeIf { id -> state.tabs.any { it.id == id && it.agent } } ?: state.tabs.lastOrNull { it.agent }?.id ?: return
+            if (!state.watching) change { it.copy(beforeWatch = state.active) }
+            select(id)
+        } else {
+            val back = state.beforeWatch?.takeIf { id -> state.tabs.any { it.id == id } }
+            change { it.copy(beforeWatch = null) }
+            if (back != null && state.watching) select(back)
+        }
     }
 
     /** Closes a tab; the one after it (or before it) becomes active, and the last tab closing leaves a fresh home. */
@@ -356,13 +393,15 @@ public class Browser internal constructor(
         deleteTabStateBundle(id)
 
         val tabs = before.tabs.filterNot { it.id == id }
-        val active = if (before.active != id) before.active else (tabs.getOrNull(index) ?: tabs.lastOrNull())?.id
-        change { it.copy(tabs = tabs, active = active) }
+        // The user's screen goes to another of their tabs, never to one of Oubli's.
+        val theirs = tabs.filterNot { it.agent }
+        val active = if (before.active != id) before.active else (tabs.drop(index).firstOrNull { !it.agent } ?: theirs.lastOrNull())?.id
+        change { it.copy(tabs = tabs, active = active, agentTab = it.agentTab?.takeIf { agent -> agent != id }) }
 
         if (closingTab.incognito && tabs.none { it.incognito }) {
             cleanupPrivateSession()
         }
-        if (tabs.isEmpty()) { val _ = open() }
+        if (tabs.none { !it.agent }) { val _ = open() }
     }
 
     /**
@@ -469,8 +508,8 @@ public class Browser internal constructor(
         }
     }
 
-    public fun back() {
-        val tab = _state.value.current ?: return
+    public fun back(id: String? = _state.value.active) {
+        val tab = _state.value.tabs.firstOrNull { it.id == id } ?: return
         if (tab.sslWarning != null) {
             goBackFromSslWarning(tab.id)
             return
@@ -486,8 +525,8 @@ public class Browser internal constructor(
         }
     }
 
-    public fun forward() {
-        val tab = _state.value.current ?: return
+    public fun forward(id: String? = _state.value.active) {
+        val tab = _state.value.tabs.firstOrNull { it.id == id } ?: return
         val view = views[tab.id] ?: return
         if (tab.home) {
             if (overHome.remove(tab.id)) sync(tab.id, view)
@@ -527,8 +566,8 @@ public class Browser internal constructor(
     /** The theme chosen in Settings, as Oubli's pages name it. */
     private fun theme(): String = (browserSettings?.theme ?: ThemeChoice.System).wire
 
-    public fun reload() {
-        val tab = _state.value.current ?: return
+    public fun reload(id: String? = _state.value.active) {
+        val tab = _state.value.tabs.firstOrNull { it.id == id } ?: return
         if (tab.error != null) {
             retryError(tab.id)
             return
@@ -1002,6 +1041,12 @@ public class Browser internal constructor(
     private fun isIncognito(id: String): Boolean =
         _state.value.tabs.firstOrNull { it.id == id }?.incognito == true
 
+    private fun isAgent(id: String): Boolean =
+        _state.value.tabs.firstOrNull { it.id == id }?.agent == true
+
+    /** Oubli's tab while it isn't on screen: its page never reaches the user's screen. */
+    private fun isHiddenAgent(id: String): Boolean = isAgent(id) && _state.value.active != id
+
     /** Brings the tab's state in line with its WebView after a navigation. */
     private fun sync(id: String, view: WebView) {
         if (overHome.contains(id)) return
@@ -1272,7 +1317,8 @@ public class Browser internal constructor(
     private fun evictExcessWebViews() {
         if (views.size <= MAX_LIVE_WEBVIEWS) return
         val activeId = _state.value.active
-        val candidates = views.keys.filter { candidateId -> candidateId != activeId }
+        val agentId = _state.value.agentTab
+        val candidates = views.keys.filter { candidateId -> candidateId != activeId && candidateId != agentId }
         var excess = views.size - MAX_LIVE_WEBVIEWS
         for (victimId in candidates) {
             if (excess <= 0) break
@@ -1423,6 +1469,10 @@ public class Browser internal constructor(
     }
 
     private fun enqueueJsDialog(tabId: String, prompt: JsDialogPrompt, callback: PendingJsCallback) {
+        if (isAgent(tabId)) {
+            if (prompt.kind == JsDialogKind.BeforeUnload) callback.confirm(null) else callback.cancel()
+            return
+        }
         pendingJsDialog?.callback?.cancel()
         pendingJsDialog = PendingJsDialog(tabId = tabId, prompt = prompt, callback = callback)
         _jsDialog.value = prompt
@@ -1635,13 +1685,15 @@ public class Browser internal constructor(
             val transport = resultMsg.obj
             if (transport !is WebView.WebViewTransport) return false
             val parentIncognito = isIncognito(tabId)
+            val parentAgent = isAgent(tabId)
             val newTabId = UUID.randomUUID().toString()
             change {
                 it.copy(
-                    tabs = it.tabs + BrowserTab(id = newTabId, url = "about:blank", loading = true, incognito = parentIncognito),
-                    active = newTabId,
+                    tabs = it.tabs + BrowserTab(id = newTabId, url = "about:blank", loading = true, incognito = parentIncognito, agent = parentAgent),
+                    active = if (parentAgent) it.active else newTabId,
                 )
             }
+            if (parentAgent) target(newTabId)
             transport.webView = view(newTabId)
             resultMsg.sendToTarget()
             return true
@@ -1653,7 +1705,7 @@ public class Browser internal constructor(
             webView: WebView,
             filePathCallback: ValueCallback<Array<Uri>>,
             fileChooserParams: FileChooserParams,
-        ): Boolean = fileChooser?.invoke(filePathCallback, fileChooserParams) ?: false
+        ): Boolean = if (isHiddenAgent(tabId)) false else fileChooser?.invoke(filePathCallback, fileChooserParams) ?: false
 
         override fun onPermissionRequest(request: PermissionRequest) {
             sitePermissions.onWebPermissionRequest(request, incognito = isIncognito(tabId), scope = mainScope)
@@ -1727,6 +1779,7 @@ public class Browser internal constructor(
         }
 
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            if (isHiddenAgent(tabId)) return callback.onCustomViewHidden()
             leaveFullscreen = callback
             fullscreen.value = view
         }
@@ -1870,6 +1923,7 @@ public class BrowserStore(private val read: () -> String?, private val write: (S
                 url = tab.optString("url").ifEmpty { Addresses.HOME },
                 title = tab.optString("title"),
                 canGoBack = tab.optString("url") != Addresses.HOME,
+                agent = tab.optBoolean("agent"),
             )
         }
         return BrowserState(tabs, json.optString("active").takeIf { active -> tabs.any { it.id == active } } ?: tabs.firstOrNull()?.id)
@@ -1879,7 +1933,7 @@ public class BrowserStore(private val read: () -> String?, private val write: (S
         val normalTabs = state.tabs.filterNot { it.incognito }
         val tabs = JSONArray()
         normalTabs.forEach { tab ->
-            tabs.put(JSONObject().put("id", tab.id).put("url", tab.url).put("title", tab.title))
+            tabs.put(JSONObject().put("id", tab.id).put("url", tab.url).put("title", tab.title).put("agent", tab.agent))
         }
         val activeId = state.active?.takeIf { active -> normalTabs.any { it.id == active } }
             ?: normalTabs.lastOrNull()?.id.orEmpty()
