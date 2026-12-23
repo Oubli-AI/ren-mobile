@@ -1,14 +1,15 @@
 /**
  * DeepResearchReportStudio — the right-hand studio pane of the Deep Research workbench.
  *
- * Three studio views (a run that writes no report shows what it made in the report's place, the spreadsheet
- * (`GridView`) or what OpenCode built (`DeepResearchApplication`), and has no deck):
+ * One tab for each output the run makes, then the trace:
  * - **PDF Report**: Embedded scholarly PDF viewer (`/deep-research/runs/{id}/artifacts/report.pdf`)
  *   when ready, with live streaming Markdown fallback (and PDF / Markdown toggle), **Download PDF**,
  *   **Copy Markdown**, and **Save to Context** (`POST /context/items`).
  * - **Slidev Deck**: Embedded interactive Slidev presentation (`/deep-research/runs/{id}/artifacts/slides/index.html`)
  *   or deck PDF fallback, streaming Slidev outline preview, **Open Fullscreen Tab**,
  *   **Download Slidev `.md`**, and **Download Deck PDF**.
+ * - **DataGrid** (`GridView`), **Web App**, **Website** and **Mobile App** (`DeepResearchApplication`), **Podcast**
+ *   (`DeepResearchPodcast`) and **Round Table** (`SquadRoom`).
  * - **Formation Trace**: Chronological expandable trace of every nested formation node, Swarm
  *   `handoff_to_agent` and built-in `subagent` run, with its tool calls. The report's sources are
  *   its own reference list.
@@ -29,12 +30,12 @@ import {
   ExternalLink,
   FileCode2,
   FilePen,
-  FileText,
   Layers,
   Loader2,
   Maximize2,
   Presentation,
   Wrench,
+  type LucideIcon,
 } from 'lucide-react'
 import { MessageResponse } from '@/components/ai-elements/message'
 import { OubliMark } from '@/components/brand'
@@ -45,22 +46,28 @@ import { createContextClient } from '@/lib/context-api'
 import { gridFromJson, type GridValue } from '@/lib/grid'
 import { documentsLibraryUrl } from '@/lib/project-documents'
 import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
+import { useAuthStore } from '@/stores/authStore'
 import { useDeepResearchStore } from '@/stores/deepResearchStore'
+import { joinRoom } from '@/lib/squad-rooms'
 import {
-  humanizeIdentifier,
   researchUrl,
+  nodePathLabel,
   resolveResearchArtifactUrl,
+  runDocuments,
   type DeepResearchSkillExecution,
   type DeepResearchSnapshot,
   type DeepResearchTraceEntry,
+  type SquadOutcome,
 } from '@/lib/deep-research-api'
 import { useContextAgentStore } from '@/stores/contextAgentStore'
 import { cn } from '@/utils/cn'
 import { DeepResearchApplication } from './DeepResearchApplication'
-import { madeOutcome } from './DeepResearchHero'
+import { OUTCOME_METADATA } from './DeepResearchHero'
+import { DeepResearchPodcast } from './DeepResearchPodcast'
+import { Guests, SquadRoom } from './SquadRoom'
 import { openSourceInNewTab } from './openSource'
 
-export type ResearchStudioTab = 'report' | 'deck' | 'trace'
+export type ResearchStudioTab = SquadOutcome | 'trace'
 type TraceFilter = 'all' | DeepResearchTraceEntry['kind']
 
 const REPORT_PROSE = [
@@ -172,9 +179,11 @@ function buildContextExportMarkdown(snapshot: DeepResearchSnapshot): string {
 
 function TraceRow({
   entry,
+  where,
   skillLookup,
 }: {
   entry: DeepResearchTraceEntry
+  where: string
   skillLookup: Map<string, DeepResearchSkillExecution>
 }) {
   const [open, setOpen] = useState(false)
@@ -192,6 +201,8 @@ function TraceRow({
   const Icon =
     entry.kind === 'skill'
       ? Layers
+      : entry.kind === 'tool'
+        ? Wrench
       : entry.kind === 'handoff'
         ? ArrowLeftRight
         : Activity
@@ -232,7 +243,7 @@ function TraceRow({
 
             {entry.node_path.length > 0 && (
               <p className="mt-0.5 truncate font-sans text-[11px] text-ink-muted dark:text-ink-inverse-muted">
-                {entry.node_path.map(humanizeIdentifier).join(' › ')}
+                {where}
               </p>
             )}
           </div>
@@ -301,6 +312,42 @@ function TraceRow({
   )
 }
 
+/** An output that isn't there yet: who is at work, or that the run ended without it. */
+function PendingOutput({ label, icon: Icon, snapshot, onTrace }: { label: string; icon: LucideIcon; snapshot: DeepResearchSnapshot; onTrace: () => void }) {
+  const working = snapshot.active
+  return (
+    <div className="mx-auto max-w-[760px] rounded-2xl border border-surface-200 bg-surface-50/70 p-6 dark:border-surface-800 dark:bg-surface-850/70">
+      <div className="flex items-center gap-3">
+        <Icon className="h-5 w-5 shrink-0 text-blurple-700 dark:text-blurple-300" aria-hidden />
+        <h2 className="font-display text-[17px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
+          {working ? `The ${label} isn't here yet` : snapshot.status === 'waiting' ? `The ${label} is waiting for you` : `No ${label} came out of this run`}
+        </h2>
+      </div>
+      <p className="mt-2 font-sans text-[13.5px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
+        {working
+          ? 'It opens in this tab as soon as its agent has made it.'
+          : snapshot.status === 'waiting'
+            ? 'The lead has something to ask you in the chat.'
+            : 'Ask the lead for it in the chat, or see what each agent did in the trace.'}
+      </p>
+      {working && snapshot.active_node_path.length > 0 && (
+        <p className="mt-4 flex items-center gap-2 font-sans text-[12.5px] font-medium text-blurple-700 dark:text-blurple-300">
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
+          <span className="truncate">{nodePathLabel(snapshot, snapshot.active_node_path)}</span>
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={onTrace}
+        className="mt-5 inline-flex h-8 items-center gap-1.5 rounded-lg border border-surface-200 bg-surface-0 px-3 font-sans text-[12px] font-medium text-ink transition-colors hover:bg-surface-100 dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse dark:hover:bg-surface-800"
+      >
+        <Activity className="h-3.5 w-3.5 text-blurple-700 dark:text-blurple-300" aria-hidden />
+        Formation Trace
+      </button>
+    </div>
+  )
+}
+
 export interface DeepResearchReportStudioProps {
   snapshot: DeepResearchSnapshot
   userId: string
@@ -313,15 +360,11 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
   const compact = studioWidth > 0 && studioWidth < 620
   const twoColSources = studioWidth === 0 || studioWidth >= 680
 
-  const [activeTab, setActiveTab] = useState<ResearchStudioTab>('report')
-  // A run that writes no report shows what it made where a report's run shows its report, and has no deck.
-  const made = madeOutcome(snapshot.outcome)
+  const [chosenTab, setActiveTab] = useState<ResearchStudioTab | null>(null)
   const sheet = useMemo((): GridValue | null => {
     const grid = gridFromJson(snapshot.grid_json)
     return grid ? { grid, display: null, workbook: null } : null
   }, [snapshot.grid_json])
-  const kept = sheet ? 'spreadsheet' : 'report'
-  const tab = made && activeTab === 'deck' ? 'report' : activeTab
   const [reportFormat, setReportFormat] = useState<'pdf' | 'markdown'>('pdf')
   const [deckFormat, setDeckFormat] = useState<'interactive' | 'markdown'>('interactive')
   const [traceFilter, setTraceFilter] = useState<TraceFilter>('all')
@@ -385,22 +428,50 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
   const deckEmbedUrl = slidevPreviewUrl || slidevPdfUrl
   const showDeckIframe = Boolean(deckEmbedUrl) && (deckFormat === 'interactive' || !hasSlidevText)
 
-  // A finished run's report, or its spreadsheet, is kept as a Document under Deep Research, once.
-  const reportReady = snapshot.status === 'completed' && (hasReportText || sheet !== null)
-  const saveDocument = () => {
+  /** Whether an output is there to open. */
+  const ready: Record<SquadOutcome, boolean> = {
+    report: Boolean(reportPdfUrl || hasReportText),
+    deck: hasDeckArtifact || hasSlidevText,
+    datagrid: sheet !== null,
+    web_app: Boolean(snapshot.applications.web_app),
+    website: Boolean(snapshot.applications.website),
+    mobile_app: Boolean(snapshot.applications.mobile_app),
+    podcast: Boolean(snapshot.artifacts.podcast_url),
+    round_table: Boolean(snapshot.artifacts.round_table_url),
+  }
+  // Every output that was chosen, and a deck's report or an earlier run's deck, which came along with it.
+  const outputs = OUTCOME_METADATA.filter(({ id }) => snapshot.outcomes.includes(id)
+    || (id === 'report' && snapshot.outcomes.includes('deck') && ready.report)
+    || (id === 'deck' && snapshot.outcomes.includes('report') && ready.deck))
+  const tab: ResearchStudioTab = chosenTab ?? outputs.find(({ id }) => ready[id])?.id ?? outputs[0]?.id ?? 'trace'
+  const output = outputs.find(({ id }) => id === tab)
+  const application = output && snapshot.applications[output.id]
+  const liveRooms = useDeepResearchStore((state) => state.liveRooms)
+  const userName = useAuthStore((state) => state.user?.name ?? 'Someone')
+  const [screening, setScreening] = useState(false)
+  const [opened, setOpened] = useState<ReadonlySet<ResearchStudioTab>>(new Set())
+  useEffect(() => setOpened((before) => (before.has(tab) ? before : new Set([...before, tab]))), [tab])
+  const guests = <Guests sessionId={snapshot.session_id} userId={userId} name={userName} guests={snapshot.guests} />
+
+  // A finished run's report and its spreadsheet are each kept as a Document under Squad, once.
+  const sheetTab = tab === 'datagrid'
+  const kept = sheetTab ? 'spreadsheet' : 'report'
+  const document = tab === 'report' || sheetTab ? runDocuments(snapshot).find((page) => page.sheet === sheetTab) : undefined
+  const saveDocument = (asSheet: boolean) => {
     setDocumentState('saving')
     setDocumentError('')
-    saveReportAsDocument(snapshot.session_id, userId)
+    saveReportAsDocument(snapshot.session_id, userId, asSheet)
       .then(() => setDocumentState('idle'))
       .catch((err: unknown) => {
         setDocumentState('error')
-        setDocumentError(err instanceof Error ? err.message : `Could not save the ${kept} as a Document`)
+        setDocumentError(err instanceof Error ? err.message : `Could not save the ${asSheet ? 'spreadsheet' : 'report'} as a Document`)
       })
   }
+  const unsaved = document && !document.document_id ? document.sheet : null
   useEffect(() => {
-    if (reportReady && !snapshot.document_id) saveDocument()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per finished run without a Document
-  }, [reportReady, snapshot.document_id, snapshot.session_id])
+    if (unsaved !== null) saveDocument(unsaved)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per finished output without a Document
+  }, [unsaved, snapshot.session_id])
 
   const handleCopyMarkdown = async () => {
     const text = buildContextExportMarkdown(snapshot)
@@ -455,31 +526,12 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
       {/* Studio Tab Header + Contextual Artifact Actions */}
       <header className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-0 px-3.5 py-1.5 dark:border-surface-800 dark:bg-surface-900">
         <nav role="tablist" aria-label="Research studio views" className="flex min-w-0 flex-wrap items-center gap-1">
-          {(
-            [
-              {
-                id: 'report',
-                label: made ? made.label : compact ? 'PDF' : 'PDF Report',
-                icon: made ? made.icon : FileText,
-                count: null,
-                readyDot: Boolean(made ? snapshot.application || sheet : reportPdfUrl),
-              },
-              {
-                id: 'deck',
-                label: compact ? 'Slides' : 'Slidev Deck',
-                icon: Presentation,
-                count: parsedSlides.length > 0 ? parsedSlides.length : null,
-                readyDot: hasDeckArtifact,
-              },
-              {
-                id: 'trace',
-                label: compact ? 'Trace' : 'Formation Trace',
-                icon: Activity,
-                count: snapshot.trace.length,
-                readyDot: false,
-              },
-            ] as const
-          ).filter(({ id }) => !made || id !== 'deck').map(({ id, label, icon: Icon, count, readyDot }) => {
+          {[
+            ...outputs.map(({ id, label, icon }) => ({
+              id, label, icon, count: id === 'deck' && parsedSlides.length > 0 ? parsedSlides.length : null, readyDot: ready[id],
+            })),
+            { id: 'trace' as const, label: compact ? 'Trace' : 'Formation Trace', icon: Activity, count: snapshot.trace.length, readyDot: false },
+          ].map(({ id, label, icon: Icon, count, readyDot }) => {
             const selected = tab === id
             return (
               <button
@@ -511,9 +563,9 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
         </nav>
 
         {/* Report Tab Actions */}
-        {tab === 'report' && (reportPdfUrl || hasReportText || sheet) && (
+        {(tab === 'report' || sheetTab) && ready[tab] && (
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-            {reportPdfUrl && hasReportText && (
+            {!sheetTab && reportPdfUrl && hasReportText && (
               <div
                 role="group"
                 aria-label="Report display mode"
@@ -542,31 +594,31 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               </div>
             )}
 
-            {reportReady && (
+            {document && (
               <button
                 type="button"
                 disabled={documentState === 'saving'}
                 onClick={() =>
-                  snapshot.document_id
-                    ? navigateTabByIdOrActive(tabId, documentsLibraryUrl(snapshot.document_id))
-                    : saveDocument()
+                  document.document_id
+                    ? navigateTabByIdOrActive(tabId, documentsLibraryUrl(document.document_id))
+                    : saveDocument(document.sheet)
                 }
                 title={
                   documentState === 'error'
                     ? documentError
-                    : snapshot.document_id
+                    : document.document_id
                       ? `Open the ${kept} in Documents › Squad`
                       : `Saving the ${kept} to Documents › Squad`
                 }
                 className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-blurple-600/35 bg-blurple-600/10 px-2.5 font-sans text-[11.5px] font-medium text-blurple-700 dark:text-blurple-300 transition-colors hover:bg-blurple-600/15 disabled:opacity-60 dark:border-blurple-400/35 dark:bg-blurple-400/15 dark:hover:bg-blurple-400/25"
               >
-                {documentState === 'saving' || (!snapshot.document_id && documentState === 'idle') ? (
+                {documentState === 'saving' || (!document.document_id && documentState === 'idle') ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 ) : (
                   <FilePen className="h-3.5 w-3.5" aria-hidden />
                 )}
                 <span>
-                  {snapshot.document_id
+                  {document.document_id
                     ? compact ? 'Document' : 'Open Document'
                     : documentState === 'error'
                       ? 'Retry Document'
@@ -575,7 +627,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               </button>
             )}
 
-            {reportPdfDownloadUrl && (
+            {!sheetTab && reportPdfDownloadUrl && (
               <button
                 type="button"
                 onClick={() => triggerUrlDownload(reportPdfDownloadUrl, `${baseFilename}-report.pdf`)}
@@ -587,7 +639,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               </button>
             )}
 
-            {hasReportText && (
+            {!sheetTab && hasReportText && (
               <>
                 <button
                   type="button"
@@ -723,27 +775,57 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
       )}
 
       {/* Tab Body */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 scrollbar-thin">
-        {/* 1. PDF Report Tab */}
-        {tab === 'report' && (
-          <div className={cn('mx-auto', showPdfIframe || snapshot.application || sheet ? 'max-w-[960px]' : 'max-w-[760px]')}>
-            {snapshot.error && (
-              <div
-                role="alert"
-                className="mb-5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 font-sans text-[13px] text-rose-700 dark:text-rose-300"
-              >
-                <p className="font-semibold">Formation run stopped with an error</p>
-                <p className="mt-1 opacity-90">{snapshot.error}</p>
-              </div>
+      <div className={cn('min-h-0 flex-1 overflow-y-auto py-6 scrollbar-thin', compact ? 'px-4' : 'px-6')}>
+        {output && snapshot.error && (
+          <div
+            role="alert"
+            className="mx-auto mb-5 max-w-[960px] rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 font-sans text-[13px] text-rose-700 dark:text-rose-300"
+          >
+            <p className="font-semibold">The run stopped with an error</p>
+            <p className="mt-1 opacity-90">{snapshot.error}</p>
+          </div>
+        )}
+        {output && !ready[output.id] && (
+          <PendingOutput label={output.label} icon={output.icon} snapshot={snapshot} onTrace={() => setActiveTab('trace')} />
+        )}
+        {tab === 'datagrid' && sheet && (
+          <div className="mx-auto max-w-[960px] overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 dark:border-surface-800 dark:bg-surface-850/90">
+            <GridView value={sheet} editable={false} />
+          </div>
+        )}
+        {application && (
+          <div className="mx-auto max-w-[960px]">
+            <DeepResearchApplication application={application} userId={userId} />
+          </div>
+        )}
+        {/* An episode or a room opened once stays open behind the other tabs. */}
+        {ready.podcast && (tab === 'podcast' || opened.has('podcast')) && (
+          <div className={cn('mx-auto flex max-w-[760px] flex-col gap-5', tab !== 'podcast' && 'hidden')}>
+            {screening && liveRooms ? (
+              <>
+                <SquadRoom sessionId={snapshot.session_id} kind="screening" join={() => joinRoom(snapshot.session_id, 'screening', { userId, name: userName })} available version={snapshot.updated_at} />
+                {guests}
+              </>
+            ) : (
+              <DeepResearchPodcast snapshot={snapshot} userId={userId} />
             )}
-
-            {snapshot.application ? (
-              <DeepResearchApplication application={snapshot.application} userId={userId} />
-            ) : sheet ? (
-              <div className="overflow-hidden rounded-2xl border border-surface-200 bg-surface-0 dark:border-surface-800 dark:bg-surface-850/90">
-                <GridView value={sheet} editable={false} />
-              </div>
-            ) : showPdfIframe && reportPdfUrl ? (
+            {liveRooms && (
+              <button type="button" onClick={() => setScreening((on) => !on)} className="self-start font-sans text-[13px] font-semibold text-blurple-700 hover:underline dark:text-blurple-300">
+                {screening ? 'Listen on your own' : 'Listen together in a room'}
+              </button>
+            )}
+          </div>
+        )}
+        {ready.round_table && (tab === 'round_table' || opened.has('round_table')) && (
+          <div className={cn('mx-auto flex max-w-[960px] flex-col gap-5', tab !== 'round_table' && 'hidden')}>
+            <SquadRoom sessionId={snapshot.session_id} kind="round_table" join={() => joinRoom(snapshot.session_id, 'round_table', { userId, name: userName })} available={liveRooms} version={snapshot.updated_at} />
+            {guests}
+          </div>
+        )}
+        {/* 1. PDF Report Tab */}
+        {tab === 'report' && ready.report && (
+          <div className={cn('mx-auto', showPdfIframe ? 'max-w-[960px]' : 'max-w-[760px]')}>
+            {showPdfIframe && reportPdfUrl ? (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-surface-200 bg-surface-50/80 px-3.5 py-2 dark:border-surface-800 dark:bg-surface-850/80">
                   <div className="flex min-w-0 items-center gap-2">
@@ -768,7 +850,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                   className="h-[calc(100vh-210px)] min-h-[620px] w-full rounded-2xl border border-surface-200 bg-surface-50 shadow-soft dark:border-surface-800 dark:bg-surface-950 dark:shadow-dark-soft"
                 />
               </div>
-            ) : hasReportText ? (
+            ) : (
               <article className="relative rounded-2xl border border-surface-200 bg-surface-0 p-6 dark:border-surface-800 dark:bg-surface-850/90">
                 <span
                   aria-hidden
@@ -800,87 +882,12 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                 </MessageResponse>
 
               </article>
-            ) : snapshot.active ? (
-              <div className="rounded-2xl border border-surface-200 bg-surface-50/70 p-6 dark:border-surface-800 dark:bg-surface-850/70">
-                <div className="flex items-center gap-3">
-                  <OubliMark className="h-5 w-5 shrink-0" />
-                  <div>
-                    <p className="font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300">
-                      Formation in progress
-                    </p>
-                    <h2 className="mt-0.5 font-display text-[17px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
-                      Gathering, cross-examining, and verifying primary evidence
-                    </h2>
-                  </div>
-                </div>
-
-                <p className="mt-3 font-sans text-[13.5px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-                  {snapshot.outcome === 'datagrid'
-                    ? 'The research swarm researches and checks the sources, then the grid swarm builds the spreadsheet from them, every result a formula and every row with its source, and checks it.'
-                    : made
-                      ? "The research swarm researches and checks the sources, then the build swarm has OpenCode build it on Oubli's workspace computer, checks it and lists it under Applications."
-                      : 'The research swarm researches and checks the sources, the data analysis graph builds the charts, the writing swarm writes the report and the deck, and the production graph publishes the PDF and the Slidev deck.'}
-                </p>
-
-                {snapshot.active_node_path.length > 0 && (
-                  <div className="mt-4 flex items-center gap-2 rounded-xl border border-blurple-500/30 bg-blurple-600/[0.06] px-3.5 py-2.5 font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300 dark:border-blurple-400/30 dark:bg-blurple-400/[0.12]">
-                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
-                    <span className="truncate">
-                      Active: {snapshot.active_node_path.map(humanizeIdentifier).join(' › ')}
-                    </span>
-                  </div>
-                )}
-
-                {snapshot.skill_invocations.length > 0 && (
-                  <div className="mt-5 space-y-2">
-                    <p className="font-sans text-[12px] font-medium text-ink-muted dark:text-ink-inverse-muted">
-                      Recent skill subagent findings ({snapshot.skill_invocations.length})
-                    </p>
-                    {snapshot.skill_invocations.slice(-3).map((sk) => (
-                      <div
-                        key={sk.id}
-                        className="rounded-xl border border-surface-200 bg-surface-0 px-3.5 py-2.5 dark:border-surface-800 dark:bg-surface-900"
-                      >
-                        <div className="flex items-center justify-between gap-2 font-sans text-[12px]">
-                          <span className="font-medium text-blurple-700 dark:text-blurple-300">{sk.skill_name}</span>
-                          <span className="text-ink-muted dark:text-ink-inverse-muted">{sk.status}</span>
-                        </div>
-                        {(sk.summary || sk.task) && (
-                          <p className="mt-1 line-clamp-2 font-sans text-[12px] text-ink-secondary dark:text-ink-inverse-secondary">
-                            {sk.summary || sk.task}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="mt-5">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('trace')}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-surface-200 bg-surface-0 px-3 font-sans text-[12px] font-medium text-ink transition-colors hover:bg-surface-100 dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse dark:hover:bg-surface-800"
-                  >
-                    <Activity className="h-3.5 w-3.5 text-blurple-700 dark:text-blurple-300" aria-hidden />
-                    Inspect live Formation Trace
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-surface-200 px-6 py-12 text-center dark:border-surface-800">
-                <h3 className="font-display text-[16px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
-                  {made ? `No ${made.label.toLowerCase()} came out of this run.` : 'No synthesis report was generated for this run.'}
-                </h3>
-                <p className="mt-1.5 font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">
-                  Open the Formation Trace tab to inspect stage outputs and status details.
-                </p>
-              </div>
             )}
           </div>
         )}
 
         {/* 2. Slidev Deck Tab */}
-        {tab === 'deck' && (
+        {tab === 'deck' && ready.deck && (
           <div className="mx-auto max-w-[960px]">
             {showDeckIframe && deckEmbedUrl ? (
               <div className="flex flex-col gap-4">
@@ -943,7 +950,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                   </div>
                 )}
               </div>
-            ) : hasSlidevText ? (
+            ) : (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-surface-200 bg-surface-50/80 px-3.5 py-2.5 dark:border-surface-800 dark:bg-surface-850/80">
                   <div className="flex items-center gap-2">
@@ -994,33 +1001,6 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                   </pre>
                 </details>
               </div>
-            ) : snapshot.active ? (
-              <div className="rounded-2xl border border-surface-200 bg-surface-50/70 p-6 dark:border-surface-800 dark:bg-surface-850/70">
-                <div className="flex items-center gap-3">
-                  <Presentation className="h-5 w-5 shrink-0 text-blurple-700 dark:text-blurple-300" aria-hidden />
-                  <div>
-                    <p className="font-sans text-[12px] font-medium text-blurple-700 dark:text-blurple-300">
-                      Slidev deck queued
-                    </p>
-                    <h2 className="mt-0.5 font-display text-[17px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
-                      The production graph builds the deck
-                    </h2>
-                  </div>
-                </div>
-                <p className="mt-3 font-sans text-[13.5px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-                  The writing swarm writes slides.md and the production graph builds it into an interactive
-                  Slidev deck and a PDF, alongside the report.
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-surface-200 px-6 py-12 text-center dark:border-surface-800">
-                <h3 className="font-display text-[16px] font-medium tracking-[-0.015em] text-ink dark:text-ink-inverse">
-                  No Slidev presentation deck is attached to this run yet.
-                </h3>
-                <p className="mt-1.5 font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">
-                  Completed runs publish the interactive Slidev deck, its .md source and its PDF here.
-                </p>
-              </div>
             )}
           </div>
         )}
@@ -1032,7 +1012,8 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
               {(
                 [
                   ['all', 'All'],
-                  ['skill', 'Skills'],
+                  ['tool', 'Tools'],
+                  ['skill', 'Sub-agents'],
                   ['handoff', 'Handoffs'],
                   ['node', 'Nodes'],
                 ] as const
@@ -1059,13 +1040,13 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
                   No trace events recorded yet.
                 </h3>
                 <p className="mt-1.5 font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">
-                  Formation node transitions, swarm handoffs, and skill invocations appear here live.
+                  Every step, tool call, handoff and sub-agent appears here as it happens.
                 </p>
               </div>
             ) : (
               <div className="space-y-2">
                 {filteredTrace.map((entry) => (
-                  <TraceRow key={entry.id} entry={entry} skillLookup={skillLookup} />
+                  <TraceRow key={entry.id} entry={entry} where={nodePathLabel(snapshot, entry.node_path)} skillLookup={skillLookup} />
                 ))}
               </div>
             )}

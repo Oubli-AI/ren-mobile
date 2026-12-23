@@ -212,6 +212,12 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Keys: `GOOGLE_API_KEY` and `ELEVENLABS_TOOLS_API_KEY` in `gemini.env`. Lyria 3.5 costs $0.08 a song with no free tier;
   `lyria-realtime-exp` is experimental and not on Google's pricing page (2026-11-20). Not run live past the Gemini
   voice list and one Gemini speech.
+- **Squad, rebuilt** (owner's plan, approved 2026-12-23; how it works is in ren's `docs/agents-reference.md`): the lead
+  only designs the team and talks with the user; Chat, Formation and Outputs take turns on the phone; any combination of
+  eight outputs, a tab each, among them a podcast with Ask the hosts and a live round table. The live rooms are LiveKit's
+  (`livekit-client` in the page; the app's microphone and camera prompts are `SitePermissions`; sound needs a tap, so
+  Done and Join start it). On the server the voices are compose's `rooms` service: Oubli's image, `/opt/rooms`, started
+  by `swap-start` once `ren.env` has the `LIVEKIT_*` keys and `DEEPGRAM_API_KEY`. What follows is its history.
 - **Squad** (2026-11-20, owner: Deep Research is one of many jobs; the user picks the outcome; the report starts as a
   ren Document and the PDF is printed from it; ren PR #48): `ren://squad` is Squad. Its hero asks what to make
   (the backend's `Outcome`) before a run, and each outcome's team is Deep Research's formation

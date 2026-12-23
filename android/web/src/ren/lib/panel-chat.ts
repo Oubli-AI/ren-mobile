@@ -3,7 +3,7 @@
  * the issue workspace's Ron chat.
  *
  * Scope: every destination remembers one session per user, except `issue`, whose agent is built per issue (on its
- * own session) and so is remembered per user AND issue. Every issue turn names the issue (`issue_id`) and carries the
+ * own session) and so is remembered per user AND issue, and `squad`, whose lead's session is its run. Every issue turn names the issue (`issue_id`) and carries the
  * caller's project credential, like a project agent's turns, so the server's Projects identity check and RLS decide
  * what Oubli may read and change. Oubli's own Agent Panel turns carry the credential too, for its document and project
  * tools (the server binds it when it verifies and never refuses the turn over it). No other turn sends either.
@@ -26,8 +26,9 @@ function requireIssue(destination: AgentDestination, issueId: string | undefined
   return issueId ?? ''
 }
 
-/** localStorage key holding the conversation's current `session_id`. */
-export function panelSessionKey(userId: string, destination: AgentDestination, issueId?: string): string {
+/** localStorage key holding the conversation's current `session_id`. A Squad run (`runId`) is its lead's session. */
+export function panelSessionKey(userId: string, destination: AgentDestination, issueId?: string, runId?: string): string {
+  if (runId) return `ron-${destination}-session:${userId}:${runId}`
   return destination === 'issue' ? `ron-issue-session:${userId}:${requireIssue(destination, issueId)}` : `ron-${destination}-session:${userId}`
 }
 

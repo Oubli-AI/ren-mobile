@@ -20,7 +20,7 @@ import {
   type WheelEvent,
 } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { AppWindow, ArrowUp, FileText, Globe, Loader2, Presentation, Sheet, Smartphone, type LucideIcon } from 'lucide-react'
+import { AppWindow, ArrowUp, FileText, Globe, Loader2, Mic, Presentation, Sheet, Smartphone, UsersRound, type LucideIcon } from 'lucide-react'
 import { Suggestions, Suggestion } from '@/components/ai-elements/suggestion'
 import { Marker } from '@/components/brand'
 import { ContextMentionList, ContextPicker } from '@/components/agent-panel/ContextPicker'
@@ -42,7 +42,7 @@ import {
 } from '@/lib/chat-context'
 import {
   DEPTH_METADATA,
-  REPORT_OUTCOMES,
+  DEFAULT_SQUAD_OUTCOME,
   type DeepResearchSelection,
   type ResearchDepth,
   type SquadOutcome,
@@ -53,20 +53,17 @@ import { articleDraftKey, useArticleDraftStore } from '@/stores/articleDraftStor
 import { useAuthStore } from '@/stores/authStore'
 import { cn } from '@/utils/cn'
 
-/** The outcomes a Squad makes, in the order the picker shows them. */
-const OUTCOME_METADATA: readonly { id: SquadOutcome; label: string; icon: LucideIcon; description: string }[] = [
+/** The outcomes a Squad makes, in the order the picker and the Outputs view show them. */
+export const OUTCOME_METADATA: readonly { id: SquadOutcome; label: string; icon: LucideIcon; description: string }[] = [
   { id: 'report', label: 'Report', icon: FileText, description: 'A cited report as an Oubli Document, printed to PDF from it.' },
   { id: 'deck', label: 'Slide Deck', icon: Presentation, description: 'A Slidev deck, written from a cited report.' },
   { id: 'datagrid', label: 'DataGrid', icon: Sheet, description: 'A spreadsheet of the researched data with formulas, sorting and filters, as an Oubli Document that downloads as Excel or CSV.' },
   { id: 'web_app', label: 'Web App', icon: AppWindow, description: 'A web app OpenCode builds from the research and deploys, opened in Oubli.' },
   { id: 'website', label: 'Website', icon: Globe, description: 'A website OpenCode builds from the research and deploys, opened in Oubli.' },
   { id: 'mobile_app', label: 'Mobile App', icon: Smartphone, description: 'An Android app OpenCode builds from the research, installed from Applications on your phone.' },
+  { id: 'podcast', label: 'Podcast', icon: Mic, description: 'An episode with several hosts talking over the research. Stop them with a question, and they answer and carry on.' },
+  { id: 'round_table', label: 'Round Table', icon: UsersRound, description: 'A live room where AI experts with different views debate the research with you and the people you invite.' },
 ]
-
-/** What a run that writes no report makes, as the picker names and draws it; undefined for a report's or a deck's run. */
-export function madeOutcome(outcome: SquadOutcome | null | undefined) {
-  return OUTCOME_METADATA.find((item) => item.id === outcome && !REPORT_OUTCOMES.includes(item.id))
-}
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
@@ -152,8 +149,11 @@ export interface DeepResearchHeroProps {
   userId?: string | undefined
   depth: ResearchDepth
   depths: readonly ResearchDepth[]
-  outcome: SquadOutcome
+  /** What the run will make: any of `offered` together. */
   outcomes: readonly SquadOutcome[]
+  offered: readonly SquadOutcome[]
+  /** What each outcome that can't be had now needs. */
+  unavailable: Partial<Record<SquadOutcome, string>>
   preferredModel: AgentModelSelection
   defaultSelection?: DeepResearchSelection | undefined
   starting: boolean
@@ -161,12 +161,12 @@ export interface DeepResearchHeroProps {
   error: string | null
   containerWidth: number
   onDepthChange: (depth: ResearchDepth) => void
-  onOutcomeChange: (outcome: SquadOutcome) => void
+  onOutcomesChange: (outcomes: SquadOutcome[]) => void
   onModelChange: (selection: AgentModelSelection) => void
   onSubmit: (params: {
     query: string
     depth: ResearchDepth
-    outcome: SquadOutcome
+    outcomes: SquadOutcome[]
     context?: string | undefined
     provider?: string | null | undefined
     modelId?: string | null | undefined
@@ -178,8 +178,9 @@ export function DeepResearchHero({
   userId,
   depth,
   depths,
-  outcome,
-  outcomes,
+  outcomes: chosen,
+  offered,
+  unavailable,
   preferredModel,
   defaultSelection,
   starting,
@@ -187,7 +188,7 @@ export function DeepResearchHero({
   error,
   containerWidth,
   onDepthChange,
-  onOutcomeChange,
+  onOutcomesChange,
   onModelChange,
   onSubmit,
 }: DeepResearchHeroProps) {
@@ -257,10 +258,13 @@ export function DeepResearchHero({
   }, [])
 
   const busy = starting || resolvingContext
+  const kept = chosen.filter((outcome) => offered.includes(outcome))
+  const outcomes = kept.length > 0 ? kept : [DEFAULT_SQUAD_OUTCOME]
+  const making = OUTCOME_METADATA.filter((item) => outcomes.includes(item.id))
   const compactControls = containerWidth > 0 && containerWidth < 560
   const effectivePrompt = attachments.messageFor(query).trim()
   // A mobile app's APK is served from the account's Applications, so a guest can't have one (`start_run` refuses it too).
-  const signInNeeded = outcome === 'mobile_app' && isGuestUserId(resolvedUserId)
+  const signInNeeded = outcomes.includes('mobile_app') && isGuestUserId(resolvedUserId)
   const canLaunch = Boolean(effectivePrompt) && !busy && available && !signInNeeded
   const activeDepthMeta = DEPTH_METADATA.find((d) => d.id === depth) ?? DEPTH_METADATA[2]
 
@@ -321,7 +325,7 @@ export function DeepResearchHero({
     onSubmit({
       query: finalQuery,
       depth,
-      outcome,
+      outcomes,
       context: contextMarkdown,
       provider: preferredModel.model ? preferredModel.provider || effectiveProvider || null : null,
       modelId: preferredModel.model || null,
@@ -422,8 +426,10 @@ export function DeepResearchHero({
             </span>
           </h1>
           <p className="relative mt-4 max-w-[40rem] font-sans text-[15.5px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-            Pick what you want made. A Squad researches it, builds it and checks every claim.{' '}
-            {OUTCOME_METADATA.find((item) => item.id === outcome)?.description}
+            Pick what you want made, one thing or several. A Squad researches it, builds it and checks every claim.{' '}
+            {making.length === 1
+              ? making[0]?.description
+              : `This one makes ${new Intl.ListFormat('en').format(making.map((item) => item.label))}.`}
           </p>
         </motion.section>
 
@@ -447,25 +453,30 @@ export function DeepResearchHero({
 
         <motion.div
           {...rise(0.04)}
-          role="radiogroup"
-          aria-label="Squad outcome"
+          role="group"
+          aria-label="What Squad makes"
           className="mt-8 flex w-full flex-wrap items-center gap-2"
         >
           <span className="font-sans text-[13px] font-medium text-ink-secondary dark:text-ink-inverse-secondary">
             Make
           </span>
-          {OUTCOME_METADATA.filter((item) => outcomes.includes(item.id)).map((item) => {
-            const selected = outcome === item.id
+          {OUTCOME_METADATA.filter((item) => offered.includes(item.id) || unavailable[item.id]).map((item) => {
+            const selected = outcomes.includes(item.id)
+            const needs = offered.includes(item.id) ? undefined : unavailable[item.id]
             return (
               <button
                 key={item.id}
                 type="button"
-                role="radio"
-                aria-checked={selected}
-                disabled={busy || !available}
-                onClick={() => onOutcomeChange(item.id)}
-                title={item.description}
+                aria-pressed={selected}
+                disabled={busy || !available || needs !== undefined || (selected && outcomes.length === 1)}
+                onClick={() =>
+                  onOutcomesChange(
+                    selected ? outcomes.filter((outcome) => outcome !== item.id) : [...outcomes, item.id],
+                  )
+                }
+                title={needs ?? item.description}
                 className={cn(
+                  needs !== undefined && 'opacity-45',
                   'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 font-sans text-[13px] font-medium transition-colors duration-150',
                   selected
                     ? 'border-blurple-600 bg-blurple-600 text-white dark:border-blurple-400 dark:bg-blurple-400 dark:text-ink'

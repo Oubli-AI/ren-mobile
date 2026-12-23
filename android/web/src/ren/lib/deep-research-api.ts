@@ -3,12 +3,11 @@
  * fold of the Strands stream events a run keeps (`filter_event` in `agent/api/core/deep_research.py`)
  * into the snapshot the page draws.
  *
- * The events are the SDK's own. A run is one lead agent: its `data`, `reasoningText`, `message` and
- * `tool_stream_event`. Its `graph` and `swarm` tools (`strands.vended_tools`) stream the graph's or
- * swarm's `multiagent_node_start`, `multiagent_node_stop`, `multiagent_handoff` and
- * `multiagent_node_cancel` there, with each node's events inside `multiagent_node_stream`. The
- * formation the page draws is the one the lead builds: each tool call's `nodes` and `edges`, or
- * `agents`.
+ * A run keeps what its lead's `form_team` calls stream: the plan of every level (`formation_planned`, reported by the
+ * team before it starts), and the SDK's own `multiagent_node_start`, `multiagent_node_stop`, `multiagent_handoff`,
+ * `multiagent_node_interrupt` and `multiagent_node_cancel`, with each step's events inside `multiagent_node_stream`.
+ * What the lead itself says is its conversation (`POST /chat`, destination `squad`). A run from before that kept the
+ * lead's own events too, with its teams in `graph` and `swarm` calls (`strands.vended_tools`); it still folds.
  *
  * Pure module (relative `.ts` imports only) so `node --experimental-strip-types --test` runs it.
  */
@@ -27,12 +26,8 @@ export function researchDepth(value: unknown): ResearchDepth | undefined {
 }
 export const DEFAULT_RESEARCH_DEPTH: ResearchDepth = 'medium'
 /** What a Squad run ends in (`Outcome` in `agent/api/core/deep_research.py`). */
-export type SquadOutcome = 'report' | 'deck' | 'datagrid' | 'web_app' | 'website' | 'mobile_app'
-export const SQUAD_OUTCOMES: readonly SquadOutcome[] = ['report', 'deck', 'datagrid', 'web_app', 'website', 'mobile_app']
-/** The outcomes whose team writes a report (`REPORT_OUTCOMES` there). */
-export const REPORT_OUTCOMES: readonly SquadOutcome[] = ['report', 'deck']
-/** The outcomes OpenCode builds (`BUILD_OUTCOMES` there): offered only while Oubli's workspace computer is configured. */
-export const BUILD_OUTCOMES: readonly SquadOutcome[] = ['web_app', 'website', 'mobile_app']
+export type SquadOutcome = 'report' | 'deck' | 'datagrid' | 'web_app' | 'website' | 'mobile_app' | 'podcast' | 'round_table'
+export const SQUAD_OUTCOMES: readonly SquadOutcome[] = ['report', 'deck', 'datagrid', 'web_app', 'website', 'mobile_app', 'podcast', 'round_table']
 export const DEFAULT_SQUAD_OUTCOME: SquadOutcome = 'report'
 
 export interface DepthMetadata {
@@ -50,11 +45,23 @@ export const DEPTH_METADATA: readonly DepthMetadata[] = [
   { id: 'max', label: 'Max', description: 'Every angle the agents can find.' },
 ]
 
-export type FormationNodeKind = 'graph' | 'swarm' | 'agent'
+export type FormationNodeKind = 'graph' | 'swarm' | 'workflow' | 'agent'
 
 export interface FormationTopologyEdge {
   from: string
   to: string
+  /** The step before's result contains this text, or the connection is not followed. */
+  when?: string | undefined
+}
+
+/** What the lead gave one step (`Step` in `agent/api/core/formation.py`). */
+export interface FormationStepDesign {
+  system_prompt: string
+  user_prompt: string
+  tools: string[]
+  makes: string
+  specialist: string
+  sign_off: boolean
 }
 
 export interface FormationTopologyNode {
@@ -63,6 +70,7 @@ export interface FormationTopologyNode {
   kind: FormationNodeKind
   skill?: string | undefined
   description?: string | undefined
+  design?: FormationStepDesign | undefined
   children?: FormationTopologyNode[] | undefined
   edges?: FormationTopologyEdge[] | undefined
 }
@@ -75,7 +83,8 @@ export interface FormationTopology {
   edges: FormationTopologyEdge[]
 }
 
-export type DeepResearchRunStatus = 'running' | 'completed' | 'failed' | 'cancelled'
+/** `waiting`: the lead's turn is over and it waits for the user, or a chosen output isn't made yet. */
+export type DeepResearchRunStatus = 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled'
 
 export type DeepResearchNodeStatus = 'idle' | 'executing' | 'completed' | 'failed' | 'interrupted' | 'cancelled'
 
@@ -116,16 +125,16 @@ export interface DeepResearchTextPart {
   text: string
 }
 
-/** One entry of a `subagent` sub-agent's work, in the order it happened. */
+/** One entry of a `subagent` or `use_skill` sub-agent's work, in the order it happened. */
 export type DeepResearchSkillStep = DeepResearchTextPart | { id: string; kind: 'tool'; tool_id: string }
 
 /** One entry of a formation agent's own work, in the order it happened; `pass` marks it starting again. */
 export type DeepResearchActivityPart =
-  | DeepResearchTextPart
+  | DeepResearchSkillStep
   | { id: string; kind: 'skill'; skill_id: string }
   | { id: string; kind: 'pass'; pass: number }
 
-/** One call of the built-in `subagent` tool and the sub-agent's work. */
+/** One call of the `subagent` or `use_skill` tool and the sub-agent's work. */
 export interface DeepResearchSkillExecution {
   id: string
   skill_name: string
@@ -147,6 +156,12 @@ export interface DeepResearchNodeSnapshot {
   execution_time_ms: number | null
   execution_count: number
   skill_invocations: DeepResearchSkillExecution[]
+  /** Every other tool the agent called, with what it gave it and what came back. */
+  tools: DeepResearchSkillToolCall[]
+  /** The user's answer to the step's sign-off. */
+  sign_off: { approved: boolean; answer: string } | null
+  /** What the agent has used so far, over every time it ran. */
+  tokens: DeepResearchUsage
   output_preview: string
   streaming_text: string
   activity: DeepResearchActivityPart[]
@@ -159,17 +174,21 @@ export interface DeepResearchArtifacts {
   slidev_preview_url?: string | null
   slidev_pdf_url?: string | null
   slidev_markdown_url?: string | null
+  podcast_url?: string | null
+  podcast_audio_url?: string | null
+  round_table_url?: string | null
 }
 
 export interface DeepResearchTraceEntry {
   id: string
   sequence: number
-  kind: 'node' | 'handoff' | 'skill'
+  kind: 'node' | 'handoff' | 'skill' | 'tool'
   title: string
   detail: string
   node_path: string[]
   status: string
   skill_id?: string
+  tool_id?: string
 }
 
 export interface DeepResearchSnapshot {
@@ -179,8 +198,8 @@ export interface DeepResearchSnapshot {
   context: string
   title: string
   depth: ResearchDepth
-  /** Null for a run saved before outcomes, which ran the whole formation. */
-  outcome: SquadOutcome | null
+  /** What the run makes. */
+  outcomes: SquadOutcome[]
   status: DeepResearchRunStatus
   active: boolean
   created_at: string
@@ -198,7 +217,7 @@ export interface DeepResearchSnapshot {
   handoffs: DeepResearchHandoff[]
   skill_invocations: DeepResearchSkillExecution[]
   trace: DeepResearchTraceEntry[]
-  /** The lead and the graphs and swarms it started, as its tool calls declared them. */
+  /** The teams the lead formed, in order, each with its nested formations. */
   formation: FormationTopology
   /** Messages sent to the run's agents and whether each has read it. */
   steering?: SteeringRecord[] | undefined
@@ -212,8 +231,12 @@ export interface DeepResearchSnapshot {
   artifacts: DeepResearchArtifacts
   /** The Document the report was saved as (`ron://documents/<id>`), once it is saved. */
   document_id: string | null
-  /** The app a build outcome's run listed under Applications, once it has. */
-  application: Application | null
+  /** The Document the spreadsheet was saved as, in a run that writes a report too (`document_id` in one that doesn't). */
+  sheet_document_id: string | null
+  /** The app each build outcome listed under Applications, once it has. */
+  applications: Partial<Record<SquadOutcome, Application>>
+  /** The addresses of the Oubli users invited to the run's round table and screening. */
+  guests: string[]
 }
 
 /** One kept Strands stream event and its position in the run (the SSE `id`). */
@@ -227,6 +250,10 @@ export interface DeepResearchStatusResponse {
   default_selection: DeepResearchSelection
   depths: ResearchDepth[]
   outcomes: SquadOutcome[]
+  /** What each outcome that can't be had now needs. */
+  unavailable: Partial<Record<SquadOutcome, string>>
+  /** Whether a room can be opened: a round table, a screening, or the podcast's hosts. */
+  live_rooms: boolean
 }
 
 export interface StartDeepResearchInput {
@@ -234,7 +261,7 @@ export interface StartDeepResearchInput {
   user_id?: string | undefined
   context?: string | null | undefined
   depth?: ResearchDepth | undefined
-  outcome?: SquadOutcome | undefined
+  outcomes?: readonly SquadOutcome[] | undefined
   provider?: string | null | undefined
   model_id?: string | null | undefined
   reasoning_effort?: string | null | undefined
@@ -288,6 +315,8 @@ const asNumber = (value: unknown): number => (typeof value === 'number' && Numbe
 
 const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 
+const asOutcomes = (value: unknown): SquadOutcome[] => SQUAD_OUTCOMES.filter((outcome) => asArray(value).includes(outcome))
+
 export function nodePathKey(nodePath: readonly string[]): string {
   return nodePath.filter(Boolean).join('/')
 }
@@ -299,9 +328,17 @@ export function humanizeIdentifier(id: string): string {
     .trim()
 }
 
+/** Where a step is, in words: the team by its formation's name, then each step down to it. */
+export function nodePathLabel(snapshot: DeepResearchSnapshot, path: readonly string[]): string {
+  const [team, ...steps] = path
+  if (team === undefined) return ''
+  const root = snapshot.formation.nodes.find((node) => node.id === team)?.label ?? humanizeIdentifier(team)
+  return [root, ...steps.map(humanizeIdentifier)].join(' › ')
+}
+
 function inputPreview(input: unknown): string {
   const obj = asRecord(input)
-  for (const key of ['query', 'url', 'task', 'path', 'command']) {
+  for (const key of ['query', 'url', 'task', 'path', 'command', 'message']) {
     const value = asString(obj[key]).trim()
     if (value) return `${key}: ${value.slice(0, 200)}`
   }
@@ -341,7 +378,7 @@ function isTextPart(part: { kind: string }): part is DeepResearchTextPart {
   return part.kind === 'text' || part.kind === 'reasoning'
 }
 
-/** The lead agent's id in the formation: the run's root agent. */
+/** The lead agent's id in the formation of a run from before its lead was a conversation. */
 export const LEAD_NODE_ID = 'lead'
 
 export const emptyFormation = (): FormationTopology => ({ id: 'squad', label: 'Squad', kind: 'graph', nodes: [], edges: [] })
@@ -370,6 +407,9 @@ function artifactsFor(sessionId: string, files: readonly string[]): DeepResearch
     slidev_preview_url: has('slides/index.html') ? at('slides/') : null,
     slidev_pdf_url: has('slides.pdf') ? at('slides.pdf') : null,
     slidev_markdown_url: has('slides.md') ? at('slides.md') : null,
+    podcast_url: has('podcast/episode.json') ? at('podcast/episode.json') : null,
+    podcast_audio_url: has('podcast/episode.mp3') ? at('podcast/episode.mp3') : null,
+    round_table_url: has('round_table/table.json') ? at('round_table/table.json') : null,
   }
 }
 
@@ -382,7 +422,7 @@ export function emptyDeepResearchSnapshot(sessionId: string, init?: Partial<Deep
     context: '',
     title: 'Squad',
     depth: DEFAULT_RESEARCH_DEPTH,
-    outcome: null,
+    outcomes: [DEFAULT_SQUAD_OUTCOME],
     status: 'running',
     active: false,
     created_at: now,
@@ -408,14 +448,16 @@ export function emptyDeepResearchSnapshot(sessionId: string, init?: Partial<Deep
     grid_json: '',
     artifacts: {},
     document_id: null,
-    application: null,
+    sheet_document_id: null,
+    applications: {},
+    guests: [],
     ...init,
   }
 }
 
-const RUN_STATUSES: readonly DeepResearchRunStatus[] = ['running', 'completed', 'failed', 'cancelled']
+const RUN_STATUSES: readonly DeepResearchRunStatus[] = ['running', 'waiting', 'completed', 'failed', 'cancelled']
 
-/** A run's `application` (`Application` in `agent/api/core/context_agent.py`). */
+/** One of a run's `applications` (`Application` in `agent/api/core/context_agent.py`). */
 function applicationOf(raw: unknown): Application | null {
   const obj = asRecord(raw)
   const kind = (['web', 'android'] as const).find((value) => value === obj["kind"])
@@ -433,13 +475,24 @@ function applicationOf(raw: unknown): Application | null {
   }
 }
 
+/** The run's `applications`, by outcome. */
+function applicationsOf(raw: unknown): Partial<Record<SquadOutcome, Application>> {
+  const listed = asRecord(raw)
+  const applications: Partial<Record<SquadOutcome, Application>> = {}
+  for (const outcome of SQUAD_OUTCOMES) {
+    const application = applicationOf(listed[outcome])
+    if (application) applications[outcome] = application
+  }
+  return applications
+}
+
 /** The lead runs as long as the run does. */
 function leadSettled(
   nodes: Record<string, DeepResearchNodeSnapshot>,
   status: DeepResearchRunStatus,
 ): Record<string, DeepResearchNodeSnapshot> {
   const lead = nodes[LEAD_NODE_ID]
-  if (!lead || status === 'running') return nodes
+  if (!lead || status === 'running' || status === 'waiting') return nodes
   return { ...nodes, [LEAD_NODE_ID]: { ...lead, status: status === 'completed' ? 'completed' : status === 'cancelled' ? 'cancelled' : 'failed' } }
 }
 
@@ -454,7 +507,7 @@ function withMeta(snapshot: DeepResearchSnapshot, raw: Json): DeepResearchSnapsh
     context: asString(raw["context"]) || snapshot.context,
     title: asString(raw["title"]) || snapshot.title,
     depth: researchDepth(raw["depth"]) ?? snapshot.depth,
-    outcome: SQUAD_OUTCOMES.find((value) => value === raw["outcome"]) ?? snapshot.outcome,
+    outcomes: raw["outcomes"] === undefined ? snapshot.outcomes : asOutcomes(raw["outcomes"]),
     status,
     active: typeof raw["active"] === 'boolean' ? raw["active"] : snapshot.active,
     created_at: asString(raw["created_at"]) || snapshot.created_at,
@@ -471,7 +524,9 @@ function withMeta(snapshot: DeepResearchSnapshot, raw: Json): DeepResearchSnapsh
     active_node_path: status === 'running' ? snapshot.active_node_path : [],
     nodes: leadSettled(snapshot.nodes, status),
     document_id: raw["document_id"] === undefined ? snapshot.document_id : asString(raw["document_id"]) || null,
-    application: raw["application"] === undefined ? snapshot.application : applicationOf(raw["application"]),
+    sheet_document_id: raw["sheet_document_id"] === undefined ? snapshot.sheet_document_id : asString(raw["sheet_document_id"]) || null,
+    applications: raw["applications"] === undefined ? snapshot.applications : applicationsOf(raw["applications"]),
+    guests: raw["guests"] === undefined ? snapshot.guests : asArray(raw["guests"]).map(asString).filter(Boolean),
   }
 }
 
@@ -519,6 +574,9 @@ function nodeEntry(snapshot: DeepResearchSnapshot, path: string[]): DeepResearch
       execution_time_ms: null,
       execution_count: 0,
       skill_invocations: [],
+      tools: [],
+      sign_off: null,
+      tokens: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
       output_preview: '',
       streaming_text: '',
       activity: [],
@@ -609,6 +667,42 @@ function isSyntheticBackgroundGet(use: Json): boolean {
   return asString(use["name"]) === BACKGROUND_MANAGE_TOOL && input["mode"] === 'get' && asString(input["task_id"]) === asString(use["toolUseId"])
 }
 
+/** The tool calls a message's `toolUse` blocks start. */
+function startedTools(uses: Json[]): DeepResearchSkillToolCall[] {
+  return uses.map((use) => ({
+    id: asString(use["toolUseId"]),
+    tool_name: asString(use["name"]),
+    input: use["input"],
+    input_preview: inputPreview(use["input"]),
+    status: 'running',
+    output: '',
+    output_preview: '',
+  }))
+}
+
+/** `tools` with what a message's `toolResult` blocks answered; a call sent to the background stays running. */
+function settledTools(tools: DeepResearchSkillToolCall[], results: Json[]): DeepResearchSkillToolCall[] {
+  const answers = new Map<string, { failed: boolean; output: string }>()
+  for (const result of results) {
+    const content = result["content"]
+    const settled = parseBackgroundSettlement(content)
+    if (settled && BACKGROUND_TERMINAL.has(settled.status)) {
+      answers.set(settled.toolUseId, { failed: settled.status !== 'completed', output: settled.output })
+    } else if (!isBackgroundDispatch(content)) {
+      answers.set(asString(result["toolUseId"]), { failed: result["status"] === 'error', output: blocksText(content) })
+    }
+  }
+  return tools.map((tool) => {
+    const answer = answers.get(tool.id)
+    return answer
+      ? { ...tool, status: answer.failed ? 'failed' : 'completed', output: answer.output, output_preview: answer.output.slice(0, 300) }
+      : tool
+  })
+}
+
+const toolSteps = (uses: Json[], seq: number) =>
+  uses.map((use) => ({ id: `${seq}:${asString(use["toolUseId"])}`, kind: 'tool' as const, tool_id: asString(use["toolUseId"]) }))
+
 function foldSubagentEvent(snapshot: DeepResearchSnapshot, path: string[], id: string, event: Json, seq: number) {
   const stepId = `${id}:${seq}`
   if (typeof event["data"] === 'string') {
@@ -624,71 +718,54 @@ function foldSubagentEvent(snapshot: DeepResearchSnapshot, path: string[], id: s
   }
   const message = asRecord(event["message"])
   const { uses, results } = messageTools(message)
-  if (message["role"] === 'assistant' && uses.length > 0) {
-    const visibleUses = uses.filter((use) => !isSyntheticBackgroundGet(use))
-    if (visibleUses.length === 0) return snapshot
+  const called = uses.filter((use) => !isSyntheticBackgroundGet(use))
+  if (message["role"] === 'assistant' && called.length > 0) {
     return withSkill(snapshot, path, id, (skill) => ({
-      tools: [
-        ...skill.tools,
-        ...visibleUses.map((use) => ({
-          id: asString(use["toolUseId"]),
-          tool_name: asString(use["name"]),
-          input: use["input"],
-          input_preview: inputPreview(use["input"]),
-          status: 'running' as const,
-          output: '',
-          output_preview: '',
-        })),
-      ],
-      steps: [...skill.steps, ...visibleUses.map((use) => ({ id: `${stepId}:${asString(use["toolUseId"])}`, kind: 'tool' as const, tool_id: asString(use["toolUseId"]) }))],
+      tools: [...skill.tools, ...startedTools(called)],
+      steps: [...skill.steps, ...toolSteps(called, seq)],
     }))
   }
   if (message["role"] === 'user' && results.length > 0) {
-    const byId = new Map(results.map((result) => [asString(result["toolUseId"]), result]))
-    const settlements = new Map<string, NonNullable<ReturnType<typeof parseBackgroundSettlement>>>()
-    for (const result of results) {
-      const settled = parseBackgroundSettlement(result["content"])
-      if (settled && BACKGROUND_TERMINAL.has(settled.status)) {
-        settlements.set(settled.toolUseId, settled)
-      }
-    }
-    return withSkill(snapshot, path, id, (skill) => ({
-      tools: skill.tools.map((tool) => {
-        const settled = settlements.get(tool.id)
-        if (settled) {
-          return {
-            ...tool,
-            status: settled.status === 'completed' ? 'completed' : 'failed',
-            output: settled.output,
-            output_preview: settled.output.slice(0, 300),
-          }
-        }
-        const result = byId.get(tool.id)
-        if (!result || isBackgroundDispatch(result["content"])) return tool
-        const output = blocksText(result["content"])
-        return { ...tool, status: result["status"] === 'error' ? 'failed' : 'completed', output, output_preview: output.slice(0, 300) }
-      }),
-    }))
+    return withSkill(snapshot, path, id, (skill) => ({ tools: settledTools(skill.tools, results) }))
   }
   return snapshot
 }
+
+/** The tools whose call is a sub-agent with work of its own. */
+const SUBAGENT_TOOLS = new Set(['subagent', 'use_skill'])
 
 function foldAgentMessage(snapshot: DeepResearchSnapshot, path: string[], message: Json, seq: number): DeepResearchSnapshot {
   const { uses, results } = messageTools(message)
   let next = snapshot
   if (message["role"] === 'assistant') {
-    for (const use of uses.filter((item) => item["name"] === 'subagent')) {
+    for (const use of uses) {
+      const name = asString(use["name"])
+      if (isSyntheticBackgroundGet(use)) continue
       const id = asString(use["toolUseId"])
+      if (!SUBAGENT_TOOLS.has(name)) {
+        next = withNode(next, path, (node) => ({
+          tools: [...node.tools, ...startedTools([use])],
+          activity: [...node.activity, ...toolSteps([use], seq)],
+        }))
+        next = { ...next, trace: trace(next, { sequence: seq, kind: 'tool', title: name, detail: inputPreview(use["input"]), node_path: path, status: 'running', tool_id: id }) }
+        continue
+      }
       const input = asRecord(use["input"])
       const task = asString(input["task"])
-      next = withSkill(next, path, id, () => ({ skill_name: asString(input["agent_type"]) || 'subagent', task }))
+      next = withSkill(next, path, id, () => ({ skill_name: asString(input["agent_type"]) || name, task }))
       next = withNode(next, path, (node) => ({ activity: [...node.activity, { id: `skill:${id}`, kind: 'skill', skill_id: id }] }))
-      next = { ...next, trace: trace(next, { sequence: seq, kind: 'skill', title: 'subagent', detail: task, node_path: path, status: 'running', skill_id: id }) }
+      next = { ...next, trace: trace(next, { sequence: seq, kind: 'skill', title: name, detail: task, node_path: path, status: 'running', skill_id: id }) }
     }
     const text = blocksText(message["content"])
     if (text) next = withNode(next, path, () => ({ output_preview: text.slice(0, 600) }))
   }
-  if (message["role"] === 'user') {
+  if (message["role"] === 'user' && results.length > 0) {
+    next = withNode(next, path, (node) => ({ tools: settledTools(node.tools, results) }))
+    const failed = new Map(results.map((result) => [asString(result["toolUseId"]), result["status"] === 'error']))
+    next = { ...next, trace: next.trace.map((entry) => {
+      const error = entry.tool_id === undefined ? undefined : failed.get(entry.tool_id)
+      return error === undefined ? entry : { ...entry, status: error ? 'failed' : 'completed' }
+    }) }
     for (const result of results) {
       const settled = parseBackgroundSettlement(result["content"])
       if (settled && BACKGROUND_TERMINAL.has(settled.status) && next.skill_invocations.some((skill) => skill.id === settled.toolUseId)) {
@@ -731,16 +808,81 @@ function changeLevel(level: FormationLevel, scope: readonly string[], change: (l
   }
 }
 
+/** The formation's level at `scope`, changed. */
+function withLevel(snapshot: DeepResearchSnapshot, scope: readonly string[], change: (level: FormationLevel) => FormationLevel): DeepResearchSnapshot {
+  const level = changeLevel({ members: snapshot.formation.nodes, edges: snapshot.formation.edges }, scope, change)
+  return { ...snapshot, formation: { ...snapshot.formation, nodes: level.members, edges: level.edges } }
+}
+
 /** The formation with `member` in the level at `scope` (and an edge to it from `from`), once. */
 function withMember(snapshot: DeepResearchSnapshot, scope: readonly string[], member: FormationTopologyNode, from?: string): DeepResearchSnapshot {
-  const level = changeLevel({ members: snapshot.formation.nodes, edges: snapshot.formation.edges }, scope, (current) => ({
+  return withLevel(snapshot, scope, (current) => ({
     members: current.members.some((item) => item.id === member.id) ? current.members : [...current.members, member],
     edges:
       from && !current.edges.some((edge) => edge.from === from && edge.to === member.id)
         ? [...current.edges, { from, to: member.id }]
         : current.edges,
   }))
-  return { ...snapshot, formation: { ...snapshot.formation, nodes: level.members, edges: level.edges } }
+}
+
+/** The formation or agent at `path`. */
+function memberAt(snapshot: DeepResearchSnapshot, path: readonly string[]): FormationTopologyNode | undefined {
+  let members = snapshot.formation.nodes
+  let found: FormationTopologyNode | undefined
+  for (const id of path) {
+    found = members.find((member) => member.id === id)
+    members = found?.children ?? []
+  }
+  return found
+}
+
+const FORMATION_KINDS: readonly FormationNodeKind[] = ['graph', 'swarm', 'workflow']
+
+/**
+ * One level of a team as it was planned (`TeamReport.planned` in `agent/api/core/formation.py`), at `path`. A team that
+ * continues after a restart reports its plan again: what its steps already did stays.
+ */
+function withPlan(snapshot: DeepResearchSnapshot, path: readonly string[], event: Json): DeepResearchSnapshot {
+  const id = path[path.length - 1] ?? ''
+  const kind = FORMATION_KINDS.find((value) => value === event["kind"]) ?? 'graph'
+  const steps = asArray(event["steps"]).map(asRecord)
+  const names = steps.map((step) => asString(step["name"]))
+  const edges: FormationTopologyEdge[] = asArray(event["connections"]).map(asRecord).map((link) => ({
+    from: asString(link["from_step"]), to: asString(link["to_step"]), when: asString(link["when_output_contains"]) || undefined,
+  }))
+  // A workflow runs in the order listed.
+  if (kind === 'workflow') edges.unshift(...names.slice(1).map((name, index) => ({ from: names[index] ?? '', to: name })))
+  return withLevel(snapshot, path.slice(0, -1), (level) => ({
+    ...level,
+    members: level.members.map((member) => member.id !== id ? member : {
+      ...member,
+      // The outer formation carries its own name; a nested one is the step it does.
+      label: path.length === 1 ? humanizeIdentifier(asString(event["name"])) : member.label,
+      kind,
+      children: steps.map((step): FormationTopologyNode => {
+        const name = asString(step["name"])
+        const planned = member.children?.find((child) => child.id === name)
+        return {
+          id: name,
+          label: humanizeIdentifier(name),
+          kind: asString(step["formation"]) ? planned?.kind ?? 'graph' : 'agent',
+          skill: asString(step["skill"]) || undefined,
+          description: asString(step["description"]) || undefined,
+          design: {
+            system_prompt: asString(step["system_prompt"]),
+            user_prompt: asString(step["user_prompt"]),
+            tools: asArray(step["tools"]).map(asString),
+            makes: asString(step["makes"]),
+            specialist: asString(step["specialist"]),
+            sign_off: step["sign_off"] === true,
+          },
+          children: planned?.children,
+          edges: planned?.edges,
+        }
+      }),
+      edges: kind === 'swarm' ? member.edges ?? [] : edges,
+    }),
+  }))
 }
 
 /** The tools `make_graph` and `make_swarm` name `graph` and `swarm`. */
@@ -793,7 +935,7 @@ function foldAgentEvent(snapshot: DeepResearchSnapshot, path: string[], event: J
   if (!toolStream["data"] || typeof toolStream["data"] !== 'object') return snapshot
   const data = asRecord(toolStream["data"])
   const toolName = asString(toolUse["name"])
-  if (toolName === 'subagent') return foldSubagentEvent(snapshot, path, asString(toolUse["toolUseId"]), data, seq)
+  if (SUBAGENT_TOOLS.has(toolName)) return foldSubagentEvent(snapshot, path, asString(toolUse["toolUseId"]), data, seq)
   const kind = FORMATION_TOOLS.get(toolName)
   if (!kind) return snapshot
   // The formation sits beside the agent that started it, after it; its nodes' events nest under it.
@@ -801,6 +943,17 @@ function foldAgentEvent(snapshot: DeepResearchSnapshot, path: string[], event: J
   const scope = path.slice(0, -1)
   const started = withMember(snapshot, scope, formation, path[path.length - 1])
   return foldEvent(started, [...scope, formation.id], data, seq)
+}
+
+/** The lead's tool that forms and runs a team (`FORM_TEAM` in `agent/api/core/formation.py`). */
+export const FORM_TEAM = 'form_team'
+
+/** One event of a team: the team stands in the run after the one before it, and its steps' events nest under it. */
+function foldTeamEvent(snapshot: DeepResearchSnapshot, teamId: string, event: Json, seq: number): DeepResearchSnapshot {
+  const before = snapshot.formation.nodes.at(-1)
+  const placed = before?.id === teamId ? snapshot
+    : withMember(snapshot, [], { id: teamId, label: 'Team', kind: 'graph', children: [], edges: [] }, before?.id)
+  return foldEvent(placed, [teamId], event, seq)
 }
 
 function multiAgentResultError(result: Json): string | null {
@@ -822,13 +975,18 @@ function foldNodeStop(snapshot: DeepResearchSnapshot, path: string[], event: Jso
   const result = asRecord(event["node_result"])
   const status = NODE_STATUSES.find((value) => value === result["status"]) ?? 'completed'
   const key = nodePathKey(path)
+  const spent = asRecord(result["accumulated_usage"])
   const next = withNode(snapshot, path, () => ({
     status,
+    tokens: { inputTokens: asNumber(spent["inputTokens"]), outputTokens: asNumber(spent["outputTokens"]), totalTokens: asNumber(spent["totalTokens"]) },
     execution_time_ms: asNumber(result["execution_time"]),
     error: nodeResultError(result),
   }))
+  const agents = Object.values(next.nodes).filter((node) => node.node_type === 'agent')
+  const total = (count: (tokens: DeepResearchUsage) => number) => agents.reduce((sum, node) => sum + count(node.tokens), 0)
   return {
     ...next,
+    usage: { inputTokens: total((tokens) => tokens.inputTokens), outputTokens: total((tokens) => tokens.outputTokens), totalTokens: total((tokens) => tokens.totalTokens) },
     completed_nodes: status === 'completed' ? [...new Set([...next.completed_nodes, key])] : next.completed_nodes,
     failed_nodes: status === 'failed' ? [...new Set([...next.failed_nodes, key])] : next.failed_nodes,
     trace: trace(next, {
@@ -885,6 +1043,22 @@ function foldEvent(snapshot: DeepResearchSnapshot, path: string[], event: Json, 
     }
     case 'multiagent_node_stop':
       return foldNodeStop(snapshot, nodePath, event)
+    case 'formation_planned':
+      return withPlan(snapshot, [...path, ...asArray(event["path"]).map(asString)], event)
+    case 'sign_off': {
+      const step = [...path, ...asArray(event["path"]).map(asString), nodeId]
+      const answer = { approved: event["approved"] === true, answer: asString(event["answer"]) }
+      const next = withNode(snapshot, step, () => ({ sign_off: answer, status: answer.approved ? 'idle' : 'cancelled' }))
+      return {
+        ...next,
+        trace: trace(next, {
+          sequence: seq, kind: 'node', title: `Sign-off for ${humanizeIdentifier(nodeId)}`, detail: answer.answer,
+          node_path: step, status: answer.approved ? 'approved' : 'not approved',
+        }),
+      }
+    }
+    case 'multiagent_node_interrupt':
+      return withNode(snapshot, nodePath, () => ({ status: 'interrupted' }))
     case 'multiagent_node_cancel':
       return withNode(snapshot, nodePath, () => ({ status: 'cancelled', error: asString(event["message"]) || null }))
     case 'multiagent_handoff': {
@@ -895,8 +1069,13 @@ function foldEvent(snapshot: DeepResearchSnapshot, path: string[], event: Json, 
         to.map((target) => ({ id: `h${seq}:${source}:${target}`, from_node: source, to_node: target, message, node_path: path })),
       )
       if (handoffs.length === 0) return snapshot
+      // A swarm's planned steps have no connections: its handoffs are how the work went. A graph's follow its own.
+      const drawn = memberAt(snapshot, path)?.kind !== 'swarm' ? snapshot : handoffs.reduce((state, handoff) => withLevel(state, path, (level) => (
+        level.edges.some((edge) => edge.from === handoff.from_node && edge.to === handoff.to_node)
+          ? level : { ...level, edges: [...level.edges, { from: handoff.from_node, to: handoff.to_node }] }
+      )), snapshot)
       return {
-        ...snapshot,
+        ...drawn,
         handoffs: [...snapshot.handoffs, ...handoffs],
         trace: trace(snapshot, {
           sequence: seq,
@@ -924,6 +1103,9 @@ function foldEvent(snapshot: DeepResearchSnapshot, path: string[], event: Json, 
     }
     default: {
       if (path.length > 0) return foldAgentEvent(snapshot, path, event, seq)
+      const stream = asRecord(event["tool_stream_event"])
+      const call = asRecord(stream["tool_use"])
+      if (call["name"] === FORM_TEAM) return foldTeamEvent(snapshot, asString(call["toolUseId"]), asRecord(stream["data"]), seq)
       // An event with no `type` at the top is the lead's own.
       const lead = withNode(withMember(snapshot, [], { id: LEAD_NODE_ID, label: 'Lead', kind: 'agent' }), [LEAD_NODE_ID], (node) =>
         node.status === 'idle' ? { status: 'executing' } : {},
@@ -999,7 +1181,7 @@ function resolveBase(baseUrl?: string): string {
   return (baseUrl ?? API_BASE_URL).replace(/\/+$/, '')
 }
 
-async function request(path: string, options: RequestOptions, init: RequestInit = {}): Promise<unknown> {
+export async function request(path: string, options: RequestOptions, init: RequestInit = {}): Promise<unknown> {
   const fetcher = options.fetcher ?? fetch
   const response = await fetcher(`${resolveBase(options.baseUrl)}/deep-research${path}`, {
     credentials: 'include',
@@ -1019,7 +1201,7 @@ async function request(path: string, options: RequestOptions, init: RequestInit 
   return response.json()
 }
 
-const runPath = (sessionId: string, userId: string, suffix = '') =>
+export const runPath = (sessionId: string, userId: string, suffix = '') =>
   `/runs/${encodeURIComponent(sessionId)}${suffix}?${new URLSearchParams({ user_id: userId || 'default' })}`
 
 export async function fetchDeepResearchStatus(options: RequestOptions = {}): Promise<DeepResearchStatusResponse> {
@@ -1034,7 +1216,14 @@ export async function fetchDeepResearchStatus(options: RequestOptions = {}): Pro
       reasoning_effort: asString(selection["reasoning_effort"]) || null,
     },
     depths: depths.length > 0 ? depths : [...RESEARCH_DEPTHS],
-    outcomes: asArray(raw["outcomes"]).filter((value): value is SquadOutcome => SQUAD_OUTCOMES.some((outcome) => outcome === value)),
+    outcomes: asOutcomes(raw["outcomes"]),
+    live_rooms: raw["live_rooms"] === true,
+    unavailable: Object.fromEntries(
+      SQUAD_OUTCOMES.flatMap((outcome) => {
+        const needs = asString(asRecord(raw["unavailable"])[outcome])
+        return needs ? [[outcome, needs]] : []
+      }),
+    ),
   }
 }
 
@@ -1043,7 +1232,7 @@ export async function startDeepResearchRun(input: StartDeepResearchInput, option
     query: input.query.trim(),
     user_id: input.user_id || 'default',
     depth: input.depth ?? DEFAULT_RESEARCH_DEPTH,
-    outcome: input.outcome ?? DEFAULT_SQUAD_OUTCOME,
+    outcomes: input.outcomes ?? [DEFAULT_SQUAD_OUTCOME],
     context: input.context?.trim() ?? '',
     provider: input.provider || null,
     model_id: input.model_id || null,
@@ -1100,23 +1289,40 @@ export interface ReportDocument {
   document_id: string | null
 }
 
-export async function fetchReportDocument(sessionId: string, userId = 'default', options: RequestOptions = {}): Promise<ReportDocument> {
-  const raw = asRecord(await request(runPath(sessionId, userId, '/document'), options))
+/**
+ * What a finished run keeps under Documents: its report, its spreadsheet, or each. The spreadsheet's Document is
+ * `sheet_document_id` in a run that was asked for a report too (`_document_id` in the backend).
+ */
+export function runDocuments(run: DeepResearchSnapshot): Array<{ sheet: boolean; document_id: string | null }> {
+  if (run.status !== 'completed') return []
+  const report = run.outcomes.includes('report')
+  const grid = Boolean(run.grid_json.trim())
+  return [
+    ...(run.report_markdown.trim() && (report || !grid) ? [{ sheet: false, document_id: run.document_id }] : []),
+    ...(grid ? [{ sheet: true, document_id: report ? run.sheet_document_id : run.document_id }] : []),
+  ]
+}
+
+/** The run's report as a Document, or its spreadsheet (`sheet`). */
+export async function fetchReportDocument(sessionId: string, userId = 'default', options: RequestOptions = {}, sheet = false): Promise<ReportDocument> {
+  const path = runPath(sessionId, userId, '/document')
+  const raw = asRecord(await request(sheet ? `${path}&sheet=true` : path, options))
   return { title: asString(raw["title"]), content: asString(raw["content"]), document_id: asString(raw["document_id"]) || null }
 }
 
-/** Record the Document the report was saved as on the run. */
+/** Record the Document the report, or the spreadsheet (`sheet`), was saved as on the run. */
 export async function saveReportDocument(
   sessionId: string,
   documentId: string,
   userId = 'default',
   options: RequestOptions = {},
   previous?: DeepResearchSnapshot,
+  sheet = false,
 ): Promise<DeepResearchSnapshot> {
   const raw = await request(runPath(sessionId, userId, '/document'), options, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ document_id: documentId }),
+    body: JSON.stringify({ document_id: documentId, sheet }),
   })
   return normalizeDeepResearchSnapshot(raw, previous)
 }

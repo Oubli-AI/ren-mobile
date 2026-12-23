@@ -1,7 +1,6 @@
 /**
- * DeepResearchFormationView — draws the Strands `Graph` of `Swarm`s and `Graph`s
- * (`research_swarm` → `data_analysis_graph` → `writing_swarm` → `production_graph`), the swarms'
- * `handoff_to_agent` messages, and every built-in `subagent` run with its tool calls.
+ * DeepResearchFormationView — draws the teams the lead formed, each a Strands `Graph`, `Swarm` or workflow with its
+ * nested formations, the `handoff_to_agent` messages, and every agent's tool calls and sub-agents.
  *
  * Container-responsive and Oubli palette-compliant using Inter (`font-sans`).
  */
@@ -23,16 +22,18 @@ import {
 } from 'lucide-react'
 import {
   humanizeIdentifier,
+  nodePathLabel,
   nodePathKey,
   type DeepResearchHandoff,
   type DeepResearchNodeStatus,
   type DeepResearchRunStatus,
   type DeepResearchSkillExecution,
+  type DeepResearchSkillToolCall,
   type DeepResearchSnapshot,
   type FormationNodeKind,
   type FormationTopologyNode,
 } from '@/lib/deep-research-api'
-import { deriveNodeState } from '@/lib/deep-research-graph'
+import { deriveNodeState, isFormation } from '@/lib/deep-research-graph'
 import { cn } from '@/utils/cn'
 
 export function formatDurationMs(ms: number): string {
@@ -85,6 +86,13 @@ function runStatusPill(status: DeepResearchRunStatus, active: boolean) {
       dot: 'bg-rose-500',
     }
   }
+  if (status === 'waiting') {
+    return {
+      label: 'Waiting for you',
+      classes: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+      dot: 'bg-amber-500',
+    }
+  }
   return {
     label: 'Cancelled',
     classes: 'border-surface-300 bg-surface-100 text-ink-secondary dark:border-surface-700 dark:bg-surface-800 dark:text-ink-inverse-secondary',
@@ -93,11 +101,11 @@ function runStatusPill(status: DeepResearchRunStatus, active: boolean) {
 }
 
 export function KindBadge({ kind }: { kind: FormationNodeKind }) {
-  const label = kind === 'swarm' ? 'Swarm' : kind === 'graph' ? 'Graph' : 'Agent'
+  const label = kind === 'swarm' ? 'Swarm' : kind === 'graph' ? 'Graph' : kind === 'workflow' ? 'Workflow' : 'Agent'
   const styles =
     kind === 'swarm'
       ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
-      : kind === 'graph'
+      : kind === 'graph' || kind === 'workflow'
         ? 'border-blurple-500/30 bg-blurple-600/10 text-blurple-700 dark:border-blurple-400/30 dark:bg-blurple-400/15 dark:text-blurple-300'
         : 'border-surface-200 bg-surface-100 text-ink-secondary dark:border-surface-700 dark:bg-surface-800 dark:text-ink-inverse-secondary'
   return (
@@ -109,6 +117,36 @@ export function KindBadge({ kind }: { kind: FormationNodeKind }) {
     >
       {label}
     </span>
+  )
+}
+
+/** An agent's tool calls, each with what it was given. */
+function ToolChips({ tools }: { tools: DeepResearchSkillToolCall[] }) {
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1 pl-4">
+      {tools.map((tool) => (
+        <span
+          key={tool.id}
+          title={tool.input_preview || tool.output_preview || tool.tool_name}
+          className={cn(
+            'inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 font-sans text-[11px]',
+            tool.status === 'running'
+              ? 'border-blurple-500/40 bg-blurple-600/10 text-blurple-700 dark:text-blurple-300 dark:border-blurple-400/40 dark:bg-blurple-400/15'
+              : tool.status === 'failed'
+                ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                : 'border-surface-200 bg-surface-0 text-ink-secondary dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse-secondary',
+          )}
+        >
+          <Wrench className="h-2.5 w-2.5 shrink-0 opacity-75" aria-hidden />
+          <span className="shrink-0 font-medium">{tool.tool_name}</span>
+          {tool.input_preview && (
+            <span className="max-w-[150px] truncate text-ink-muted dark:text-ink-inverse-muted">
+              · {tool.input_preview}
+            </span>
+          )}
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -161,32 +199,7 @@ function SkillInvocationCard({ invocation }: { invocation: DeepResearchSkillExec
         </p>
       )}
 
-      {invocation.tools.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-1 pl-4">
-          {invocation.tools.map((tool) => (
-            <span
-              key={tool.id}
-              title={tool.input_preview || tool.output_preview || tool.tool_name}
-              className={cn(
-                'inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 font-sans text-[11px]',
-                tool.status === 'running'
-                  ? 'border-blurple-500/40 bg-blurple-600/10 text-blurple-700 dark:text-blurple-300 dark:border-blurple-400/40 dark:bg-blurple-400/15'
-                  : tool.status === 'failed'
-                    ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                    : 'border-surface-200 bg-surface-0 text-ink-secondary dark:border-surface-700 dark:bg-surface-850 dark:text-ink-inverse-secondary',
-              )}
-            >
-              <Wrench className="h-2.5 w-2.5 shrink-0 opacity-75" aria-hidden />
-              <span className="shrink-0 font-medium">{tool.tool_name}</span>
-              {tool.input_preview && (
-                <span className="max-w-[150px] truncate text-ink-muted dark:text-ink-inverse-muted">
-                  · {tool.input_preview}
-                </span>
-              )}
-            </span>
-          ))}
-        </div>
-      )}
+      {invocation.tools.length > 0 && <ToolChips tools={invocation.tools} />}
 
       {expanded && (invocation.summary || invocation.output_text) && (
         <div className="mt-2 border-t border-surface-200/70 pt-1.5 pl-4 font-sans text-[11.5px] leading-relaxed text-ink-secondary dark:border-surface-800 dark:text-ink-inverse-secondary">
@@ -209,6 +222,7 @@ function AgentLeafCard({
   const { status, nodeSnap } = deriveNodeState(snapshot, path)
   const key = nodePathKey(path)
   const directInvocations = snapshot.skill_invocations.filter((s) => s.node_key === key)
+  const tools = nodeSnap?.tools ?? []
 
   return (
     <div
@@ -252,6 +266,8 @@ function AgentLeafCard({
         </div>
       )}
 
+      {tools.length > 0 && <ToolChips tools={tools} />}
+
       {/* Live and completed sub-agent runs */}
       {directInvocations.length > 0 && (
         <div className="mt-2.5 space-y-1.5 pl-4">
@@ -270,13 +286,17 @@ function AgentLeafCard({
   )
 }
 
+/** The handoffs of one formation, not of those inside it, that carried a message. */
+const ownHandoffs = (snapshot: DeepResearchSnapshot, path: string[]) =>
+  snapshot.handoffs.filter((handoff) => handoff.message && nodePathKey(handoff.node_path) === nodePathKey(path))
+
 function SwarmHandoffList({ handoffs }: { handoffs: DeepResearchHandoff[] }) {
   if (handoffs.length === 0) return null
   return (
     <div className="mt-2.5 space-y-1.5 rounded-xl border border-sky-500/25 bg-sky-500/[0.05] p-2.5 font-sans dark:border-sky-400/25 dark:bg-sky-400/[0.07]">
       <div className="flex items-center gap-1.5 font-sans text-[11.5px] font-medium text-sky-700 dark:text-sky-300">
         <ArrowLeftRight className="h-3 w-3" aria-hidden />
-        <span>Swarm handoffs ({handoffs.length})</span>
+        <span>Handoffs ({handoffs.length})</span>
       </div>
       {handoffs.map((h) => (
         <div
@@ -299,7 +319,8 @@ function SwarmHandoffList({ handoffs }: { handoffs: DeepResearchHandoff[] }) {
   )
 }
 
-function NestedSwarmBox({
+/** A formation inside another, with everything in it. */
+function NestedFormationBox({
   node,
   path,
   snapshot,
@@ -308,7 +329,8 @@ function NestedSwarmBox({
   path: string[]
   snapshot: DeepResearchSnapshot
 }) {
-  const { status, nodeSnap, handoffs } = deriveNodeState(snapshot, path)
+  const { status, nodeSnap } = deriveNodeState(snapshot, path)
+  const handoffs = ownHandoffs(snapshot, path)
   const children = node.children ?? []
 
   return (
@@ -326,10 +348,10 @@ function NestedSwarmBox({
           <span className="truncate font-sans text-[12.5px] font-semibold text-ink dark:text-ink-inverse">
             {node.label}
           </span>
-          <KindBadge kind="swarm" />
+          <KindBadge kind={node.kind} />
         </div>
         <span className="font-sans text-[11px] tabular-nums text-ink-muted dark:text-ink-inverse-muted">
-          {nodeSnap?.execution_time_ms ? formatDurationMs(nodeSnap.execution_time_ms) : 'Peer handoff'}
+          {nodeSnap?.execution_time_ms ? formatDurationMs(nodeSnap.execution_time_ms) : null}
         </span>
       </div>
 
@@ -340,14 +362,10 @@ function NestedSwarmBox({
       )}
 
       <div className="mt-2.5 space-y-2 pl-2">
-        {children.map((peer) => (
-          <AgentLeafCard
-            key={peer.id}
-            node={peer}
-            path={[...path, peer.id]}
-            snapshot={snapshot}
-          />
-        ))}
+        {children.map((peer) => {
+          const Card = isFormation(peer) ? NestedFormationBox : AgentLeafCard
+          return <Card key={peer.id} node={peer} path={[...path, peer.id]} snapshot={snapshot} />
+        })}
       </div>
 
       <SwarmHandoffList handoffs={handoffs} />
@@ -365,7 +383,8 @@ function OuterFormationStage({
   snapshot: DeepResearchSnapshot
 }) {
   const stagePath = [stage.id]
-  const { status, nodeSnap, handoffs } = deriveNodeState(snapshot, stagePath)
+  const { status, nodeSnap } = deriveNodeState(snapshot, stagePath)
+  const handoffs = ownHandoffs(snapshot, stagePath)
   const [manualOpen, setManualOpen] = useState<boolean | null>(null)
 
   const autoOpen = status === 'executing' || status === 'failed' || index === 0 || Boolean(nodeSnap)
@@ -447,15 +466,16 @@ function OuterFormationStage({
           <div className="space-y-2">
             {parallelBranches.map((child, childIdx) => {
               const childPath = [...stagePath, child.id]
-              const isSequentialGraph = stage.kind === 'graph' && !isInvestigation
+              const next = parallelBranches[childIdx + 1]
+              const leadsOn = stage.edges?.some((edge) => edge.from === child.id && edge.to === next?.id)
               return (
                 <div key={child.id}>
-                  {child.kind === 'swarm' ? (
-                    <NestedSwarmBox node={child} path={childPath} snapshot={snapshot} />
+                  {isFormation(child) ? (
+                    <NestedFormationBox node={child} path={childPath} snapshot={snapshot} />
                   ) : (
                     <AgentLeafCard node={child} path={childPath} snapshot={snapshot} />
                   )}
-                  {isSequentialGraph && childIdx < parallelBranches.length - 1 && (
+                  {leadsOn && (
                     <div className="my-1 flex justify-center" aria-hidden>
                       <ArrowDown className="h-3.5 w-3.5 text-surface-300 dark:text-surface-600" />
                     </div>
@@ -482,7 +502,7 @@ function OuterFormationStage({
             </div>
           )}
 
-          {stage.kind === 'swarm' && <SwarmHandoffList handoffs={handoffs} />}
+          <SwarmHandoffList handoffs={handoffs} />
         </div>
       )}
     </section>
@@ -520,6 +540,8 @@ export function FormationTelemetry({ snapshot, onCancel, actions }: FormationTel
     const fromMap = Object.values(snapshot.nodes).filter((n) => n.status === 'completed').length
     return Math.max(fromMap, snapshot.completed_nodes.length)
   }, [snapshot.nodes, snapshot.completed_nodes.length])
+
+  const toolCalls = useMemo(() => Object.values(snapshot.nodes).reduce((sum, node) => sum + node.tools.length, 0), [snapshot.nodes])
 
   const pill = runStatusPill(snapshot.status, snapshot.active)
   return (
@@ -562,14 +584,14 @@ export function FormationTelemetry({ snapshot, onCancel, actions }: FormationTel
           <strong className="font-semibold tabular-nums text-ink dark:text-ink-inverse">
             {completedCount}
           </strong>{' '}
-          nodes done
+          steps done
         </span>
         <span aria-hidden>·</span>
         <span>
           <strong className="font-semibold tabular-nums text-ink dark:text-ink-inverse">
-            {snapshot.skill_invocations.length}
+            {toolCalls}
           </strong>{' '}
-          skills
+          tool calls
         </span>
         {snapshot.usage.totalTokens > 0 && (
           <>
@@ -586,7 +608,7 @@ export function FormationTelemetry({ snapshot, onCancel, actions }: FormationTel
         <div className="mt-2 flex items-center gap-1.5 truncate rounded-lg bg-blurple-600/[0.07] px-2.5 py-1.5 font-sans text-[11.5px] font-medium text-blurple-700 dark:text-blurple-300 dark:bg-blurple-400/[0.12]">
           <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden />
           <span className="truncate">
-            {snapshot.active_node_path.map(humanizeIdentifier).join(' › ')}
+            {nodePathLabel(snapshot, snapshot.active_node_path)}
           </span>
         </div>
       )}
@@ -609,7 +631,7 @@ export function FormationStageList({
       <div className="mb-4 rounded-xl border border-surface-200 bg-surface-0 p-3.5 dark:border-surface-800 dark:bg-surface-850">
         <div className="flex items-center justify-between gap-2">
           <span className="font-sans text-[11.5px] font-medium text-blurple-700 dark:text-blurple-300">
-            Research objective
+            What you asked for
           </span>
           {snapshot.selection.model_id && (
             <span className="truncate font-sans text-[11px] text-ink-muted dark:text-ink-inverse-muted">
@@ -630,7 +652,7 @@ export function FormationStageList({
         )}
       </div>
 
-      {/* The lead, then each graph and swarm it started */}
+      {/* The teams the lead formed, in order */}
       <div className="space-y-1.5">
         {stages.map((stage, idx) => (
           <div key={stage.id}>

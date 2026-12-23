@@ -3,6 +3,8 @@
 # Only these, without their dependencies: the hub's running container is on an older image than its tag, so a plain
 # `up` would replace it too, and the browser's `laptop` is left as it runs.
 docker compose up -d --no-build --no-deps quickwit ren browser globe
+# Squad's live voices, once they have a LiveKit account to join.
+! grep -q '^LIVEKIT_URL=.' ren.env || docker compose up -d --no-build --no-deps rooms
 # Caddy reads the Caddyfile swap-stop put in place, without a restart.
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 sleep 60

@@ -1,13 +1,12 @@
 /**
  * Deep Research store: the runs, the open run's snapshot folded from its Strands events, and one
- * SSE stream per running run (started here or by an agent's `deep_research_start`).
+ * SSE stream per running run (started here, by an agent's `deep_research_start`, or by a message to its lead).
  */
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { DEFAULT_AGENT_MODEL, type AgentModelSelection } from '@/components/agent-panel/ModelSelector'
 import { openInternalUrl } from '@/components/board/task-detail/editor/extensions/blocks/workspace'
 import {
-  BUILD_OUTCOMES,
   DEFAULT_RESEARCH_DEPTH,
   DEFAULT_SQUAD_OUTCOME,
   RESEARCH_DEPTHS,
@@ -23,6 +22,7 @@ import {
   parseResearchUrl,
   reduceDeepResearchEvent,
   researchUrl,
+  runDocuments,
   saveReportDocument,
   startDeepResearchRun,
   streamDeepResearchEvents,
@@ -54,7 +54,7 @@ interface StartRunParams {
   query: string
   userId?: string | undefined
   depth?: ResearchDepth | undefined
-  outcome?: SquadOutcome | undefined
+  outcomes?: SquadOutcome[] | undefined
   context?: string | undefined
   provider?: string | null | undefined
   modelId?: string | null | undefined
@@ -67,7 +67,11 @@ export interface DeepResearchState {
   statusChecked: boolean
   defaultSelection: DeepResearchSelection
   outcomes: SquadOutcome[]
-  preferredOutcome: SquadOutcome
+  /** What each outcome that can't be had now needs. */
+  unavailable: Partial<Record<SquadOutcome, string>>
+  liveRooms: boolean
+  /** What the next run makes: any of the outcomes together. */
+  preferredOutcomes: SquadOutcome[]
   depths: ResearchDepth[]
   preferredDepth: ResearchDepth
   preferredModel: AgentModelSelection
@@ -82,7 +86,7 @@ export interface DeepResearchState {
   error: string | null
 
   setPreferredDepth: (depth: ResearchDepth) => void
-  setPreferredOutcome: (outcome: SquadOutcome) => void
+  setPreferredOutcomes: (outcomes: SquadOutcome[]) => void
   setPreferredModel: (selection: AgentModelSelection) => void
   setFormationView: (view: 'graph' | 'list') => void
   clearError: () => void
@@ -93,8 +97,8 @@ export interface DeepResearchState {
   openRun: (sessionId: string, userId?: string, options?: { syncUrl?: boolean }) => Promise<void>
   cancelRun: (sessionId: string, userId?: string) => Promise<void>
   deleteRun: (sessionId: string, userId?: string) => Promise<void>
-  /** Save the finished run's report as a page under Squad in Documents; answers the page's id. */
-  saveReportAsDocument: (sessionId: string, userId?: string) => Promise<string | null>
+  /** Save the finished run's report, or its spreadsheet, as a page under Squad in Documents; answers the page's id. */
+  saveReportAsDocument: (sessionId: string, userId?: string, sheet?: boolean) => Promise<string | null>
   disconnectAllStreams: () => void
 }
 
@@ -192,15 +196,17 @@ export const useDeepResearchStore = create<DeepResearchState>()(
               delete nextStreaming[sessionId]
               return { streamingSessions: nextStreaming }
             })
-            // The finished run's status, workspace files, report, deck and spreadsheet. Its report or its
-            // spreadsheet is kept as a Document under Deep Research as soon as it finishes, whichever view is
-            // open (Report Studio also saves a run that finished while the app was closed).
+            // The finished run's status, workspace files and outputs. Its report and its spreadsheet are kept as
+            // Documents under Squad as soon as it finishes, whichever view is open (the Outputs view also saves a
+            // run that finished while the app was closed).
             if (!controller.signal.aborted) {
               void refresh()
                 .then((fresh) =>
-                  fresh.status === 'completed' && (fresh.report_markdown.trim() || fresh.grid_json.trim()) && !fresh.document_id
-                    ? get().saveReportAsDocument(sessionId, userId)
-                    : null,
+                  Promise.all(
+                    runDocuments(fresh)
+                      .filter((kept) => !kept.document_id)
+                      .map((kept) => get().saveReportAsDocument(sessionId, userId, kept.sheet)),
+                  ),
                 )
                 .catch(() => undefined)
             }
@@ -214,8 +220,10 @@ export const useDeepResearchStore = create<DeepResearchState>()(
         available: true,
         statusChecked: false,
         defaultSelection: { provider: null, model_id: null, reasoning_effort: null },
-        outcomes: SQUAD_OUTCOMES.filter((outcome) => !BUILD_OUTCOMES.includes(outcome)),
-        preferredOutcome: DEFAULT_SQUAD_OUTCOME,
+        outcomes: [DEFAULT_SQUAD_OUTCOME],
+        unavailable: {},
+        liveRooms: false,
+        preferredOutcomes: [DEFAULT_SQUAD_OUTCOME],
         depths: [...RESEARCH_DEPTHS],
         preferredDepth: DEFAULT_RESEARCH_DEPTH,
         preferredModel: { model: DEFAULT_AGENT_MODEL, provider: '', effort: '' },
@@ -229,7 +237,7 @@ export const useDeepResearchStore = create<DeepResearchState>()(
         error: null,
 
         setPreferredDepth: (depth) => set({ preferredDepth: depth }),
-        setPreferredOutcome: (outcome) => set({ preferredOutcome: outcome }),
+        setPreferredOutcomes: (outcomes) => set({ preferredOutcomes: outcomes }),
         setPreferredModel: (selection) => set({ preferredModel: selection }),
         setFormationView: (view) => set({ formationView: view }),
         clearError: () => set({ error: null }),
@@ -249,6 +257,8 @@ export const useDeepResearchStore = create<DeepResearchState>()(
                   statusChecked: true,
                   defaultSelection: status.default_selection,
                   depths: status.depths,
+                  unavailable: status.unavailable,
+                  liveRooms: status.live_rooms,
                   ...(status.outcomes.length > 0 ? { outcomes: status.outcomes } : {}),
                 })
               })
@@ -300,7 +310,7 @@ export const useDeepResearchStore = create<DeepResearchState>()(
           if (!query || get().starting) return null
           const userId = resolveResearchUserId(params.userId)
           const depth = params.depth ?? get().preferredDepth
-          const outcome = params.outcome ?? get().preferredOutcome
+          const outcomes = params.outcomes ?? get().preferredOutcomes
           set({ starting: true, error: null })
           try {
             const context = params.context?.trim() || undefined
@@ -311,7 +321,7 @@ export const useDeepResearchStore = create<DeepResearchState>()(
               query,
               user_id: userId,
               depth,
-              outcome,
+              outcomes,
               ...(context !== undefined ? { context } : {}),
               ...(provider !== undefined ? { provider } : {}),
               ...(modelId !== undefined ? { model_id: modelId } : {}),
@@ -424,14 +434,15 @@ export const useDeepResearchStore = create<DeepResearchState>()(
           }
         },
 
-        saveReportAsDocument: (sessionId, explicitUserId) => {
-          const pending = savingReports.get(sessionId)
+        saveReportAsDocument: (sessionId, explicitUserId, sheet = false) => {
+          const saving = `${sessionId}:${sheet ? 'sheet' : 'report'}`
+          const pending = savingReports.get(saving)
           if (pending) return pending
           const save = async (): Promise<string | null> => {
             const userId = resolveResearchUserId(explicitUserId)
             const projectsUserId = getProjectsState().userId
             if (!projectsUserId) return null
-            const report = await fetchReportDocument(sessionId, userId)
+            const report = await fetchReportDocument(sessionId, userId, {}, sheet)
             if (report.document_id) return report.document_id
             const request = projectsRequestFor(projectsUserId)
             const folder =
@@ -444,17 +455,18 @@ export const useDeepResearchStore = create<DeepResearchState>()(
               title: report.title,
               content: report.content,
             })
-            const merged = await saveReportDocument(sessionId, page.id, userId, {}, get().snapshotsBySession[sessionId])
+            const merged = await saveReportDocument(sessionId, page.id, userId, {}, get().snapshotsBySession[sessionId], sheet)
             set((state) => ({
               snapshotsBySession: state.snapshotsBySession[sessionId]
                 ? { ...state.snapshotsBySession, [sessionId]: merged }
                 : state.snapshotsBySession,
-              runs: state.runs.map((run) => (run.session_id === sessionId ? { ...run, document_id: page.id } : run)),
+              runs: state.runs.map((run) => (run.session_id === sessionId
+                ? { ...run, document_id: merged.document_id, sheet_document_id: merged.sheet_document_id } : run)),
             }))
             return page.id
           }
-          const run = save().finally(() => savingReports.delete(sessionId))
-          savingReports.set(sessionId, run)
+          const run = save().finally(() => savingReports.delete(saving))
+          savingReports.set(saving, run)
           return run
         },
 
@@ -475,15 +487,17 @@ export const useDeepResearchStore = create<DeepResearchState>()(
       merge: (persisted, current) => {
         if (typeof persisted !== 'object' || persisted === null) return current
         const merged = { ...current, ...persisted }
+        const preferred: readonly unknown[] = Array.isArray(merged.preferredOutcomes) ? merged.preferredOutcomes : []
+        const outcomes = SQUAD_OUTCOMES.filter((outcome) => preferred.includes(outcome))
         return {
           ...merged,
           preferredDepth: researchDepth(merged.preferredDepth) ?? DEFAULT_RESEARCH_DEPTH,
-          preferredOutcome: SQUAD_OUTCOMES.find((outcome) => outcome === merged.preferredOutcome) ?? DEFAULT_SQUAD_OUTCOME,
+          preferredOutcomes: outcomes.length > 0 ? outcomes : [DEFAULT_SQUAD_OUTCOME],
         }
       },
       partialize: (state) => ({
         preferredDepth: state.preferredDepth,
-        preferredOutcome: state.preferredOutcome,
+        preferredOutcomes: state.preferredOutcomes,
         preferredModel: state.preferredModel,
         formationView: state.formationView,
       }),

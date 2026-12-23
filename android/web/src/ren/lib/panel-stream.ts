@@ -151,6 +151,40 @@ export function runningAgents(message: PanelMessage | undefined): RunningAgent[]
   return agents
 }
 
+/** Squad's lead's tool that forms and runs a team (`FORM_TEAM` in `agent/api/core/formation.py`). */
+export const FORM_TEAM = 'form_team'
+export interface TeamStep {
+  name: string
+  state: 'waiting' | 'working' | 'done'
+  /** The steps at work inside it, when it is a formation of its own. */
+  inside: string[]
+}
+
+/** The outer steps of the team a `form_team` call runs: those of its design, in order, and how far each is. */
+export function teamSteps(tool: ToolPart, parts: readonly PanelPart[]): { name: string; steps: TeamStep[] } {
+  const design = record(tool.input)
+  const formations = Array.isArray(design["formations"]) ? design["formations"].map(record) : []
+  const outer = formations.find((formation) => formation["name"] === design["start"]) ?? formations[0]
+  const steps = new Map<string, TeamStep>()
+  const step = (name: string): TeamStep => {
+    const known = steps.get(name) ?? { name, state: tool.finished ? 'done' : 'waiting', inside: [] }
+    steps.set(name, known)
+    return known
+  }
+  for (const planned of Array.isArray(outer?.["steps"]) ? outer["steps"].map(record) : []) step(String(planned["name"]))
+  for (const part of parts) {
+    if (part.kind !== 'activity' || !part.node || part.path[0] !== tool.id) continue
+    const { id, phase } = part.node
+    const within = part.path[1]
+    if (within === undefined) step(id).state = phase === 'start' && !tool.finished ? 'working' : 'done'
+    else {
+      const owner = step(String(within))
+      owner.inside = phase === 'start' && !tool.finished ? [...owner.inside, id] : owner.inside.filter((name) => name !== id)
+    }
+  }
+  return { name: typeof outer?.["name"] === 'string' ? outer["name"] : '', steps: [...steps.values()] }
+}
+
 export function isNativePart(part: PanelPart): part is NativePart {
   return part.kind === 'native'
 }

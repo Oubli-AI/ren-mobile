@@ -6,6 +6,7 @@ import type { TakeoverStatePayload } from '@/pages/types/electron'
 import { ThreadsList } from './ThreadsList'
 import { MemoryPanel } from './MemoryPanel'
 import { useAgentUi } from '@/context/AgentUiContext'
+import { humanizeIdentifier as agentName } from '@/lib/deep-research-api'
 import { usePanelAgentStore } from '@/stores/panelAgentStore'
 import { PageBackground } from '@/components/shared/PageBackground'
 import { cn } from '@/utils/cn'
@@ -18,7 +19,7 @@ import { Terminal, TerminalActions, TerminalContent, TerminalCopyButton, Termina
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
 import { WebPreview, WebPreviewBody, WebPreviewNavigation, WebPreviewUrl } from '@/components/ai-elements/web-preview'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
-import { displayValue, FIXER_AGENT, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type ChainOfThoughtPart, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
+import { displayValue, FIXER_AGENT, FORM_TEAM, teamSteps, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type ChainOfThoughtPart, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
 import { GlobeChip } from './GlobeDrawer'
@@ -94,19 +95,21 @@ export function AgentPanel() {
 
 /** `onChat` receives the conversation's live chat state (session, messages, status, send) on every change,
  * so a host page (the Build workbench) can render the same session's files, preview and plan beside it. */
-export function AgentWorkspace({ destination, onChat, hero, heroFooter }: {
+export function AgentWorkspace({ destination, runId, onChat, hero, heroFooter }: {
   destination: AgentDestination; onChat?: ((chat: WorkspaceChat) => void) | undefined
+  /** The Squad run whose lead this talks to (`destination: 'squad'`). */
+  runId?: string | undefined
   /** Replaces the empty state; while the conversation is empty the composer sits under it, centred. */
   hero?: ((pick: (prompt: string) => void) => ReactNode) | undefined
   /** Rendered under the hero's composer (starter prompts); `pick` puts a prompt in the composer. */
   heroFooter?: ((pick: (prompt: string) => void) => ReactNode) | undefined
 }) {
   const user = useAuthStore((state) => state.user?.id || 'default')
-  return <AgentConversation key={`${user}:${destination}`} destination={destination} embedded onChat={onChat} hero={hero} heroFooter={heroFooter} />
+  return <AgentConversation key={`${user}:${destination}:${runId ?? ''}`} destination={destination} runId={runId} embedded onChat={onChat} hero={hero} heroFooter={heroFooter} />
 }
 
 type ConversationProps = {
-  destination: AgentDestination; embedded?: boolean | undefined; onChat?: ((chat: WorkspaceChat) => void) | undefined
+  destination: AgentDestination; runId?: string | undefined; embedded?: boolean | undefined; onChat?: ((chat: WorkspaceChat) => void) | undefined
   hero?: ((pick: (prompt: string) => void) => ReactNode) | undefined
   heroFooter?: ((pick: (prompt: string) => void) => ReactNode) | undefined
 }
@@ -116,11 +119,13 @@ export function AgentConversation(props: ConversationProps) {
   return <ConversationProvider><PanelConversation {...props} /></ConversationProvider>
 }
 
-function PanelConversation({ destination, embedded = false, onChat, hero, heroFooter }: ConversationProps) {
+function PanelConversation({ destination, runId, embedded = false, onChat, hero, heroFooter }: ConversationProps) {
   const { isPanelOpen, closePanel, askRonPendingPrompt, consumeAskRonPendingPrompt,
     closeAskRon, agentPanelQueuedPrompts, consumeAgentPanelPrompt, agentPanelQueuedAttachments, consumeAgentPanelAttachments,
     interactionMode, setInteractionMode, liveDuplex, endDuplex } = useAgentUi()
-  const voice = interactionMode === 'voice'
+  // A Squad run is one conversation with its lead, on the run's own model: no Live, no other thread.
+  const squad = destination === 'squad'
+  const voice = interactionMode === 'voice' && !squad
   // Ask Oubli's voice and Play Oubli open a Gemini Live 1 Duplex conversation in the panel's voice view.
   const duplex = destination === 'panel' && voice ? liveDuplex : null
   const liveHandOff = useRef<(() => Promise<boolean>) | null>(null)
@@ -128,7 +133,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
   const [modeNotice, setModeNotice] = useState('')
   const { panelWidth, setPanelWidth, setPanelMode, requestedAgent, requestAgent, requestedThread, requestThread, requestedSend, requestSend, requestedModel, requestModel } = usePanelAgentStore()
   const user = useAuthStore((state) => state.user?.id || 'default')
-  const draftKey = articleDraftKey(user, destination)
+  const draftKey = articleDraftKey(user, destination, runId)
   const draft = useArticleDraftStore((state) => state.drafts[draftKey] || EMPTY_ARTICLE_DRAFT)
   const setInput = useCallback((value: string | ((current: string) => string)) => {
     const store = useArticleDraftStore.getState()
@@ -174,7 +179,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
   const giveBackInputRef = useRef<HTMLTextAreaElement>(null)
   // Chat and Live are two agents over the same native thread (`session_id`): each restores the
   // thread's messages from the SDK snapshot, so no history is bridged between them in the renderer.
-  const chat = usePanelChat({ ...selection, agent: agentChoice, destination, attachments: draft.articles,
+  const chat = usePanelChat({ ...selection, agent: agentChoice, destination, runId, attachments: draft.articles,
     promptAttachments: { count: attachments.count, resolve: attachments.forSend }, options })
   // The full header is the title block (50px + ~100px of status, so "Paused at checkpoint" fits) beside the labelled
   // mode selector, a divider and 34px per icon button (measured: 115 + 34n). Narrower, the selector shows icons and
@@ -561,8 +566,8 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
       onRemove={() => useArticleDraftStore.getState().remove(draftKey, article.id)} />)}</div>
     {active && attachmentCount > 0 && <p className="mb-2 text-xs text-ink-muted dark:text-ink-inverse-muted">Your attachments are saved for the next message. Wait for this run to finish or stop it.</p>}
     <PanelComposer composer={composer} active={active} large={heroMode} onPaste={attachments.onPaste}
-      label={active ? 'Steer the active run' : 'Message Oubli'}
-      placeholder={paused ? 'Resume the run above…' : active ? 'Steer Oubli while it works…' : heroMode ? 'Describe what you want to build…' : 'Ask Oubli anything…'}
+      label={squad ? 'Message the lead' : active ? 'Steer the active run' : 'Message Oubli'}
+      placeholder={paused ? squad ? 'Answer the question above…' : 'Resume the run above…' : squad ? active ? 'Tell the lead something. It reads it when its team is back…' : 'Ask the lead, or say what to change or add…' : active ? 'Steer Oubli while it works…' : heroMode ? 'Describe what you want to build…' : 'Ask Oubli anything…'}
       disabled={paused || chat.recoveryRequired} onSend={handleSend} sendDisabled={!message.trim() || unavailable || (active && attachmentCount > 0)}
       onStop={() => void chat.stop()} stopDisabled={chat.controlBusy}
       before={<ComposerAttachmentTray attachments={attachments} className="pb-2.5" />}
@@ -571,10 +576,10 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
         <button type="button" onClick={() => setMemoryOpen((open) => !open)} aria-pressed={memoryOpen}
           className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-800 dark:hover:text-ink-inverse', memoryOpen && 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse')}
           title="Memory" aria-label="Memory"><LightBulbIcon className="w-4 h-4" /></button>
-        <ModelSelector value={model} provider={provider} effort={effort} {...pickerCatalogue}
-          disabled={configurationLocked || (eleven && elevenLabs.messages.length > 0)}
+        {(!squad || chat.configuration) && <ModelSelector value={model} provider={provider} effort={effort} {...pickerCatalogue}
+          disabled={squad || configurationLocked || (eleven && elevenLabs.messages.length > 0)}
           onChange={(model, provider, effort) => setSelection({ model, provider, effort })}
-          onOpen={refreshModels} className={MODEL_SELECTOR_CLASS} />
+          onOpen={refreshModels} className={MODEL_SELECTOR_CLASS} />}
       </>} />
   </>
 
@@ -606,8 +611,8 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                       className="shrink-0 rounded-full border border-amber-300/60 bg-amber-50/80 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Cloud browser</span>}
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
-                    <ModeSelector value={interactionMode} onChange={(next) => void switchMode(next)} compact={tight} />
-                    <span aria-hidden className={cn('mx-1 h-4 w-px bg-surface-200 dark:bg-surface-800', tight && 'mx-0.5')} />
+                    {!squad && <><ModeSelector value={interactionMode} onChange={(next) => void switchMode(next)} compact={tight} />
+                    <span aria-hidden className={cn('mx-1 h-4 w-px bg-surface-200 dark:bg-surface-800', tight && 'mx-0.5')} /></>}
                     <button
                       type="button"
                       onClick={() => void handleToggleTakeover()}
@@ -622,10 +627,10 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                       {takeoverState.active && <span>Give back</span>}
                     </button>
                     {voice && <button onClick={() => setMemoryOpen((open) => !open)} aria-pressed={memoryOpen} className={cn(iconButton, memoryOpen && 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse')} title="Memory" aria-label="Memory"><LightBulbIcon className="h-[18px] w-[18px]" /></button>}
-                    <button onClick={() => setThreadsOpen((open) => !open)} aria-pressed={threadsOpen} className={cn(iconButton, threadsOpen && 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse')} title="Threads" aria-label="Threads"><QueueListIcon className="h-[18px] w-[18px]" /></button>
+                    {!squad && <button onClick={() => setThreadsOpen((open) => !open)} aria-pressed={threadsOpen} className={cn(iconButton, threadsOpen && 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse')} title="Threads" aria-label="Threads"><QueueListIcon className="h-[18px] w-[18px]" /></button>}
                     {chat.messages.length > 0 && <button onClick={() => void useContextAgentStore.getState().addContext({ kind: 'thread', sessionId: chat.sessionId, title: messageTitle(chat.messages.find((message) => message.role === 'user')?.parts.flatMap((part) => part.kind === 'text' ? [part.text] : []) ?? []).slice(0, 80) || 'Chat thread' })}
                       className={iconButton} title="Add this conversation to Oubli's context" aria-label="Add this conversation to Oubli's context"><BookmarkIcon className="h-[18px] w-[18px]" /></button>}
-                    <button onClick={() => void handleNewChat()} className={iconButton} title="New chat" aria-label="New chat"><PlusIcon className="h-[18px] w-[18px]" /></button>
+                    {!squad && <button onClick={() => void handleNewChat()} className={iconButton} title="New chat" aria-label="New chat"><PlusIcon className="h-[18px] w-[18px]" /></button>}
                     {!embedded && <button onClick={closePanel} className={iconButton} title="Close" aria-label="Close agent panel"><XMarkIcon className="h-[18px] w-[18px]" /></button>}
                   </div>
                 </div>
@@ -715,10 +720,10 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                   {heroFooter?.(pickStarter)}
                 </div> : <>
                 {!messages.length && !active && <div className="flex h-full min-h-40 flex-col justify-center px-1.5 pb-4">
-                  <p className="tag-label tag-label-slash">{destination === 'search' ? 'Search' : 'Ask Oubli'}</p>
+                  <p className="tag-label tag-label-slash">{destination === 'search' ? 'Search' : squad ? 'Squad lead' : 'Ask Oubli'}</p>
                   <h3 className="mt-3 font-display text-[30px] font-medium leading-[1.02] tracking-[-0.035em]">What’s the move?</h3>
                   <p className="mt-2.5 max-w-[36ch] text-[14px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-                    {destination === 'search' ? 'Ask a question. Oubli searches, reads the sources and cites every claim.' : 'Ask about this page, search the web, or hand Oubli a task. Oubli can drive this browser for you.'}
+                    {squad ? 'Ask about this run, change it, or add something for a team to make.' : destination === 'search' ? 'Ask a question. Oubli searches, reads the sources and cites every claim.' : 'Ask about this page, search the web, or hand Oubli a task. Oubli can drive this browser for you.'}
                   </p>
                   {(STARTERS[destination] ?? []).length > 0 && <div className="mt-6 grid gap-2">
                     {(STARTERS[destination] ?? []).map((starter) => <button key={starter} type="button" onClick={() => pickStarter(starter)}
@@ -782,7 +787,7 @@ function PanelConversation({ destination, embedded = false, onChat, hero, heroFo
                     </ArtifactContent>
                   </Artifact>
                 </details>}
-                {active && <div role="status" className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><span className="h-1.5 w-1.5 rounded-full bg-volt" />Oubli is working · send a message to steer</div>}
+                {active && <div role="status" className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-inverse-muted"><span className="h-1.5 w-1.5 rounded-full bg-volt" />{squad ? 'The lead reads your message when its team is back. To reach an agent now, message it in the formation.' : 'Oubli is working · send a message to steer'}</div>}
                 <div ref={messagesEndRef} />
                 </>}
               </div>
@@ -1292,7 +1297,9 @@ export function MessageBubble({ message, status, onUiAction, onSendMessage, supe
   // Nested output of a chain tool (`think`, the tool fixer's `repair`) renders as a
   // chain-of-thought block; every other part renders flat.
   const live = useContext(PanelSteeringContext)?.live ?? NO_LIVE
-  const items = useMemo(() => groupThinkParts(message.parts.filter((part) => !sent.has(part.key)), status === 'running', live), [message.parts, sent, status, live])
+  // What a Squad team's steps do is on its card, and in full in the run's formation.
+  const teams = useMemo(() => new Set(message.parts.flatMap((part) => part.kind === 'tool' && part.name === FORM_TEAM ? [part.id] : [])), [message.parts])
+  const items = useMemo(() => groupThinkParts(message.parts.filter((part) => !sent.has(part.key) && !teams.has(String(part.path[0]))), status === 'running', live), [message.parts, sent, teams, status, live])
   return <Message from={message.role}>
     {sent.size > 0 && <SentAttachments attachments={[...sent.values()]} />}
     {items.length > 0 && <MessageContent variant={message.role === 'assistant' ? 'flat' : 'contained'} className={cn('min-w-0 w-full', message.role === 'user' && 'group-[.is-user]:bg-surface-100 group-[.is-user]:text-ink dark:group-[.is-user]:bg-surface-800 dark:group-[.is-user]:text-ink-inverse')}>
@@ -1437,6 +1444,7 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
         <SearchChain view={sv} path={path} />
       </>
     }
+    if (part.name === FORM_TEAM) return <TeamCard tool={part} parts={allParts} running={status === 'running'} />
     const failed = part.status === 'error' || part.status === 'failed'
     const toolState = part.finished ? failed ? 'output-error' : 'output-available' : status === 'running' ? 'input-available' : 'input-streaming'
     return <>
@@ -1486,6 +1494,29 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
     {research}
     {text.trim() && <MessageResponse>{text}</MessageResponse>}
   </div>
+}
+
+/** A team the Squad lead formed: its steps and how far each is. A step at work takes a message of its own. */
+function TeamCard({ tool, parts, running }: { tool: ToolPart; parts: PanelPart[]; running: boolean }) {
+  const { name, steps } = useMemo(() => teamSteps(tool, parts), [tool, parts])
+  const failed = tool.status === 'error' || tool.status === 'failed'
+  return <Tool className="my-3 overflow-hidden border-surface-200 dark:border-surface-700">
+    <ToolHeader type="dynamic-tool" toolName={tool.name} title={name ? `Team · ${agentName(name)}` : 'Team'}
+      state={tool.finished ? failed ? 'output-error' : 'output-available' : running ? 'input-available' : 'input-streaming'} />
+    {steps.length > 0 && <ol className="space-y-1 px-3 pb-3 text-xs">
+      {steps.map((step) => <li key={step.name}><SteerTarget agent={step.name}>
+        <span className="flex min-w-0 items-center gap-2">
+          <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-full', step.state === 'working' ? 'animate-pulse bg-volt' : step.state === 'done' ? 'bg-emerald-500' : 'bg-surface-300 dark:bg-surface-600')} />
+          <span className="truncate font-medium">{agentName(step.name)}</span>
+          <span className="ml-auto shrink-0 text-ink-muted dark:text-ink-inverse-muted">{step.state === 'working' ? step.inside.map(agentName).join(', ') || 'Working' : step.state === 'done' ? 'Done' : 'Waiting'}</span>
+        </span>
+      </SteerTarget></li>)}
+    </ol>}
+    <ToolContent>
+      <ToolInput input={tool.input} />
+      {tool.finished && <ToolOutput output={failed ? null : tool.output ?? '(empty result)'} errorText={failed ? displayValue(tool.output) || 'The team failed' : undefined} />}
+    </ToolContent>
+  </Tool>
 }
 
 type SaidPart = ChainOfThoughtPart | Exclude<PanelPart, ToolPart | NativePart | ChainOfThoughtPart>

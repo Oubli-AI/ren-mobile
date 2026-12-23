@@ -2,7 +2,7 @@
 # `python agent/api/main.py`): Oubli's own code (github.com/Oubli-AI/ren, was ImRonAI/TheBrowser) at one commit, unmodified, with its pinned
 # Strands source and requirements. compose.yaml sets what Oubli's deploy/ron.env.example leaves to the host.
 FROM python:3.14-slim-bookworm
-ARG REN_COMMIT=fedf10e098ef37ac6c3c03ab3e13e75105948e27
+ARG REN_COMMIT=05c9b948dabfe605b2772e1988924ebf08169303
 RUN apt-get update && apt-get install -y --no-install-recommends git build-essential socat curl xz-utils && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.7.12 /uv /usr/local/bin/uv
 # Node 26 + pnpm installed before app code so code updates keep this layer cached.
@@ -27,6 +27,9 @@ RUN bash deploy/prepare-strands.sh \
 # electron-playwright-mcp, part of Oubli's repository: Oubli's MCP server (agent/api/core/ren_mcp.py) builds its browser
 # tools from it at startup.
 RUN uv pip install --system --no-cache --no-deps ./electron-playwright-mcp && uv pip check --system
+# Squad's live voices (agent/rooms) run from this image in an environment of their own: LiveKit Agents wants newer
+# versions than Oubli's pins. compose.yaml's `rooms` starts them.
+RUN uv venv /opt/rooms && uv pip install --python /opt/rooms/bin/python --no-cache -r agent/rooms/requirements.txt
 # Oubli's agents watch ./tools for tools they write (native load_tools_from_directory), so the agents' user owns it.
 RUN useradd --create-home --uid 1000 ren && install -d -o ren -g ren /home/ren/data /opt/ren/tools && chown -R ren:ren /opt/ms-playwright
 USER 1000:1000
