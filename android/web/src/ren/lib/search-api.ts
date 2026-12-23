@@ -64,7 +64,16 @@ export interface AgentSearchResult {
 export interface AgentImageResult { url: string; width?: number | null; height?: number | null; [key: string]: unknown }
 export interface Citation { url: string; title: string }
 /** One tool the Search agent called, as Strands reports it: its input, then its result. */
-export interface AgentToolStep { id: string; name: string; input: unknown; status: 'success' | 'error' | null; output: unknown }
+export interface AgentToolStep {
+  id: string
+  name: string
+  input: unknown
+  status: 'success' | 'error' | null
+  output: unknown
+  /** How much of the run's `reasoning` and `text` came before it. */
+  thought: number
+  said: number
+}
 export interface SourceError { source: string; code: string; message: string; status?: number | null }
 
 export interface SearchConversationTurn {
@@ -299,7 +308,7 @@ function applyAgentEvent(run: AgentRunState, name: string, data: Record<string, 
       const { id, name: tool, input } = data as Pick<AgentToolStep, 'id' | 'name' | 'input'>
       if (run.tools.some((step) => step.id === id)) return run
       return { ...run, status: run.status === 'error' ? 'error' : 'streaming',
-        tools: [...run.tools, { id, name: tool, input, status: null, output: undefined }] }
+        tools: [...run.tools, { id, name: tool, input, status: null, output: undefined, thought: run.reasoning.length, said: run.text.length }] }
     }
     case 'tool_result': {
       const { id, status, output } = data as Pick<AgentToolStep, 'id' | 'status' | 'output'>

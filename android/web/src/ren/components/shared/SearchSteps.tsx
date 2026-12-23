@@ -23,6 +23,7 @@ const XAI_ICONS: Record<string, LucideIcon> = {
   web_search_with_snippets: SearchIcon,
   search_images: ImageIcon,
   browse_page: FileTextIcon,
+  web_fetch: FileTextIcon,
   open_page: FileTextIcon,
   open_page_with_find: FileTextIcon,
   view_image: EyeIcon,
@@ -59,8 +60,10 @@ const Picture = ({ image }: { image: SearchView['images'][number] }) => (
   </ChainOfThoughtImage>
 )
 
-/** A model's reasoning, a step per heading. */
-export const ReasoningSteps = ({ text, active }: { text: string; active: boolean }) => reasoningSteps(text).map(({ label, body }, index, steps) => (
+/** A model's reasoning, a step per heading, or per paragraph where it has none. */
+export const ReasoningSteps = ({ text, active }: { text: string; active: boolean }) => reasoningSteps(text)
+  .flatMap(({ label, body }) => label ? [{ label, body }] : body.split(/\n{2,}/).map((paragraph) => ({ label, body: paragraph })))
+  .map(({ label, body }, index, steps) => (
   <ChainOfThoughtStep key={index} status={active && index === steps.length - 1 ? 'active' : 'complete'}
     label={label ?? <span className="whitespace-pre-wrap break-words">{body}</span>}
     description={label && body && <span className="whitespace-pre-wrap break-words">{body}</span>} />
@@ -77,11 +80,15 @@ export function ServerToolCallStep({ call, active }: { call: ServerToolCall; act
   )
 }
 
-/** The sources an answer cites, then each picture it embeds. */
+/** The sources an answer cites, a badge per site, then each picture it embeds. */
 export function AnswerResultSteps({ sources, images }: Pick<SearchView, 'images'> & { sources: SearchView['results'] }) {
+  const sites = [...new Map(sources.map((source) => [source.label, source])).values()].map((site) => {
+    const pages = sources.filter((source) => source.label === site.label)
+    return pages.length > 1 ? { ...site, label: `${site.label} · ${pages.length}`, hint: pages.map((page) => page.url).join('\n') } : site
+  })
   return <>
     {sources.length > 0 && (
-      <ChainOfThoughtStep icon={GlobeIcon} label={found(sources.length, 'source')}><Badges items={sources} /></ChainOfThoughtStep>
+      <ChainOfThoughtStep icon={GlobeIcon} label={found(sources.length, 'source')}><Badges items={sites} /></ChainOfThoughtStep>
     )}
     {images.map((image) => (
       <ChainOfThoughtStep key={image.url} icon={ImageIcon} label={`Found a picture on ${citationLabel(undefined, image.originUrl ?? image.url)}`}>

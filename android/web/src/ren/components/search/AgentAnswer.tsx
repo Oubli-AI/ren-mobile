@@ -8,7 +8,7 @@
  * provenance footer (model, effort, tokens). Follow-up questions are echoed in the display
  * face above their answers, and a native `PromptInput` composer carries the conversation.
  */
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { CornerDownRight, WrenchIcon } from 'lucide-react'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import {
@@ -83,11 +83,13 @@ function FollowUpQuestion({ question }: { question: string }) {
  */
 function AnswerChain({ run, streaming }: { run: Pick<AgentRunState, 'text' | 'reasoning' | 'tools' | 'citations'>; streaming: boolean }) {
   const shown = new Set<string | undefined>()
-  const steps = run.tools.map((step, index) => {
+  const last = run.tools.at(-1)
+  const steps = run.tools.map((step) => {
     const running = streaming && step.status === null
+    const active = running && step === last && run.reasoning.length === step.thought && run.text.length === step.said
     // Strands' own tools carry their input as an object; xAI's as the JSON text xAI sent.
-    if (typeof step.input === 'string') {
-      return <ServerToolCallStep key={step.id} call={{ id: step.id, name: step.name, arguments: step.input }} active={running && !run.text && index === run.tools.length - 1} />
+    if (typeof step.input === 'string' || step.name === 'web_fetch') {
+      return <ServerToolCallStep key={step.id} call={{ id: step.id, name: step.name, arguments: typeof step.input === 'string' ? step.input : JSON.stringify(step.input) }} active={active} />
     }
     if (!isSearchToolCall(step.name, step.input)) {
       return <ChainOfThoughtStep key={step.id} icon={WrenchIcon} label={step.name.replace(/_/g, ' ')} status={running ? 'active' : 'complete'} />
@@ -104,8 +106,13 @@ function AnswerChain({ run, streaming }: { run: Pick<AgentRunState, 'text' | 're
     <ChainOfThought className="mb-5" defaultOpen>
       <ChainOfThoughtHeader />
       <ChainOfThoughtContent>
-        <ReasoningSteps text={run.reasoning} active={streaming && !run.text && !steps.length} />
-        {steps}
+        {steps.map((step, index) => (
+          <Fragment key={step.key}>
+            <ReasoningSteps text={run.reasoning.slice(run.tools[index - 1]?.thought ?? 0, run.tools[index]?.thought)} active={false} />
+            {step}
+          </Fragment>
+        ))}
+        <ReasoningSteps text={run.reasoning.slice(last?.thought ?? 0)} active={streaming && run.text.length === (last?.said ?? 0)} />
         <AnswerResultSteps sources={sources} images={images} />
       </ChainOfThoughtContent>
     </ChainOfThought>
