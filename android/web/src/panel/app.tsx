@@ -204,16 +204,16 @@ function SearchCard({ step }: { step: Step }) {
         )}
         {search.pictures.length > 0 && (
           <ChainOfThoughtStep icon={ImageIcon} label={`Found ${search.pictures.length} ${search.pictures.length === 1 ? "picture" : "pictures"}`} status={pending ? "active" : "complete"}>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-3 gap-y-1">
+            <ChainOfThoughtSearchResults className="grid grid-cols-2 items-start">
               {search.pictures.map((pic, idx) => (
                 <ChainOfThoughtImage key={`${pic.imageUrl}-${idx}`} caption={pic.title}>
                   {pic.localIndex !== undefined ? (
                     <button type="button" aria-label={pic.title ?? "Image result"} onClick={() => tell({ type: "image", step: step.id, n: pic.localIndex ?? 1 })}>
-                      <Image src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-56 border" />
+                      <Image src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-[150px] border object-cover" />
                     </button>
                   ) : (
                     <a href={pic.originUrl ?? pic.imageUrl} aria-label={pic.title ?? "Visual result"} className="relative">
-                      <Image src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-56 border" />
+                      <Image src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-[150px] border object-cover" />
                       {pic.duration !== undefined && (
                         <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-xs text-white">{pic.duration}</span>
                       )}
@@ -221,7 +221,7 @@ function SearchCard({ step }: { step: Step }) {
                   )}
                 </ChainOfThoughtImage>
               ))}
-            </div>
+            </ChainOfThoughtSearchResults>
           </ChainOfThoughtStep>
         )}
         {search.summary !== undefined && <ChainOfThoughtStep label="Summary" description={<span className="whitespace-pre-wrap break-words">{search.summary}</span>} />}
