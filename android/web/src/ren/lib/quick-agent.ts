@@ -1,5 +1,5 @@
 /**
- * What the shortcut's prompt window (Option+Space, `src/QuickAgent.tsx`) hands the main window's Agent Panel: the
+ * What the shortcut's prompt window (Control+Shift+Space, `src/QuickAgent.tsx`) hands the main window's Agent Panel: the
  * prompt, the context picked for it, the agent it is for and the model to run it on. It crosses two IPC hops, so the
  * main window reads it back with `parseQuickAgentRequest`.
  *

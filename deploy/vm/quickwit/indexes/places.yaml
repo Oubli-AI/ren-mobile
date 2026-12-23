@@ -1,0 +1,24 @@
+# Places worldwide with their coordinates, from Overture Maps.
+# record: freq for the reason entertainment.yaml gives.
+version: 0.9
+index_id: places
+doc_mapping:
+  mode: strict
+  field_mappings:
+    - {name: id, type: text, tokenizer: raw}
+    - {name: name, type: text, record: freq, fieldnorms: true}
+    - {name: category, type: text, record: freq, fieldnorms: true}
+    - {name: categories, type: array<text>}
+    - {name: brand, type: text}
+    - {name: address, type: text}
+    - {name: city, type: text, record: freq, fieldnorms: true}
+    - {name: region, type: text, tokenizer: raw, fast: true}
+    - {name: postcode, type: text, tokenizer: raw}
+    - {name: country, type: text, tokenizer: raw, fast: true}
+    - {name: latitude, type: f64, fast: true}
+    - {name: longitude, type: f64, fast: true}
+    - {name: phone, type: text, indexed: false}
+    - {name: url, type: text, indexed: false}
+    - {name: confidence, type: f64, fast: true}
+search_settings:
+  default_search_fields: [name, category, city]

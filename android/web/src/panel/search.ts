@@ -49,6 +49,10 @@ const TITLES: Record<string, string> = {
   exa_get_contents: "Exa Page Contents",
   search_engine: "Bright Data Search",
   places_search: "Places Search",
+  quickwit_search: "Quickwit Search",
+  semantic_scholar_search_papers_by_relevance: "Semantic Scholar",
+  semantic_scholar_search_paper_by_title: "Semantic Scholar",
+  semantic_scholar_snippet_search: "Semantic Scholar",
   web_search_call: "Web Search",
   web_search: "Web Search",
   news_search: "News Search",
@@ -123,6 +127,14 @@ export function formatSourceLabel(title: string | null | undefined, url: string)
   return clean || url.trim() || "source"
 }
 
+/** The words an Elasticsearch query (Quickwit's `body.query`) searches for: every text in it but its settings. */
+const ES_SETTINGS = new Set(["fields", "default_field", "type", "operator", "default_operator", "minimum_should_match"])
+const esQueryWords = (value: unknown): string[] =>
+  typeof value === "string" ? [value]
+  : Array.isArray(value) ? value.flatMap(esQueryWords)
+  : isRecord(value) ? Object.entries(value).flatMap(([key, entry]) => (ES_SETTINGS.has(key) ? [] : esQueryWords(entry)))
+  : []
+
 export function isSearchStep(step: Step): boolean {
   if (step.kind !== "tool") return true
   const canonical = canonicalToolName(step.name)
@@ -145,7 +157,8 @@ export function parseSearchStep(step: Step): ParsedMobileSearch {
   if (step.detail && step.state !== "failed") addQuery(step.detail)
   const args = tryJson(step.input)
   if (isRecord(args)) {
-    for (const key of ["query", "q", "search_query", "location", "url", "key"]) addQuery(asString(args[key]))
+    for (const key of ["query", "q", "search_query", "keyword", "title", "location", "url", "key"]) addQuery(asString(args[key]))
+    if (isRecord(args["body"])) for (const words of esQueryWords(args["body"]["query"])) addQuery(asString(words))
     for (const key of ["queries", "urls"]) {
       const list = args[key]
       if (Array.isArray(list)) for (const entry of list) addQuery(asString(entry))
@@ -191,7 +204,8 @@ export function parseSearchStep(step: Step): ParsedMobileSearch {
     addPill({ label: formatSourceLabel(video.title, video.url), url: video.url, title: video.title })
   }
 
-  const ingestItem = (item: Record<string, unknown>) => {
+  const ingestItem = (item: Record<string, unknown>): void => {
+    if (isRecord(item["paper"])) return ingestItem(item["paper"])
     const props = isRecord(item["properties"]) ? item["properties"] : {}
     const place = isRecord(item["place"]) ? item["place"] : {}
     const url = asString(item["url"]) ?? asString(item["link"]) ?? asString(item["page_url"]) ?? asString(item["provider_url"]) ?? asString(place["maps_url"])
@@ -227,6 +241,12 @@ export function parseSearchStep(step: Step): ParsedMobileSearch {
         ingest(parsed)
         return
       }
+      // A tool that answers one JSON block a result (Semantic Scholar's) reaches the phone as those blocks joined by newlines.
+      const blocks = trimmed.split(/\n(?=\{)/)
+      if (blocks.length > 1) {
+        blocks.forEach(ingest)
+        return
+      }
       for (const m of trimmed.matchAll(/'url'\s*:\s*'((?:https?:\/\/)[^'\\]+)'/g)) {
         if (m[1]) addPill({ label: formatSourceLabel(undefined, m[1]), url: m[1] })
       }
@@ -257,11 +277,15 @@ export function parseSearchStep(step: Step): ParsedMobileSearch {
         }
       }
     }
-    for (const key of ["items", "results", "organic", "locations", "places", "citations"]) {
+    for (const key of ["items", "results", "organic", "locations", "places", "citations", "data"]) {
       const list = value[key]
       if (Array.isArray(list)) {
         for (const entry of list) if (isRecord(entry)) ingestItem(entry)
       }
+    }
+    const hits = isRecord(value["hits"]) ? value["hits"]["hits"] : undefined
+    if (Array.isArray(hits)) {
+      for (const hit of hits) if (isRecord(hit) && isRecord(hit["_source"])) ingestItem(hit["_source"])
     }
     for (const key of ["web", "news", "videos", "discussions"]) {
       const section = value[key]

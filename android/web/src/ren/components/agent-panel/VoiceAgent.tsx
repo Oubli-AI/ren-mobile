@@ -4,13 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { WebPreview, WebPreviewBody } from '@/components/ai-elements/web-preview'
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import { Message, MessageContent, MessageResponse } from '@/components/ai-elements/message'
-import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
-import { Task, TaskContent, TaskItem, TaskTrigger } from '@/components/ai-elements/task'
+import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
+import { Task, TaskContent, TaskTrigger } from '@/components/ai-elements/task'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
-import { AudioLinesIcon, ChevronDownIcon, GlobeIcon, ImageIcon, MicIcon, MicOffIcon, MonitorUpIcon, CameraIcon, SearchIcon, SparklesIcon, SquareIcon, PauseIcon, PhoneIcon, RefreshCwIcon } from 'lucide-react'
+import { AudioLinesIcon, ChevronDownIcon, MicIcon, MicOffIcon, MonitorUpIcon, CameraIcon, SquareIcon, PauseIcon, PhoneIcon, RefreshCwIcon } from 'lucide-react'
 import { VoiceSettings } from './VoiceSettings'
-import { extractSearchView, isSearchToolCall } from './AgentPanel'
+import { SearchSteps } from '@/components/shared/SearchSteps'
+import { extractSearchView, isSearchToolCall } from '@/lib/search-view'
 import { useVoiceSettingsStore } from '@/stores/voiceSettingsStore'
 import { DUPLEX_LIVE_MODEL, liveModelLabel, micConstraints, isMicUnavailableError, personaState, personaCaption } from '@/lib/voice-settings'
 import type { LiveDuplex } from '@/context/AgentUiContext'
@@ -711,49 +712,7 @@ function LiveTranscript({
         <Task key={turn.id} className="my-3" defaultOpen={running || sv.images.length > 0}>
           <TaskTrigger title={sv.title} description={sv.description} status={sv.status} />
           <TaskContent>
-            {sv.queries.length > 0 && (
-              <ChainOfThoughtStep icon={SearchIcon} label="Queries" status={running && !sv.results.length ? 'active' : 'complete'}>
-                <ChainOfThoughtSearchResults>
-                  {sv.queries.map((q) => <ChainOfThoughtSearchResult key={q}>{q}</ChainOfThoughtSearchResult>)}
-                </ChainOfThoughtSearchResults>
-              </ChainOfThoughtStep>
-            )}
-            {sv.results.length > 0 && (
-              <ChainOfThoughtStep icon={GlobeIcon} label={`Sources (${sv.results.length})`} status={running ? 'active' : 'complete'}>
-                <ChainOfThoughtSearchResults>
-                  {sv.results.map((r, i) => (
-                    r.url ? (
-                      <a key={r.url} href={r.url} target="_blank" rel="noopener noreferrer" title={r.hint ?? r.url}>
-                        <ChainOfThoughtSearchResult>{r.label}</ChainOfThoughtSearchResult>
-                      </a>
-                    ) : (
-                      <ChainOfThoughtSearchResult key={`${r.label}-${i}`} title={r.hint}>{r.label}</ChainOfThoughtSearchResult>
-                    )
-                  ))}
-                </ChainOfThoughtSearchResults>
-              </ChainOfThoughtStep>
-            )}
-            {sv.images.length > 0 && (
-              <ChainOfThoughtStep icon={ImageIcon} label={`Images (${sv.images.length})`} status={running ? 'active' : 'complete'}>
-                {sv.images.map((img) => {
-                  const picture = <img src={img.url} alt={img.caption ?? 'Search result'} loading="lazy" referrerPolicy="no-referrer" className="max-h-48 max-w-full object-contain" />
-                  return (
-                    <ChainOfThoughtImage key={img.url} caption={img.caption}>
-                      {img.originUrl ? (
-                        <a href={img.originUrl} target="_blank" rel="noopener noreferrer" className="block max-h-full max-w-full">
-                          {picture}
-                        </a>
-                      ) : picture}
-                    </ChainOfThoughtImage>
-                  )
-                })}
-              </ChainOfThoughtStep>
-            )}
-            {sv.summary && (
-              <ChainOfThoughtStep icon={SparklesIcon} label={sv.status === 'error' ? 'Error' : 'Summary'} status="complete">
-                <TaskItem>{sv.summary}</TaskItem>
-              </ChainOfThoughtStep>
-            )}
+            <SearchSteps view={sv} />
           </TaskContent>
         </Task>
       )

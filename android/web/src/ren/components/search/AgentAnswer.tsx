@@ -1,15 +1,16 @@
 /**
  * The Answer panel — the Strands Harness Search Agent's (`xai/grok-4.7`) streamed
  * answer as a single reading column. Every answer is a card with a 2px volt rule and a
- * mono "REN" label: an optional "Show reasoning" disclosure, the answer itself with a caret
+ * mono "REN" label: an AI Elements Chain of Thought (the agent's reasoning, each search it ran with its
+ * results as badges and its pictures and video stills as images), the answer itself with a caret
  * while it streams (a skeleton and shimmer "Searching" in the label until the first words
  * arrive, then "Writing"), numbered mono source chips and a
  * provenance footer (model, effort, tokens). Follow-up questions are echoed in the display
  * face above their answers, and a native `PromptInput` composer carries the conversation.
  */
-import { useState, type ReactNode } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ChevronDown, CornerDownRight } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { CornerDownRight, GlobeIcon, SearchIcon, WrenchIcon } from 'lucide-react'
+import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import {
   PromptInput,
   PromptInputBody,
@@ -22,7 +23,8 @@ import {
 import { MessageResponse } from '@/components/ai-elements/message'
 import { OubliMark } from '@/components/brand'
 import type { AgentRunState, Citation, SearchConversationTurn } from '@/lib/search-api'
-import { cn } from '@/utils/cn'
+import { renderSearchPills, SearchSteps } from '@/components/shared/SearchSteps'
+import { citationLabel, extractSearchView, isSearchToolCall } from '@/lib/search-view'
 import { AnswerSkeleton, LiveText, SourceErrorNotice } from './primitives'
 import { Favicon } from './ResultRow'
 import { hostname, stripCitationMarkers } from './tabs-meta'
@@ -75,40 +77,41 @@ function FollowUpQuestion({ question }: { question: string }) {
   )
 }
 
-function ReasoningDisclosure({ reasoning, streaming }: { reasoning: string; streaming: boolean }) {
-  const [open, setOpen] = useState(false)
-  const reduced = useReducedMotion()
-  if (!reasoning) return null
-  const label = open ? 'Hide reasoning' : 'Show reasoning'
+/**
+ * How the answer was found. A search tool's step holds its queries, results and pictures; an answer that ran no tools
+ * (Brave Answers, Exa) shows the sources it cites.
+ */
+function AnswerChain({ run, streaming }: { run: Pick<AgentRunState, 'reasoning' | 'tools' | 'citations'>; streaming: boolean }) {
+  const cited = run.tools.length ? [] : run.citations
+  if (!run.reasoning && !run.tools.length && !cited.length) return null
   return (
-    <div className="mb-4">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        className="-ml-2 inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-ink-secondary transition-colors duration-150 hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-secondary dark:hover:bg-surface-850 dark:hover:text-ink-inverse"
-      >
-        {streaming ? <LiveText tone="muted">{label}</LiveText> : label}
-        <ChevronDown className={cn('h-4 w-4 transition-transform duration-200', open && 'rotate-180')} aria-hidden />
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={reduced ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="overflow-hidden"
-          >
-            <div className="mt-2 max-h-56 overflow-y-auto border-l-2 border-surface-200 py-1 pl-4 scrollbar-thin dark:border-surface-700">
-              <p className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-                {reasoning}
-              </p>
-            </div>
-          </motion.div>
+    <ChainOfThought className="mb-5" isStreaming={streaming}>
+      <ChainOfThoughtHeader />
+      <ChainOfThoughtContent>
+        {run.reasoning && (
+          <ChainOfThoughtStep label="Reasoning" status={streaming ? 'active' : 'complete'}>
+            <p className="max-h-56 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed scrollbar-thin">{run.reasoning}</p>
+          </ChainOfThoughtStep>
         )}
-      </AnimatePresence>
-    </div>
+        {run.tools.map((step) => {
+          const running = streaming && step.status === null
+          if (!isSearchToolCall(step.name, step.input)) {
+            return <ChainOfThoughtStep key={step.id} icon={WrenchIcon} label={step.name.replace(/_/g, ' ')} status={running ? 'active' : 'complete'} />
+          }
+          const view = extractSearchView({ name: step.name, input: step.input, output: step.output, finished: !running, status: step.status ?? undefined })
+          return (
+            <ChainOfThoughtStep key={step.id} icon={SearchIcon} label={view.title} description={view.description} status={running ? 'active' : 'complete'}>
+              <SearchSteps view={view} />
+            </ChainOfThoughtStep>
+          )
+        })}
+        {cited.length > 0 && (
+          <ChainOfThoughtStep icon={GlobeIcon} label={`Sources (${cited.length})`}>
+            {renderSearchPills(cited.map((citation) => ({ label: citationLabel(citation.title, citation.url), url: citation.url })))}
+          </ChainOfThoughtStep>
+        )}
+      </ChainOfThoughtContent>
+    </ChainOfThought>
   )
 }
 
@@ -187,7 +190,7 @@ export function AgentAnswer({
             <section key={turn.id} aria-label={`Turn ${index + 1}`}>
               {index > 0 && turn.question && <FollowUpQuestion question={turn.question} />}
               <AnswerCard streaming={false}>
-                <ReasoningDisclosure reasoning={turn.reasoning} streaming={false} />
+                <AnswerChain run={turn} streaming={false} />
                 {turn.text && (
                   <div className={PROSE}>
                     <MessageResponse className="prose prose-sm dark:prose-invert max-w-none" mode="static" isAnimating={false} parseIncompleteMarkdown={false}>{stripCitationMarkers(turn.text)}</MessageResponse>
@@ -204,7 +207,7 @@ export function AgentAnswer({
       {turns.length > 0 && activeQuestion && <FollowUpQuestion question={activeQuestion} />}
 
       <AnswerCard streaming={streaming} label={run.text ? 'Writing' : 'Searching'}>
-        <ReasoningDisclosure reasoning={run.reasoning} streaming={streaming} />
+        <AnswerChain run={run} streaming={streaming} />
 
         {(idle || streaming) && !run.text ? (
           <AnswerSkeleton />
