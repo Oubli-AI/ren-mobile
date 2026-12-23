@@ -16,6 +16,11 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -102,8 +107,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -249,6 +257,23 @@ public fun BrowserScreen(
                     Box(Modifier.fillMaxHeight().fillMaxWidth(tab.progress.coerceIn(5, 100) / 100f).background(p.mark))
                 }
             }
+            if (state.watching) {
+                val shape = RoundedCornerShape(Radius.card)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(p.chrome)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clip(shape)
+                        .border(1.dp, rememberIridescentBrush(), shape)
+                        .clickable(role = Role.Button) { browser.watch(false) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Watching Oubli", style = Type.label, color = p.ink, modifier = Modifier.weight(1f))
+                    Text("Back to your tab", style = Type.caption, color = p.ink2)
+                }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (tab.home) {
                     BrowserHome(runtime, go)
@@ -298,7 +323,7 @@ public fun BrowserScreen(
         }
         BottomBar(
             tab = tab,
-            count = state.tabs.size,
+            count = state.tabs.count { !it.agent },
             orb = orb,
             onBack = browser::back,
             onForward = browser::forward,
@@ -306,7 +331,7 @@ public fun BrowserScreen(
             onTabs = { tabs = true },
             onMore = { menu = true },
             onSwipeTab = { delta ->
-                val list = state.tabs
+                val list = state.tabs.filterNot { it.agent }
                 val currentIndex = list.indexOfFirst { it.id == tab.id }
                 if (currentIndex >= 0) {
                     val nextIndex = currentIndex + delta
@@ -319,7 +344,7 @@ public fun BrowserScreen(
         )
     }
 
-    if (tabs) TabsSheet(browser, state.tabs, state.active, onDismiss = { tabs = false })
+    if (tabs) TabsSheet(browser, state.tabs, state.active, state.watching, onDismiss = { tabs = false })
     if (menu) {
         MenuSheet(
             tab = tab,
@@ -894,13 +919,14 @@ private fun BarKey(icon: ImageVector, description: String, enabled: Boolean, onC
 /** The open tabs: filter Normal or Private, tap one to show it, close one or all, reopen closed tabs, or open a new tab. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TabsSheet(browser: Browser, tabs: List<BrowserTab>, active: String?, onDismiss: () -> Unit) {
+private fun TabsSheet(browser: Browser, tabs: List<BrowserTab>, active: String?, watching: Boolean, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val closedTabs by browser.history.closedTabs.collectAsStateWithLifecycle()
     var showPrivate by rememberSaveable {
         mutableStateOf(tabs.firstOrNull { it.id == active }?.incognito == true)
     }
-    val normalCount = tabs.count { !it.incognito }
+    val agentTabs = tabs.filter { it.agent }
+    val normalCount = tabs.count { !it.incognito && !it.agent }
     val privateCount = tabs.count { it.incognito }
     LaunchedEffect(privateCount, normalCount) {
         if (showPrivate && privateCount == 0 && normalCount > 0) {
@@ -908,7 +934,7 @@ private fun TabsSheet(browser: Browser, tabs: List<BrowserTab>, active: String?,
         }
     }
     val shownTabs = remember(tabs, showPrivate) {
-        tabs.filter { it.incognito == showPrivate }
+        tabs.filter { it.incognito == showPrivate && !it.agent }
     }
 
     ModalBottomSheet(
@@ -939,6 +965,37 @@ private fun TabsSheet(browser: Browser, tabs: List<BrowserTab>, active: String?,
                         },
                         tone = KeyTone.Accent,
                     )
+                }
+            }
+            // Oubli's own tabs, kept apart from the user's: one row that shows Oubli's tab (Watch Oubli) or goes back.
+            if (!showPrivate && agentTabs.isNotEmpty()) {
+                val shape = RoundedCornerShape(Radius.card)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                        .heightIn(min = 56.dp)
+                        .clip(shape)
+                        .background(p.card)
+                        .border(1.dp, rememberIridescentBrush(), shape)
+                        .clickable(role = Role.Button) {
+                            browser.watch(!watching)
+                            onDismiss()
+                        }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Oubli · ${agentTabs.size}", style = Type.label, color = p.ink, maxLines = 1)
+                        Text(
+                            agentTabs.joinToString { it.label },
+                            style = Type.caption,
+                            color = p.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(if (watching) "Back to your tab" else "Watch Oubli", style = Type.caption, color = p.ink2)
                 }
             }
             if (shownTabs.isEmpty()) {
@@ -1324,3 +1381,25 @@ internal fun size(bytes: Long): String? = when {
     bytes < 1_000_000 -> "${(bytes + 500) / 1000} KB"
     else -> "%.1f MB".format(bytes / 1_000_000.0)
 }
+
+/** Oubli's own tabs: a light iridescent edge that drifts, still when the system has animations off (Tim, 2026-12-22). */
+@Composable
+private fun rememberIridescentBrush(): Brush {
+    val still = rememberReduceMotion()
+    val shift = if (still) {
+        0f
+    } else {
+        val drift by rememberInfiniteTransition(label = "iridescent").animateFloat(
+            initialValue = 0f,
+            targetValue = IRIDESCENT_SPAN,
+            animationSpec = infiniteRepeatable(tween(IRIDESCENT_MS, easing = LinearEasing)),
+            label = "drift",
+        )
+        drift
+    }
+    return Brush.linearGradient(IRIDESCENT, start = Offset(shift, 0f), end = Offset(shift + IRIDESCENT_SPAN, IRIDESCENT_SPAN / 3f), tileMode = TileMode.Mirror)
+}
+
+private val IRIDESCENT = listOf(Color(0xFF7DD3FC), Color(0xFFC4B5FD), Color(0xFFF9A8D4), Color(0xFFFDE68A), Color(0xFF86EFAC))
+private const val IRIDESCENT_SPAN = 600f
+private const val IRIDESCENT_MS = 6000

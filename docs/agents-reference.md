@@ -523,6 +523,15 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   old listener on the phone's Tailscale address is gone (the owner's Mac has no Tailscale, so nothing could reach it).
   `browser_click` taps the element's place on screen (`Browser.tap`), so the page sees a real gesture; a tab that
   isn't on screen gets the element's own `click()`.
+- **Oubli's own tabs** (owner, 2026-12-22: agents never disrupt the user; `BrowserTab.agent`, `BrowserState.target`,
+  `Browser.target`, `Browser.watch`): `browser_open`, and `browser_navigate` on one of the user's tabs, open a tab of
+  Oubli's behind the user's, and every browser tool works on `target` (Oubli's current tab, else the user's active tab)
+  without selecting it. `browser_tabs` marks each tab `user` or `oubli`. Pop-ups from Oubli's pages become Oubli's tabs;
+  their page dialogs are answered at once (cancel, or leave for beforeunload), and full screen and file pickers are
+  refused while the tab isn't on screen. The tab sheet lists the user's tabs and one "Oubli · N" row with an iridescent
+  border (still with reduced motion); tapping it is Watch Oubli, which shows Oubli's current tab and follows it, and a
+  "Back to your tab" pill returns to the user's tab. `browser_screenshot` of a tab that isn't on screen says to read the
+  page instead. Oubli desktop does the same with a 50/50 split (ren `electron/main.ts`).
 - **Oubli desktop on the hub** (`agent/api/core/ren_mcp.py` in `ImRonAI/TheBrowser`): FastMCP server `ren-desktop` at
   `/mcp/` with the browser under `browser_` (a proxy over the `electron-playwright-mcp` server its own agents drive)
   and Oubli's agent as `ask_ren`, `ren_threads`, `ren_thread` and `ren_cancel`. With `REN_HUB_URL` and `REN_HUB_TOKEN`

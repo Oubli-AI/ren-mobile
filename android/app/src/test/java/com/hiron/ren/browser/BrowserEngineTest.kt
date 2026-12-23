@@ -84,6 +84,58 @@ class BrowserEngineTest {
     }
 
     @Test
+    fun oubliWorksInItsOwnTabsAndWatchingFollowsIt() {
+        var storedTabsJson: String? = null
+        val browser = Browser(
+            context = app,
+            store = BrowserStore({ storedTabsJson }, { storedTabsJson = it }),
+            favorites = Favorites({ null }, {}),
+            token = { "tok" },
+            history = BrowserHistory({ null }, {}),
+            sitePermissions = SitePermissionsManager(app),
+            browserSettings = Settings(app),
+        )
+        val mine = checkNotNull(browser.state.value.active)
+        browser.load(mine, "https://example.com/mine")
+
+        val oubli = browser.open("https://example.com/oubli", select = false, agent = true)
+        browser.target(oubli)
+        assertEquals(mine, browser.state.value.active)
+        assertEquals(oubli, browser.state.value.target)
+
+        // Its page's dialogs and pop-ups stay off the user's screen.
+        val oubliView = checkNotNull(browser.shown(oubli))
+        val chrome = checkNotNull(shadowOf(oubliView).webChromeClient)
+        val alert = ShadowJsPromptResult.newInstance()
+        assertTrue(chrome.onJsAlert(oubliView, "https://example.com/oubli", "Hi", alert))
+        assertTrue(shadowOf(alert).wasCancelled())
+        assertNull(browser.jsDialog.value)
+        val popup = android.os.Message.obtain(android.os.Handler(android.os.Looper.getMainLooper())).apply { obj = oubliView.WebViewTransport() }
+        assertTrue(chrome.onCreateWindow(oubliView, false, true, popup))
+        val popupId = checkNotNull(browser.state.value.agentTab)
+        assertTrue(browser.state.value.tabs.first { it.id == popupId }.agent)
+        assertEquals(mine, browser.state.value.active)
+        browser.target(oubli)
+
+        browser.watch(true)
+        assertEquals(oubli, browser.state.value.active)
+        assertTrue(browser.state.value.watching)
+        val second = browser.open("https://example.com/second", select = false, agent = true)
+        browser.target(second)
+        assertEquals(second, browser.state.value.active)
+
+        browser.watch(false)
+        assertEquals(mine, browser.state.value.active)
+        assertFalse(browser.state.value.watching)
+        assertTrue(BrowserStore({ storedTabsJson }, {}).load().tabs.first { it.id == oubli }.agent)
+
+        browser.close(mine)
+        val active = checkNotNull(browser.state.value.current)
+        assertFalse(active.agent)
+        assertTrue(active.home)
+    }
+
+    @Test
     fun incognitoTabsExcludeStoreHistoryAndVisitedAndCloseCleanly() {
         var storedTabsJson: String? = null
         var storedHistoryJson: String? = null
