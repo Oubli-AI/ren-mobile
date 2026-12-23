@@ -6,6 +6,11 @@ backup=$(cat /opt/oubli-deploy/last-backup)
 for image in $(grep -o 'ren-\(api\|browser\):[0-9a-f]*' "$REPO/deploy/vm/compose.yaml"); do
   docker image inspect "$image" > /dev/null || { echo "no image $image: run build first"; exit 1; }
 done
+# The running images stay on the server to go back to: the hourly prune keeps any image a container, even a stopped
+# one, still uses.
+for image in $(docker ps --format '{{.Image}}' | grep -E '^ren-(api|browser):'); do
+  docker create --name "kept-$(echo "$image" | tr ':' '-')" "$image" > /dev/null 2>&1 || true
+done
 cp "$REPO/deploy/vm/compose.yaml" compose.yaml
 cp "$REPO/deploy/vm/ren/Dockerfile" ren/Dockerfile
 cp "$REPO/deploy/vm/browser/Dockerfile" browser/Dockerfile
