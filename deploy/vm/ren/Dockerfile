@@ -2,7 +2,7 @@
 # `python agent/api/main.py`): Oubli's own code (github.com/Oubli-AI/ren, was ImRonAI/TheBrowser) at one commit, unmodified, with its pinned
 # Strands source and requirements. compose.yaml sets what Oubli's deploy/ron.env.example leaves to the host.
 FROM python:3.14-slim-bookworm
-ARG REN_COMMIT=0558d206b3e9d49f77d4cee7763a9e3a296d454c
+ARG REN_COMMIT=0cad0f90b13d478569882ae83968eb986ce52d65
 RUN apt-get update && apt-get install -y --no-install-recommends git build-essential socat curl xz-utils && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.7.12 /uv /usr/local/bin/uv
 # Node 26 + pnpm installed before app code so code updates keep this layer cached.
@@ -15,7 +15,7 @@ RUN curl -fsSLO "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" \
     && rm "node-v$NODE-linux-x64.tar.xz" && npm install -g pnpm@12.16.1 && npm cache clean --force
 WORKDIR /opt/ren
 RUN git clone --filter=blob:none --no-checkout https://github.com/Oubli-AI/ren.git . \
-    && git sparse-checkout set agent deploy \
+    && git sparse-checkout set agent deploy electron-playwright-mcp \
     && git checkout --detach "$REN_COMMIT"
 # Deep research prints its report with Playwright's Chromium (playwright is in Oubli's requirements); without it ren
 # writes a plain PDF.
@@ -24,11 +24,9 @@ RUN bash deploy/prepare-strands.sh \
     && uv pip install --system --no-cache -r agent/api/requirements.txt \
     && uv pip install --system --no-cache 'fastmcp[apps]==3.4.0' 'mcp==1.26.0' 'pyyaml>=6.0.3' 'httpx>=0.28.1' \
     && python -m playwright install --with-deps chromium
-# electron-playwright-mcp as ren installs it (deploy/vps-install.sh): Oubli's MCP server (agent/api/core/ren_mcp.py)
-# builds its browser tools from it at startup. That package has no remote; the VM's build context holds a copy of its
-# pyproject.toml, README.md and src/electron_playwright_mcp from the owner's checkout (see docs/agents-reference.md).
-COPY electron-playwright-mcp /opt/electron-playwright-mcp
-RUN uv pip install --system --no-cache --no-deps /opt/electron-playwright-mcp && uv pip check --system
+# electron-playwright-mcp, part of Oubli's repository: Oubli's MCP server (agent/api/core/ren_mcp.py) builds its browser
+# tools from it at startup.
+RUN uv pip install --system --no-cache --no-deps ./electron-playwright-mcp && uv pip check --system
 # Oubli's agents watch ./tools for tools they write (native load_tools_from_directory), so the agents' user owns it.
 RUN useradd --create-home --uid 1000 ren && install -d -o ren -g ren /home/ren/data /opt/ren/tools && chown -R ren:ren /opt/ms-playwright
 USER 1000:1000

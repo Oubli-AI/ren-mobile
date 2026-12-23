@@ -3,7 +3,7 @@
 # server desktop (display :1) instead of xvfb-run, so the user can watch it and sign in to sites at desktop.<REN_HOST>.
 # compose.yaml puts it in Oubli's network, where Oubli's `cloud` browser target finds it on loopback (3000, 8931, 9222).
 FROM debian:bookworm-slim
-ARG REN_COMMIT=31e6156c19fa9bbd875feb400e9e7b35d67b475f
+ARG REN_COMMIT=0cad0f90b13d478569882ae83968eb986ce52d65
 # Electron's Chromium system libraries, and libatomic1 for the Node build below (Oubli's image has it through build-essential).
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils \
         libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 libatk-bridge2.0-0 libdrm2 libxkbcommon0 \
@@ -23,10 +23,6 @@ RUN curl -fsSLO "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" \
 RUN useradd --create-home --uid 1000 ren && install -d -o ren -g ren /opt/app /home/ren/.config
 USER 1000:1000
 WORKDIR /opt/app
-# Oubli's package.json takes electron-playwright-mcp from `file:../electron-playwright-mcp`. That package has no remote;
-# the build context holds a copy of the owner's checkout (as Oubli's own build context does), built here first.
-COPY --chown=1000:1000 electron-playwright-mcp electron-playwright-mcp
-RUN cd electron-playwright-mcp && npm install --no-audit --no-fund && npm run build --if-present
 # npm runs a dependency's install scripts only when allowed (docs.npmjs.com/cli/v12/commands/npm-approve-scripts), from
 # package.json or .npmrc in a project: Electron's downloads its program and chrome-sandbox, esbuild's its binary.
 RUN npm config set allow-scripts=electron,esbuild --location=user
