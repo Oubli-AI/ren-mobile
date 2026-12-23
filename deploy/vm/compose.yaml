@@ -101,14 +101,14 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: ren-api:f752968
+    image: ren-api:fedf10e
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
       - search.env
       # SUPABASE_URL and SUPABASE_ANON_KEY (Oubli's publishable key), for Projects signed in to a Oubli account;
-      # SUPABASE_SERVICE_ROLE_KEY for stored and scheduled agents; HF_TOKEN for the storage bucket; EXA_API_KEY and
-      # BRIGHTDATA_API_KEY for Oubli's agents' web tools (no Tavily or Olostep key: owner, 2026-12-05); SEMANTIC_SCHOLAR_API_KEY for
+      # SUPABASE_SERVICE_ROLE_KEY for stored and scheduled agents; HF_TOKEN for the storage bucket; XAI_API_KEY for
+      # the Search page and every agent's `web_search` (Grok); SEMANTIC_SCHOLAR_API_KEY for
       # the Scholarly tab and ASTA_API_KEY for Ai2's tools over the same papers (both optional); TELNYX_API_KEY,
       # TELNYX_ELEVENLABS_CONNECTION and TELNYX_TEXML_APPLICATION for who answers Oubli's number; ELEVENLABS_TOOLS_API_KEY
       # for Vibe's ElevenLabs tools (not the ElevenLabs agents); TELNYX_MCP_AUTHORIZATION for Oubli's phone line on phone
@@ -116,7 +116,7 @@ services:
       # REN_HUB_TOKEN, Oubli's pass (computer.env's EMRYS_GEMINI_TOKEN), which Oubli checks on every call from outside.
       - ren.env
     environment:
-      # Brave on every agent, the Search page and Discover's feed.
+      # Brave on the Search page and Discover's feed.
       RON_BRAVE_TOOLS: "1"
       # The app's bundled pages (androidx.webkit's WebViewAssetLoader) are the one origin that calls it.
       CORS_ORIGINS: https://appassets.androidplatform.net
