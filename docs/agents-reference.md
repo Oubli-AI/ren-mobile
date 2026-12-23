@@ -838,7 +838,12 @@ the Places cards come live from Brave, whose terms forbid storing its results. N
 
 `jobs/load-search.sh` starts `quickwit-load` (`deploy/vm/quickwit`: Quickwit's CLI and DuckDB), which makes each index
 anew and ingests its dataset file by file, keeping what is left in a volume. An index is empty until its files are in
-again. Nothing reloads by itself. The full load is estimated, not measured, at 11 to 16 hours and 110 to 160 GB.
+again. Nothing reloads by itself. A file that fails goes to the back of the queue, and one that fails again there is set
+aside: its error is in the loader's log, and the log's last line names the files set aside. While a source or Quickwit
+doesn't answer, compose restarts the loader on the same file until they do. (Until 2026-12-23 one cut-off abstract in
+OpenAlex's `updated_date=2025-11-06/part_0062.parquet` restarted it without end; such a work is now kept without its
+abstract.) A file whose ingest is cut off midway is ingested again whole, so part of it is in the index twice. The full
+load is estimated, not measured, at 11 to 16 hours and 110 to 160 GB.
 `QW_ENABLE_INGEST_V2` is off because ingest V2 answered the loader's files with 503 when they came back to back; with
 V1 the same files loaded and a remade index held each document once.
 

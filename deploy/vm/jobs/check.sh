@@ -5,3 +5,5 @@ echo "== errors in Oubli's log"
 docker logs emrys-ren-1 2>&1 | grep -E "Traceback|KeyError|ERROR|Error:" | tail -n 40 || echo none
 echo "== last lines"
 docker logs emrys-ren-1 2>&1 | tail -n 20
+echo "== search engine's loader"
+docker compose --profile load logs --tail 5 quickwit-load
