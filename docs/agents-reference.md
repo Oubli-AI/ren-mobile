@@ -562,8 +562,12 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   credit, Bright Data's account is suspended and Apify is over its monthly limit (`deploy/vm/jobs/search-accounts.sh`).
   `RON_BRAVE_TOOLS=1` on `ren` still puts Discover's feed on Brave (the keys in `search.env`). The phone's seven Brave
   search tools (client tools and on the hub) are served unless `braveSearchTools=false` in
-  `android/ren.local.properties` (`BuildConfig.BRAVE_SEARCH_TOOLS`); Oubli's agents leave them out, and the ElevenLabs
-  text and voice agents have the same seven attached as client tools.
+  `android/ren.local.properties` (`BuildConfig.BRAVE_SEARCH_TOOLS`); Oubli's agents leave them out. The ElevenLabs agents
+  (voice, text and Task) have the same `web_search` as the MCP server `oubli-search` (`/search/mcp/` on `ren`, with
+  Oubli's pass as `X-Ren-Token`); their Brave tools, webhooks and client tools, are detached and still in the workspace.
+- **The pass on Oubli's MCP servers** (2026-12-23): `/mcp`, `/memory/mcp`, `/search/mcp`, `/skills/mcp` and
+  `/connections/mcp` are mounted apps, which FastAPI's global dependency doesn't cover, so the Caddyfile answers 401 to
+  them without the pass. Calls inside the server don't go through Caddy.
 - **Docker's disk on the VM** (2026-11-17, `deploy/vm/host/`): the VM's 49 GB disk filled twice (11-16 and 11-17, the
   second time killing a Deep Research run) when an image build ran beside the old images. The daemon uses the
   containerd image store, so images are in `/var/lib/containerd`, not `/var/lib/docker`. The `daemon.json` set on

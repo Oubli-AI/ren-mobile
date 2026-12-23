@@ -65,6 +65,16 @@
 	handle /a2a* {
 		respond 404
 	}
+	# Oubli's MCP servers are mounted apps, which FastAPI's global dependency (Oubli's own pass check) doesn't cover, so
+	# the pass is checked here: the ElevenLabs agents send it as X-Ren-Token, a page as its cookie.
+	@mcp {
+		path /mcp /mcp/* /memory/mcp /memory/mcp/* /search/mcp /search/mcp/* /skills/mcp /skills/mcp/* /connections/mcp /connections/mcp/*
+		not header X-Ren-Token {$EMRYS_GEMINI_TOKEN}
+		not header Cookie *ren_token={$EMRYS_GEMINI_TOKEN}*
+	}
+	handle @mcp {
+		respond 401
+	}
 	# Deep research, MCP Apps, the tool fixer's decisions, Build's workbench, memory and music are loopback-only in ren
 	# desktop; they go through the container's own loopback, where Oubli still checks the pass on what this proxy sends.
 	@research path /deep-research /deep-research/* /tools/repairs /tools/repairs/* /mcp-apps /mcp-apps/* /build /build/* /memory /memory/* /music /music/* /library /library/*
