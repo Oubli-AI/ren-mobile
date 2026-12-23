@@ -17,8 +17,9 @@ for log in /opt/emrys/backup-20261223*-deploy/ren.log; do
 done
 echo "== running Oubli: search services' answers"
 docker logs --timestamps emrys-ren-1 2>&1 | answers | tail -n 60
-echo "== search errors in the saved logs"
-cat /opt/emrys/backup-20261223*-deploy/ren.log | grep -iE '(exa|brave|bright|apify|firecrawl|web_search|mcp_router).{0,200}(error|fail|402|401|403|429|credit|quota|limit)' \
-  | grep -v 'huggingface\.co' | hide | cut -c1-400 | sort -u | tail -n 60
-echo "== which search keys are set"
-docker exec emrys-ren-1 sh -c 'for k in EXA_API_KEY BRAVE_SEARCH_API_KEY BRAVE_ANSWERS_API_KEY BRIGHTDATA_API_KEY APIFY_TOKEN RON_BRAVE_TOOLS XAI_API_KEY; do [ -n "$(printenv $k)" ] && echo "$k set" || echo "$k not set"; done'
+echo "== what Exa, Bright Data, Brave and Apify said when they failed (the last failures in the saved logs)"
+cat /opt/emrys/backup-2026122*-deploy/ren.log | tr -d '\000' \
+  | grep -oiE '.{0,160}(exceeded your credits|credits limit|out of credits|payment required|insufficient|suspended|usage limit|monthly usage|quota).{0,240}' \
+  | grep -iE 'exa|bright|brave|apify|firecrawl' | hide | sort -u | tail -n 50
+echo "== tools that failed, counted"
+cat /opt/emrys/backup-2026122*-deploy/ren.log | grep -oE '^[0-9-]+T|tool_name=<[^>]+>, kind=<[a-z]+>' | paste -sd' ' | grep -oE '[0-9-]+T tool_name=<[^>]+>' | sort | uniq -c | tail -n 40
