@@ -2,7 +2,7 @@
  * Renderer side of `POST /search/stream` (agent/api/endpoints/search.py). Pure functions
  * only, so `node --experimental-strip-types` can test them; no DOM, no React.
  *
- * One search fans out to seven sources on the backend and streams SSE frames shaped
+ * One search fans out to nine sources on the backend and streams SSE frames shaped
  * `event: <name>\ndata: <json>\n\n` (same framing as the panel protocol). This module
  * parses those frames, folds them into one immutable `SearchRunState` and merges the
  * search agent's own sources and images with the Brave sections for the Web and Images tabs.
@@ -63,6 +63,8 @@ export interface AgentSearchResult {
 }
 export interface AgentImageResult { url: string; width?: number | null; height?: number | null; [key: string]: unknown }
 export interface Citation { url: string; title: string }
+/** One tool the Search agent called, as Strands reports it: its input, then its result. */
+export interface AgentToolStep { id: string; name: string; input: unknown; status: 'success' | 'error' | null; output: unknown }
 export interface SourceError { source: string; code: string; message: string; status?: number | null }
 
 export interface SearchConversationTurn {
@@ -71,6 +73,7 @@ export interface SearchConversationTurn {
   text: string
   reasoning: string
   citations: Citation[]
+  tools: AgentToolStep[]
   status: SourceStatus
   model: string | null
   usage: Record<string, unknown> | null
@@ -99,6 +102,8 @@ export type SearchEvent =
   | { event: 'agent.sources'; data: { results: AgentSearchResult[] } }
   | { event: 'agent.images'; data: { results: AgentImageResult[] } }
   | { event: 'agent.fetched'; data: { results: AgentSearchResult[] } }
+  | { event: 'agent.tool_use'; data: Pick<AgentToolStep, 'id' | 'name' | 'input'> }
+  | { event: 'agent.tool_result'; data: { id: string; status: 'success' | 'error' | null; output: unknown } }
   | { event: 'agent.done'; data: { usage?: Record<string, unknown> | null; model?: string | null; incomplete?: boolean } }
   | { event: 'shopping.delta'; data: { text: string } }
   | { event: 'shopping.reasoning'; data: { text: string } }
@@ -110,8 +115,8 @@ export type SearchEvent =
   | { event: 'source_error'; data: SourceError }
   | { event: 'done'; data: { duration_ms: number } }
 
-export type SectionKind = 'web' | 'news' | 'videos' | 'images' | 'places'
-export const SECTION_KINDS: readonly SectionKind[] = ['web', 'news', 'videos', 'images', 'places']
+export type SectionKind = 'web' | 'news' | 'videos' | 'images' | 'places' | 'scholarly' | 'entertainment'
+export const SECTION_KINDS: readonly SectionKind[] = ['web', 'news', 'videos', 'images', 'places', 'scholarly', 'entertainment']
 
 export type SourceStatus = 'idle' | 'streaming' | 'done' | 'error'
 
@@ -120,6 +125,7 @@ export interface AgentRunState {
   text: string
   reasoning: string
   citations: Citation[]
+  tools: AgentToolStep[]
   sources: AgentSearchResult[]
   images: AgentImageResult[]
   fetched: AgentSearchResult[]
@@ -152,7 +158,7 @@ export interface SearchRunState {
 }
 
 function initialAgentRun(): AgentRunState {
-  return { status: 'idle', text: '', reasoning: '', citations: [], sources: [], images: [], fetched: [],
+  return { status: 'idle', text: '', reasoning: '', citations: [], tools: [], sources: [], images: [], fetched: [],
     usage: null, model: null, error: null }
 }
 
@@ -188,6 +194,7 @@ export function beginFollowUpState(state: SearchRunState, question: string): Sea
           text: state.agent.text,
           reasoning: state.agent.reasoning,
           citations: state.agent.citations,
+          tools: state.agent.tools,
           status: state.agent.status === 'streaming' ? 'done' : state.agent.status,
           model: state.agent.model,
           usage: state.agent.usage,
@@ -287,6 +294,16 @@ function applyAgentEvent(run: AgentRunState, name: string, data: Record<string, 
       const citation = data as unknown as Citation
       if (!citation.url || run.citations.some((c) => c.url === citation.url)) return run
       return { ...run, citations: [...run.citations, citation] }
+    }
+    case 'tool_use': {
+      const { id, name: tool, input } = data as Pick<AgentToolStep, 'id' | 'name' | 'input'>
+      if (run.tools.some((step) => step.id === id)) return run
+      return { ...run, status: run.status === 'error' ? 'error' : 'streaming',
+        tools: [...run.tools, { id, name: tool, input, status: null, output: undefined }] }
+    }
+    case 'tool_result': {
+      const { id, status, output } = data as Pick<AgentToolStep, 'id' | 'status' | 'output'>
+      return { ...run, tools: run.tools.map((step) => step.id === id ? { ...step, status, output } : step) }
     }
     case 'sources':
       return { ...run, sources: mergeByUrl(run.sources, (data["results"] as AgentSearchResult[]) || []) }

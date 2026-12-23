@@ -784,6 +784,24 @@ which the server copied at setup. A job runs only when a session asks, at a comm
 nothing by itself. Every change to the server is a job merged to main first. `deploy/vm/host/deploy-hook.sh` set it up
 once, from the IONOS remote console. `jobs/inspect.sh` only reads.
 
+### Oubli's search engine
+
+`quickwit` in compose is Quickwit's own image, unchanged, on the compose network only (its endpoints have no sign-in).
+Oubli's backend reads it at `RON_QUICKWIT_URL`: the Search page through its Elasticsearch-compatible search, every Strands
+agent through its MCP server (`/mcp`, read only: list indexes, field capabilities, search, count). The MCP server is on
+Quickwit's main and in no release up to 0.9.3, so the image is the `edge` build of 2026-12-01, pinned by digest.
+
+Quickwit does not crawl the web. Its indexes (`deploy/vm/quickwit/indexes`) are filled from open datasets, no key and no
+cost: `scholarly` from OpenAlex (CC0), `entertainment` (films, series, music, games, books) from English Wikipedia's
+weekly search dump (CC BY-SA 4.0, credited on the page) and `places` from Overture Maps. Web, news, pictures, videos and
+the Places cards come live from Brave, whose terms forbid storing its results. Nothing personal is indexed.
+
+`jobs/load-search.sh` starts `quickwit-load` (`deploy/vm/quickwit`: Quickwit's CLI and DuckDB), which makes each index
+anew and ingests its dataset file by file, keeping what is left in a volume. An index is empty until its files are in
+again. Nothing reloads by itself. The full load is estimated, not measured, at 11 to 16 hours and 110 to 160 GB.
+`QW_ENABLE_INGEST_V2` is off because ingest V2 answered the loader's files with 503 when they came back to back; with
+V1 the same files loaded and a remade index held each document once.
+
 ## Status (2026-10-31)
 
 | Area | State |
@@ -840,7 +858,8 @@ android/   Kotlin/Compose app (minSdk 29, targetSdk 36): the browser, the agent 
              src/ren (Oubli desktop's search page and agent panel
              components, unmodified), src/search (the phone's mount of the page), src/panel (the agent panel's chat)
 deploy/vm/ the workspace VM: compose.yaml, Caddyfile, computer/ (Desktop Commander over HTTP), gemini/ (the Strands
-           agents), hub/ (Oubli's hub), ren/ (Oubli desktop's backend), laptop/ (OpenCode config, workspace AGENTS.md),
+           agents), hub/ (Oubli's hub), ren/ (Oubli desktop's backend), quickwit/ (the search
+           engine's index configs and loader), laptop/ (OpenCode config, workspace AGENTS.md),
            host/ (the VM's Docker daemon, image prune timer and journald size)
 docs/      design/ (OUBLI_DESIGN.md: Oubli Editorial on the phone; oubli-logotype.json)
 .github/   CI: android.yml (tests, lint, release build)

@@ -1,16 +1,20 @@
 /**
  * The Places panel — Brave place search as compact cards: a 64px photo, the name,
  * one line of rating ★ (reviews) · price dots · categories, then single-line hours
- * and address, and phone + distance in small mono. Cards open the place's page.
+ * and address, and phone + distance in small mono. Cards open the place's page and
+ * directions to it; the map above them shows them all.
  */
-import { useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { MapPin, Star } from 'lucide-react'
+import { MapPin, Navigation, Star } from 'lucide-react'
 import { sectionItems, type SearchRunState } from '@/lib/search-api'
 import type { DiscoverItem } from '@/lib/discover-feed'
-import { EmptyState, CardSkeleton, SourceErrorNotice } from './primitives'
+import { Bar, EmptyState, CardSkeleton, SourceErrorNotice } from './primitives'
 import { rowMotion } from './ResultRow'
 import { openResult } from './open-result'
+import type { MapPlace } from './PlacesMap'
+
+const PlacesMap = lazy(() => import('./PlacesMap'))
 
 type Place = NonNullable<DiscoverItem['place']>
 
@@ -29,6 +33,20 @@ function formatHours(hours: unknown): string | null {
     })
     .filter(Boolean)
   return ranges.length ? ranges.join(' · ') : null
+}
+
+/** Google Maps' directions to the place (developers.google.com/maps/documentation/urls/get-started#directions-action). */
+function directionsUrl(item: DiscoverItem): string {
+  const address = item.place?.["address"]
+  const destination = [item.title, address].filter((part) => typeof part === 'string' && part).join(', ')
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`
+}
+
+function mapPlaces(items: DiscoverItem[]): MapPlace[] {
+  return items.flatMap((item) => {
+    const latitude = item.place?.["latitude"], longitude = item.place?.["longitude"]
+    return typeof latitude === 'number' && typeof longitude === 'number' ? [{ id: item.id, title: item.title, latitude, longitude }] : []
+  })
 }
 
 function PriceDots({ priceRange }: { priceRange: unknown }) {
@@ -58,12 +76,11 @@ function PlaceCard({ item, index }: { item: DiscoverItem; index: number }) {
   const phone = typeof place["phone"] === 'string' && place["phone"] ? place["phone"] : null
 
   return (
-    <motion.li {...rowMotion(index, reduced)} className="list-none">
-      <button
-        type="button"
-        onClick={() => openResult(item.url)}
-        className="group flex w-full items-start gap-3 rounded-xl border border-surface-200/80 p-3 text-left transition-colors duration-150 hover:border-surface-300 hover:bg-surface-50 dark:border-surface-800 dark:hover:border-surface-700 dark:hover:bg-surface-850"
-      >
+    <motion.li
+      {...rowMotion(index, reduced)}
+      className="list-none rounded-xl border border-surface-200/80 p-3 transition-colors duration-150 hover:border-surface-300 hover:bg-surface-50 dark:border-surface-800 dark:hover:border-surface-700 dark:hover:bg-surface-850"
+    >
+      <button type="button" onClick={() => openResult(item.url)} className="group flex w-full items-start gap-3 text-left">
         <span className="flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-100 dark:bg-surface-800">
           {hero && !broken
             ? <img src={hero} alt="" loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover" />
@@ -92,6 +109,15 @@ function PlaceCard({ item, index }: { item: DiscoverItem; index: number }) {
           )}
           {phone && <span className="mt-0.5 block font-mono text-[10.5px] text-ink-muted dark:text-ink-inverse-muted">{phone}</span>}
         </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => openResult(directionsUrl(item))}
+        aria-label={`Directions to ${item.title}`}
+        className="ml-[76px] mt-2 inline-flex h-7 items-center gap-1.5 rounded-lg bg-surface-100 px-2.5 text-[12px] font-medium text-ink transition-colors duration-150 hover:bg-surface-200 dark:bg-surface-800 dark:text-ink-inverse dark:hover:bg-surface-700"
+      >
+        <Navigation className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+        Directions
       </button>
     </motion.li>
   )
@@ -139,6 +165,7 @@ export function LocalResults({ state, onRetry, location, onLocationChange }: {
   onLocationChange?: (location: string) => void
 }) {
   const section = state.sections.places
+  const places = useMemo(() => mapPlaces(section?.items ?? []), [section])
   if (!section) return <CardSkeleton cards={4} />
   if (section.status === 'error') return <div className="max-w-[680px]"><SourceErrorNotice error={{ source: 'brave', ...section.error! }} onRetry={onRetry} /></div>
 
@@ -156,8 +183,11 @@ export function LocalResults({ state, onRetry, location, onLocationChange }: {
     )
   }
   return (
-    <ul className="grid max-w-4xl grid-cols-1 gap-3 md:grid-cols-2">
-      {items.map((item, i) => <PlaceCard key={item.id} item={item} index={i} />)}
-    </ul>
+    <div className="max-w-4xl space-y-4">
+      {places.length > 0 && <Suspense fallback={<Bar className="h-[320px] w-full rounded-xl" />}><PlacesMap places={places} /></Suspense>}
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {items.map((item, i) => <PlaceCard key={item.id} item={item} index={i} />)}
+      </ul>
+    </div>
   )
 }

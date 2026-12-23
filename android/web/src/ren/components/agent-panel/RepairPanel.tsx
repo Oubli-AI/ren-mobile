@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import type { RepairInvestigation } from '@/lib/panel-stream'
-import { plainText } from '@/lib/panel-stream'
+import { plainText } from '@/lib/plain-text'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 const smallButton = 'rounded-lg border border-surface-200 dark:border-surface-700 px-3 py-1.5 text-xs font-medium hover:bg-surface-100 dark:hover:bg-surface-800 disabled:opacity-50'

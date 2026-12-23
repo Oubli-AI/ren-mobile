@@ -14,11 +14,11 @@ import { Artifact, ArtifactContent, ArtifactHeader, ArtifactTitle } from '@/comp
 import { CodeBlock, CodeBlockCopyButton } from '@/components/ai-elements/code-block'
 import { FileTree, FileTreeFile } from '@/components/ai-elements/file-tree'
 import { Message, MessageContent, MessageResponse } from '@/components/ai-elements/message'
-import { Task, TaskContent, TaskItem, TaskTrigger, type TaskStatus } from '@/components/ai-elements/task'
+import { Task, TaskContent, TaskTrigger } from '@/components/ai-elements/task'
 import { Terminal, TerminalActions, TerminalContent, TerminalCopyButton, TerminalHeader, TerminalStatus, TerminalTitle } from '@/components/ai-elements/terminal'
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
 import { WebPreview, WebPreviewBody, WebPreviewNavigation, WebPreviewUrl } from '@/components/ai-elements/web-preview'
-import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
+import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import { displayValue, FIXER_AGENT, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type ServerToolCall, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
@@ -45,10 +45,12 @@ import { ELEVENLABS_PROVIDER } from '@/lib/elevenlabs-agents'
 import { Checkpoint, CheckpointIcon, CheckpointTrigger } from '@/components/ai-elements/checkpoint'
 import { PANEL_COMMANDS, parsePanelCommand } from '@/lib/panel-commands'
 import { RepairPanel } from './RepairPanel'
+import { renderSearchImages, renderSearchPills, SearchSteps } from '@/components/shared/SearchSteps'
+import { citationLabel, extractSearchView, isHttpUrl, isSearchRec, isSearchToolCall, parseJsonValue, SEARCH_NATIVE, trimStr, XAI_STEPS, type SearchView } from '@/lib/search-view'
 import { useTextAssist } from '@/hooks/useTextAssist'
 import { TextAssist, handleAssistKey } from '@/components/shared/TextAssist'
 import { OubliMark } from '@/components/brand'
-import { ArrowLeft, ArrowUp, ArrowUpRight, GlobeIcon, ImageIcon, Maximize2, Minimize2, SearchIcon, SparklesIcon, Square } from 'lucide-react'
+import { ArrowLeft, ArrowUp, ArrowUpRight, GlobeIcon, Maximize2, Minimize2, SearchIcon, Square } from 'lucide-react'
 import { agentFromSelection, projectChoices, RON_AGENT, specialistChoices, type AgentChoice } from '@/lib/panel-agents'
 import { createContextClient } from '@/lib/context-api'
 import { API_BASE_URL } from '@/lib/api-base'
@@ -1320,350 +1322,6 @@ function plainResult(output: unknown): string {
   return plainText([display.text, ...display.values, ...display.documents.map((document) => `Document: ${document.name}`), ...images])
 }
 
-const SEARCH_TOOLS: Record<string, string> = {
-  brave_web_search: 'Brave Web Search',
-  brave_news_search: 'Brave News Search',
-  brave_image_search: 'Brave Image Search',
-  brave_video_search: 'Brave Video Search',
-  brave_local_search: 'Brave Local Search',
-  brave_place_search: 'Brave Place Search',
-  brave_poi_search: 'Brave Place Search',
-  brave_llm_context: 'Brave Grounded Context',
-  brave_answers: 'Brave Answers',
-  brave_answer: 'Brave Answers',
-  brave_summarizer: 'Brave Summarizer',
-  exa_search: 'Exa Search',
-  exa_get_contents: 'Exa Page Contents',
-  search_engine: 'Bright Data Search',
-  places_search: 'Places Search',
-  web_search: 'Web Search',
-}
-
-const SEARCH_NATIVE: Record<string, string> = {
-  web_search_call: 'Web Search',
-  search_results: 'Web Search',
-  x_search_results: 'X Search',
-  image_search_results: 'Image Search',
-  fetch_url_results: 'Browse Page',
-  people_search_results: 'People Search',
-  finance_results: 'Finance Search',
-  'response.reasoning.search_web': 'Searching the web',
-  'response.reasoning.x_search': 'Searching X',
-  'response.reasoning.fetch_url': 'Reading page',
-  'response.reasoning.people_search': 'Looking up people',
-  'response.reasoning.finance_search': 'Looking up market data',
-  'response.reasoning.image_search_queries': 'Searching for images',
-  'response.reasoning.image_search_results': 'Image results',
-}
-
-const XAI_STEPS: Record<string, string> = {
-  web_search: 'Web search',
-  x_keyword_search: 'X keyword search',
-  x_semantic_search: 'X semantic search',
-  x_user_search: 'X user search',
-  x_thread_fetch: 'X thread fetch',
-  browse_page: 'Browse page',
-  view_image: 'View image',
-  collections_search: 'Collections search',
-}
-
-const X_SKIP = new Set([
-  'i', 'search', 'hashtag', 'explore', 'home', 'intent', 'messages', 'notifications', 'settings', 'compose',
-])
-const SERP_HOSTS = new Set(['google.com', 'www.google.com', 'bing.com', 'www.bing.com', 'duckduckgo.com'])
-
-type SearchRec = Record<string, unknown>
-const isSearchRec = (v: unknown): v is SearchRec => v !== null && typeof v === 'object' && !Array.isArray(v)
-const trimStr = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
-
-function isHttpUrl(v: unknown): v is string {
-  if (typeof v !== 'string' || !/^https?:\/\//i.test(v.trim())) return false
-  try {
-    return Boolean(new URL(v.trim()).hostname)
-  } catch {
-    return false
-  }
-}
-
-function parseJsonValue(v: unknown): unknown {
-  if (typeof v !== 'string') return v
-  const trimmed = v.trim()
-  if (!trimmed || (trimmed[0] !== '{' && trimmed[0] !== '[')) return undefined
-  try {
-    return JSON.parse(trimmed)
-  } catch {
-    return undefined
-  }
-}
-
-function asSearchRec(v: unknown): SearchRec {
-  if (isSearchRec(v)) return v
-  const parsed = parseJsonValue(v)
-  return isSearchRec(parsed) ? parsed : {}
-}
-
-function pickHttpUrl(...candidates: unknown[]): string | undefined {
-  for (const candidate of candidates) {
-    if (isHttpUrl(candidate)) return candidate.trim()
-    if (isSearchRec(candidate)) {
-      const nested = pickHttpUrl(candidate['src'], candidate['original'], candidate['url'])
-      if (nested) return nested
-    }
-  }
-  return undefined
-}
-
-const canonicalToolName = (name: string): string =>
-  (name.trim().split('__').pop()?.split(':').pop() ?? '').trim().toLowerCase()
-
-export function isSearchToolCall(name: string, input?: unknown): boolean {
-  const canonical = canonicalToolName(name)
-  if (canonical in SEARCH_TOOLS) return true
-  return canonical === 'bright_data' && trimStr(asSearchRec(input)['action'])?.toLowerCase() === 'search_engine'
-}
-
-function citationLabel(title: string | undefined, url: string, domain?: string): string {
-  const trimmed = title?.trim() ?? ''
-  if (trimmed && !/^\s*\[?#?\d+\]?\s*$/.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
-    return trimmed
-  }
-  try {
-    const parsed = new URL(url.trim())
-    const host = parsed.hostname.toLowerCase().replace(/^(?:www|mobile|m)\./, '')
-    if (host === 'x.com' || host === 'twitter.com') {
-      const handle = (parsed.pathname.split('/').filter(Boolean)[0] ?? '').replace(/^@/, '')
-      if (handle && !X_SKIP.has(handle.toLowerCase()) && /^[A-Za-z0-9_]{1,30}$/.test(handle)) {
-        return `@${handle}`
-      }
-      return 'x.com'
-    }
-    if (host) return host
-  } catch {
-    // Fall through to domain/title/url fallback.
-  }
-  return domain?.trim().replace(/^(?:www|mobile|m)\./i, '') || trimmed || url.trim() || 'source'
-}
-
-export interface SearchView {
-  title: string
-  description?: string | undefined
-  status: TaskStatus
-  queries: string[]
-  results: { label: string; url?: string | undefined; hint?: string | undefined }[]
-  images: { url: string; originUrl?: string | undefined; caption?: string | undefined }[]
-  summary?: string | undefined
-}
-
-export function extractSearchView(params: {
-  name: string
-  input?: unknown
-  output?: unknown
-  outputPreview?: string | undefined
-  structuredContent?: unknown
-  finished?: boolean | undefined
-  status?: string | undefined
-}): SearchView {
-  const canonical = canonicalToolName(params.name)
-  const title = SEARCH_TOOLS[canonical] ?? SEARCH_NATIVE[params.name] ?? (canonical === 'bright_data' ? 'Bright Data Search' : 'Search')
-  const rawStatus = params.status?.trim().toLowerCase()
-  const status: TaskStatus =
-    rawStatus === 'error' || rawStatus === 'failed' || (isSearchRec(params.output) && params.output['isError'] === true)
-      ? 'error'
-      : params.finished === false
-        ? (rawStatus === 'pending' ? 'pending' : 'running')
-        : (params.finished || rawStatus === 'success' || rawStatus === 'completed' || params.structuredContent !== undefined || params.output !== undefined)
-          ? 'success'
-          : 'running'
-
-  const args = asSearchRec(params.input)
-  const queries: string[] = []
-  const addQuery = (value?: string) => {
-    if (value && !queries.includes(value)) queries.push(value)
-  }
-  const queryKeys = ['query', 'q', 'search_query', 'location', ...(canonical === 'brave_summarizer' ? ['key'] : [])]
-  for (const key of queryKeys) addQuery(trimStr(args[key]))
-  if (Array.isArray(args['queries'])) {
-    for (const q of args['queries']) addQuery(trimStr(q))
-  }
-  const urlInputs = [...(Array.isArray(args['urls']) ? args['urls'] : []), args['url']]
-  for (const entry of urlInputs) {
-    const s = trimStr(entry)
-    if (s) addQuery(isHttpUrl(s) ? citationLabel(undefined, s) : s)
-  }
-
-  const results: SearchView['results'] = []
-  const seenResults = new Set<string>()
-  const images: SearchView['images'] = []
-  const seenImages = new Set<string>()
-  let summary: string | undefined
-
-  const addResult = (label: string, url?: string, hint?: string) => {
-    if (!label) return
-    if (url && isHttpUrl(url) && (canonical === 'bright_data' || canonical === 'search_engine')) {
-      if (SERP_HOSTS.has(new URL(url).hostname.toLowerCase())) return
-    }
-    const key = url ? `u:${url}` : `l:${label.toLowerCase()}`
-    if (!seenResults.has(key)) {
-      seenResults.add(key)
-      results.push({ label, url, hint })
-    }
-  }
-
-  const addImage = (url?: string, caption?: string, originUrl?: string) => {
-    if (url && isHttpUrl(url) && !seenImages.has(url)) {
-      seenImages.add(url)
-      images.push({ url, caption, ...(isHttpUrl(originUrl) ? { originUrl } : {}) })
-    }
-  }
-
-  const walk = (value: unknown): boolean => {
-    if (!value) return false
-    if (Array.isArray(value)) return value.map(walk).some(Boolean)
-    if (typeof value === 'string') {
-      const trimmed = value.trim()
-      if (!trimmed || /^Summarizer key:|^No \w+ results found/i.test(trimmed)) return false
-      const parsed = parseJsonValue(trimmed)
-      if (parsed !== undefined && walk(parsed)) return true
-      for (const match of trimmed.matchAll(/^\[\^[^\]]+\]:\s*(?:\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/\S+))(?:\s*[—–-]\s*(.+))?$/gm)) {
-        const u = match[2] ?? match[3]
-        if (u && isHttpUrl(u)) addResult(citationLabel(match[1], u), u, match[4])
-      }
-      for (const match of trimmed.matchAll(/(?<!!)\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g)) {
-        if (match[2] && isHttpUrl(match[2])) {
-          addResult(citationLabel(match[1]?.replace(/^\^+/, ''), match[2]), match[2])
-        }
-      }
-      if ((canonical === 'brave_answers' || canonical === 'brave_answer' || canonical === 'brave_summarizer') && !summary) {
-        summary = trimmed.replace(/^\[\^[^\]]+\]:.*$/gm, '').replace(/\[\^[^\]]+\]/g, '').trim() || undefined
-      }
-      return results.length > 0 || Boolean(summary)
-    }
-    if (!isSearchRec(value)) return false
-    if (
-      (value['structuredContent'] !== undefined && walk(value['structuredContent'])) ||
-      (Array.isArray(value['content']) && value['content'].map(walk).some(Boolean)) ||
-      (value['json'] !== undefined && walk(value['json']))
-    ) {
-      return true
-    }
-    if (typeof value['text'] === 'string' && !value['url'] && !value['title'] && !value['question']) {
-      return walk(value['text'])
-    }
-    if (isSearchRec(value['grounding']) || isSearchRec(value['sources'])) {
-      const grounding = asSearchRec(value['grounding'])
-      const sourcesMap = asSearchRec(value['sources'])
-      const entries = [
-        ...(Array.isArray(grounding['generic']) ? grounding['generic'] : []),
-        ...(isSearchRec(grounding['poi']) ? [grounding['poi']] : []),
-        ...(Array.isArray(grounding['map']) ? grounding['map'] : []),
-      ].filter(isSearchRec)
-      for (const entry of entries) {
-        const u = pickHttpUrl(entry['url'])
-        const meta = u ? asSearchRec(sourcesMap[u]) : {}
-        const snippet = Array.isArray(entry['snippets']) ? trimStr(entry['snippets'][0]) : undefined
-        if (snippet && !summary) summary = snippet
-        if (u || trimStr(entry['title'])) {
-          addResult(citationLabel(trimStr(entry['title']) ?? trimStr(entry['name']), u ?? '', trimStr(meta['hostname'])), u, snippet)
-        }
-      }
-      for (const [u, meta] of Object.entries(sourcesMap)) {
-        if (isHttpUrl(u)) addResult(citationLabel(isSearchRec(meta) ? trimStr(meta['title']) : undefined, u), u)
-      }
-      return true
-    }
-    let hit = false
-    for (const key of ['items', 'results', 'organic', 'cities', 'regions', 'countries', 'neighborhoods', 'addresses', 'streets', 'sources', 'citations']) {
-      if (Array.isArray(value[key])) {
-        hit = true
-        for (const entry of value[key]) walk(entry)
-      }
-    }
-    for (const key of ['web', 'news', 'videos', 'discussions', 'faq', 'locations']) {
-      const section = asSearchRec(value[key])
-      if (Array.isArray(section['results'])) {
-        hit = true
-        for (const entry of section['results']) walk(entry)
-      }
-    }
-    if (hit) return true
-    if (typeof value['answer'] === 'string' && !value['url'] && !value['question']) {
-      summary = summary ?? value['answer'].trim()
-      return true
-    }
-    const img = pickHttpUrl(asSearchRec(value['properties'])['url'], value['thumbnail_url'], value['thumbnail'], value['image_url'], value['image'])
-    const url = pickHttpUrl(value['url'], value['link'], value['origin_url'], value['provider_url'], asSearchRec(value['place'])['maps_url'])
-    const itemTitle = trimStr(value['title']) ?? trimStr(value['name']) ?? trimStr(value['question'])
-    if (img) addImage(img, itemTitle ?? url, url)
-    if (url || itemTitle) {
-      const label = url && canonical !== 'brave_image_search'
-        ? citationLabel(itemTitle, url)
-        : (itemTitle ?? citationLabel(undefined, url ?? ''))
-      addResult(label, url, trimStr(value['description']) ?? trimStr(value['snippet']) ?? trimStr(value['answer']) ?? trimStr(value['address']))
-      return true
-    }
-    return false
-  }
-
-  const structured = parseJsonValue(params.structuredContent) ?? params.structuredContent
-  if (!(structured !== undefined && structured !== null && walk(structured))) {
-    walk(params.output ?? params.outputPreview)
-  }
-  if (status === 'error' && !summary) {
-    summary = typeof params.output === 'string' ? params.output : params.outputPreview
-  }
-  const countText = status === 'success'
-    ? (results.length ? `${results.length} result${results.length === 1 ? '' : 's'}` : images.length ? `${images.length} image${images.length === 1 ? '' : 's'}` : undefined)
-    : undefined
-
-  return {
-    title,
-    description: [queries[0], countText].filter(Boolean).join(' · ') || undefined,
-    status,
-    queries,
-    results,
-    images,
-    summary,
-  }
-}
-
-const renderSearchPills = (items: SearchView['results']) => (
-  <ChainOfThoughtSearchResults>
-    {items.map((result, index) => (
-      result.url ? (
-        <a key={result.url} href={result.url} target="_blank" rel="noopener noreferrer" title={result.hint ?? result.url}>
-          <ChainOfThoughtSearchResult>{result.label}</ChainOfThoughtSearchResult>
-        </a>
-      ) : (
-        <ChainOfThoughtSearchResult key={`${result.label}-${index}`} title={result.hint}>
-          {result.label}
-        </ChainOfThoughtSearchResult>
-      )
-    ))}
-  </ChainOfThoughtSearchResults>
-)
-
-const renderSearchImages = (items: SearchView['images']) =>
-  items.map((img) => {
-    const picture = (
-      <img
-        src={img.url}
-        alt={img.caption ?? 'Search result'}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        className="max-h-48 max-w-full object-contain"
-      />
-    )
-    return (
-      <ChainOfThoughtImage key={img.url} caption={img.caption}>
-        {img.originUrl ? (
-          <a href={img.originUrl} target="_blank" rel="noopener noreferrer" className="block max-h-full max-w-full">
-            {picture}
-          </a>
-        ) : picture}
-      </ChainOfThoughtImage>
-    )
-  })
-
 /** Interleaved reasoning + tool use from a chain tool's child agent, rendered with AI Elements components. */
 function ThinkChain({ tool, steps, running }: { tool: ToolPart; steps: ThinkStep[]; running: boolean }) {
   const labels = CHAIN_LABELS[tool.name] ?? DEFAULT_CHAIN_LABEL
@@ -1701,28 +1359,7 @@ function ThinkChain({ tool, steps, running }: { tool: ToolPart; steps: ThinkStep
                 <Task defaultOpen={stepRunning || sv.images.length > 0}>
                   <TaskTrigger title={sv.title} description={sv.description} status={sv.status} />
                   <TaskContent>
-                    {sv.queries.length > 0 && (
-                      <ChainOfThoughtStep icon={SearchIcon} label="Queries" status={stepRunning && !sv.results.length ? 'active' : 'complete'}>
-                        <ChainOfThoughtSearchResults>
-                          {sv.queries.map((q) => <ChainOfThoughtSearchResult key={q}>{q}</ChainOfThoughtSearchResult>)}
-                        </ChainOfThoughtSearchResults>
-                      </ChainOfThoughtStep>
-                    )}
-                    {sv.results.length > 0 && (
-                      <ChainOfThoughtStep icon={GlobeIcon} label={`Sources (${sv.results.length})`} status={stepRunning ? 'active' : 'complete'}>
-                        {renderSearchPills(sv.results)}
-                      </ChainOfThoughtStep>
-                    )}
-                    {sv.images.length > 0 && (
-                      <ChainOfThoughtStep icon={ImageIcon} label={`Images (${sv.images.length})`} status={stepRunning ? 'active' : 'complete'}>
-                        {renderSearchImages(sv.images)}
-                      </ChainOfThoughtStep>
-                    )}
-                    {sv.summary && (
-                      <ChainOfThoughtStep icon={SparklesIcon} label={sv.status === 'error' ? 'Error' : 'Summary'} status="complete">
-                        <TaskItem>{sv.summary}</TaskItem>
-                      </ChainOfThoughtStep>
-                    )}
+                    <SearchSteps view={sv} />
                   </TaskContent>
                 </Task>
               </ChainOfThoughtStep>
@@ -1806,28 +1443,7 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
         <Task className="my-3" defaultOpen={running || sv.images.length > 0}>
           <TaskTrigger title={path ? `${sv.title} · ${path}` : sv.title} description={sv.description} status={sv.status} />
           <TaskContent>
-            {sv.queries.length > 0 && (
-              <ChainOfThoughtStep icon={SearchIcon} label="Queries" status={running && !sv.results.length ? 'active' : 'complete'}>
-                <ChainOfThoughtSearchResults>
-                  {sv.queries.map((q) => <ChainOfThoughtSearchResult key={q}>{q}</ChainOfThoughtSearchResult>)}
-                </ChainOfThoughtSearchResults>
-              </ChainOfThoughtStep>
-            )}
-            {sv.results.length > 0 && (
-              <ChainOfThoughtStep icon={GlobeIcon} label={`Sources (${sv.results.length})`} status={running ? 'active' : 'complete'}>
-                {renderSearchPills(sv.results)}
-              </ChainOfThoughtStep>
-            )}
-            {sv.images.length > 0 && (
-              <ChainOfThoughtStep icon={ImageIcon} label={`Images (${sv.images.length})`} status={running ? 'active' : 'complete'}>
-                {renderSearchImages(sv.images)}
-              </ChainOfThoughtStep>
-            )}
-            {sv.summary && (
-              <ChainOfThoughtStep icon={SparklesIcon} label={sv.status === 'error' ? 'Error' : 'Summary'} status="complete">
-                <TaskItem>{sv.summary}</TaskItem>
-              </ChainOfThoughtStep>
-            )}
+            <SearchSteps view={sv} />
           </TaskContent>
         </Task>
       </>
@@ -2019,28 +1635,7 @@ export function NativeToolCard({ part, path, streaming = false }: { part: Native
       <Task className="my-3" defaultOpen={running || sv.images.length > 0}>
         <TaskTrigger title={path ? `${sv.title} · ${path}` : sv.title} description={sv.description} status={sv.status} />
         <TaskContent>
-          {sv.queries.length > 0 && (
-            <ChainOfThoughtStep icon={SearchIcon} label="Queries" status={running && !sv.results.length ? 'active' : 'complete'}>
-              <ChainOfThoughtSearchResults>
-                {sv.queries.map((q) => <ChainOfThoughtSearchResult key={q}>{q}</ChainOfThoughtSearchResult>)}
-              </ChainOfThoughtSearchResults>
-            </ChainOfThoughtStep>
-          )}
-          {sv.results.length > 0 && (
-            <ChainOfThoughtStep icon={GlobeIcon} label={`Sources (${sv.results.length})`} status={running ? 'active' : 'complete'}>
-              {renderSearchPills(sv.results)}
-            </ChainOfThoughtStep>
-          )}
-          {sv.images.length > 0 && (
-            <ChainOfThoughtStep icon={ImageIcon} label={`Images (${sv.images.length})`} status={running ? 'active' : 'complete'}>
-              {renderSearchImages(sv.images)}
-            </ChainOfThoughtStep>
-          )}
-          {sv.summary && (
-            <ChainOfThoughtStep icon={SparklesIcon} label={sv.status === 'error' ? 'Error' : 'Summary'} status="complete">
-              <TaskItem>{sv.summary}</TaskItem>
-            </ChainOfThoughtStep>
-          )}
+          <SearchSteps view={sv} />
         </TaskContent>
       </Task>
     )
