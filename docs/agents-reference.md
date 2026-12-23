@@ -550,14 +550,13 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Loom, Vimeo, Drive, YouTube, video, audio, PDFs and workflows in one block with a tab each, in issue descriptions and
   documents. Agents read and write it as one ```` ```embeds ```` fence with a `[Kind: title](url)` line per tab (a
   workflow tab is a nested `workflow` fence).
-- **Brave and the web tools** (2026-11-17, ren `Oubli-AI/ren` PR #11; Brave back on and Tavily and Olostep out, owner
-  2026-12-05): Oubli's `brave_tools()` are on with `RON_BRAVE_TOOLS=1`, which `compose.yaml` sets on `ren`, so
-  every Strands agent (text on every provider, Gemini Live), Oubli's agents, Squad, the Search page and Discover's feed use
-  Brave (the keys in `search.env`). Oubli's `web_tools()` join where their keys are set: Exa (`EXA_API_KEY`) and Bright
-  Data (`BRIGHTDATA_API_KEY`, zone `BRIGHTDATA_ZONE`, default `web_unlocker1`) in `gemini.env` and `ren.env`, beside
-  Strands' vended `http_request`; the VM and the owner's Mac carry no `TAVILY_API_KEY` or `OLOSTEP_API_KEY`, so Tavily's
-  and Olostep's tools don't load. On the phone the seven Brave search tools (client tools and on the hub) are served
-  unless `braveSearchTools=false` in `android/ren.local.properties` (`BuildConfig.BRAVE_SEARCH_TOOLS`); the ElevenLabs
+- **Web search for the agents** (owner, 2026-12-23, ren PRs #172 and #173): every Strands agent (text on every provider,
+  Gemini Live, calls, specialists, Squad) searches with `web_search`, an agent on Grok 4.7 with xAI's own tools
+  (`XAI_API_KEY`). The agents' Brave, Exa, Bright Data and Apify tools were removed the same day: Brave and Exa have no
+  credit, Bright Data's account is suspended and Apify is over its monthly limit (`deploy/vm/jobs/search-accounts.sh`).
+  `RON_BRAVE_TOOLS=1` on `ren` still puts Discover's feed on Brave (the keys in `search.env`). The phone's seven Brave
+  search tools (client tools and on the hub) are served unless `braveSearchTools=false` in
+  `android/ren.local.properties` (`BuildConfig.BRAVE_SEARCH_TOOLS`); Oubli's agents leave them out, and the ElevenLabs
   text and voice agents have the same seven attached as client tools.
 - **Docker's disk on the VM** (2026-11-17, `deploy/vm/host/`): the VM's 49 GB disk filled twice (11-16 and 11-17, the
   second time killing a Deep Research run) when an image build ran beside the old images. The daemon uses the
