@@ -342,6 +342,34 @@ export function usePanelChat(selection: Selection) {
     }
   }, [commit, sessionUrl, userId])
 
+  // The chat's agent is built, and its tools connected, as the chat opens or its model changes, so a message goes
+  // straight to the model (`POST /chat` with `action: 'prepare'`). Until the first message the server follows the
+  // configuration shown here; after it, the session's own.
+  const draftConfiguration = state.configurationLocked ? undefined : (state.configuration ?? {
+    model: selection.model, provider: selection.provider, effort: selection.effort, options: selection.options,
+    agent: agentTarget(selection.agent ?? RON_AGENT),
+  })
+  const prepareKey = connection === 'connected' && browserHydrated && state.status !== 'running'
+    ? JSON.stringify([state.sessionId, draftConfiguration ?? null]) : ''
+  const prepared = useRef({ id: state.sessionId, configuration: draftConfiguration })
+  prepared.current = { id: state.sessionId, configuration: draftConfiguration }
+  useEffect(() => {
+    if (!prepareKey) return
+    const { id, configuration } = prepared.current
+    const agent = configuration?.agent ?? agentTarget(RON_AGENT)
+    void (async () => {
+      const auth = sendsProjectCredential(destination, agent.kind) ? await projectAuthHeaders() : {}
+      await fetch(`${API}/chat`, {
+        credentials: 'include', method: 'POST', headers: { 'Content-Type': 'application/json', ...auth },
+        body: JSON.stringify({
+          session_id: id, user_id: userId, action: 'prepare', destination, ...chatScopeFields(destination, issueId),
+          ...(configuration ? { model: configuration.model, provider: configuration.provider,
+            reasoning_effort: configuration.effort || null, options: configuration.options, agent } : {}),
+        }),
+      })
+    })().catch(() => undefined)
+  }, [prepareKey, destination, issueId, userId])
+
   const sendMessage = useCallback(async (
     text: string,
     action: 'message' | 'checkpoint_resume' | 'interrupt_response' = 'message',
