@@ -36,9 +36,16 @@ for n in numbers:
         else:
             c = get(f"/connections/{n['connection_id']}").get("data") or {}
             print("connection", {k: c.get(k) for k in ("connection_name", "active", "record_type", "updated_at")})
-events = get("/call_events", **{"page[size]": "25"})
-for e in events.get("data", []):
-    print({k: e.get(k) for k in ("occurred_at", "name", "type", "call_leg_id")}, (e.get("metadata") or {}).get("to"), (e.get("metadata") or {}).get("from"))
-if "errors" in events:
-    print(events["errors"])
+    if n.get("messaging_profile_id"):
+        m = get(f"/messaging_profiles/{n['messaging_profile_id']}").get("data") or {}
+        print("messaging", {k: m.get(k) for k in ("name", "enabled", "webhook_url", "webhook_failover_url", "updated_at")})
+for record_type, sort in (("call-control", "-started_at"), ("sip-trunking", "-started_at"), ("messaging", "-created_at")):
+    records = get("/detail_records", **{"filter[record_type]": record_type, "sort": sort, "page[size]": "25"})
+    for r in records.get("data", []):
+        print(record_type, {k: v for k, v in r.items() if k in (
+            "started_at", "answered_at", "finished_at", "created_at", "direction", "cli", "cld", "from", "to",
+            "status", "hangup_cause", "sip_hangup_cause", "call_sec", "billed_sec", "connection_name",
+            "outbound_profile", "errors", "message_type", "is_telnyx_billable")})
+    if "errors" in records:
+        print(record_type, records["errors"])
 PY
