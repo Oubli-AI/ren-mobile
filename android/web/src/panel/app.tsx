@@ -3,14 +3,16 @@
  * search with AI Elements' `<ChainOfThought>` from src/ren.
  */
 import { GlobeIcon, ImageIcon, SearchIcon } from "lucide-react"
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtImage, ChainOfThoughtSearchResult, ChainOfThoughtSearchResults, ChainOfThoughtStep } from "@/components/ai-elements/chain-of-thought"
 import { Image } from "@/components/ai-elements/image"
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation"
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message"
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@/components/ai-elements/tool"
+import { GlobeChip, GlobeDrawer } from "@/components/agent-panel/GlobeDrawer"
 import { SentAttachments } from "@/components/agent-panel/PromptAttachments"
 import { ServerResearch } from "@/components/shared/SearchSteps"
+import { globeViewFromToolPart } from "@/lib/globe"
 import { citationLabel, reasoningSteps, splitServerToolCalls } from "@/lib/search-view"
 import { type Message as ChatMessage, type Part, type Reasoning, type Step, splitAttachments, tell, useChat } from "./model"
 import { isSearchStep, parseSearchStep } from "./search"
@@ -18,6 +20,7 @@ import { isSearchStep, parseSearchStep } from "./search"
 export function PanelChat() {
   const chat = useChat()
   return (
+    <>
     <Conversation className="h-dvh">
       <ConversationContent className="gap-5 px-4 py-5">
         {chat.messages.map((message) => <Bubble key={message.id} message={message} />)}
@@ -35,6 +38,8 @@ export function PanelChat() {
       </ConversationContent>
       <ConversationScrollButton />
     </Conversation>
+    <GlobeDrawer placement="bottom" />
+    </>
   )
 }
 
@@ -108,7 +113,15 @@ const TOOL_STATES = { running: "input-available", done: "output-available", fail
 /** Any tool but a search, as Oubli's tool part: opened, its whole input and output. */
 function ToolCard({ step }: { step: Step }) {
   const failed = step.state === "failed"
+  // A globe view opens its drawer by itself only when the chat saw the tool at work, not in a chat opened again.
+  const live = useRef(step.state === "running")
+  const globe = useMemo(() => globeViewFromToolPart({
+    kind: "tool", key: step.id, id: step.id, name: step.name ?? "", path: [], progress: [],
+    input: step.input, output: step.output, finished: step.state === "done",
+  }), [step])
   return (
+    <>
+    {globe !== null && <GlobeChip view={globe} live={live.current} />}
     <Tool className="my-3 overflow-hidden border-surface-200 dark:border-surface-700">
       <ToolHeader type="dynamic-tool" toolName={step.label} title={step.label} state={TOOL_STATES[step.state]} />
       {step.detail !== null && <p className="px-3 pb-2 text-xs text-ink-muted dark:text-ink-inverse-muted">{step.detail}</p>}
@@ -119,6 +132,7 @@ function ToolCard({ step }: { step: Step }) {
         </ToolContent>
       )}
     </Tool>
+    </>
   )
 }
 

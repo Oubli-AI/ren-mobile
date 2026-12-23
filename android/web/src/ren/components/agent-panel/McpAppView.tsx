@@ -24,6 +24,8 @@ import {
   type McpAppResourcePayload,
 } from '@/lib/mcp-app'
 import type { ToolPart } from '@/lib/panel-stream'
+import { GLOBE_APP } from '@/lib/globe'
+import { useGlobeDrawerStore } from '@/stores/globeDrawerStore'
 
 const HOST_INFO = { name: 'Oubli Browser', version: '1.0.0' }
 const HOST_CAPABILITIES: McpUiHostCapabilities = {
@@ -184,6 +186,11 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
       }
 
       bridge.onopenlink = async ({ url }) => {
+        // The globe's link is the server's own address, which no other machine can load: its drawer grows instead.
+        if (app.server === GLOBE_APP.server) {
+          useGlobeDrawerStore.getState().toggleFull()
+          return {}
+        }
         if (!isSafeMcpAppLink(url)) {
           return { isError: true }
         }
@@ -301,6 +308,7 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
   return (
     <section
       ref={containerRef}
+      data-mcp-app={app.server}
       className="ron-glass-panel my-3 overflow-hidden rounded-xl border border-surface-200 bg-surface-0 dark:border-surface-700 dark:bg-surface-900"
       aria-label={`Interactive ${app.toolName}`}
     >

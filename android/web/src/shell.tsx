@@ -10,6 +10,7 @@
  */
 import { useEffect, type ReactNode } from "react"
 import { AgentPanel } from "@/components/agent-panel/AgentPanel"
+import { GlobeDrawer } from "@/components/agent-panel/GlobeDrawer"
 import { MusicSidePanel } from "@/components/agent-panel/MusicSidePanel"
 import { RepairBridge } from "@/components/agent-panel/RepairBridge"
 import { ScreenVisionOverlay } from "@/components/agent-panel/ScreenVisionOverlay"
@@ -57,6 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {children}
         <AgentPanel />
         <MusicSidePanel />
+        <GlobeDrawer placement="bottom" />
         <ScreenVisionOverlay />
         <RepairBridge />
       </div>

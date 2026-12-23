@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -268,6 +269,8 @@ private class ChatHost(context: Context, background: Int, private val onImage: (
                 if (isMainFrame) onMessage(message.data.orEmpty())
             }
         }
+        // The globe's page and data come from the server's Oubli, whose pass is the cookie the browser keeps (Browser.kt).
+        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         loadUrl(ChatPage.PAGE)
     }
 
