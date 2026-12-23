@@ -1,7 +1,7 @@
 /**
  * Searches in AI Elements' Chain of Thought, as its docs compose it (https://elements.ai-sdk.dev/components/chain-of-thought):
- * a sentence and an icon per step, sources as `ChainOfThoughtSearchResult` badges, and each picture an `Image` in a
- * `ChainOfThoughtImage` with its caption. `lib/search-view.ts` reads them from the calls. xAI's own tools return no
+ * a sentence and an icon per step, sources as `ChainOfThoughtSearchResult` badges, and pictures in a row, each an `Image`
+ * in a `ChainOfThoughtImage` with its caption. `lib/search-view.ts` reads them from the calls. xAI's own tools return no
  * results: their calls are steps, and the sources and pictures of the answer follow as steps of their own.
  */
 import {
@@ -14,7 +14,7 @@ import {
 } from '@/components/ai-elements/chain-of-thought'
 import { Image } from '@/components/ai-elements/image'
 import {
-  answerImages, citationLabel, inlineCitations, reasoningSteps, serverToolStep, splitServerToolCalls, type SearchView,
+  answerImages, inlineCitations, reasoningSteps, serverToolStep, splitServerToolCalls, type SearchView,
 } from '@/lib/search-view'
 import type { ServerToolCall } from '@/lib/panel-stream'
 
@@ -51,13 +51,18 @@ const Badges = ({ items }: { items: SearchView['results'] }) => items.length > 0
   </ChainOfThoughtSearchResults>
 )
 
-/** One picture, whole, with its caption under it. It opens its page, or itself. */
-const Picture = ({ image }: { image: SearchView['images'][number] }) => (
-  <ChainOfThoughtImage caption={image.caption}>
-    <a href={image.originUrl ?? image.url} target="_blank" rel="noopener noreferrer">
-      <Image src={image.url} alt={image.caption ?? 'Search result'} loading="lazy" referrerPolicy="no-referrer" className="max-h-56 border" />
-    </a>
-  </ChainOfThoughtImage>
+/** Pictures side by side, square as in the docs' example; whole, one under another, on a phone. Each opens its page, or itself. */
+const Pictures = ({ images }: { images: SearchView['images'] }) => images.length > 0 && (
+  <ChainOfThoughtSearchResults className="grid items-start sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
+    {images.map((image) => (
+      <ChainOfThoughtImage key={image.url} caption={image.caption}>
+        <a href={image.originUrl ?? image.url} target="_blank" rel="noopener noreferrer">
+          <Image src={image.url} alt={image.caption ?? 'Search result'} loading="lazy" referrerPolicy="no-referrer"
+            className="max-h-56 border sm:aspect-square sm:w-[150px] sm:object-cover" />
+        </a>
+      </ChainOfThoughtImage>
+    ))}
+  </ChainOfThoughtSearchResults>
 )
 
 /** A model's reasoning, a step per heading, or per paragraph where it has none. */
@@ -75,12 +80,12 @@ export function ServerToolCallStep({ call, active }: { call: ServerToolCall; act
   return (
     <ChainOfThoughtStep icon={XAI_ICONS[call.name.trim().toLowerCase()] ?? WrenchIcon} label={step.label} description={step.description} status={active ? 'active' : 'complete'}>
       <Badges items={step.pills} />
-      {step.images.map((image) => <Picture key={image.url} image={image} />)}
+      <Pictures images={step.images} />
     </ChainOfThoughtStep>
   )
 }
 
-/** The sources an answer cites, a badge per site, then each picture it embeds. */
+/** The sources an answer cites, a badge per site, then the pictures it embeds. */
 export function AnswerResultSteps({ sources, images }: Pick<SearchView, 'images'> & { sources: SearchView['results'] }) {
   const sites = [...new Map(sources.map((source) => [source.label, source])).values()].map((site) => {
     const pages = sources.filter((source) => source.label === site.label)
@@ -90,11 +95,9 @@ export function AnswerResultSteps({ sources, images }: Pick<SearchView, 'images'
     {sources.length > 0 && (
       <ChainOfThoughtStep icon={GlobeIcon} label={found(sources.length, 'source')}><Badges items={sites} /></ChainOfThoughtStep>
     )}
-    {images.map((image) => (
-      <ChainOfThoughtStep key={image.url} icon={ImageIcon} label={`Found a picture on ${citationLabel(undefined, image.originUrl ?? image.url)}`}>
-        <Picture image={image} />
-      </ChainOfThoughtStep>
-    ))}
+    {images.length > 0 && (
+      <ChainOfThoughtStep icon={ImageIcon} label={found(images.length, 'picture')}><Pictures images={images} /></ChainOfThoughtStep>
+    )}
   </>
 }
 
@@ -145,9 +148,7 @@ export function SearchSteps({ view }: { view: SearchView }) {
     )}
     {view.images.length > 0 && (
       <ChainOfThoughtStep icon={ImageIcon} label={found(view.images.length, 'picture')} status={active ? 'active' : 'complete'}>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-3 gap-y-1">
-          {view.images.map((image) => <Picture key={image.url} image={image} />)}
-        </div>
+        <Pictures images={view.images} />
       </ChainOfThoughtStep>
     )}
     {view.summary && (
