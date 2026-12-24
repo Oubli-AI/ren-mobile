@@ -333,13 +333,14 @@ public class RenRuntime(private val app: Context) {
         app, settings, ::runTool, ::approve, ::update, scope, braveSearch,
         browse = AgentTools.browser(browserTools, vault::scrub),
     )
-    /** What ElevenLabs UI's Matrix shows for the ElevenLabs voice agent, or null with no voice session with it. */
-    public val matrix: StateFlow<MatrixShow?> get() = elevenLabs.matrix.shown
-
     /** Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx and xAI in Strands on the workspace VM. */
     public val strands: StrandsAgent = StrandsAgent(app, settings, http, ::update, scope) {
         contextWidget.account.value.let { if (it.signedIn) it.userId else "" }
     }
+
+    /** What ElevenLabs UI's Matrix shows for the voice, ElevenLabs' or Gemini Live's, or null with no voice session. */
+    public val matrix: StateFlow<MatrixShow?> = combine(elevenLabs.matrix.shown, strands.matrix.shown) { eleven, live -> eleven ?: live }
+        .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** The agents for the provider chosen in Settings. */
     public val agent: Assistant

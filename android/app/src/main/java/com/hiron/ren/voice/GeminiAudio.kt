@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The phone's side of a Gemini Live conversation: the microphone as 16-bit PCM at 16 kHz, mono, and Oubli's 16-bit
@@ -25,12 +26,14 @@ public class GeminiAudio(private val scope: CoroutineScope) {
     private var reading: Job? = null
     private var writing: Job? = null
     private var queued = Channel<ByteArray>(Channel.UNLIMITED)
+    private val unplayed = AtomicInteger()
 
     /**
-     * Starts the microphone, each [send] about 100 ms of audio, and the speaker.
+     * Starts the microphone, each [send] about 100 ms of audio, and the speaker; [played] gets each piece of Oubli's
+     * audio as the speaker takes it, and whether more is waiting to play.
      */
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
-    public fun start(send: (ByteArray) -> Unit) {
+    public fun start(send: (ByteArray) -> Unit, played: (pcm: ByteArray, more: Boolean) -> Unit) {
         val size = maxOf(AudioRecord.getMinBufferSize(IN_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), CHUNK)
         val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, IN_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size * 2)
         val speaker = AudioTrack.Builder()
@@ -54,18 +57,19 @@ public class GeminiAudio(private val scope: CoroutineScope) {
         writing = scope.launch(Dispatchers.IO) {
             for (pcm in chunks) {
                 speaker.write(pcm, 0, pcm.size)
+                played(pcm, unplayed.decrementAndGet() > 0)
             }
         }
     }
 
     /** Plays [pcm] after what is already queued. */
     public fun play(pcm: ByteArray) {
-        queued.trySend(pcm)
+        if (queued.trySend(pcm).isSuccess) unplayed.incrementAndGet()
     }
 
     /** Drops what hasn't played yet, for a barge-in. */
     public fun clear() {
-        while (queued.tryReceive().isSuccess) continue
+        while (queued.tryReceive().isSuccess) unplayed.decrementAndGet()
         val speaker = track ?: return
         speaker.pause()
         speaker.flush()
@@ -74,6 +78,7 @@ public class GeminiAudio(private val scope: CoroutineScope) {
 
     public fun stop() {
         queued.close()
+        unplayed.set(0)
         reading?.cancel()
         reading = null
         writing?.cancel()

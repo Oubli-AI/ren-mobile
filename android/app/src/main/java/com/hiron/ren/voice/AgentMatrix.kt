@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -96,7 +97,14 @@ public class AgentMatrix {
     /** One frame of the agent's audio (the SDK's `onAudioFrame`, on LiveKit's audio thread). */
     public fun audio(frame: AudioFrame) {
         if (frame.bitsPerSample != 16) return
-        val levels = synchronized(lock) { bands.add(frame, System.nanoTime() / 1_000_000) } ?: return
+        levels(frame.audioData, frame.channelCount, frame.numberOfFrames)
+    }
+
+    /** Gemini Live's audio as it plays: 16-bit mono PCM ([GeminiAudio]). */
+    public fun audio(pcm: ByteArray): Unit = levels(ByteBuffer.wrap(pcm), 1, pcm.size / 2)
+
+    private fun levels(pcm: ByteBuffer, channels: Int, frames: Int) {
+        val levels = synchronized(lock) { bands.add(pcm, channels, frames, System.nanoTime() / 1_000_000) } ?: return
         change { it.copy(levels = levels) }
     }
 
@@ -175,11 +183,14 @@ internal class MultibandVolume(private val bands: Int) {
     private val smoothed = DoubleArray(FFT / 2)
     private var last = Long.MIN_VALUE
 
-    /** Takes a frame of 16-bit PCM, its channels averaged; returns the bands when they are due, else null. */
-    fun add(frame: AudioFrame, now: Long): List<Double>? {
-        val pcm = frame.audioData.duplicate().order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-        val channels = frame.channelCount.coerceAtLeast(1)
-        for (i in 0 until minOf(frame.numberOfFrames, pcm.remaining() / channels)) {
+    /** Takes a frame of the ElevenLabs SDK's audio. */
+    fun add(frame: AudioFrame, now: Long): List<Double>? = add(frame.audioData, frame.channelCount, frame.numberOfFrames, now)
+
+    /** Takes [frames] of 16-bit PCM, its channels averaged; returns the bands when they are due, else null. */
+    fun add(audio: ByteBuffer, channelCount: Int, frames: Int, now: Long): List<Double>? {
+        val pcm = audio.duplicate().order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val channels = channelCount.coerceAtLeast(1)
+        for (i in 0 until minOf(frames, pcm.remaining() / channels)) {
             var sum = 0f
             for (c in 0 until channels) sum += pcm.get(i * channels + c)
             samples[written] = sum / channels / 32768f
