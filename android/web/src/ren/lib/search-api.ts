@@ -476,6 +476,8 @@ export interface MergedResult {
   kind: 'web' | 'discussion'
   favicon: string | null
   age: string | null
+  /** The site the search names, from Oubli's index of official sites. */
+  official: boolean
 }
 
 /** Web tab: the Agent API's own `search_results` merged with Brave web + discussions, URL-deduped. */
@@ -485,7 +487,7 @@ export function mergedWebResults(state: SearchRunState): MergedResult[] {
     if (!source.url) continue
     byUrl.set(source.url, {
       url: source.url, title: source.title || source.url, snippet: (source.snippet as string) || '',
-      origin: 'agent', kind: 'web', favicon: null, age: null,
+      origin: 'agent', kind: 'web', favicon: null, age: null, official: false,
     })
   }
   const section = state.sections.web
@@ -493,13 +495,14 @@ export function mergedWebResults(state: SearchRunState): MergedResult[] {
     for (const item of section.items) {
       if (!item.url) continue
       const kind = item.kind === 'discussion' ? 'discussion' : 'web'
+      const official = item.work?.type === 'official site'
       const existing = byUrl.get(item.url)
       if (existing) {
-        byUrl.set(item.url, { ...existing, origin: 'both', favicon: existing.favicon ?? item.favicon,
+        byUrl.set(item.url, { ...existing, official, origin: 'both', favicon: existing.favicon ?? item.favicon,
           age: existing.age ?? item.age, snippet: existing.snippet || item.description || '' })
       } else {
         byUrl.set(item.url, { url: item.url, title: item.title || item.url, snippet: item.description || '',
-          origin: 'brave', kind, favicon: item.favicon, age: item.age })
+          origin: 'brave', kind, favicon: item.favicon, age: item.age, official })
       }
     }
   }
