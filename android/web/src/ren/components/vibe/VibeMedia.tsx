@@ -5,10 +5,12 @@
  * to `/vibe/make` (`lib/vibe-api`), on the provider and model the user picked.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, Loader2, Pin, Trash2, Upload, Wand2, X, type LucideIcon } from 'lucide-react'
+import { Download, Loader2, Pin, SquareArrowOutUpRight, Trash2, Upload, Wand2, X, type LucideIcon } from 'lucide-react'
 import { Artifact, ArtifactAction, ArtifactActions, ArtifactContent, ArtifactDescription, ArtifactHeader, ArtifactTitle } from '@/components/ai-elements/artifact'
 import { AudioPlayer, AudioPlayerControlBar, AudioPlayerDurationDisplay, AudioPlayerElement, AudioPlayerMuteButton, AudioPlayerPlayButton, AudioPlayerTimeDisplay, AudioPlayerTimeRange } from '@/components/ai-elements/audio-player'
 import { Image } from '@/components/ai-elements/image'
+import { researchUrl } from '@/lib/deep-research-api'
+import { useTabStore } from '@/stores/tabStore'
 import { dialogueLines, vibeTab, type VibeClient, type VibeItem, type VibeKind, type VibeMake, type VibeModels, type VibeProvider, type VibeVoice } from '@/lib/vibe-api'
 import { cn } from '@/utils/cn'
 import { PaneBar, StudioEmpty, StudioNotice, barButton, barIconButton, primaryButton } from '@/components/build/studio/shared'
@@ -174,6 +176,10 @@ export function VibeMedia({ tab, client, items, models, onMade, icon }: {
                           className={cn('size-7', references.includes(item.id) && 'text-blurple-700 dark:text-blurple-300')}
                           onClick={() => setReferences(references.includes(item.id) ? references.filter((id) => id !== item.id) : [...references, item.id])} />
                       )}
+                      {item.run && (
+                        <ArtifactAction icon={SquareArrowOutUpRight} label="Open in Squad" tooltip={item.kind === 'round_table' ? 'Open its live room in Squad' : 'Play it in Squad'}
+                          className="size-7" onClick={() => openRun(item.run ?? '')} />
+                      )}
                       <a className={barIconButton} href={client.fileUrl(item.id)} download={item.title} title="Download" aria-label="Download"><Download className="h-3.5 w-3.5" /></a>
                       <ArtifactAction icon={Trash2} label="Delete" tooltip="Delete" className="size-7"
                         onClick={() => { client.forget(item.id).then(onMade, (reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason))) }} />
@@ -217,6 +223,13 @@ export function VibeMedia({ tab, client, items, models, onMade, icon }: {
   )
 }
 
+/** A Squad run in a new tab: its page plays a podcast and holds a round table's live room. */
+function openRun(run: string) {
+  const url = researchUrl(run)
+  const id = useTabStore.getState().createTab(url, true)
+  void window.electron?.tabs.create(url, id).then(() => window.electron?.tabs.switch(id)).catch(() => undefined)
+}
+
 function Media({ item, url }: { item: VibeItem; url: string }) {
   if (item.mime.startsWith('image/')) return <Image src={url} alt={item.title} className="aspect-square w-full rounded-none bg-surface-100 object-contain dark:bg-surface-850" />
   if (item.mime.startsWith('video/')) return <video src={url} controls playsInline className="aspect-video w-full bg-black" />
@@ -234,5 +247,5 @@ function Media({ item, url }: { item: VibeItem; url: string }) {
       </AudioPlayer>
     </div>
   )
-  return <p className="px-2 pt-2 text-[12px] text-ink-muted dark:text-ink-inverse-muted">{item.mime === 'application/zip' ? 'Stems, as a zip to download' : item.mime}</p>
+  return <p className="px-2 pt-2 text-[12px] text-ink-muted dark:text-ink-inverse-muted">{item.mime === 'application/zip' ? 'Stems, as a zip to download' : item.kind === 'round_table' ? 'A round table, held live in Squad' : item.mime}</p>
 }

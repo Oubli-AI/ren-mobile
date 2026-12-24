@@ -22,7 +22,7 @@ import { liveKey, liveOwner, useLiveSessionStore } from '@/stores/liveSessionSto
 import { acquireScreenCapture, clearLiveTools, noteLiveTools, rememberSnapshot } from '@/stores/agentPresenceStore'
 import { cn } from '@/utils/cn'
 import { imageFrameMessage, loadImage, recordingCanSend, videoFrameMessage, VIDEO_FRAME_INTERVAL_MS } from '@/lib/bidi-recording'
-import pcmWorkletUrl from '@/lib/bidi-pcm.worklet.js?url'
+import pcmWorkletUrl from '@/lib/bidi-pcm.worklet.js?url&no-inline'
 import { getAccessToken } from '@/api/supabase'
 import { useVoiceAwake } from '@/lib/voice-awake'
 import { useLivePlayback } from './useLivePlayback'
