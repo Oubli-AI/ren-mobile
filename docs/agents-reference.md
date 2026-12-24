@@ -851,7 +851,9 @@ indexes (`deploy/vm/quickwit/indexes`) are filled from open datasets, no key and
   search dump (CC BY-SA 4.0, credited on the page) and `places` from Overture Maps.
 
 The Web tab is the engine's: the official site the query names, then its best pages. News is Grok's latest, then the
-engine's older stories. Pictures, videos and places come live from Grok. Nothing personal is indexed.
+engine's older stories. Pictures, videos and places come live from Grok. A section with fewer than 50 results is filled by
+Grok in the same search, and the web and news pages it found are saved in the engine (owner, 2026-12-24). Nothing personal
+is indexed.
 
 `jobs/load-search.sh` starts `quickwit-load` (`deploy/vm/quickwit`: Quickwit's CLI and DuckDB), which makes each index it
 doesn't have yet and ingests its dataset file by file, ahead of what is still waiting (owner, 2026-12-24: websites before
