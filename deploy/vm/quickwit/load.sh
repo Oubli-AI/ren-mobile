@@ -16,8 +16,8 @@ files() {
   case $1 in
     sites)
       # QLever's copy of Wikidata, asked sources/sites.rq.
-      duckdb -noheader -list -c "SELECT 'https://qlever.dev/api/wikidata?action=csv_export&query=' || url_encode(content)
-        FROM read_text('/load/sources/sites.rq')"
+      duckdb -noheader -list -c "SELECT 'https://qlever.dev/api/wikidata?action=csv_export&query='
+        || url_encode(replace(content, '@part', part)) FROM read_text('/load/sources/sites.rq'), (VALUES ('> 0'), ('= 0')) AS parts(part)"
       ;;
     web)
       # The newest year of news and the three newest crawls, newest first: what the server's disk has room for.
@@ -57,7 +57,8 @@ load() {
   local index=$1 source=$2 documents=/tmp/documents.$3
   case $source in
     *.bz2) curl -fsSL "$source" | bunzip2 > "/tmp/source.$3" || return ;;
-    *csv_export*) curl -fsSL "$source" > "/tmp/source.$3" || return ;;
+    # QLever limits how much it answers a minute and an hour, and says when to ask again; curl waits for that.
+    *csv_export*) curl -fsSL --retry 1 "$source" > "/tmp/source.$3" || return ;;
   esac
   [[ $source == *.parquet ]] || source=/tmp/source.$3
   duckdb -bail -c "LOAD httpfs" -c "SET memory_limit = '40%'" -c "SET VARIABLE source = '$source'" \
