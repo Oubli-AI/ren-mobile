@@ -845,7 +845,7 @@ Oubli's pass, which Caddy checks.
 
 Quickwit does not crawl the web: like its own web search (quickwit.io/blog/commoncrawl), it finds what is loaded. Its
 indexes (`deploy/vm/quickwit/indexes`) are filled from open datasets, no key and no cost:
-- `web`: web pages and news stories in English from Common Crawl's Atlantic-CC (Common Crawl's terms of use), which keeps
+- `web`, `web-2` and `web-3`: web pages and news stories in English from Common Crawl's Atlantic-CC (its terms of use), which keeps
   one copy of each page: the news of the newest year and the three newest crawls, 362 million pages at about 0.7 KB each
   (measured on the first 300,000), what the server's disk has room for;
 - `sites`: official websites from Wikidata (CC0) through QLever, with each one's other names;
@@ -858,13 +858,15 @@ Grok in the same search, and the web and news pages it found are saved in the en
 is indexed.
 
 `jobs/load-search.sh` starts `quickwit-load` (`deploy/vm/quickwit`: Quickwit's CLI and DuckDB), which makes each index it
-doesn't have yet and ingests its dataset file by file, ahead of what is still waiting (owner, 2026-12-24: websites before
-the research papers), keeping what is left in a volume. Nothing reloads by itself, and an index that exists is never
-emptied: delete it (`quickwit index delete`) to load a newer release; `jobs/reload-sites.sh` does that for `sites` beside a
-running load. Two files load at a time (three could run the
-server out of memory on the largest), each from its own half of the list. A file that fails goes to the back of its half,
-and one that fails again there is set aside: its error is in the loader's log, and the log's last line names the files set
-aside. While a source or Quickwit doesn't answer, compose restarts the loader on the same files until they do. (Until
+doesn't have yet and ingests its dataset file by file, keeping what is left in a volume. Nothing reloads by itself, and an
+index that exists is never emptied: delete it (`quickwit index delete`) to load a newer release; `jobs/reload-sites.sh` does
+that for `sites` beside a running load. Every index loads at the same time (owner, 2026-12-24): Quickwit builds an index in
+one pipeline, and its docs say to use several indexes to put more than four processors to work
+(quickwit.io/docs/deployment/cluster-sizing). So the web pages are three indexes, `web` (the news, the newest crawl and the
+pages Grok finds), `web-2` and `web-3` (the two crawls before it), all made from `indexes/web.yaml` and searched together as
+`web*`. DuckDB prepares one file at a time, for the server's memory. A file that fails goes to the back of its list, and one
+that fails again there is set aside: its error is in the loader's log, and the log's last line names the files set aside.
+While a source or Quickwit doesn't answer, compose restarts the loader on the same files until they do. (Until
 2026-12-23 one cut-off abstract in OpenAlex's `updated_date=2025-11-06/part_0062.parquet` restarted it without end; such a
 work is now kept without its abstract.) A file whose ingest is cut off midway is ingested again whole, so part of it is in
 the index twice.
