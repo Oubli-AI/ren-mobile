@@ -8,10 +8,12 @@ echo "== containers now"
 docker stats --no-stream --format '{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.BlockIO}}'
 echo "== files the loader has left"
 docker exec emrys-quickwit-load-1 bash -c \
-  'cat /load/state/todo.? | sed -E "s#^([a-z0-9-]+) .*(crawl%3D[^/]*).*#\1 \2#; t; s# .*##" | sort | uniq -c; echo "set aside:"; cat /load/state/failed || true'
+  'wc -l /load/state/todo.[a-z]*; echo "set aside:"; cat /load/state/failed || true'
 echo "== disk"
 df -h / | tail -n 1
 docker system df
+echo "== the search engine's own disk: its indexes, its indexer's working files and its intake's queue"
+du -h --max-depth 2 "$(docker volume inspect --format '{{.Mountpoint}}' emrys_quickwit_data)" | sort -k 2
 echo "== backups"
 cat /opt/oubli-deploy/last-backup
 du -sh --time --time-style=long-iso /opt/emrys/backup-* | sort -k 2
