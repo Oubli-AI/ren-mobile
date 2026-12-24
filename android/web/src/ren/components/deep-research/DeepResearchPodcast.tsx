@@ -1,9 +1,9 @@
 /**
- * A run's podcast: the recorded episode, line by line, and Ask the hosts. Asking stops the episode; the hosts hear the
- * question and answer in their own voices, and the episode goes on from the start of the line it stopped in, exactly as
+ * A run's podcast: the recorded episode, line by line, and Ask the hosts. Asking stops the episode; the hosts welcome
+ * the listener, who just talks with them, and Back to the episode goes on from the start of the line it stopped in, exactly as
  * written (`agent/api/core/podcast.py` keeps each line as a file of its own).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { RoomAudioRenderer, RoomContext } from '@livekit/components-react'
 import { Download, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { resolveResearchArtifactUrl, type DeepResearchSnapshot } from '@/lib/deep-research-api'
@@ -11,27 +11,24 @@ import { conversation, fetchEpisode, fetchTranscript, joinRoom, type Episode, ty
 import { useAuthStore } from '@/stores/authStore'
 import { useDeepResearchStore } from '@/stores/deepResearchStore'
 import { cn } from '@/utils/cn'
-import { Portrait, SpeakButton, Turns } from './LiveConversation'
+import { JoinButton, Portrait, Turns } from './LiveConversation'
 import { useFloor, useHeard, useLiveRoom, type LiveRoom } from './useLiveRoom'
 
-/** The hosts' answers, inside their room: who is talking, what is said, and when they are done. */
-function Answer({ live, answering, names, episode, before, onAnswered }: {
-  live: LiveRoom; answering: boolean; names: readonly string[]; episode: Episode; before: readonly Said[]; onAnswered: () => void
+/** The conversation with the hosts, inside their room: who is talking, and what is said. */
+function Talk({ live, names, episode, before }: {
+  live: LiveRoom; names: readonly string[]; episode: Episode; before: readonly Said[]
 }) {
   const floor = useFloor()
   const heard = useHeard(floor)
-  const me = live.room.localParticipant
-  const turns = conversation(before, heard).map((turn) => (turn.speaker === me.identity ? { ...turn, speaker: me.name || 'You' } : turn))
-  useEffect(() => {
-    if (answering && floor === '') onAnswered()
-  }, [answering, floor, onAnswered])
-  if (!turns.length && live.turn !== 'speaking') return null
+  const turns = conversation(before, heard).map((turn) => (turn.person ? { ...turn, speaker: 'You' } : turn))
+  const inside = live.part === 'in'
+  if (!turns.length && !inside) return null
   return (
     <section aria-label="Your questions" className="rounded-2xl border border-surface-200 bg-surface-0 p-5 dark:border-surface-800 dark:bg-surface-850">
       <h3 className="mb-4 font-display text-[15px] font-medium text-ink dark:text-ink-inverse">
-        {live.turn === 'speaking' ? 'The hosts are listening' : answering && floor ? `${floor} is answering` : 'Your questions'}
+        {!inside ? 'Your questions' : floor ? `${floor} is talking with you` : 'The hosts are listening. Just talk.'}
       </h3>
-      <Turns turns={turns} evidence={episode.evidence} names={names} follow={answering || live.turn !== 'idle'} />
+      <Turns turns={turns} evidence={episode.evidence} names={names} follow={live.part !== 'out'} />
     </section>
   )
 }
@@ -43,9 +40,8 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
   const [error, setError] = useState<string | null>(null)
   const [line, setLine] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [answering, setAnswering] = useState(false)
   const audio = useRef<HTMLAudioElement>(null)
-  const name = useAuthStore((state) => state.user?.name ?? 'You')
+  const name = useAuthStore((state) => state.user?.name ?? '')
   const liveRooms = useDeepResearchStore((state) => state.liveRooms)
   const live = useLiveRoom(() => joinRoom(sessionId, 'podcast', { userId, name }))
   const made = snapshot.artifacts.podcast_url
@@ -89,23 +85,11 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
     setLine(Math.min(Math.max(to, 0), urls.length - 1))
     if (audio.current) audio.current.currentTime = 0
   }
-  const onAnswered = useCallback(() => {
-    setAnswering(false)
-    if (audio.current) audio.current.currentTime = 0
-    setPlaying(true)
-  }, [])
-
-  useEffect(() => {
-    if (!answering || live.joined) return
-    setAnswering(false)
-    setError('The hosts left before they answered. Ask again.')
-  }, [answering, live.joined])
-
   if (!episode) {
     return <p className="py-16 text-center font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">{error ?? 'Opening the episode…'}</p>
   }
   const speaking = playing ? episode.lines[line]?.host : undefined
-  const busy = live.turn !== 'idle' || answering
+  const busy = live.part !== 'out'
   const download = resolveResearchArtifactUrl(snapshot.artifacts.podcast_audio_url, userId, { download: true })
 
   return (
@@ -147,17 +131,21 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
             className="flex h-10 w-10 items-center justify-center rounded-full text-ink-secondary hover:bg-surface-100 disabled:opacity-40 dark:text-ink-inverse-secondary dark:hover:bg-surface-800">
             <SkipForward aria-hidden className="h-4 w-4" />
           </button>
-          <SpeakButton
+          <JoinButton
             live={live}
             label="Ask the hosts"
-            disabled={!liveRooms || answering}
-            onStart={() => {
+            back="Back to the episode"
+            disabled={!liveRooms}
+            onJoin={() => {
               setError(null)
               setPlaying(false)
-              live.startTurn(line).catch(() => undefined)
+              live.joinIn(line).catch(() => undefined)
             }}
-            onDone={() => {
-              live.endTurn().then(() => setAnswering(true)).catch(() => undefined)
+            onBack={() => {
+              live.stepOut().catch(() => undefined).finally(() => {
+                if (audio.current) audio.current.currentTime = 0
+                setPlaying(true)
+              })
             }}
           />
         </div>
@@ -181,7 +169,7 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
 
       <RoomContext.Provider value={live.room}>
         <RoomAudioRenderer />
-        <Answer live={live} answering={answering} names={names} episode={episode} before={asked} onAnswered={onAnswered} />
+        <Talk live={live} names={names} episode={episode} before={asked} />
       </RoomContext.Provider>
 
       <ol aria-label="Script" className="space-y-1">

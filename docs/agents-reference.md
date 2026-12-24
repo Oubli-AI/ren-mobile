@@ -216,7 +216,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   only designs the team and talks with the user; Chat, Formation and Outputs take turns on the phone; any combination of
   eight outputs, a tab each, among them a podcast with Ask the hosts and a live round table. The live rooms are LiveKit's
   (`livekit-client` in the page; the app's microphone and camera prompts are `SitePermissions`; sound needs a tap, so
-  Done and Join start it). On the server the voices are compose's `rooms` service: Oubli's image, `/opt/rooms`, started
+  Join, Speak and Ask the hosts start it). One press joins the conversation and the person just talks; LiveKit hears
+  when they are done or cut in. On the server the voices are compose's `rooms` service: Oubli's image, `/opt/rooms`, started
   by `swap-start` once `ren.env` has the `LIVEKIT_*` keys and `DEEPGRAM_API_KEY`. What follows is its history.
 - **Squad** (2026-11-20, owner: Deep Research is one of many jobs; the user picks the outcome; the report starts as a
   ren Document and the PDF is printed from it; ren PR #48): `ren://squad` is Squad. Its hero asks what to make

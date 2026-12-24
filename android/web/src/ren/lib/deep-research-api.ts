@@ -3,7 +3,7 @@
  * fold of the Strands stream events a run keeps (`filter_event` in `agent/api/core/deep_research.py`)
  * into the snapshot the page draws.
  *
- * A run keeps what its lead's `form_team` calls stream: the plan of every level (`formation_planned`, reported by the
+ * A run keeps what its lead's `graph` calls stream: the plan of every level (`formation_planned`, reported by the
  * team before it starts), and the SDK's own `multiagent_node_start`, `multiagent_node_stop`, `multiagent_handoff`,
  * `multiagent_node_interrupt` and `multiagent_node_cancel`, with each step's events inside `multiagent_node_stream`.
  * What the lead itself says is its conversation (`POST /chat`, destination `squad`). A run from before that kept the
@@ -945,8 +945,8 @@ function foldAgentEvent(snapshot: DeepResearchSnapshot, path: string[], event: J
   return foldEvent(started, [...scope, formation.id], data, seq)
 }
 
-/** The lead's tool that forms and runs a team (`FORM_TEAM` in `agent/api/core/formation.py`). */
-export const FORM_TEAM = 'form_team'
+/** The name a run keeps its teams' events under (`TEAM_EVENT` in `agent/api/core/deep_research.py`). */
+export const TEAM_EVENT = 'form_team'
 
 /** One event of a team: the team stands in the run after the one before it, and its steps' events nest under it. */
 function foldTeamEvent(snapshot: DeepResearchSnapshot, teamId: string, event: Json, seq: number): DeepResearchSnapshot {
@@ -1105,7 +1105,7 @@ function foldEvent(snapshot: DeepResearchSnapshot, path: string[], event: Json, 
       if (path.length > 0) return foldAgentEvent(snapshot, path, event, seq)
       const stream = asRecord(event["tool_stream_event"])
       const call = asRecord(stream["tool_use"])
-      if (call["name"] === FORM_TEAM) return foldTeamEvent(snapshot, asString(call["toolUseId"]), asRecord(stream["data"]), seq)
+      if (call["name"] === TEAM_EVENT) return foldTeamEvent(snapshot, asString(call["toolUseId"]), asRecord(stream["data"]), seq)
       // An event with no `type` at the top is the lead's own.
       const lead = withNode(withMember(snapshot, [], { id: LEAD_NODE_ID, label: 'Lead', kind: 'agent' }), [LEAD_NODE_ID], (node) =>
         node.status === 'idle' ? { status: 'executing' } : {},
@@ -1248,9 +1248,9 @@ export async function startDeepResearchRun(input: StartDeepResearchInput, option
 
 export async function listDeepResearchRuns(
   userId = 'default',
-  options: RequestOptions & { limit?: number } = {},
+  options: RequestOptions = {},
 ): Promise<DeepResearchSnapshot[]> {
-  const params = new URLSearchParams({ user_id: userId || 'default', limit: String(options.limit ?? 50) })
+  const params = new URLSearchParams({ user_id: userId || 'default' })
   const raw = asRecord(await request(`/runs?${params}`, options))
   return asArray(raw["runs"]).map((item) => normalizeDeepResearchSnapshot(item))
 }

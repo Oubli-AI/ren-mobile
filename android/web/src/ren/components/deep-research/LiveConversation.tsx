@@ -1,6 +1,6 @@
-/** What people and speakers say in a live room, each turn with the sources behind it, and the button to speak. */
+/** What people and speakers say in a live room, each turn with the sources behind it, and the button to join in. */
 import { useEffect, useRef } from 'react'
-import { Loader2, Mic, Square } from 'lucide-react'
+import { Loader2, Mic, MicOff } from 'lucide-react'
 import { citations, type Evidence, type Said } from '@/lib/squad-rooms'
 import { cn } from '@/utils/cn'
 import { openSourceInNewTab } from './openSource'
@@ -29,7 +29,7 @@ export function Portrait({ name, names, speaking, className }: { name: string; n
       className={cn(
         'flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-[14px] font-semibold ring-2 ring-offset-2 ring-offset-surface-0 transition-shadow dark:ring-offset-surface-900',
         voiceColor(names, name),
-        speaking ? 'ring-volt motion-safe:animate-pulse' : 'ring-transparent',
+        speaking ? 'ring-volt-500 motion-safe:animate-pulse' : 'ring-transparent',
         className,
       )}
     >
@@ -83,26 +83,27 @@ export function Turns({ turns, evidence, names, follow = false, className }: {
   )
 }
 
-/** One button: press to stop them and talk, press again when done. */
-export function SpeakButton({ live, label, disabled = false, onStart, onDone }: {
-  live: LiveRoom; label: string; disabled?: boolean; onStart: () => void; onDone: () => void
+/** One button: press to join the conversation and just talk, press again to step out of it. */
+export function JoinButton({ live, label, back, disabled = false, onJoin, onBack }: {
+  live: LiveRoom; label: string; /** What it says once they are in. */ back: string; disabled?: boolean; onJoin: () => void; onBack: () => void
 }) {
-  const speaking = live.turn === 'speaking'
-  const waiting = live.turn === 'opening' || live.turn === 'sending'
+  const inside = live.part === 'in'
+  const waiting = live.part === 'joining' || live.part === 'leaving'
   return (
     <button
       type="button"
+      aria-pressed={inside}
       disabled={disabled || waiting}
-      onClick={speaking ? onDone : onStart}
+      onClick={inside ? onBack : onJoin}
       className={cn(
         'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 font-sans text-[14px] font-semibold transition-colors disabled:opacity-60',
-        speaking
-          ? 'bg-rose-600 text-white hover:bg-rose-700'
+        inside
+          ? 'bg-ink text-white hover:bg-ink/85 dark:bg-ink-inverse dark:text-ink'
           : 'bg-blurple-600 text-white hover:bg-blurple-700 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300',
       )}
     >
-      {waiting ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : speaking ? <Square aria-hidden className="h-3.5 w-3.5 fill-current" /> : <Mic aria-hidden className="h-4 w-4" />}
-      {live.turn === 'opening' ? 'Getting them…' : live.turn === 'sending' ? 'Sending…' : speaking ? 'Done' : label}
+      {waiting ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : inside ? <MicOff aria-hidden className="h-4 w-4" /> : <Mic aria-hidden className="h-4 w-4" />}
+      {live.part === 'joining' ? 'Joining…' : inside ? back : label}
     </button>
   )
 }

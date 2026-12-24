@@ -447,7 +447,7 @@ export function DeepResearchReportStudio({ snapshot, userId }: DeepResearchRepor
   const output = outputs.find(({ id }) => id === tab)
   const application = output && snapshot.applications[output.id]
   const liveRooms = useDeepResearchStore((state) => state.liveRooms)
-  const userName = useAuthStore((state) => state.user?.name ?? 'Someone')
+  const userName = useAuthStore((state) => state.user?.name ?? '')
   const [screening, setScreening] = useState(false)
   const [opened, setOpened] = useState<ReadonlySet<ResearchStudioTab>>(new Set())
   useEffect(() => setOpened((before) => (before.has(tab) ? before : new Set([...before, tab]))), [tab])

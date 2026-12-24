@@ -1,16 +1,20 @@
 /**
- * One of Squad's live rooms over LiveKit: joining it, who is there, and the button to speak. The speakers are one
- * participant, `agent/rooms/worker.py`, whose `oubli.floor` attribute names who has the floor: a speaker, the person
- * talking, or nobody. The worker sets it once it can answer, so a room is ready when it is there.
+ * One of Squad's live rooms over LiveKit: coming into it, who is there, and joining the conversation. The speakers are
+ * one participant, `agent/rooms/worker.py`. Its `oubli.floor` attribute names the speaker who has the floor, or nobody;
+ * the worker sets it once it can answer, so a room is ready when it is there. Its `oubli.guest` attribute names the
+ * person in the conversation. Their microphone stays open: LiveKit hears when they are done and when they cut in.
+ * When the speakers don't come or drop out, LiveKit says so (`useAgent`'s `failed`) and the room closes, so the next press opens a new one.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParticipantAttributes, useRemoteParticipants, useTranscriptions } from '@livekit/components-react'
-import { ConnectionState, Room, RoomEvent, type RemoteParticipant } from 'livekit-client'
+import { useAgent, useParticipantAttributes, useRemoteParticipants, useSession, useTranscriptions } from '@livekit/components-react'
+import { ConnectionState, DisconnectReason, Room, RoomEvent, TokenSource, type RemoteParticipant } from 'livekit-client'
 import type { Heard, RoomPass } from '@/lib/squad-rooms'
 
 const FLOOR = 'oubli.floor'
-/** Its value when nobody has the floor (`NOBODY` in `agent/rooms/cast.py`). */
+const GUEST = 'oubli.guest'
+/** Their value when there is none (`NOBODY` in `agent/rooms/cast.py`). */
 const NOBODY = '-'
+const NOT_THERE = 'The speakers aren’t there. Try again in a minute.'
 
 const speakersOf = (room: Room): RemoteParticipant | undefined =>
   [...room.remoteParticipants.values()].find((participant) => participant.isAgent && participant.attributes[FLOOR] !== undefined)
@@ -23,14 +27,15 @@ function speakersReady(room: Room): Promise<RemoteParticipant> {
       if (!speakers && room.state !== ConnectionState.Disconnected) return
       room.off(RoomEvent.ParticipantAttributesChanged, settle).off(RoomEvent.ParticipantConnected, settle).off(RoomEvent.Disconnected, settle)
       if (speakers) resolve(speakers)
-      else reject(new Error('The room closed.'))
+      else reject(new Error(NOT_THERE))
     }
     room.on(RoomEvent.ParticipantAttributesChanged, settle).on(RoomEvent.ParticipantConnected, settle).on(RoomEvent.Disconnected, settle)
     settle()
   })
 }
 
-export type Turn = 'idle' | 'opening' | 'speaking' | 'sending'
+/** This person's part in the conversation. */
+export type Part = 'out' | 'joining' | 'in' | 'leaving'
 
 export interface LiveRoom {
   room: Room
@@ -38,13 +43,13 @@ export interface LiveRoom {
   joined: boolean
   joining: boolean
   error: string | null
-  turn: Turn
+  part: Part
   enter: () => Promise<void>
   leave: () => Promise<void>
-  /** Stop whoever is speaking and listen to this person; `line` is the episode's line their player stopped in. */
-  startTurn: (line?: number) => Promise<void>
-  /** This person is done: the speakers answer. The words they were heard to say, empty when there were none. */
-  endTurn: () => Promise<string>
+  /** Join the conversation: whoever is speaking stops and welcomes them; `line` is the episode's line their player stopped in. */
+  joinIn: (line?: number) => Promise<void>
+  /** Step out of it: the table, or the episode, goes on. */
+  stepOut: () => Promise<void>
 }
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : 'The room could not be opened.')
@@ -54,29 +59,48 @@ export function useLiveRoom(join: () => Promise<RoomPass>): LiveRoom {
   const [joined, setJoined] = useState(false)
   const [joining, setJoining] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [turn, setTurn] = useState<Turn>('idle')
+  const [part, setPart] = useState<Part>('out')
   const joinRef = useRef(join)
   joinRef.current = join
+  const passes = useMemo(() => TokenSource.literal(async () => {
+    const pass = await joinRef.current()
+    return { serverUrl: pass.url, participantToken: pass.token }
+  }), [])
+  const { state: speakers } = useAgent(useSession(passes, { room }))
 
   useEffect(() => {
-    const closed = () => {
+    const closed = (reason?: DisconnectReason) => {
+      if (reason !== DisconnectReason.CLIENT_INITIATED) setError('The room closed. Press to open it again.')
       setJoined(false)
-      setTurn('idle')
+      setPart('out')
     }
-    room.on(RoomEvent.Disconnected, closed)
+    // Whoever pressed last is the one the speakers listen to.
+    const changed = (attributes: Record<string, string>) => {
+      const guest = attributes[GUEST]
+      if (guest === undefined || guest === room.localParticipant.identity) return
+      void room.localParticipant.setMicrophoneEnabled(false)
+      setPart('out')
+    }
+    room.on(RoomEvent.Disconnected, closed).on(RoomEvent.ParticipantAttributesChanged, changed)
     return () => {
-      room.off(RoomEvent.Disconnected, closed)
+      room.off(RoomEvent.Disconnected, closed).off(RoomEvent.ParticipantAttributesChanged, changed)
       void room.disconnect()
     }
   }, [room])
+
+  useEffect(() => {
+    if (speakers !== 'failed') return
+    setError(NOT_THERE)
+    void room.disconnect()
+  }, [room, speakers])
 
   const enter = useCallback(async () => {
     if (room.state !== ConnectionState.Disconnected) return
     setJoining(true)
     setError(null)
     try {
-      const pass = await joinRef.current()
-      await room.connect(pass.url, pass.token)
+      const pass = await passes.fetch()
+      await room.connect(pass.serverUrl, pass.participantToken)
       setJoined(true)
     } catch (failure) {
       setError(reasonOf(failure))
@@ -84,54 +108,62 @@ export function useLiveRoom(join: () => Promise<RoomPass>): LiveRoom {
     } finally {
       setJoining(false)
     }
-  }, [room])
+  }, [passes, room])
 
   const leave = useCallback(() => room.disconnect(), [room])
 
-  const startTurn = useCallback(async (line?: number) => {
-    setTurn('opening')
+  const joinIn = useCallback(async (line?: number) => {
+    setPart('joining')
     setError(null)
+    // Their voices may only play after a press, which this is (LiveKit's `startAudio`).
+    void room.startAudio()
     try {
       await enter()
       const speakers = await speakersReady(room)
       await room.localParticipant.setMicrophoneEnabled(true)
       await room.localParticipant.performRpc({
-        destinationIdentity: speakers.identity, method: 'start_turn', payload: JSON.stringify({ line: line ?? null }),
+        destinationIdentity: speakers.identity, method: 'join_in', payload: JSON.stringify({ line: line ?? null }),
       })
-      setTurn('speaking')
+      setPart('in')
     } catch (failure) {
       await room.localParticipant.setMicrophoneEnabled(false)
-      setTurn('idle')
+      setPart('out')
       setError(reasonOf(failure))
       throw failure
     }
   }, [enter, room])
 
-  const endTurn = useCallback(async () => {
-    setTurn('sending')
-    // Their voices may only play after a press, which this is (LiveKit's `startAudio`).
-    void room.startAudio()
+  const stepOut = useCallback(async () => {
+    setPart('leaving')
     try {
+      await room.localParticipant.setMicrophoneEnabled(false)
       const speakers = await speakersReady(room)
-      return await room.localParticipant.performRpc({ destinationIdentity: speakers.identity, method: 'end_turn', payload: '' })
+      await room.localParticipant.performRpc({ destinationIdentity: speakers.identity, method: 'step_out', payload: '' })
     } catch (failure) {
       setError(reasonOf(failure))
       throw failure
     } finally {
-      await room.localParticipant.setMicrophoneEnabled(false)
-      setTurn('idle')
+      setPart('out')
     }
   }, [room])
 
-  return { room, joined, joining, error, turn, enter, leave, startTurn, endTurn }
+  return { room, joined, joining, error, part, enter, leave, joinIn, stepOut }
 }
 
-/** Who has the floor, inside a `RoomContext`: a speaker's name, a person's identity, '' for nobody, or undefined before the speakers are there. */
+/** Who has the floor, inside a `RoomContext`: a speaker's name, '' for nobody, or undefined before the speakers are there. */
 export function useFloor(): string | undefined {
   const speakers = useRemoteParticipants().find((participant) => participant.isAgent)
   const { attributes } = useParticipantAttributes(speakers ? { participant: speakers } : {})
   const floor = speakers ? attributes?.[FLOOR] : undefined
   return floor === NOBODY ? '' : floor
+}
+
+/** Who is in the conversation, inside a `RoomContext`: their identity, or '' for nobody. */
+export function useGuest(): string {
+  const speakers = useRemoteParticipants().find((participant) => participant.isAgent)
+  const { attributes } = useParticipantAttributes(speakers ? { participant: speakers } : {})
+  const guest = speakers ? attributes?.[GUEST] : undefined
+  return guest === undefined || guest === NOBODY ? '' : guest
 }
 
 /** Everything heard since joining, inside a `RoomContext`. The speakers share a participant, so each segment keeps who had the floor when it began. */
