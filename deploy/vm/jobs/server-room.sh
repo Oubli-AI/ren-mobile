@@ -7,8 +7,7 @@ vmstat 10 4 | tail -n +2
 echo "== containers now"
 docker stats --no-stream --format '{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.BlockIO}}'
 echo "== files the loader has left"
-docker run --rm --volumes-from emrys-quickwit-load-1:ro --entrypoint bash \
-  "$(docker inspect --format '{{.Image}}' emrys-quickwit-load-1)" -c \
+docker exec emrys-quickwit-load-1 bash -c \
   'cat /load/state/todo.? | sed -E "s#^([a-z0-9-]+) .*(crawl%3D[^/]*).*#\1 \2#; t; s# .*##" | sort | uniq -c; echo "set aside:"; cat /load/state/failed || true'
 echo "== disk"
 df -h / | tail -n 1
