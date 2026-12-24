@@ -53,7 +53,7 @@ function People({ guest }: { guest: string }) {
   return (
     <ul aria-label="People" className="flex flex-wrap gap-2.5">
       {people.map((person) => {
-        const name = person.isLocal ? 'You' : person.name || person.identity
+        const name = person.isLocal ? 'You' : person.name || 'Someone'
         const camera = cameras.find((track) => track.participant.identity === person.identity && !track.publication.isMuted)
         return (
           <li key={person.identity} className={cn('relative overflow-hidden rounded-2xl border', guest === person.identity ? 'border-volt' : 'border-surface-200 dark:border-surface-800')}>
@@ -101,7 +101,7 @@ function OpenRoom({ live, kind, table, before }: { live: LiveRoom; kind: RoomKin
   const names = table.seats.map((seat) => seat.name)
   const personName = (identity: string) => {
     const person = people.find((participant) => participant.identity === identity)
-    return person?.isLocal ? 'You' : person?.name || identity
+    return person?.isLocal ? 'You' : person?.name || 'Someone'
   }
   const turns = conversation(before, heard).map((turn) => (turn.person && turn.id.startsWith('before-') ? turn : turn.person ? { ...turn, speaker: personName(turn.speaker) } : turn))
   return (

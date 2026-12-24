@@ -58,7 +58,7 @@ export function SquadInvitations({ onOpen }: { onOpen: (room: OpenInvitation) =>
 }
 
 export function InvitedRoom({ room: { invitation, kind }, onClose }: { room: OpenInvitation; onClose: () => void }) {
-  const name = useAuthStore((state) => state.user?.name ?? 'Guest')
+  const name = useAuthStore((state) => state.user?.name ?? '')
   const liveRooms = useDeepResearchStore((state) => state.liveRooms)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin">

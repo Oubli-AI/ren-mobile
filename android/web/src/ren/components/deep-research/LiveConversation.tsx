@@ -29,7 +29,7 @@ export function Portrait({ name, names, speaking, className }: { name: string; n
       className={cn(
         'flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-[14px] font-semibold ring-2 ring-offset-2 ring-offset-surface-0 transition-shadow dark:ring-offset-surface-900',
         voiceColor(names, name),
-        speaking ? 'ring-volt motion-safe:animate-pulse' : 'ring-transparent',
+        speaking ? 'ring-volt-500 motion-safe:animate-pulse' : 'ring-transparent',
         className,
       )}
     >

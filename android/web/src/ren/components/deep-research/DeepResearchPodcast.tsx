@@ -20,8 +20,7 @@ function Talk({ live, names, episode, before }: {
 }) {
   const floor = useFloor()
   const heard = useHeard(floor)
-  const me = live.room.localParticipant
-  const turns = conversation(before, heard).map((turn) => (turn.speaker === me.identity ? { ...turn, speaker: me.name || 'You' } : turn))
+  const turns = conversation(before, heard).map((turn) => (turn.person ? { ...turn, speaker: 'You' } : turn))
   const inside = live.part === 'in'
   if (!turns.length && !inside) return null
   return (
@@ -42,7 +41,7 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
   const [line, setLine] = useState(0)
   const [playing, setPlaying] = useState(false)
   const audio = useRef<HTMLAudioElement>(null)
-  const name = useAuthStore((state) => state.user?.name ?? 'You')
+  const name = useAuthStore((state) => state.user?.name ?? '')
   const liveRooms = useDeepResearchStore((state) => state.liveRooms)
   const live = useLiveRoom(() => joinRoom(sessionId, 'podcast', { userId, name }))
   const made = snapshot.artifacts.podcast_url

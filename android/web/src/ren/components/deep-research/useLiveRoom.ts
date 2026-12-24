@@ -3,16 +3,18 @@
  * one participant, `agent/rooms/worker.py`. Its `oubli.floor` attribute names the speaker who has the floor, or nobody;
  * the worker sets it once it can answer, so a room is ready when it is there. Its `oubli.guest` attribute names the
  * person in the conversation. Their microphone stays open: LiveKit hears when they are done and when they cut in.
+ * When the speakers don't come or drop out, LiveKit says so (`useAgent`'s `failed`) and the room closes, so the next press opens a new one.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParticipantAttributes, useRemoteParticipants, useTranscriptions } from '@livekit/components-react'
-import { ConnectionState, DisconnectReason, Room, RoomEvent, type RemoteParticipant } from 'livekit-client'
+import { useAgent, useParticipantAttributes, useRemoteParticipants, useSession, useTranscriptions } from '@livekit/components-react'
+import { ConnectionState, DisconnectReason, Room, RoomEvent, TokenSource, type RemoteParticipant } from 'livekit-client'
 import type { Heard, RoomPass } from '@/lib/squad-rooms'
 
 const FLOOR = 'oubli.floor'
 const GUEST = 'oubli.guest'
 /** Their value when there is none (`NOBODY` in `agent/rooms/cast.py`). */
 const NOBODY = '-'
+const NOT_THERE = 'The speakers aren’t there. Try again in a minute.'
 
 const speakersOf = (room: Room): RemoteParticipant | undefined =>
   [...room.remoteParticipants.values()].find((participant) => participant.isAgent && participant.attributes[FLOOR] !== undefined)
@@ -25,7 +27,7 @@ function speakersReady(room: Room): Promise<RemoteParticipant> {
       if (!speakers && room.state !== ConnectionState.Disconnected) return
       room.off(RoomEvent.ParticipantAttributesChanged, settle).off(RoomEvent.ParticipantConnected, settle).off(RoomEvent.Disconnected, settle)
       if (speakers) resolve(speakers)
-      else reject(new Error('The room closed.'))
+      else reject(new Error(NOT_THERE))
     }
     room.on(RoomEvent.ParticipantAttributesChanged, settle).on(RoomEvent.ParticipantConnected, settle).on(RoomEvent.Disconnected, settle)
     settle()
@@ -60,6 +62,11 @@ export function useLiveRoom(join: () => Promise<RoomPass>): LiveRoom {
   const [part, setPart] = useState<Part>('out')
   const joinRef = useRef(join)
   joinRef.current = join
+  const passes = useMemo(() => TokenSource.literal(async () => {
+    const pass = await joinRef.current()
+    return { serverUrl: pass.url, participantToken: pass.token }
+  }), [])
+  const { state: speakers } = useAgent(useSession(passes, { room }))
 
   useEffect(() => {
     const closed = (reason?: DisconnectReason) => {
@@ -81,13 +88,19 @@ export function useLiveRoom(join: () => Promise<RoomPass>): LiveRoom {
     }
   }, [room])
 
+  useEffect(() => {
+    if (speakers !== 'failed') return
+    setError(NOT_THERE)
+    void room.disconnect()
+  }, [room, speakers])
+
   const enter = useCallback(async () => {
     if (room.state !== ConnectionState.Disconnected) return
     setJoining(true)
     setError(null)
     try {
-      const pass = await joinRef.current()
-      await room.connect(pass.url, pass.token)
+      const pass = await passes.fetch()
+      await room.connect(pass.serverUrl, pass.participantToken)
       setJoined(true)
     } catch (failure) {
       setError(reasonOf(failure))
@@ -95,7 +108,7 @@ export function useLiveRoom(join: () => Promise<RoomPass>): LiveRoom {
     } finally {
       setJoining(false)
     }
-  }, [room])
+  }, [passes, room])
 
   const leave = useCallback(() => room.disconnect(), [room])
 
