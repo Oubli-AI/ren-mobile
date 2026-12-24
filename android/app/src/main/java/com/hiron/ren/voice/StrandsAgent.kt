@@ -79,6 +79,12 @@ public class StrandsAgent(
     private var socket: WebSocket? = null
     private var textJob: Job? = null
     private val audio = GeminiAudio(scope)
+
+    /** What ElevenLabs UI's Matrix shows for a Gemini Live voice session, as for the ElevenLabs voice ([AgentMatrix]). */
+    public val matrix: AgentMatrix = AgentMatrix()
+
+    // The inputs of the agent's `matrix_show` calls, by tool use id, until their results come back.
+    private val matrixCalls = mutableMapOf<String, JSONObject>()
     private var speaker: MediaPlayer? = null
 
     // Ktor's native SSE clients: POST starts never auto-replay; GET /events uses W3C Last-Event-ID reconnection.
@@ -120,6 +126,7 @@ public class StrandsAgent(
             fail(gen, RenAgent.NEEDS_MICROPHONE)
             return
         }
+        matrix.start()
         val request = Request.Builder().url(voiceUrl(duplex)).header(REN_TOKEN, settings.geminiToken).build()
         val opening = JSONObject().put("type", "context").put("context", context).toString()
         socket = http.newWebSocket(request, voiceListener(gen, firstMessage, opening))
@@ -176,6 +183,8 @@ public class StrandsAgent(
         val ending = socket
         socket = null
         audio.stop()
+        matrix.stop()
+        matrixCalls.clear()
         speaker?.release()
         speaker = null
         mode = null
@@ -494,6 +503,7 @@ public class StrandsAgent(
             val event = runCatching { JSONObject(text) }.getOrNull() ?: return
             sound(gen, event)
             onMain(gen) {
+                shown(event)
                 if (event.optString("type") == "bidi_transcript_block" && event.optString("role") == "user") ScreenOperator.resume()
                 update { GeminiEvents.apply(it, event) }
             }
@@ -539,7 +549,10 @@ public class StrandsAgent(
             stop()
             return
         }
-        audio.start(send = { val _ = webSocket.send(audioFrame(it)) })
+        audio.start(send = { val _ = webSocket.send(audioFrame(it)) }, played = { pcm, more ->
+            matrix.audio(pcm)
+            matrix.speaking(more)
+        })
         update { it.copy(activity = Activity.Listening) }
     }
 
@@ -554,6 +567,27 @@ public class StrandsAgent(
             }
             // `end_conversation` cancelled the agent.
             "bidi_connection_stop" -> onMain(gen) { stop() }
+        }
+    }
+
+    /** The Matrix follows the session: ready, the agent's tools, and what it chooses with `matrix_show`. */
+    private fun shown(event: JSONObject) {
+        when (event.optString("type")) {
+            "ready" -> matrix.connected()
+            "bidi_tool_use_blocks" -> event.optJSONArray("tool_uses")?.let { uses ->
+                for (use in (0 until uses.length()).mapNotNull(uses::optJSONObject)) {
+                    val id = use.optString("toolUseId").ifEmpty { continue }
+                    matrix.toolStarted(id)
+                    if (use.optString("name") == AgentMatrix.TOOL) matrixCalls[id] = use.optJSONObject("input") ?: JSONObject()
+                }
+            }
+            "tool_result" -> event.optJSONObject("tool_result")?.let { result ->
+                val id = result.optString("toolUseId")
+                matrix.toolEnded(id)
+                val input = matrixCalls.remove(id)
+                if (input != null && result.optString("status") == "success") AgentMatrix.chosen(input).onSuccess(matrix::choose)
+            }
+            "bidi_tool_cancel" -> event.optJSONArray("tool_use_ids")?.let { ids -> for (i in 0 until ids.length()) matrix.toolEnded(ids.optString(i)) }
         }
     }
 

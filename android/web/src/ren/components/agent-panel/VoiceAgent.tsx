@@ -31,11 +31,22 @@ import { useLiveMusicStore } from '@/stores/liveMusicStore'
 import { LIVE_API_BASE_URL } from '@/pages/types/api'
 import { checkLiveApi, liveSocketUrl } from '@/lib/live-api'
 import { projectEndpoint } from '@/lib/project-endpoint'
+import { chosenMatrix, followVoice, frequencyLevels, MATRIX_BANDS, type MatrixShow } from '@/lib/elevenlabs-agents'
+import { AgentMatrix } from './ElevenLabsAgent'
 
 type Capture = { stream: MediaStream | null; timer: number }
 
 /** Graceful stop: how long to wait for `bidi_connection_stop` before force-closing. */
 const STOP_GRACE_MS = 15_000
+
+/** How often the Matrix reads the agent's audio while it speaks, as ElevenLabs UI's `useMultibandVolume` does. */
+const LEVELS_MS = 32
+
+/** The agent's audio as the Matrix's levels: 100 to 8000 Hz, the band ElevenLabs' SDK gives the ElevenLabs voice's Matrix. */
+function voiceLevels(frequency: { data: Uint8Array; binHz: number } | null): number[] {
+  if (!frequency) return Array.from({ length: MATRIX_BANDS }, () => 0)
+  return frequencyLevels(frequency.data.subarray(Math.floor(100 / frequency.binHz), Math.ceil(8000 / frequency.binHz)))
+}
 
 /** Live console: round hairline controls. The live microphone is volt, Pause is ink, Stop sharing is danger. */
 const CONSOLE_BUTTON = cn(
@@ -97,6 +108,8 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
   const [error, setError] = useState('')
   const [permissionDeniedKind, setPermissionDeniedKind] = useState<'microphone' | 'camera' | null>(null)
   const [stopping, setStopping] = useState(false)
+  const [chosen, setChosen] = useState<MatrixShow | null>(null)
+  const [levels, setLevels] = useState<number[]>(() => voiceLevels(null))
   const socket = useRef<WebSocket | null>(null)
   const capture = useRef<Capture | null>(null)
   const capturePending = useRef(false)
@@ -172,6 +185,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
     sink.close()
     musicSink.close()
     setStopping(false)
+    setChosen(null)
     useLiveSessionStore.getState().release(historyKey, owner)
     const { turns, journalHtml, journalSaved, model, voice, effort, unknownResults, historySource } = state.current
     commit({
@@ -340,6 +354,11 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
           if (typeof result.toolUseId === 'string' && result.toolUseId) {
             const toolId = result.toolUseId
             const resultStatus = typeof result.status === 'string' ? result.status : undefined
+            const use = state.current.turns.find((turn) => turn.id === toolId && turn.toolName === 'matrix_show')
+            if (use && resultStatus === 'success') {
+              const picked = chosenMatrix(use.toolInput)
+              if ('show' in picked) setChosen(picked.show)
+            }
             const structured = result.structuredContent ?? result.structured_content
             setToolOutputs((prev) => ({
               ...prev,
@@ -574,6 +593,12 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
   const caption = personaCaption(status, live.activity, mic, source)
   const active = !!source || mic || live.playing
   const pending = pendingTools(live)
+  useEffect(() => {
+    if (!agentSpeaking) return
+    const timer = setInterval(() => setLevels(voiceLevels(sink.frequencyData())), LEVELS_MS)
+    return () => clearInterval(timer)
+  }, [agentSpeaking, sink.frequencyData])
+  const matrix = chosen ?? followVoice({ connecting: status === 'connecting', tools: pending.length, speaking: agentSpeaking, levels })
   const blocker = isScopeBlocker(live.errorCode) ? live.error : null
   // The thread's history lives in the native session (Threads list / `GET /sessions/{id}/thread`); this
   // view shows the turns of the current socket, which the BidiAgent restored into and appends to natively.
@@ -587,6 +612,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
         {foreignOwner && <div role="alert" className={WARNING_NOTE}>
           A Live session for this conversation is already open in another view (<span className="font-mono">{holder}</span>). Stop it there before connecting here.
         </div>}
+        {(status === 'ready' || status === 'connecting') && <AgentMatrix show={matrix} />}
         <div className={cn('shrink-0 rounded-2xl border border-surface-200 bg-surface-0 px-3 pb-3 pt-2.5 dark:border-surface-800 dark:bg-surface-900', compact && 'pb-2.5 pt-2')}>
           <section aria-label="Live status" className={cn('flex w-full items-start justify-between gap-3 border-b border-surface-200 pb-2.5 dark:border-surface-800', compact && 'pb-2')}>
             <p role="status" className="flex min-w-0 items-start gap-2 pt-1 text-[13px] font-medium leading-snug text-ink dark:text-ink-inverse">
