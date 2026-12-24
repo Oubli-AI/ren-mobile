@@ -208,7 +208,7 @@ services:
         # Oubli's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:0393eb9
+    image: ren-browser:3fc2a77
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop
