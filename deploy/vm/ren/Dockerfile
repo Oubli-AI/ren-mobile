@@ -17,6 +17,10 @@ WORKDIR /opt/ren
 RUN git clone --filter=blob:none --no-checkout https://github.com/Oubli-AI/ren.git . \
     && git sparse-checkout set agent deploy electron-playwright-mcp \
     && git checkout --detach "$REN_COMMIT"
+# Every package is installed already compiled, which uv's Docker guide gives for a quicker start
+# (docs.astral.sh/uv/guides/integration/docker/#compiling-bytecode): the container runs as a user that can't write
+# Python's compiled files, so it would compile every module again at each start.
+ENV UV_COMPILE_BYTECODE=1
 # Deep research prints its report with Playwright's Chromium (playwright is in Oubli's requirements); without it ren
 # writes a plain PDF.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
@@ -27,6 +31,10 @@ RUN bash deploy/prepare-strands.sh \
 # electron-playwright-mcp, part of Oubli's repository: Oubli's MCP server (agent/api/core/ren_mcp.py) builds its browser
 # tools from it at startup.
 RUN uv pip install --system --no-cache --no-deps ./electron-playwright-mcp && uv pip check --system
+# Oubli's own code and its Strands source run from this checkout rather than from site-packages, so they are compiled
+# here, the same way (docs.python.org/3/library/compileall.html). The SDK's documentation site holds snippets that are
+# not whole programs.
+RUN python -m compileall -q -x 'harness-sdk/site/' agent
 # Squad's live voices (agent/rooms) run from this image in an environment of their own: LiveKit Agents wants newer
 # versions than Oubli's pins. compose.yaml's `rooms` starts them.
 RUN uv venv /opt/rooms && uv pip install --python /opt/rooms/bin/python --no-cache -r agent/rooms/requirements.txt
