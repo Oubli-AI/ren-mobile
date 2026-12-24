@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { GitFork, LayoutTemplate, MessageSquare, type LucideIcon } from 'lucide-react'
-import { AgentWorkspace } from '@/components/agent-panel/AgentPanel'
+import { AgentWorkspace, smallButton } from '@/components/agent-panel/AgentPanel'
 import type { WorkspaceChat } from '@/components/agent-panel/usePanelChat'
 import {
   DeepResearchFormationWorkbench,
@@ -25,7 +25,7 @@ import {
 } from '@/components/deep-research'
 import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
 import { useElementWidth } from '@/hooks/useElementWidth'
-import { emptyDeepResearchSnapshot, researchUrl } from '@/lib/deep-research-api'
+import { answerSquadApproval, emptyDeepResearchSnapshot, researchUrl, type SquadApproval } from '@/lib/deep-research-api'
 import { useDeepResearchStore, useResearchUserId } from '@/stores/deepResearchStore'
 import { cn } from '@/utils/cn'
 
@@ -70,6 +70,30 @@ function PaneSwitch({ panes, shown, working, hasOutput, onShow }: {
             </button>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+/** A risky call one of the team's agents waits for the user's yes on. */
+function Approval({ approval, sessionId, userId }: { approval: SquadApproval; sessionId: string; userId: string }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const answer = (response: 'yes' | 'no') => {
+    setBusy(true)
+    setError('')
+    answerSquadApproval(sessionId, approval.id, response, userId).catch((failure: unknown) => {
+      setBusy(false)
+      setError(failure instanceof Error ? failure.message : 'The answer was not sent')
+    })
+  }
+  return (
+    <div role="group" aria-label="Approval" className="border-b border-surface-200 px-4 py-3 text-xs dark:border-surface-800">
+      <p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words font-semibold">{approval.prompt}</p>
+      {error && <p role="alert" className="mt-2 text-red-600">{error}</p>}
+      <div className="mt-2 flex gap-2">
+        <button type="button" className={smallButton} disabled={busy} onClick={() => answer('yes')}>Approve</button>
+        <button type="button" className={smallButton} disabled={busy} onClick={() => answer('no')}>Deny</button>
       </div>
     </div>
   )
@@ -282,6 +306,9 @@ export function DeepResearchPage({ sessionId = null }: { sessionId?: string | nu
           ) : (
             <div className="flex min-h-0 flex-1 flex-col">
               {narrow && <PaneSwitch panes={panes} shown={shown} working={activeSnapshot.active} hasOutput={hasOutput} onShow={setPane} />}
+              {activeSnapshot.active && activeSnapshot.approvals?.map((approval) => (
+                <Approval key={approval.id} approval={approval} sessionId={activeSnapshot.session_id} userId={userId} />
+              ))}
               <div className="flex min-h-0 flex-1">
                 <div
                   className={cn(
