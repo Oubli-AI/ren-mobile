@@ -823,9 +823,11 @@ the app's own chat (`src/panel`, every agent, the ElevenLabs ones included) and 
 links the tools return are the server's own `localhost`, so a tap on one opens the drawer. The chat page draws it like
 Oubli's pages do: the sandbox origin (`McpAppSandbox.kt`), and the workspace's cookie for the globe's calls, which is a
 third-party cookie to the bundled page (`ChatView.kt`). ElevenLabs' `full_tool_result` is passed to the chat for the
-globe's tools only (`ChatEvents.kt`), since its short result has no view in it. The ElevenLabs agents
-reach it at `https://<REN_HOST>/globe/mcp` with Oubli's pass: Caddy sends it to socat on 4174, which hands it over from
-loopback, with God's Eye View's own Host and none of the forwarding headers or Origin.
+globe's tools only (`ChatEvents.kt`), since its short result has no view in it. Oubli's pages and the
+ElevenLabs agents reach it at `https://<REN_HOST>/globe/mcp` with Oubli's pass: FastMCP's own proxy, mounted in Oubli
+(`agent/api/main.py`), since it answers only its own machine. The pages use the official MCP client there
+(`src/ren/lib/globe-client.ts`), and the globe's own Expand button gives it the whole screen (the MCP Apps SDK's
+fullscreen display mode). Nothing is changed in its tools, results or links (owner, 2026-12-24: no wrappers around it).
 
 It is also search's map (owner, 2026-12-24: "use god's eye view for maps and street views"): Places shows its MCP App
 over the results' area with a pin for each place, and each place's Street view opens the drawer at street level. The

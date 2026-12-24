@@ -229,11 +229,11 @@ services:
       - laptop
 
   # God's Eye View (github.com/bilawalsidhu/gods-eye-view), unmodified: its live globe and its MCP server, in Oubli's
-  # network because that server answers only its own machine. Oubli reaches it at localhost:4173; Caddy's /globe route,
-  # for the ElevenLabs agents, at ren:4174 (see globe/Dockerfile).
+  # network because that server answers only its own machine. Oubli reaches it at localhost:4173 and
+  # serves it to its pages and the ElevenLabs agents at /globe/mcp, through FastMCP's own proxy (Oubli's main.py).
   globe:
     build: ./globe
-    image: oubli-globe:f08086c
+    image: oubli-globe:f08086cd
     restart: unless-stopped
     network_mode: service:ren
     depends_on:
