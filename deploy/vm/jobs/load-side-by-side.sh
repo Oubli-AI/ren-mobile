@@ -1,6 +1,7 @@
 # Run once, 2026-12-24: moves the search engine's running load from its two mixed lists to one list per index, so every
 # index loads at the same time (quickwit/load.sh). The loader first finishes the two files it is on, so no file is loaded
 # twice; the older two crawls, not begun, become web-2 and web-3.
+. "$REPO/deploy/vm/jobs/old-versions.sh"
 state=$(docker volume inspect --format '{{.Mountpoint}}' emrys_quickwit_load)
 for half in 0 1; do
   sed 1d "$state/todo.$half" >> "$state/rest"
