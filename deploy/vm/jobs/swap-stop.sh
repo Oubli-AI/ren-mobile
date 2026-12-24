@@ -3,12 +3,12 @@
 # nothing running. Needs backup.sh's backup and build.sh's images.
 backup=$(cat /opt/oubli-deploy/last-backup)
 [ -f "$backup/compose.yaml" ] || { echo "no backup"; exit 1; }
-for image in $(grep -o 'ren-\(api\|browser\):[0-9a-f]*\|ren-hub:[0-9a-z.-]*\|oubli-globe:[0-9a-f]*' "$REPO/deploy/vm/compose.yaml"); do
+for image in $(grep -o 'ren-\(api\|browser\):[0-9a-f]*\|oubli-globe:[0-9a-f]*' "$REPO/deploy/vm/compose.yaml"); do
   docker image inspect "$image" > /dev/null || { echo "no image $image: run build first"; exit 1; }
 done
 # The running images stay on the server to go back to: the hourly prune keeps any image a container, even a stopped
 # one, still uses.
-for image in $(grep -oE 'ren-(api|browser|hub):[0-9a-z.-]+' compose.yaml | sort -u); do
+for image in $(docker ps --format '{{.Image}}' | grep -E '^ren-(api|browser):'); do
   docker create --name "kept-$(echo "$image" | tr ':' '-')" "$image" > /dev/null 2>&1 || true
 done
 cp "$REPO/deploy/vm/compose.yaml" compose.yaml
