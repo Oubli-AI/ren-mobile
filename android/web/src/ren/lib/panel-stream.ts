@@ -169,9 +169,11 @@ export function teamSteps(tool: ToolPart, parts: readonly PanelPart[]): { name: 
   const formations = Array.isArray(design["formations"]) ? design["formations"].map(record) : []
   const outer = tool.name === 'swarm' ? { name: design["name"], steps: design["agents"] }
     : formations.find((formation) => formation["name"] === design["start"]) ?? formations[0]
+  // A team that was refused, or that broke, leaves steps that never ran.
+  const failed = tool.status === 'error' || tool.status === 'failed'
   const steps = new Map<string, TeamStep>()
   const step = (name: string): TeamStep => {
-    const known = steps.get(name) ?? { name, state: tool.finished ? 'done' : 'waiting', inside: [] }
+    const known = steps.get(name) ?? { name, state: tool.finished && !failed ? 'done' : 'waiting', inside: [] }
     steps.set(name, known)
     return known
   }

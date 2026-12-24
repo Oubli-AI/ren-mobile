@@ -1508,7 +1508,7 @@ function TeamCard({ tool, parts, running }: { tool: ToolPart; parts: PanelPart[]
         <span className="flex min-w-0 items-center gap-2">
           <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-full', step.state === 'working' ? 'animate-pulse bg-volt' : step.state === 'done' ? 'bg-emerald-500' : 'bg-surface-300 dark:bg-surface-600')} />
           <span className="truncate font-medium">{agentName(step.name)}</span>
-          <span className="ml-auto shrink-0 text-ink-muted dark:text-ink-inverse-muted">{step.state === 'working' ? step.inside.map(agentName).join(', ') || 'Working' : step.state === 'done' ? 'Done' : 'Waiting'}</span>
+          <span className="ml-auto shrink-0 text-ink-muted dark:text-ink-inverse-muted">{step.state === 'working' ? step.inside.map(agentName).join(', ') || 'Working' : step.state === 'done' ? 'Done' : failed ? 'Not started' : 'Waiting'}</span>
         </span>
       </SteerTarget></li>)}
     </ol>}
