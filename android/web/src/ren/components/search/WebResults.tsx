@@ -1,8 +1,7 @@
 /**
  * The Web panel — "Brief". Results are ranked by provenance instead of a flat list:
- * CONSENSUS first (both the search agent and Oubli's engine surfaced it), then Agent
- * picks (sources the answer was built from), then the breadth of the engine. Each result
- * is a truncated two-line row. On wide screens a sticky rail summarises the agent's
+ * one lead (the official site the search names, else what both the search agent and Oubli's engine surfaced, else the
+ * first), then Consensus, Agent picks (sources the answer was built from) and the breadth of the engine. On wide screens a sticky rail summarises the agent's
  * answer (a volt-rule Oubli card), its top sources and the provenance legend, so a glance
  * answers the query and the list is only for going deeper.
  */
@@ -10,12 +9,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { OubliMark } from '@/components/brand'
 import { mergedWebResults, type SearchRunState } from '@/lib/search-api'
-import { EmptyState, GroupLabel, LiveText, RowSkeleton, ShowMore, SourceErrorNotice, Bar } from './primitives'
-import { ConsensusHero, Favicon, ResultCard } from './ResultRow'
+import { EmptyState, LiveText, RowSkeleton, ShowMore, SourceErrorNotice, Bar } from './primitives'
+import { Favicon, LeadResult, ResultCard } from './ResultRow'
 import { hostname, plainText } from './tabs-meta'
 import { openResult } from './open-result'
 
-const BRAVE_PAGE = 8
+const PAGE = 12
+const LEAD_LABEL = { both: 'The agent and Oubli’s engine agree', agent: 'Used in the answer', brave: 'Top result' } as const
 const RAIL_MIN_WIDTH = 940
 
 const microLabel = 'font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted dark:text-ink-inverse-muted'
@@ -105,7 +105,7 @@ export function WebResults({ state, onRetry, onOpenAnswer, deeper }: {
   /** Re-run the query one search level deeper; null at the deepest level. */
   deeper?: { label: string; onClick: () => void } | null
 }) {
-  const [braveShown, setBraveShown] = useState(BRAVE_PAGE)
+  const [shown, setShown] = useState(PAGE)
   // The rail needs room beside a full-measure column; the content area narrows when the
   // sidebar or agent panel opens, so measure the panel itself rather than the viewport.
   const [railVisible, setRailVisible] = useState(false)
@@ -121,9 +121,14 @@ export function WebResults({ state, onRetry, onOpenAnswer, deeper }: {
   const hasAgentSources = state.agent.sources.length > 0
 
   const results = mergedWebResults(state)
-  const consensus = results.filter((r) => r.origin === 'both')
-  const agentOnly = results.filter((r) => r.origin === 'agent')
-  const braveOnly = results.filter((r) => r.origin === 'brave')
+  const lead = results.find((r) => r.official) ?? results.find((r) => r.origin === 'both')
+    ?? results.find((r) => !r.title.startsWith(hostname(r.url))) ?? results[0]
+  const rest = results.filter((r) => r !== lead)
+  const groups = [
+    { label: 'Consensus', items: rest.filter((r) => r.origin === 'both') },
+    { label: 'Agent picks', items: rest.filter((r) => r.origin === 'agent') },
+    { label: 'Across the web', items: rest.filter((r) => r.origin === 'brave') },
+  ].filter((group) => group.items.length > 0)
   const loading = !section && !hasAgentSources
 
   return (
@@ -143,38 +148,18 @@ export function WebResults({ state, onRetry, onOpenAnswer, deeper }: {
           />
         )}
 
-        {consensus[0] && (
-          <section aria-label="Consensus" className="mt-8 first:mt-0">
-            <GroupLabel label="Consensus" count={consensus.length} />
-            <ul>
-              <ConsensusHero result={consensus[0]} label="Consensus" />
-              {consensus.slice(1).map((result, i) => <ResultCard key={result.url} result={result} index={i + 1} />)}
-            </ul>
-          </section>
-        )}
+        {lead && <LeadResult result={lead} label={lead.official ? 'Official site' : LEAD_LABEL[lead.origin]} />}
 
-        {agentOnly[0] && (
-          <section aria-label="Agent picks" className="mt-8 first:mt-0">
-            <GroupLabel label="Agent picks" count={agentOnly.length} />
-            <ul>
-              {/* With no overlap, the agent's own top source gets the lead treatment. */}
-              {consensus.length === 0
-                ? <ConsensusHero result={agentOnly[0]} label="Top pick" />
-                : <ResultCard result={agentOnly[0]} index={0} />}
-              {agentOnly.slice(1).map((result, i) => <ResultCard key={result.url} result={result} index={i + 1} />)}
-            </ul>
+        {groups.map(({ label, items }) => (
+          <section key={label} aria-label={label} className="mt-10">
+            <h2 className="flex items-baseline gap-2 border-b border-ink pb-3 font-display text-[22px] font-medium leading-none tracking-[-0.02em] text-ink dark:border-ink-inverse dark:text-ink-inverse">
+              {label}
+              <span className="font-sans text-[13px] font-normal tabular-nums tracking-normal text-ink-muted dark:text-ink-inverse-muted">{items.length}</span>
+            </h2>
+            <ul>{items.slice(0, shown).map((result, i) => <ResultCard key={result.url} result={result} index={i} />)}</ul>
+            <ShowMore hidden={items.length - shown} onClick={() => setShown((n) => n + PAGE * 2)} />
           </section>
-        )}
-
-        {braveOnly.length > 0 && (
-          <section aria-label="Across the web" className="mt-8 first:mt-0">
-            <GroupLabel label="Across the web" count={braveOnly.length} />
-            <ul>
-              {braveOnly.slice(0, braveShown).map((result, i) => <ResultCard key={result.url} result={result} index={i} />)}
-            </ul>
-            <ShowMore hidden={braveOnly.length - braveShown} onClick={() => setBraveShown((n) => n + BRAVE_PAGE * 2)} />
-          </section>
-        )}
+        ))}
       </div>
 
       {railVisible && (
