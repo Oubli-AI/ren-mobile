@@ -54,7 +54,8 @@ export interface FormationTopologyEdge {
   when?: string | undefined
 }
 
-/** What the lead gave one step (`Step` in `agent/api/core/formation.py`). */
+/** What the lead gave one agent. The user prompt, the specialist and the sign-off are in runs saved while Squad had
+ * team tools of its own. */
 export interface FormationStepDesign {
   system_prompt: string
   user_prompt: string
@@ -839,8 +840,8 @@ function memberAt(snapshot: DeepResearchSnapshot, path: readonly string[]): Form
 const FORMATION_KINDS: readonly FormationNodeKind[] = ['graph', 'swarm', 'workflow']
 
 /**
- * One level of a team as it was planned (`TeamReport.planned` in `agent/api/core/formation.py`), at `path`. A team that
- * continues after a restart reports its plan again: what its steps already did stays.
+ * One level of a team as it was planned, at `path`, in a run saved while Squad had team tools of its own. A team that
+ * continued after a restart reported its plan again: what its steps already did stays.
  */
 function withPlan(snapshot: DeepResearchSnapshot, path: readonly string[], event: Json): DeepResearchSnapshot {
   const id = path[path.length - 1] ?? ''
@@ -899,7 +900,14 @@ function formationOf(toolUse: Json, kind: FormationNodeKind): FormationTopologyN
     .flatMap((spec): FormationTopologyNode[] => {
       const name = asString(spec["name"]).trim()
       const instructions = asString(spec["instructions"])
-      return name ? [{ id: name, label: humanizeIdentifier(name), kind: 'agent', ...(instructions ? { description: instructions } : {}) }] : []
+      const role = asString(spec["agent_type"])
+      const makes = SQUAD_OUTCOMES.find((outcome) => outcome === role) ?? ''
+      return name ? [{
+        id: name, label: humanizeIdentifier(name), kind: 'agent',
+        ...(instructions ? { description: instructions } : {}),
+        ...(role && !makes && role !== 'generalist' ? { skill: role } : {}),
+        design: { system_prompt: instructions, user_prompt: '', tools: asArray(spec["tools"]).map(asString), makes, specialist: '', sign_off: false },
+      }] : []
     })
   const edges = asArray(input["edges"])
     .map(asRecord)
@@ -938,22 +946,28 @@ function foldAgentEvent(snapshot: DeepResearchSnapshot, path: string[], event: J
   if (SUBAGENT_TOOLS.has(toolName)) return foldSubagentEvent(snapshot, path, asString(toolUse["toolUseId"]), data, seq)
   const kind = FORMATION_TOOLS.get(toolName)
   if (!kind) return snapshot
-  // The formation sits beside the agent that started it, after it; its nodes' events nest under it.
-  const formation = formationOf(toolUse, kind)
+  // The formation sits beside the agent that started it, after it; its nodes' events nest under it. Its design is in
+  // the agent's own message, where the call is.
+  const called = snapshot.nodes[nodePathKey(path)]?.tools.find((tool) => tool.id === toolUse["toolUseId"])
+  const formation = formationOf({ ...toolUse, input: called?.input ?? toolUse["input"] }, kind)
   const scope = path.slice(0, -1)
   const started = withMember(snapshot, scope, formation, path[path.length - 1])
   return foldEvent(started, [...scope, formation.id], data, seq)
 }
 
-/** The name a run keeps its teams' events under (`TEAM_EVENT` in `agent/api/core/deep_research.py`). */
+/** The name a run's teams' events were kept under while Squad had team tools of its own. */
 export const TEAM_EVENT = 'form_team'
 
-/** One event of a team: the team stands in the run after the one before it, and its steps' events nest under it. */
-function foldTeamEvent(snapshot: DeepResearchSnapshot, teamId: string, event: Json, seq: number): DeepResearchSnapshot {
-  const before = snapshot.formation.nodes.at(-1)
-  const placed = before?.id === teamId ? snapshot
-    : withMember(snapshot, [], { id: teamId, label: 'Team', kind: 'graph', children: [], edges: [] }, before?.id)
-  return foldEvent(placed, [teamId], event, seq)
+/** One event of a team: the team stands in the run after the one before it, and its agents' events nest under it. The
+ * first event of a `graph` or `swarm` call carries its input, the team's design. */
+function foldTeamEvent(snapshot: DeepResearchSnapshot, call: Json, event: Json, seq: number): DeepResearchSnapshot {
+  const id = asString(call["toolUseId"])
+  const kind = FORMATION_TOOLS.get(asString(call["name"]))
+  const placed = memberAt(snapshot, [id]) ? snapshot : withMember(
+    snapshot, [], kind ? formationOf(call, kind) : { id, label: 'Team', kind: 'graph', children: [], edges: [] },
+    snapshot.formation.nodes.at(-1)?.id,
+  )
+  return foldEvent(placed, [id], event, seq)
 }
 
 function multiAgentResultError(result: Json): string | null {
@@ -1105,8 +1119,11 @@ function foldEvent(snapshot: DeepResearchSnapshot, path: string[], event: Json, 
       if (path.length > 0) return foldAgentEvent(snapshot, path, event, seq)
       const stream = asRecord(event["tool_stream_event"])
       const call = asRecord(stream["tool_use"])
-      if (call["name"] === TEAM_EVENT) return foldTeamEvent(snapshot, asString(call["toolUseId"]), asRecord(stream["data"]), seq)
-      // An event with no `type` at the top is the lead's own.
+      const name = asString(call["name"])
+      // A run keeps its teams' events. Older runs keep the lead's own too, and their teams stand beside it.
+      if (name === TEAM_EVENT || (FORMATION_TOOLS.has(name) && !memberAt(snapshot, [LEAD_NODE_ID]))) {
+        return foldTeamEvent(snapshot, call, asRecord(stream["data"]), seq)
+      }
       const lead = withNode(withMember(snapshot, [], { id: LEAD_NODE_ID, label: 'Lead', kind: 'agent' }), [LEAD_NODE_ID], (node) =>
         node.status === 'idle' ? { status: 'executing' } : {},
       )

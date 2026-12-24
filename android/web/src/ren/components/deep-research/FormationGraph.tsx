@@ -278,10 +278,12 @@ function AgentDesign({ design, skill }: { design: FormationStepDesign; skill: st
       <TaskContent>
         <TaskItem className="space-y-3">
           <AgentInstructions className="whitespace-pre-wrap break-words [&_*]:text-xs">{design.system_prompt}</AgentInstructions>
-          <div className="space-y-1">
-            <span className="text-xs font-medium">Task</span>
-            <p className={cn('whitespace-pre-wrap break-words', MUTED)}>{design.user_prompt}</p>
-          </div>
+          {design.user_prompt && (
+            <div className="space-y-1">
+              <span className="text-xs font-medium">Task</span>
+              <p className={cn('whitespace-pre-wrap break-words', MUTED)}>{design.user_prompt}</p>
+            </div>
+          )}
           <p className={cn('break-words', MUTED)}>
             {[skill && `Skill: ${skill}`, design.specialist && `Specialist: ${design.specialist}`, design.tools.length > 0 && `Tools: ${design.tools.join(', ')}`]
               .filter(Boolean)
