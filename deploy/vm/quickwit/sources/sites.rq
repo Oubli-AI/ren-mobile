@@ -1,5 +1,6 @@
 # Official websites (P856) of everything Wikidata has an English name for, with its other names and how many Wikimedia
-# sites write about it. It is asked once for each @part, since QLever stops an answer after 30 seconds.
+# sites write about it. A name that is the same in every language is kept once, as "mul". It is asked once for each
+# @part, since QLever stops an answer after 30 seconds.
 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX schema: <http://schema.org/>
@@ -7,12 +8,12 @@ PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 PREFIX wikibase: <http://wikiba.se/ontology#>
 SELECT ?item ?url ?title ?summary ?sitelinks ?aliases WHERE {
   ?item wdt:P856 ?url ; rdfs:label ?title ; wikibase:sitelinks ?sitelinks .
-  FILTER(LANG(?title) = "en")
+  @part
   OPTIONAL { ?item schema:description ?summary . FILTER(LANG(?summary) = "en") }
   OPTIONAL {
     SELECT ?item (GROUP_CONCAT(?alias; SEPARATOR="\n") AS ?aliases) WHERE {
-      ?item wdt:P856 ?site ; skos:altLabel ?alias . FILTER(LANG(?alias) = "en")
+      ?item wdt:P856 ?site .
+      { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "en") } UNION { ?item skos:altLabel ?alias . FILTER(LANG(?alias) = "mul") }
     } GROUP BY ?item
   }
-  FILTER(?sitelinks @part)
 }

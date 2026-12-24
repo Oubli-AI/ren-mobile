@@ -17,7 +17,10 @@ files() {
     sites)
       # QLever's copy of Wikidata, asked sources/sites.rq.
       duckdb -noheader -list -c "SELECT 'https://qlever.dev/api/wikidata?action=csv_export&query='
-        || url_encode(replace(content, '@part', part)) FROM read_text('/load/sources/sites.rq'), (VALUES ('> 0'), ('= 0')) AS parts(part)"
+        || url_encode(replace(content, '@part', part)) FROM read_text('/load/sources/sites.rq'), (VALUES
+          ('FILTER(LANG(?title) = \"en\") FILTER(?sitelinks > 0)'), ('FILTER(LANG(?title) = \"en\") FILTER(?sitelinks = 0)'),
+          ('FILTER(LANG(?title) = \"mul\") FILTER NOT EXISTS { ?item rdfs:label ?en . FILTER(LANG(?en) = \"en\") }')
+        ) AS parts(part)"
       ;;
     web)
       # The newest year of news and the three newest crawls, newest first: what the server's disk has room for.
