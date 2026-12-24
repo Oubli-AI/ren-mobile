@@ -1,7 +1,6 @@
 # Deploy, step 2 of 2: starts Oubli, its browser, God's Eye View and its search engine (quickwit) on the images
 # compose.yaml names.
-# Only these, without their dependencies: the hub's running container is on an older image than its tag, so a plain
-# `up` would replace it too, and the browser's `laptop` is left as it runs.
+# Only these, without their dependencies: swap-stop has started the hub, and the browser's `laptop` is left as it runs.
 docker compose up -d --no-build --no-deps quickwit ren browser globe
 # Squad's live voices, once they have a LiveKit account to join.
 ! grep -q '^LIVEKIT_URL=.' ren.env || docker compose up -d --no-build --no-deps rooms
