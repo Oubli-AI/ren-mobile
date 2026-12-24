@@ -273,7 +273,7 @@ export const useDeepResearchStore = create<DeepResearchState>()(
           const userId = resolveResearchUserId(explicitUserId)
           set({ loadingRuns: true })
           try {
-            const listed = await listDeepResearchRuns(userId, { limit: 50 })
+            const listed = await listDeepResearchRuns(userId)
             set((state) => {
               const nextMap = { ...state.snapshotsBySession }
               const mergedRuns = listed.map((item) => {

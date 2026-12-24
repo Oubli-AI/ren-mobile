@@ -1,16 +1,16 @@
 /**
  * A live room of Squad's, over LiveKit with Oubli's own screen: the round table, or the podcast played for everyone in
  * it. It shows the speakers and who has the floor, the people with their cameras, and what is said with the sources
- * behind each point. Anyone presses Speak: the speakers stop, answer and go on.
+ * behind each point. Anyone presses Speak: whoever is speaking stops and welcomes them, and they just talk.
  */
 import { useEffect, useState } from 'react'
-import { RoomAudioRenderer, RoomContext, StartAudio, VideoTrack, useLocalParticipant, useParticipants, useTracks } from '@livekit/components-react'
+import { RoomAudioRenderer, RoomContext, StartAudio, VideoTrack, useLocalParticipant, useParticipants, useSpeakingParticipants, useTracks } from '@livekit/components-react'
 import { Track } from 'livekit-client'
 import { Loader2, LogOut, UserPlus, Video, VideoOff, X } from 'lucide-react'
 import { conversation, fetchEpisode, fetchRoundTable, fetchTranscript, inviteGuest, removeGuest, type Evidence, type RoomKind, type RoomPass, type Said, type Speaker } from '@/lib/squad-rooms'
 import { cn } from '@/utils/cn'
-import { Portrait, SpeakButton, Turns } from './LiveConversation'
-import { useFloor, useHeard, useLiveRoom, type LiveRoom } from './useLiveRoom'
+import { JoinButton, Portrait, Turns } from './LiveConversation'
+import { useFloor, useGuest, useHeard, useLiveRoom, type LiveRoom } from './useLiveRoom'
 
 interface Table { title: string; seats: Speaker[]; evidence: Evidence[] }
 
@@ -46,8 +46,9 @@ function Seats({ seats, floor }: { seats: Speaker[]; floor: string | undefined }
   )
 }
 
-function People({ floor }: { floor: string | undefined }) {
+function People({ guest }: { guest: string }) {
   const people = useParticipants().filter((participant) => !participant.isAgent)
+  const talking = useSpeakingParticipants().map((participant) => participant.identity)
   const cameras = useTracks([Track.Source.Camera])
   return (
     <ul aria-label="People" className="flex flex-wrap gap-2.5">
@@ -55,12 +56,12 @@ function People({ floor }: { floor: string | undefined }) {
         const name = person.isLocal ? 'You' : person.name || person.identity
         const camera = cameras.find((track) => track.participant.identity === person.identity && !track.publication.isMuted)
         return (
-          <li key={person.identity} className={cn('relative overflow-hidden rounded-2xl border', floor === person.identity ? 'border-volt' : 'border-surface-200 dark:border-surface-800')}>
+          <li key={person.identity} className={cn('relative overflow-hidden rounded-2xl border', guest === person.identity ? 'border-volt' : 'border-surface-200 dark:border-surface-800')}>
             {camera ? (
               <VideoTrack trackRef={camera} className="h-28 w-40 object-cover" />
             ) : (
               <div className="flex h-28 w-40 items-center justify-center bg-surface-100 dark:bg-surface-850">
-                <Portrait name={name} names={[]} speaking={floor === person.identity} />
+                <Portrait name={name} names={[]} speaking={talking.includes(person.identity)} />
               </div>
             )}
             <span className="absolute bottom-1.5 left-1.5 rounded-md bg-ink/70 px-1.5 py-0.5 font-sans text-[11px] font-medium text-white">{name}</span>
@@ -92,8 +93,9 @@ function CameraButton() {
   )
 }
 
-function OpenRoom({ live, table, before }: { live: LiveRoom; table: Table; before: readonly Said[] }) {
+function OpenRoom({ live, kind, table, before }: { live: LiveRoom; kind: RoomKind; table: Table; before: readonly Said[] }) {
   const floor = useFloor()
+  const guest = useGuest()
   const heard = useHeard(floor)
   const people = useParticipants()
   const names = table.seats.map((seat) => seat.name)
@@ -102,25 +104,25 @@ function OpenRoom({ live, table, before }: { live: LiveRoom; table: Table; befor
     return person?.isLocal ? 'You' : person?.name || identity
   }
   const turns = conversation(before, heard).map((turn) => (turn.person && turn.id.startsWith('before-') ? turn : turn.person ? { ...turn, speaker: personName(turn.speaker) } : turn))
-  const talking = floor && !names.includes(floor) ? personName(floor) : undefined
   return (
     <>
       <RoomAudioRenderer />
       <StartAudio label="Turn the sound on" className="self-start rounded-full bg-volt px-4 py-2 font-sans text-[13px] font-semibold text-white" />
       <Seats seats={table.seats} floor={floor} />
-      <People floor={floor} />
+      <People guest={guest} />
       <Turns turns={turns} evidence={table.evidence} names={names} follow className="min-h-24" />
       <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-2.5 rounded-2xl border border-surface-200 bg-surface-0/95 p-3 backdrop-blur dark:border-surface-800 dark:bg-surface-900/95">
-        <SpeakButton
+        <JoinButton
           live={live}
           label="Speak"
-          disabled={floor === undefined || (live.turn === 'idle' && Boolean(talking))}
-          onStart={() => void live.startTurn().catch(() => undefined)}
-          onDone={() => void live.endTurn().catch(() => undefined)}
+          back={kind === 'screening' ? 'Back to the episode' : 'Just listen'}
+          disabled={floor === undefined}
+          onJoin={() => void live.joinIn().catch(() => undefined)}
+          onBack={() => void live.stepOut().catch(() => undefined)}
         />
         <CameraButton />
         <p role="status" className="min-w-0 flex-1 truncate font-sans text-[13px] text-ink-secondary dark:text-ink-inverse-secondary">
-          {live.error ?? (floor === undefined ? 'They are coming in…' : floor === '' ? 'The floor is open' : `${talking === 'You' ? 'You have' : `${talking ?? floor} has`} the floor`)}
+          {live.error ?? (floor === undefined ? 'They are coming in…' : live.part === 'in' ? 'You’re in. Just talk.' : guest ? `${personName(guest)} is talking with them` : floor === '' ? 'The floor is open' : `${floor} has the floor`)}
         </p>
         <button type="button" onClick={() => void live.leave()}
           className="inline-flex h-11 items-center gap-2 rounded-full px-4 font-sans text-[13.5px] font-semibold text-ink-secondary hover:bg-surface-100 dark:text-ink-inverse-secondary dark:hover:bg-surface-800">
@@ -217,7 +219,7 @@ export function SquadRoom({ sessionId, kind, join, available, version = '' }: {
       <h2 className="font-display text-[22px] font-medium tracking-[-0.02em] text-ink dark:text-ink-inverse">{table.title}</h2>
       <RoomContext.Provider value={live.room}>
         {joined ? (
-          <OpenRoom live={live} table={table} before={before} />
+          <OpenRoom live={live} kind={kind} table={table} before={before} />
         ) : (
           <>
             <Seats seats={table.seats} floor={undefined} />
@@ -232,7 +234,7 @@ export function SquadRoom({ sessionId, kind, join, available, version = '' }: {
                 {before.length > 0 ? 'Join again' : 'Join the room'}
               </button>
               <p role="status" className="font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">
-                {live.error ?? (available ? 'Press Speak in the room to talk to them. They stop, answer and go on.' : 'The room needs a LiveKit account.')}
+                {live.error ?? (available ? 'Press Speak in the room to join in, then just talk. You can cut in at any time.' : 'The room needs a LiveKit account.')}
               </p>
             </div>
             {before.length > 0 && <Turns turns={conversation(before, [])} evidence={table.evidence} names={names} />}

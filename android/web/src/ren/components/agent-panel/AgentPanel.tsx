@@ -19,7 +19,7 @@ import { Terminal, TerminalActions, TerminalContent, TerminalCopyButton, Termina
 import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/components/ai-elements/tool'
 import { WebPreview, WebPreviewBody, WebPreviewNavigation, WebPreviewUrl } from '@/components/ai-elements/web-preview'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
-import { displayValue, FIXER_AGENT, FORM_TEAM, teamSteps, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type ChainOfThoughtPart, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
+import { displayValue, FIXER_AGENT, isTeamCall, teamSteps, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type ChainOfThoughtPart, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
 import { mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
 import { GlobeChip } from './GlobeDrawer'
@@ -1298,7 +1298,7 @@ export function MessageBubble({ message, status, onUiAction, onSendMessage, supe
   // chain-of-thought block; every other part renders flat.
   const live = useContext(PanelSteeringContext)?.live ?? NO_LIVE
   // What a Squad team's steps do is on its card, and in full in the run's formation.
-  const teams = useMemo(() => new Set(message.parts.flatMap((part) => part.kind === 'tool' && part.name === FORM_TEAM ? [part.id] : [])), [message.parts])
+  const teams = useMemo(() => new Set(message.parts.flatMap((part) => part.kind === 'tool' && isTeamCall(part) ? [part.id] : [])), [message.parts])
   const items = useMemo(() => groupThinkParts(message.parts.filter((part) => !sent.has(part.key) && !teams.has(String(part.path[0]))), status === 'running', live), [message.parts, sent, teams, status, live])
   return <Message from={message.role}>
     {sent.size > 0 && <SentAttachments attachments={[...sent.values()]} />}
@@ -1444,7 +1444,7 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
         <SearchChain view={sv} path={path} />
       </>
     }
-    if (part.name === FORM_TEAM) return <TeamCard tool={part} parts={allParts} running={status === 'running'} />
+    if (isTeamCall(part)) return <TeamCard tool={part} parts={allParts} running={status === 'running'} />
     const failed = part.status === 'error' || part.status === 'failed'
     const toolState = part.finished ? failed ? 'output-error' : 'output-available' : status === 'running' ? 'input-available' : 'input-streaming'
     return <>
