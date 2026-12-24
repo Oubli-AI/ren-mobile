@@ -13,6 +13,8 @@ import { rowMotion } from './ResultRow'
 import { openResult } from './open-result'
 
 const PAGE = 12
+/** The papers' databases, as each asks to be named; a paper the search agent found has none. */
+const CREDITS: Record<string, string> = { 'Semantic Scholar': 'The Semantic Scholar Open Data Platform', OpenAlex: 'OpenAlex, CC0' }
 
 function WorkRow({ item, index }: { item: DiscoverItem; index: number }) {
   const reduced = useReducedMotion()
@@ -52,7 +54,7 @@ export function WorkResults({ kind, state, onRetry, onOpenWeb }: {
   if (section.status === 'error') return <div className="max-w-[680px]"><SourceErrorNotice error={{ source: kind, ...section.error! }} onRetry={onRetry} /></div>
 
   const items = sectionItems(state, kind)
-  const databases = [...new Set(items.map((item) => item.work?.database))]
+  const credits = [...new Set(items.flatMap((item) => CREDITS[item.work?.database ?? ''] ?? []))]
   if (!items.length) {
     return <EmptyState title={kind === 'scholarly' ? 'No scholarly articles found' : 'No films, shows, music, books or games found'} action={{ label: 'See web results', onClick: onOpenWeb }} />
   }
@@ -62,7 +64,7 @@ export function WorkResults({ kind, state, onRetry, onOpenWeb }: {
       <ul>{items.slice(0, shown).map((item, i) => <WorkRow key={item.id} item={item} index={i} />)}</ul>
       <ShowMore hidden={items.length - shown} onClick={() => setShown((n) => n + PAGE * 2)} />
       <p className="mt-6 px-3 text-[11.5px] text-ink-muted dark:text-ink-inverse-muted">
-        {kind === 'scholarly' ? `From ${databases.map((name) => name === 'Semantic Scholar' ? 'The Semantic Scholar Open Data Platform' : 'OpenAlex, CC0').join(' and ')}.` : 'Text from Wikipedia, CC BY-SA 4.0.'}
+        {kind === 'scholarly' ? credits.length > 0 && `From ${credits.join(' and ')}.` : 'Text from Wikipedia, CC BY-SA 4.0.'}
       </p>
     </div>
   )
