@@ -11,7 +11,6 @@ docker exec emrys-quickwit-load-1 bash -c \
   'cat /load/state/todo.? | sed -E "s#^([a-z0-9-]+) .*(crawl%3D[^/]*).*#\1 \2#; t; s# .*##" | sort | uniq -c; echo "set aside:"; cat /load/state/failed || true'
 echo "== disk"
 df -h / | tail -n 1
-du -xsh /var/lib/docker /var/lib/containerd /opt/emrys 2> /dev/null || true
 docker system df
 echo "== backups"
 cat /opt/oubli-deploy/last-backup

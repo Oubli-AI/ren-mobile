@@ -197,7 +197,7 @@ services:
   quickwit-load:
     build: ./quickwit
     profiles: [load]
-    command: [sites, web, entertainment, places, scholarly]
+    command: [sites, web, web-2, web-3, entertainment, places, scholarly]
     restart: on-failure
     depends_on: [quickwit]
     environment:
