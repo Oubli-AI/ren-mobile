@@ -27,7 +27,6 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict, Unpack, get_args
-import weakref
 
 import anyio
 import mcp.types
@@ -36,13 +35,11 @@ from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStre
 from fastmcp import Client, FastMCP
 from fastmcp.client.transports import ClientTransport, FastMCPTransport
 from fastmcp.client.transports.base import SessionKwargs
-from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.server.providers.proxy import ProxyProvider
 from fastmcp.server.transforms import GetToolNext, Transform
 from fastmcp.tools.base import Tool
 from fastmcp.utilities.versions import VersionSpec
 from mcp import ClientSession
-from mcp.server.session import ServerSession
 from mcp.server.websocket import websocket_server
 from mcp.shared.message import SessionMessage
 from pydantic import TypeAdapter
@@ -117,37 +114,11 @@ class Only(Transform):
         return await call_next(name, version=version) if name.startswith(self.prefixes) else None
 
 
-class ToolListeners(Middleware):
-    """The sessions of this server's clients, so the hub can tell them (MCP's ``notifications/tools/list_changed``) when a
-    side attaches or leaves and the tools it proxies change."""
-
-    def __init__(self) -> None:
-        self.sessions: weakref.WeakSet[ServerSession] = weakref.WeakSet()
-
-    async def on_list_tools(self, context: MiddlewareContext[mcp.types.ListToolsRequest], call_next: CallNext[mcp.types.ListToolsRequest, Sequence[Tool]]) -> Sequence[Tool]:
-        if context.fastmcp_context is not None:
-            self.sessions.add(context.fastmcp_context.session)
-        return await call_next(context)
-
-
-listeners = ToolListeners()
-
-
-async def tools_changed() -> None:
-    """Tell every client that listed the hub's tools that they changed; a client that has gone is skipped."""
-    for listener in list(listeners.sessions):
-        try:
-            await listener.send_tool_list_changed()
-        except (anyio.ClosedResourceError, anyio.BrokenResourceError):
-            listeners.sessions.discard(listener)
-
-
 def hub_peers() -> dict[Peer, bool]:
     """Which of Oubli's sides are attached to the hub right now: the phone, Oubli desktop and the user's computer (local)."""
     return {peer: peer in attached for peer in PEERS}
 
 
-hub.add_middleware(listeners)
 hub.add_provider(ProxyProvider(lambda: session("phone"), cache_ttl=0))
 hub.add_provider(ProxyProvider(lambda: session("desktop"), cache_ttl=0), namespace="desktop")
 hub.add_provider(ProxyProvider(lambda: session("local"), cache_ttl=0), namespace="local")
@@ -218,7 +189,6 @@ agents: FastMCP[None] = FastMCP(
         "Commander on the user's own computer. Call hub_peers to see which are attached."
     ),
 )
-agents.add_middleware(listeners)
 phone_browser = ProxyProvider(lambda: session("phone"), cache_ttl=0)
 phone_browser.add_transform(Only("browser_", "vault_"))
 agents.add_provider(phone_browser)
@@ -231,7 +201,6 @@ agents.tool(number_texts, annotations={"readOnlyHint": True})
 #: Oubli desktop's own tools under their own names (its browser's `browser_*`, `ask_ren`), for Oubli on the server, which
 #: drives the user's desktop window with the same tool names as a desktop that runs its own browser server.
 desktop: FastMCP[None] = FastMCP("ren-desktop", instructions="Oubli desktop's browser tabs and Oubli's agent, on the user's computer.")
-desktop.add_middleware(listeners)
 desktop.add_provider(ProxyProvider(lambda: session("desktop"), cache_ttl=0))
 
 
@@ -248,7 +217,6 @@ async def attach(websocket: WebSocket) -> None:
             # A side that attaches again (the app restarted) replaces its earlier session.
             open_sessions[peer].append(client)
             attached[peer] = client
-            await tools_changed()
             try:
                 while await client.ping():
                     await anyio.sleep(PING_SECONDS)
@@ -259,7 +227,6 @@ async def attach(websocket: WebSocket) -> None:
                         attached[peer] = open_sessions[peer][-1]
                     else:
                         del attached[peer]
-                await tools_changed()
 
 
 async def text(request: Request) -> Response:
