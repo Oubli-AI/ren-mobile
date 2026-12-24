@@ -805,7 +805,7 @@ which the server copied at setup. A job runs only when a session asks, at a comm
 nothing by itself. Every change to the server is a job merged to main first. `deploy/vm/host/deploy-hook.sh` set it up
 once, from the IONOS remote console. `inspect`, `memory`, `check` and the `epmcp*` jobs only read. A deploy is `backup`
 (files, env files, Oubli's data volume and the running images as files: the hourly prune removes unused images whatever
-their tags), `build` (Oubli's, its browser's and God's Eye View's images beside the running ones, Oubli's code and
+their tags), `build` (Oubli's, its browser's, its hub's and God's Eye View's images beside the running ones, Oubli's code and
 electron-playwright-mcp from GitHub), `swap-stop` (which also puts the Caddyfile in `conf/` and starts the hub again if its settings changed), then `swap-start` (which
 reloads Caddy); `restore` goes back to the newest backup. When only Oubli desktop's screens changed, `build` then
 `swap-browser` replaces the server's Oubli window alone, and Oubli keeps running. The log `/hooks/log` returns is the last 100 kB.
