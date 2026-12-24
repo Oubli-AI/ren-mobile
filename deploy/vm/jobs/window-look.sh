@@ -10,7 +10,7 @@ async def main() -> None:
         pages = [page for context in browser.contexts for page in context.pages]
         for page in pages:
             print("page", page.url.split("?")[0][:120])
-        shell = next(page for page in pages if page.url.startswith("ron-app://shell") and "surface" not in page.url)
+        shell = next(page for page in pages if "surface" not in page.url)
         print("signed in:", await shell.evaluate("Object.keys(localStorage).filter(k => /^sb-.*-auth-token$/.test(k)).length"))
         print("size:", await shell.evaluate("[innerWidth, innerHeight]"))
         print("JPEG", base64.b64encode(await shell.screenshot(type="jpeg", quality=45)).decode())

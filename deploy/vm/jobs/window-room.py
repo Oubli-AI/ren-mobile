@@ -55,7 +55,7 @@ async def main() -> None:
     async with async_playwright() as p:
         browser = await p.chromium.connect_over_cdp("http://127.0.0.1:9222")
         pages = [page for context in browser.contexts for page in context.pages]
-        page = next(page for page in pages if page.url.startswith("ron-app://shell") and "surface" not in page.url)
+        page = next(page for page in pages if "surface" not in page.url)
         page.set_default_timeout(15000)
         page.on("console", lambda m: say("console", m.type, m.text[:200]) if m.type == "error" else None)
         page.on("pageerror", lambda e: say("page error", str(e)[:300]))
