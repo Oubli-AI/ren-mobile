@@ -5,11 +5,11 @@ import type { GlobeView } from '@/lib/globe'
 interface GlobeDrawerState {
   views: GlobeView[]
   open: boolean
-  /** The globe has all the room beside the chat (the whole screen on the phone), from its own "Open in God's Eye View" button; the button puts it back. */
+  /** The globe has all the room beside the chat (the whole screen on the phone): the MCP App's fullscreen display mode. */
   full: boolean
   show: (view: GlobeView) => void
   close: () => void
-  toggleFull: () => void
+  setFull: (full: boolean) => void
 }
 
 export const useGlobeDrawerStore = create<GlobeDrawerState>((set) => ({
@@ -21,5 +21,5 @@ export const useGlobeDrawerStore = create<GlobeDrawerState>((set) => ({
     views: views[0]?.id === view.id ? views : [view, ...views.filter((it) => it.id !== view.id)],
   })),
   close: () => set({ open: false, full: false }),
-  toggleFull: () => set(({ full }) => ({ full: !full })),
+  setFull: (full) => set({ full }),
 }))

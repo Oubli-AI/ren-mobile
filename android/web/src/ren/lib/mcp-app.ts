@@ -36,7 +36,7 @@ export interface McpAppResourcePayload {
 
 export interface McpCallToolResultPayload {
   content: Array<{ type: 'text'; text: string } | Record<string, unknown>>
-  structuredContent?: Record<string, unknown> | undefined
+  structuredContent?: unknown
   isError?: boolean | undefined
   _meta?: Record<string, unknown> | undefined
 }
