@@ -32,9 +32,9 @@ RUN bash deploy/prepare-strands.sh \
 # tools from it at startup.
 RUN uv pip install --system --no-cache --no-deps ./electron-playwright-mcp && uv pip check --system
 # Oubli's own code and its Strands source run from this checkout rather than from site-packages, so they are compiled
-# here, the same way (docs.python.org/3/library/compileall.html). The SDK's documentation site holds snippets that are
-# not whole programs.
-RUN python -m compileall -q -x 'harness-sdk/site/' agent
+# here, the same way (docs.python.org/3/library/compileall.html). The SDK's documentation site and Vibe's skills hold
+# snippets copied from documentation, which are not whole programs.
+RUN python -m compileall -q -x 'harness-sdk/site/|agent/skills/vibe/' agent
 # Squad's live voices (agent/rooms) run from this image in an environment of their own: LiveKit Agents wants newer
 # versions than Oubli's pins. compose.yaml's `rooms` starts them.
 RUN uv venv /opt/rooms && uv pip install --python /opt/rooms/bin/python --no-cache -r agent/rooms/requirements.txt
