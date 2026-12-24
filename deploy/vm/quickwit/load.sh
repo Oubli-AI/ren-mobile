@@ -1,18 +1,34 @@
 #!/bin/bash
-# Fills Quickwit's indexes from their open datasets: load.sh <index>... Each index is made anew from its config, then
-# every file of the dataset's latest release goes through DuckDB (sources/<index>.sql) into `quickwit index ingest`.
+# Fills Quickwit's indexes from their open datasets: load.sh <index>... An index that doesn't exist yet is made from its
+# config, and every file of its dataset's latest release goes ahead of what is still waiting, through DuckDB
+# (sources/<index>.sql) into `quickwit index ingest`. An index that exists is left as it is: to load a newer release,
+# delete it first (`quickwit index delete`).
 # Two files are loaded at a time, each from its own half of the list. What is left of a half is kept in
-# /load/state/todo.<half>, so a restarted run goes on where it stopped; run again after it has finished, it loads the
-# latest release from the start. A file that fails goes to the back of its half; one that fails again there is set aside
-# in /load/state/failed. When the source or Quickwit doesn't answer, no file is at fault: the run ends and compose
-# restarts it on the same files.
+# /load/state/todo.<half>, so a restarted run goes on where it stopped. A file that fails goes to the back of its half; one
+# that fails again there is set aside in /load/state/failed. When the source or Quickwit doesn't answer, no file is at
+# fault: the run ends and compose restarts it on the same files.
 set -euo pipefail
 todo=/load/state/todo
 failed=/load/state/failed
 
 files() {
-  local base release
+  local base release crawl
   case $1 in
+    sites)
+      # QLever's copy of Wikidata, asked sources/sites.rq.
+      duckdb -noheader -list -c "SELECT 'https://qlever.dev/api/wikidata?action=csv_export&query=' || url_encode(content)
+        FROM read_text('/load/sources/sites.rq')"
+      ;;
+    web)
+      # The newest year of news and the three newest crawls, newest first: what the server's disk has room for.
+      base=https://huggingface.co/api/datasets/commoncrawl/atlantic-cc-v1.0/tree/main/data-parquet
+      release=$(curl -fsSL "$base?limit=1000" | grep -o 'crawl=CC-[MN][^"]*' | sort -r)
+      for crawl in $(grep -F "$(grep -m 1 -o 'crawl=CC-NEWS-[0-9]*' <<< "$release")" <<< "$release") \
+        $(grep -m 3 CC-MAIN <<< "$release"); do
+        curl -fsSL "$base/$crawl?limit=1000" | grep -o 'data-parquet/[^"]*/part-[^"]*' \
+          | sed 's#^#https://huggingface.co/datasets/commoncrawl/atlantic-cc-v1.0/resolve/main/#; s/=/%3D/g'
+      done
+      ;;
     scholarly)
       base=https://openalex.s3.amazonaws.com
       curl -fsSL "$base/data/parquet/works/manifest.json" | grep -o 's3://openalex/[^"]*' | sed "s#s3://openalex#$base#; s/=/%3D/g"
@@ -39,10 +55,11 @@ files() {
 # load <index> <url> <half>. Each DuckDB gets half of its default share of the memory (80%), since two run.
 load() {
   local index=$1 source=$2 documents=/tmp/documents.$3
-  if [[ $source == *.bz2 ]]; then
-    curl -fsSL "$source" | bunzip2 > "/tmp/source.$3" || return
-    source=/tmp/source.$3
-  fi
+  case $source in
+    *.bz2) curl -fsSL "$source" | bunzip2 > "/tmp/source.$3" || return ;;
+    *csv_export*) curl -fsSL "$source" > "/tmp/source.$3" || return ;;
+  esac
+  [[ $source == *.parquet ]] || source=/tmp/source.$3
   duckdb -bail -c "LOAD httpfs" -c "SET memory_limit = '40%'" -c "SET VARIABLE source = '$source'" \
     -f "/load/sources/$index.sql" > "$documents" &&
     quickwit index ingest --index "$index" --input-path "$documents"
@@ -68,17 +85,23 @@ load_half() {
   done
 }
 
-if [ ! -s "$todo" ] && [ ! -s "$todo.0" ] && [ ! -s "$todo.1" ]; then
-  rm -f "$todo.new" "$failed"
-  for index in "$@"; do
-    quickwit index create --index-config "/load/indexes/$index.yaml" --overwrite --yes
-    files "$index" | sed "s/^/$index /" >> "$todo.new"
+touch "$todo.0" "$todo.1"
+new=()
+for index in "$@"; do
+  quickwit index describe --index "$index" > /dev/null || new+=("$index")
+done
+if [ ${#new[@]} -gt 0 ]; then
+  for index in "${new[@]}"; do
+    files "$index" | sed "s/^/$index /"
+  done > "$todo.new"
+  split --number=r/2 --numeric-suffixes --suffix-length=1 "$todo.new" "$todo.new."
+  for index in "${new[@]}"; do
+    quickwit index create --index-config "/load/indexes/$index.yaml" --yes
   done
-  mv "$todo.new" "$todo"
-fi
-if [ -s "$todo" ]; then
-  split --number=r/2 --numeric-suffixes --suffix-length=1 "$todo" "$todo."
-  rm "$todo"
+  for half in 0 1; do
+    cat "$todo.new.$half" "$todo.$half" > "$todo.new"
+    mv "$todo.new" "$todo.$half"
+  done
 fi
 
 load_half 0 &

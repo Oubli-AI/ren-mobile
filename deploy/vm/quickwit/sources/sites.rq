@@ -1,0 +1,17 @@
+# Official websites (P856) of everything Wikidata has an English name for, with its other names and how many Wikimedia
+# sites write about it.
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <http://schema.org/>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+SELECT ?item ?url ?title ?summary ?sitelinks ?aliases WHERE {
+  ?item wdt:P856 ?url ; rdfs:label ?title ; wikibase:sitelinks ?sitelinks .
+  FILTER(LANG(?title) = "en")
+  OPTIONAL { ?item schema:description ?summary . FILTER(LANG(?summary) = "en") }
+  OPTIONAL {
+    SELECT ?item (GROUP_CONCAT(?alias; SEPARATOR="\n") AS ?aliases) WHERE {
+      ?item wdt:P856 ?site ; skos:altLabel ?alias . FILTER(LANG(?alias) = "en")
+    } GROUP BY ?item
+  }
+}
