@@ -9,7 +9,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { MapPin, Navigation, PersonStanding, Star } from 'lucide-react'
 import { sectionItems, type SearchRunState } from '@/lib/search-api'
 import type { DiscoverItem } from '@/lib/discover-feed'
-import { globeView } from '@/lib/globe-view'
+import { showOnGlobe } from '@/lib/globe-client'
 import { useGlobeDrawerStore } from '@/stores/globeDrawerStore'
 import { Bar, EmptyState, CardSkeleton, SourceErrorNotice } from './primitives'
 import { rowMotion } from './ResultRow'
@@ -51,7 +51,7 @@ function mapPlace(item: DiscoverItem): MapPlace | null {
 
 /** God's Eye View opens the street photo nearest the place, in the globe's drawer. */
 async function showStreetView({ title, latitude: lat, longitude: lon }: MapPlace): Promise<void> {
-  useGlobeDrawerStore.getState().show(await globeView(title, { area: { lat, lon, radius_km: 1 }, street_level: { lat, lon } }))
+  useGlobeDrawerStore.getState().show(await showOnGlobe(title, { area: { lat, lon, radius_km: 1 }, street_level: { lat, lon } }))
 }
 
 function PriceDots({ priceRange }: { priceRange: unknown }) {

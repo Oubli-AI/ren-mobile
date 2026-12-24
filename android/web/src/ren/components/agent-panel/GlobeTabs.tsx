@@ -14,7 +14,7 @@ export function GlobeTabs({ views }: { views: GlobeView[] }) {
     extensions: EXTENSIONS,
     content: {
       type: 'doc',
-      content: [{ type: 'embedTabs', content: views.map(({ title, part }) => ({ type: 'mcpApp', attrs: { title, app: GLOBE_APP, part } })) }],
+      content: [{ type: 'embedTabs', content: views.map(({ title, input, result }) => ({ type: 'mcpApp', attrs: { title, app: GLOBE_APP, input, result } })) }],
     },
   })
   return <EditorContent editor={editor} />

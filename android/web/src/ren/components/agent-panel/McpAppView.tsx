@@ -7,25 +7,25 @@ import {
   type McpUiHostCapabilities,
   type McpUiHostContext,
   type McpUiResourceCsp,
+  type McpUiResourceMeta,
   type McpUiResourcePermissions,
   type McpUiSandboxProxyReadyNotification,
 } from '@modelcontextprotocol/ext-apps/app-bridge'
-import type { CallToolResult } from '@modelcontextprotocol/client'
+import type { CallToolResult, Client } from '@modelcontextprotocol/client'
 
 import { API_BASE_URL } from '@/lib/api-base'
 import {
   DEFAULT_MCP_APP_HEIGHT,
-  buildMcpCallToolResult,
   clampMcpAppHeight,
   extractTextFromMcpMessage,
   isSafeMcpAppLink,
   renHostStyleVariables,
   type McpAppDescriptor,
   type McpAppResourcePayload,
+  type McpCallToolResultPayload,
 } from '@/lib/mcp-app'
-import type { ToolPart } from '@/lib/panel-stream'
-import { GLOBE_APP, globeViewFromToolPart } from '@/lib/globe'
-import { useGlobeDrawerStore } from '@/stores/globeDrawerStore'
+import { GLOBE_APP } from '@/lib/globe'
+import { globeClient } from '@/lib/globe-client'
 
 const HOST_INFO = { name: 'Oubli Browser', version: '1.0.0' }
 const HOST_CAPABILITIES: McpUiHostCapabilities = {
@@ -52,8 +52,6 @@ function buildHostContext(mode: 'light' | 'dark', glass: boolean, width: number,
   return {
     theme: mode,
     styles: { variables: renHostStyleVariables(mode, glass) },
-    displayMode: 'inline',
-    availableDisplayModes: ['inline'],
     platform: 'desktop',
     containerDimensions: { maxWidth: Math.max(320, Math.round(width)), maxHeight: height },
   }
@@ -73,8 +71,29 @@ async function resolveSandboxOrigin(): Promise<string> {
 
 export interface McpAppViewProps {
   app: McpAppDescriptor
-  part: ToolPart
+  /** The tool call the app shows: its input and its MCP result. */
+  input: unknown
+  result: McpCallToolResultPayload
   onSendMessage?: ((text: string) => void) | undefined
+  /** Where the app can have more room: whether it has it, and what gives it or takes it back (its fullscreen display mode). */
+  fullscreen?: { on: boolean; set: (on: boolean) => void } | undefined
+}
+
+/** The app's page: from its server through the page's own MCP client, or through Oubli's backend, which holds the pass of the other servers. */
+async function readApp(app: McpAppDescriptor, client: Client | null, signal: AbortSignal): Promise<McpAppResourcePayload> {
+  if (client) {
+    const [content] = (await client.readResource({ uri: app.resourceUri })).contents
+    if (!content || !('text' in content)) throw new Error(`Unable to load MCP App resource ${app.resourceUri}`)
+    const { csp, permissions } = (content._meta?.['ui'] ?? {}) as McpUiResourceMeta
+    return { uri: content.uri, mimeType: content.mimeType ?? '', html: content.text, csp: csp ?? null, permissions: permissions ?? null }
+  }
+  const query = new URLSearchParams({ server: app.server, uri: app.resourceUri })
+  const response = await fetch(`${API_BASE_URL}/mcp-apps/resource?${query.toString()}`, { credentials: 'include', signal })
+  if (!response.ok) {
+    const detail = await response.text().catch(() => response.statusText)
+    throw new Error(`Unable to load MCP App resource (${response.status}): ${detail}`)
+  }
+  return (await response.json()) as McpAppResourcePayload
 }
 
 /**
@@ -82,7 +101,7 @@ export interface McpAppViewProps {
  * Generative UI and custom HTML map apps) inside the official two-origin sandbox
  * driven by `@modelcontextprotocol/ext-apps/app-bridge`.
  */
-export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
+export function McpAppView({ app, input, result, onSendMessage, fullscreen }: McpAppViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const bridgeRef = useRef<AppBridge | null>(null)
@@ -93,13 +112,20 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
+  const fullscreenRef = useRef(fullscreen)
+
   useEffect(() => {
     sendMessageRef.current = onSendMessage
-  }, [onSendMessage])
+    fullscreenRef.current = fullscreen
+  }, [onSendMessage, fullscreen])
 
-  const inputJson = JSON.stringify(part.input ?? {})
-  const resultPayload = buildMcpCallToolResult(part)
-  const resultJson = JSON.stringify(resultPayload)
+  const displayMode = fullscreen?.on ? 'fullscreen' : 'inline'
+  useEffect(() => {
+    if (status === 'ready') void bridgeRef.current?.sendHostContextChange({ displayMode })
+  }, [status, displayMode])
+
+  const inputJson = JSON.stringify(input ?? {})
+  const resultJson = JSON.stringify(result)
 
   useEffect(() => {
     let cancelled = false
@@ -112,19 +138,8 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
       setStatus('loading')
       setErrorMessage(null)
 
-      const resourceQuery = new URLSearchParams({
-        server: app.server,
-        uri: app.resourceUri,
-      })
-      const response = await fetch(`${API_BASE_URL}/mcp-apps/resource?${resourceQuery.toString()}`, {
-        credentials: 'include',
-        signal: controller.signal,
-      })
-      if (!response.ok) {
-        const detail = await response.text().catch(() => response.statusText)
-        throw new Error(`Unable to load MCP App resource (${response.status}): ${detail}`)
-      }
-      const resource = (await response.json()) as McpAppResourcePayload
+      const client = app.server === GLOBE_APP.server ? await globeClient() : null
+      const resource = await readApp(app, client, controller.signal)
       if (!resource.mimeType.startsWith(RESOURCE_MIME_TYPE)) {
         throw new Error(`Unsupported MCP App MIME type: ${resource.mimeType}`)
       }
@@ -171,8 +186,12 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
 
       const width = containerRef.current?.clientWidth ?? 640
       const { mode, glass } = currentThemeState()
-      const bridge = new AppBridge(null, HOST_INFO, HOST_CAPABILITIES, {
-        hostContext: buildHostContext(mode, glass, width, DEFAULT_MCP_APP_HEIGHT),
+      const bridge = new AppBridge(client, HOST_INFO, HOST_CAPABILITIES, {
+        hostContext: {
+          ...buildHostContext(mode, glass, width, DEFAULT_MCP_APP_HEIGHT),
+          displayMode: fullscreenRef.current?.on ? 'fullscreen' : 'inline',
+          availableDisplayModes: fullscreenRef.current ? ['inline', 'fullscreen'] : ['inline'],
+        },
       })
       activeBridge = bridge
       bridgeRef.current = bridge
@@ -185,14 +204,16 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
         }
       }
 
+      bridge.onrequestdisplaymode = async ({ mode }) => {
+        fullscreenRef.current?.set(mode === 'fullscreen')
+        return { mode: fullscreenRef.current && mode === 'fullscreen' ? 'fullscreen' : 'inline' }
+      }
+
       bridge.onopenlink = async ({ url }) => {
-        // The globe's link is the server's own address, which no other machine can load: its drawer grows instead, and
-        // opens first for a globe drawn outside it (the search page's map).
+        // God's Eye View's MCP server makes every link with the address it was asked at, and it answers only its own
+        // machine's (its server/mcp/plugin.js, LOOPBACK_HOSTS), so no other machine can load one: the globe gets the room.
         if (app.server === GLOBE_APP.server) {
-          const drawer = useGlobeDrawerStore.getState()
-          const view = drawer.open ? null : globeViewFromToolPart(part)
-          if (view) drawer.show(view)
-          drawer.toggleFull()
+          fullscreenRef.current?.set(true)
           return {}
         }
         if (!isSafeMcpAppLink(url)) {
@@ -220,7 +241,7 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
         return {}
       }
 
-      bridge.oncalltool = async (params) => {
+      if (!client) bridge.oncalltool = async (params) => {
         const callResponse = await fetch(`${API_BASE_URL}/mcp-apps/call-tool`, {
           credentials: 'include',
           method: 'POST',

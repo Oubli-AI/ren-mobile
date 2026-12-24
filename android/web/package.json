@@ -17,6 +17,7 @@
     "@interviewflowai/talking-avatar": "0.3.2",
     "@lezer/highlight": "1.2.5",
     "@livekit/components-react": "2.9.26",
+    "@modelcontextprotocol/client": "2.5.0",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@radix-ui/react-avatar": "1.2.0",
     "@radix-ui/react-dialog": "1.1.17",

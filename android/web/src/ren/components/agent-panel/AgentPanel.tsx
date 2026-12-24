@@ -20,7 +20,7 @@ import { Tool, ToolHeader, ToolContent, ToolInput, ToolOutput } from '@/componen
 import { WebPreview, WebPreviewBody, WebPreviewNavigation, WebPreviewUrl } from '@/components/ai-elements/web-preview'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
 import { displayValue, FIXER_AGENT, isTeamCall, teamSteps, fixerSummary, groupThinkParts, plainText, repairChainId, toolResultDisplay, repairToolTitle, isBrowserUnavailable, isHitlApproval, RENDER_UI_TOOL, runningAgents, SUBAGENT, type RunningAgent, type SteeringRecord, supersededUiParts, uiActionText, uiViewFromOutput, type ChainOfThoughtPart, type NativePart, type PanelInterrupt, type PanelMessage, type PanelPart, type RunStatus, type RuntimeOptions, type ThinkStep, type ToolPart } from '@/lib/panel-stream'
-import { mcpAppFromToolPart } from '@/lib/mcp-app'
+import { buildMcpCallToolResult, mcpAppFromToolPart } from '@/lib/mcp-app'
 import { McpAppView } from './McpAppView'
 import { GlobeChip } from './GlobeDrawer'
 import { GLOBE_APP, globeViewFromToolPart } from '@/lib/globe'
@@ -1432,7 +1432,7 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
     const globeView = globeViewFromToolPart(part)
     const appView = globeView
       ? <GlobeChip view={globeView} live={status === 'running'} />
-      : mcpApp && mcpApp.server !== GLOBE_APP.server && <McpAppView app={mcpApp} part={part} onSendMessage={handleMcpMessage} />
+      : mcpApp && mcpApp.server !== GLOBE_APP.server && <McpAppView app={mcpApp} input={part.input} result={buildMcpCallToolResult(part)} onSendMessage={handleMcpMessage} />
     if (isSearchToolCall(part.name, part.input)) {
       const sv = extractSearchView({
         name: part.name,
