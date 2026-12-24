@@ -218,7 +218,9 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   (`livekit-client` in the page; the app's microphone and camera prompts are `SitePermissions`; sound needs a tap, so
   Join, Speak and Ask the hosts start it). One press joins the conversation and the person just talks; LiveKit hears
   when they are done or cut in. On the server the voices are compose's `rooms` service: Oubli's image, `/opt/rooms`, started
-  by `swap-start` once `ren.env` has the `LIVEKIT_*` keys and `DEEPGRAM_API_KEY`. What follows is its history.
+  by `swap-start` once `ren.env` has the `LIVEKIT_*` keys and `DEEPGRAM_API_KEY`. The speakers are talking 3D people
+  (owner, 2026-12-24, "People only"; ren's `Stage.tsx`, 0.5.82): on the phone whoever is speaking is live and the others
+  are pictures; the models come from Oubli's server, the pictures are in the APK. What follows is its history.
 - **Squad** (2026-11-20, owner: Deep Research is one of many jobs; the user picks the outcome; the report starts as a
   ren Document and the PDF is printed from it; ren PR #48): `ren://squad` is Squad. Its hero asks what to make
   (the backend's `Outcome`) before a run, and each outcome's team is Deep Research's formation

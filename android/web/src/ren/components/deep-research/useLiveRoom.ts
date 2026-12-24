@@ -6,8 +6,8 @@
  * When the speakers don't come or drop out, LiveKit says so (`useAgent`'s `failed`) and the room closes, so the next press opens a new one.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useAgent, useParticipantAttributes, useRemoteParticipants, useSession, useTranscriptions } from '@livekit/components-react'
-import { ConnectionState, DisconnectReason, Room, RoomEvent, TokenSource, type RemoteParticipant } from 'livekit-client'
+import { useAgent, useParticipantAttributes, useRemoteParticipants, useSession, useTracks, useTranscriptions } from '@livekit/components-react'
+import { ConnectionState, DisconnectReason, RemoteAudioTrack, Room, RoomEvent, TokenSource, Track, type RemoteParticipant } from 'livekit-client'
 import type { Heard, RoomPass } from '@/lib/squad-rooms'
 
 const FLOOR = 'oubli.floor'
@@ -156,6 +156,12 @@ export function useFloor(): string | undefined {
   const { attributes } = useParticipantAttributes(speakers ? { participant: speakers } : {})
   const floor = speakers ? attributes?.[FLOOR] : undefined
   return floor === NOBODY ? '' : floor
+}
+
+/** The speakers' voice, inside a `RoomContext`: one track for all of them. */
+export function useVoice(): RemoteAudioTrack | undefined {
+  const track = useTracks([Track.Source.Microphone]).find(({ participant }) => participant.isAgent)?.publication.track
+  return track instanceof RemoteAudioTrack ? track : undefined
 }
 
 /** Who is in the conversation, inside a `RoomContext`: their identity, or '' for nobody. */

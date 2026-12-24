@@ -4,15 +4,52 @@
  * written (`agent/api/core/podcast.py` keeps each line as a file of its own).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { RoomAudioRenderer, RoomContext } from '@livekit/components-react'
+import { RoomContext } from '@livekit/components-react'
+import { LocalAudioTrack } from 'livekit-client'
 import { Download, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { resolveResearchArtifactUrl, type DeepResearchSnapshot } from '@/lib/deep-research-api'
 import { conversation, fetchEpisode, fetchTranscript, joinRoom, type Episode, type Said } from '@/lib/squad-rooms'
 import { useAuthStore } from '@/stores/authStore'
 import { useDeepResearchStore } from '@/stores/deepResearchStore'
 import { cn } from '@/utils/cn'
-import { JoinButton, Portrait, Turns } from './LiveConversation'
-import { useFloor, useHeard, useLiveRoom, type LiveRoom } from './useLiveRoom'
+import { JoinButton, Turns } from './LiveConversation'
+import { Saying, Stage, type Voice } from './Stage'
+import { useFloor, useHeard, useLiveRoom, useVoice, type LiveRoom } from './useLiveRoom'
+
+/** The episode's voice as one track the stage's people speak with, made at the first press of Play. */
+function useEpisodeVoice() {
+  const context = useRef<AudioContext | null>(null)
+  const [voice, setVoice] = useState<LocalAudioTrack>()
+  useEffect(() => () => {
+    void context.current?.close()
+    context.current = null
+  }, [])
+  const open = (player: HTMLAudioElement) => {
+    if (context.current) return
+    context.current = new AudioContext()
+    const out = context.current.createMediaStreamDestination()
+    context.current.createMediaElementSource(player).connect(out)
+    const [track] = out.stream.getAudioTracks()
+    if (track) setVoice(new LocalAudioTrack(track, undefined, true))
+  }
+  return { voice, open }
+}
+
+/** The hosts, inside their room: playing the episode, or answering the listener. */
+function Hosts({ live, episode, line, playing, voice }: { live: LiveRoom; episode: Episode; line: number; playing: boolean; voice: Voice | undefined }) {
+  const floor = useFloor()
+  const answering = useVoice()
+  const heard = useHeard(floor)
+  const asking = live.part !== 'out'
+  const now = episode.lines[line]
+  const said = asking ? conversation([], heard).findLast((turn) => !turn.person)?.text : now?.text
+  return (
+    <>
+      <Stage label="Hosts" cast={episode.hosts} floor={asking ? floor : playing ? now?.host : undefined} voice={asking ? answering : voice} />
+      <div className="mt-5"><Saying text={said ?? ''} evidence={episode.evidence} whole={!asking} /></div>
+    </>
+  )
+}
 
 /** The conversation with the hosts, inside their room: who is talking, and what is said. */
 function Talk({ live, names, episode, before }: {
@@ -41,6 +78,7 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
   const [line, setLine] = useState(0)
   const [playing, setPlaying] = useState(false)
   const audio = useRef<HTMLAudioElement>(null)
+  const { voice, open } = useEpisodeVoice()
   const name = useAuthStore((state) => state.user?.name ?? '')
   const liveRooms = useDeepResearchStore((state) => state.liveRooms)
   const live = useLiveRoom(() => joinRoom(sessionId, 'podcast', { userId, name }))
@@ -72,13 +110,14 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
   useEffect(() => {
     const player = audio.current
     if (!player || !url) return
-    if (playing) void player.play().catch((failure: unknown) => {
+    if (!playing) return player.pause()
+    open(player)
+    void player.play().catch((failure: unknown) => {
       // Moving to another line stops the one that was loading; that isn't a failure.
       if (failure instanceof DOMException && failure.name === 'AbortError') return
       setPlaying(false)
       setError('The episode could not be played.')
     })
-    else player.pause()
   }, [playing, url])
 
   const go = (to: number) => {
@@ -88,11 +127,11 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
   if (!episode) {
     return <p className="py-16 text-center font-sans text-[13px] text-ink-muted dark:text-ink-inverse-muted">{error ?? 'Opening the episode…'}</p>
   }
-  const speaking = playing ? episode.lines[line]?.host : undefined
   const busy = live.part !== 'out'
   const download = resolveResearchArtifactUrl(snapshot.artifacts.podcast_audio_url, userId, { download: true })
 
   return (
+    <RoomContext.Provider value={live.room}>
     <div className="flex flex-col gap-5">
       <section aria-label="Episode" className="rounded-2xl border border-surface-200 bg-surface-0 p-5 dark:border-surface-800 dark:bg-surface-850">
         <div className="flex items-start justify-between gap-3">
@@ -104,13 +143,8 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
             </a>
           )}
         </div>
-        <div className="mt-4 flex flex-wrap gap-4">
-          {episode.hosts.map((host) => (
-            <div key={host.name} className="flex min-w-0 items-center gap-3">
-              <Portrait name={host.name} names={names} speaking={speaking === host.name} />
-              <span className="truncate font-sans text-[13.5px] font-medium text-ink dark:text-ink-inverse">{host.name}</span>
-            </div>
-          ))}
+        <div className="mt-4">
+          <Hosts live={live} episode={episode} line={line} playing={playing} voice={voice} />
         </div>
         <div
           role="progressbar" aria-label="Episode" aria-valuemin={1} aria-valuemax={urls.length} aria-valuenow={line + 1}
@@ -156,6 +190,7 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
         )}
         <audio
           ref={audio}
+          crossOrigin="use-credentials"
           src={url}
           preload="auto"
           onEnded={() => {
@@ -164,13 +199,10 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
           }}
         />
         {/* The next line is loaded while this one plays, so the hosts don't pause between lines. */}
-        {urls[line + 1] && <audio src={urls[line + 1]} preload="auto" muted />}
+        {urls[line + 1] && <audio crossOrigin="use-credentials" src={urls[line + 1]} preload="auto" muted />}
       </section>
 
-      <RoomContext.Provider value={live.room}>
-        <RoomAudioRenderer />
-        <Talk live={live} names={names} episode={episode} before={asked} />
-      </RoomContext.Provider>
+      <Talk live={live} names={names} episode={episode} before={asked} />
 
       <ol aria-label="Script" className="space-y-1">
         {episode.lines.map((item, index) => (
@@ -195,5 +227,6 @@ export function DeepResearchPodcast({ snapshot, userId }: { snapshot: DeepResear
         ))}
       </ol>
     </div>
+    </RoomContext.Provider>
   )
 }
