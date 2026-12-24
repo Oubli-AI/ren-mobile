@@ -18,4 +18,7 @@ mkdir -p globe && cp "$REPO/deploy/vm/globe/Dockerfile" globe/Dockerfile
 cp "$REPO/deploy/vm/Caddyfile" conf/Caddyfile
 rm -rf quickwit && cp -a "$REPO/deploy/vm/quickwit" quickwit
 docker compose stop globe browser ren
+# The hub first, if its settings changed, so the phone and Oubli desktop are attached again before Oubli starts and reads
+# their tools.
+docker compose up -d --no-build --no-deps hub
 docker compose ps -a
