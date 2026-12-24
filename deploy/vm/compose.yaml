@@ -89,7 +89,7 @@ services:
   # Oubli's hub: one MCP server joining the phone and Oubli desktop, at https://rivet.ron-ai.dev/hub/.
   hub:
     build: ./hub
-    image: ren-hub:3.4.0-tools-changed
+    image: ren-hub:3.4.0
     restart: unless-stopped
     # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
     logging:
