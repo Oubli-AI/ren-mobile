@@ -145,7 +145,7 @@ export function citations(said: string, evidence: readonly Evidence[]): { text: 
     if (!cited.includes(found)) cited.push(found)
     return ''
   })
-  return { text: words.replace(/\s*\[[A-Za-z0-9_-]*$/, ''), cited }
+  return { text: words.replace(/\s*\[[A-Za-z0-9_-]*$/, '').replaceAll('**', ''), cited }
 }
 
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' })
