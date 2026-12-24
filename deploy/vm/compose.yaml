@@ -104,7 +104,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: &ren-image ren-api:3f347fe
+    image: &ren-image ren-api:adda8f8
     restart: unless-stopped
     # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
     logging:
@@ -135,6 +135,10 @@ services:
       SESSION_STORAGE_DIR: /home/ren/data
       # Deep Research's working files (reports, charts, PDFs), on the volume so a new container keeps them.
       RON_DEEP_RESEARCH_ARTIFACTS_DIR: /home/ren/data/deep-research/artifacts
+      # Build's projects and the Firecrawl sign-in, on the volume for the same reason
+      # (docs.docker.com/engine/storage/volumes).
+      RON_BUILD_ROOT: /home/ren/data/build
+      RON_FIRECRAWL_OAUTH_DIR: /home/ren/data/firecrawl-oauth
       NIM_MODEL: minimaxai/minimax-m3.1-flash
       # The Context Agent hands app builds to OpenCode on the computer, over the compose network (Caddy's token guards
       # only the public route; ren needs a token set, which the computer's port does not check).
@@ -162,7 +166,6 @@ services:
       # Every agent's Python runs in `python-sandbox` (Strands' SshSandbox), logging in with the key that service made.
       RON_PYTHON_SANDBOX_HOST: ren@python-sandbox
       RON_PYTHON_SANDBOX_KEY: /home/ren/.python-sandbox/id_ed25519
-    mem_limit: 4g
     volumes:
       - ren_data:/home/ren/data
       # The shared home, read-only: ren serves the APKs OpenCode builds in /config/workspace to the phone.
@@ -201,7 +204,7 @@ services:
       context: ./python-sandbox
       args:
         REN_IMAGE: *ren-image
-    image: ren-python-sandbox:3f347fe
+    image: ren-python-sandbox:adda8f8
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
