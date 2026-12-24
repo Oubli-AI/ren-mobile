@@ -56,7 +56,7 @@ async def main() -> None:
         browser = await p.chromium.connect_over_cdp("http://127.0.0.1:9222")
         pages = [page for context in browser.contexts for page in context.pages]
         page = next(page for page in pages if "surface" not in page.url)
-        page.set_default_timeout(15000)
+        page.set_default_timeout(60000)
         page.on("console", lambda m: say("console", m.type, m.text[:200]) if m.type == "error" else None)
         page.on("pageerror", lambda e: say("page error", str(e)[:300]))
         email = await page.evaluate("""() => { const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k))
@@ -83,7 +83,8 @@ async def main() -> None:
         await page.get_by_role("button", name="Toggle Squad runs history").click()
         await page.wait_for_timeout(1500)
         await page.get_by_role("button").filter(has_text=os.environ["OUBLI_RUN"]).first.click()
-        await page.wait_for_timeout(4000)
+        await page.get_by_text("Outputs", exact=True).first.wait_for()
+        say("the run is open")
         await page.get_by_text("Outputs", exact=True).first.click()
         await page.get_by_text("Round Table", exact=True).first.click()
         await page.wait_for_timeout(1500)
