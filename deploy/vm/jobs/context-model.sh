@@ -1,7 +1,11 @@
 # Moves Tim's Context Agent from Mistral Large to Mistral 5 Flash (Tim, 2026-12-24). A conversation keeps the model it
 # started on (panel_runtime.py: "Session selection cannot change"), so its saved record is changed once, with Oubli
 # stopped, so no copy of the conversation open in Oubli writes the old model back. Run it between swap-stop and
-# swap-start. The record is copied to panel-runtime-before-flash/ first; nothing else in it changes.
+# swap-start. The record is copied to panel-runtime-before-flash/ first.
+#
+# It was last saved on Dec 22 in the journal's version 2, which only ren 71e151de wrote and 04e42f33 took back out: Oubli
+# reads version 1 and answers "Unsupported panel runtime journal version", so the Context Agent could not run at all. Both
+# versions hold the same fields, but 1 also keeps the last run's events for a page still watching it, and there is none.
 docker compose stop ren
 docker compose run --rm --no-deps -T ren python - <<'PY'
 import asyncio
@@ -24,7 +28,8 @@ async def main() -> None:
         return
     record = json.loads(data)
     print("before:", record.get("selection"))
-    if record["selection"].get("model_id") == "mistral-5-flash":
+    print("version:", record.get("version"), "status:", record.get("status"), "messages:", len(record["messages"]))
+    if record["selection"].get("model_id") == "mistral-5-flash" and record.get("version") == 1:
         print("already on Mistral 5 Flash")
         return
     kept = f"panel-runtime-before-flash/{name}"
@@ -34,8 +39,11 @@ async def main() -> None:
         return
     record["selection"] = {**record["selection"], "provider": "mistral", "model_id": "mistral-5-flash",
                            "reasoning_effort": None}
+    if record.get("version") == 2:
+        record |= {"version": 1, "events": []}
     await storage.write(key, json.dumps(record).encode())
-    print("after:", json.loads(await storage.read(key))["selection"])
+    saved = json.loads(await storage.read(key))
+    print("after:", saved["selection"], "version:", saved["version"], "messages:", len(saved["messages"]))
 
 
 asyncio.run(main())
