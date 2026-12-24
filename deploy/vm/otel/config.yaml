@@ -1,0 +1,25 @@
+# OpenTelemetry's own collector (otelcol-contrib): it takes Strands' traces from Oubli over OTLP on the compose network
+# and writes them, as OTLP JSON, into the private Hugging Face bucket IAMRonHIT/oubli-traces through Hugging Face's
+# S3 gateway (huggingface.co/docs/hub/storage-buckets-s3: the namespace in the host, path-style, us-east-1). The keys
+# (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY: S3 credentials generated from a token that may write only that bucket)
+# come from traces.env; compose.yaml sets the two checksum settings the gateway needs.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  awss3:
+    s3uploader:
+      region: us-east-1
+      endpoint: https://iamronhit.s3.hf.co
+      s3_force_path_style: true
+      s3_bucket: oubli-traces
+      s3_prefix: traces
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [awss3]

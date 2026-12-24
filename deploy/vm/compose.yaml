@@ -162,6 +162,8 @@ services:
       # Every agent's Python runs in `python-sandbox` (Strands' SshSandbox), logging in with the key that service made.
       RON_PYTHON_SANDBOX_HOST: ren@python-sandbox
       RON_PYTHON_SANDBOX_KEY: /home/ren/.python-sandbox/id_ed25519
+      # Strands' tracing for every agent, sent to `otel-collector` (Oubli's main.py; unset, nothing is sent).
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     mem_limit: 4g
     volumes:
       - ren_data:/home/ren/data
@@ -176,6 +178,27 @@ services:
     networks:
       - default
       - python_sandbox
+
+  # OpenTelemetry's collector: Oubli's traces into the private Hugging Face bucket IAMRonHIT/oubli-traces (otel/config.yaml),
+  # in its own container, outside ren's memory. Reached only on the compose network.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    restart: unless-stopped
+    logging:
+      driver: journald
+    # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: the bucket's S3 credentials. Until the file exists the collector
+    # starts and every upload is refused; nothing else waits on it.
+    env_file:
+      - path: traces.env
+        required: false
+    environment:
+      # Hugging Face's gateway does not parse the trailing checksums recent AWS SDKs send by default
+      # (huggingface.co/docs/hub/storage-buckets-s3, "Configuring a Client").
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel/config.yaml:/etc/otelcol-contrib/config.yaml:ro
 
   # Squad's live voices (Oubli desktop's agent/rooms): a round table's speakers and a podcast's hosts, who join LiveKit
   # Cloud's rooms from here. It dials out and opens no port. Started once ren.env has LIVEKIT_URL, LIVEKIT_API_KEY,

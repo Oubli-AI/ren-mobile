@@ -845,6 +845,17 @@ over the results' area with a pin for each place, and each place's Street view o
 street photos are the nearest within 50 m that KartaView, Mapillary and Panoramax hold; Google's need a Google Maps key
 on the globe, which has none.
 
+### Oubli's traces
+
+Owner, 2026-12-24: Strands' own tracing for every Oubli agent, sent to Hugging Face. Oubli's `main.py` sets up
+`StrandsTelemetry().setup_otlp_exporter()` when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, which compose sets for `ren` to the
+`otel-collector` service: OpenTelemetry's own collector (`deploy/vm/otel/config.yaml`), in its own container, writes the
+spans as OTLP JSON into the private bucket `IAMRonHIT/oubli-traces` under `traces/year=/month=/day=/hour=/minute=`, through
+Hugging Face's S3 gateway (huggingface.co/docs/hub/storage-buckets-s3). Its keys, S3 credentials made from a token that
+may write only that bucket, are `traces.env` on the server (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`), never in git.
+Squad's live rooms (LiveKit) are not Strands and are not traced. Hugging Face's trace viewer does not read OpenTelemetry
+files; they open as JSON.
+
 ### Oubli's search engine
 
 `quickwit` in compose is Quickwit's own image, unchanged, on the compose network only (its endpoints have no sign-in).
