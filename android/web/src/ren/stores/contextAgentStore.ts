@@ -10,6 +10,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { projectAuthHeaders } from '@/api/supabase'
 import { API_BASE_URL } from '@/lib/api-base'
+import { hydratePanelSession, type PanelMessage } from '@/lib/panel-stream'
 import { cancelRon, ronSessionId, runRon } from '@/lib/ron-run'
 import {
   APPLICATIONS_CHANGED, approveAgentTurn, browsingDue, browsingTurn, cadenceLabel, contextAddedTurn, contextResults, createContextClient, dataUrlBlob,
@@ -51,6 +52,9 @@ interface ContextAgentState {
   asks: AskTurn[]
   /** The life stream, newest first: every background turn and its reply. */
   life: LifeEntry[]
+  /** The Context Agent's whole conversation as the server keeps it, every tool call and its raw result included: the
+   *  turns this device sent and the ones the server started on its own (the hourly look at the phone). */
+  conversation: PanelMessage[]
   /** Unseen recommendation or reply draft (orb badge). */
   unseen: boolean
   // not persisted
@@ -107,6 +111,7 @@ interface ContextAgentState {
   approve: (recommendation: AgentRecommendation) => Promise<void>
   dismiss: (id: string) => void
   refreshRuns: () => Promise<void>
+  refreshConversation: () => Promise<void>
   /** Run the specialist on its own at `cadence` (null = stop its schedule). */
   saveSchedule: (agent: SpecialistAgent, cadence: AgentCadence | null, task: string) => Promise<void>
   runNow: (agent: SpecialistAgent) => Promise<void>
@@ -131,6 +136,23 @@ let chain: Promise<unknown> = Promise.resolve()
 let recording: ScreenRecording | null = null
 
 export const useContextAgentStore = create<ContextAgentState>()(persist((set, get) => {
+  /** What the agent's messages hold for the widget: the interest graph, new recommendations and reply drafts. */
+  const take = (messages: PanelMessage[]) => {
+    const results = contextResults(messages)
+    if (results.interests) useInterestsStore.getState().applyAgentGraph(results.interests)
+    if (results.recommendations.length) {
+      const known = new Set([...get().recommendations.map((item) => item.id), ...get().handled])
+      const fresh = results.recommendations.filter((item) => !known.has(item.id))
+      if (fresh.length) set({ recommendations: [...fresh, ...get().recommendations].slice(0, 12), unseen: true })
+    }
+    if (results.replyDrafts.length) {
+      const known = new Set([...get().replyDrafts.map((item) => item.id), ...get().handled])
+      const fresh = results.replyDrafts.filter((item) => !known.has(item.id))
+      if (fresh.length) set({ replyDrafts: [...fresh, ...get().replyDrafts].slice(0, 8), unseen: true })
+    }
+    return results
+  }
+
   /** One Context Agent turn, queued behind any running one. Resolves with the reply text. */
   const run = (message: string, activity: string): Promise<string> => {
     const next = chain.catch(() => undefined).then(async () => {
@@ -140,18 +162,7 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
         const headers = await projectAuthHeaders()
         const state = await runRon({ apiBase: API_BASE_URL, destination: 'context', sessionId: sessionFor(userId), userId, message, headers })
         if (get().userId !== userId) return ''
-        const results = contextResults(state.messages)
-        if (results.interests) useInterestsStore.getState().applyAgentGraph(results.interests)
-        if (results.recommendations.length) {
-          const known = new Set([...get().recommendations.map((item) => item.id), ...get().handled])
-          const fresh = results.recommendations.filter((item) => !known.has(item.id))
-          if (fresh.length) set({ recommendations: [...fresh, ...get().recommendations].slice(0, 12), unseen: true })
-        }
-        if (results.replyDrafts.length) {
-          const known = new Set([...get().replyDrafts.map((item) => item.id), ...get().handled])
-          const fresh = results.replyDrafts.filter((item) => !known.has(item.id))
-          if (fresh.length) set({ replyDrafts: [...fresh, ...get().replyDrafts].slice(0, 8), unseen: true })
-        }
+        const results = take(state.messages)
         if (results.created.length) void get().refreshAgents()
         if (state.error) throw new Error(state.error)
         const reply = latestReply(state)
@@ -222,7 +233,7 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
 
   return {
     userId: 'default', ownerUserId: '', watchBrowsing: true, visits: [], searches: [], chats: [], recommendations: [], replyDrafts: [],
-    handled: [], agentInterests: {}, lastReviewAt: 0, hasNewNotes: false, tab: 'interests', pinned: false, asks: [], life: [], unseen: false,
+    handled: [], agentInterests: {}, lastReviewAt: 0, hasNewNotes: false, tab: 'interests', pinned: false, asks: [], life: [], conversation: [], unseen: false,
     status: 'idle', activity: '', error: '', notice: '', items: [], itemsLoaded: false, agents: [], agentsSignInRequired: false,
     building: null, sendingReply: null, recordingSince: null, busy: null, runs: [], dream: null, reviewingDream: false, hiddenDream: null, scheduling: null, starting: null,
 
@@ -506,6 +517,23 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
         if (get().userId === userId) set({ runs })
       } catch {
         // Notifications are best effort: the next poll tries again (the API may be restarting).
+      }
+    },
+
+    refreshConversation: async () => {
+      const userId = get().userId
+      if (isGuestUserId(userId)) return
+      const sessionId = sessionFor(userId)
+      try {
+        const response = await fetch(`${API_BASE_URL}/sessions/${encodeURIComponent(sessionId)}?user_id=${encodeURIComponent(userId)}`,
+          { credentials: 'include', headers: await projectAuthHeaders() })
+        if (!response.ok) return
+        const { messages } = hydratePanelSession(sessionId, await response.json())
+        if (get().userId !== userId) return
+        set({ conversation: messages })
+        take(messages)
+      } catch {
+        // Best effort, like the run notifications: the next poll tries again (the API may be restarting).
       }
     },
 

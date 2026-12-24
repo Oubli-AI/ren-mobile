@@ -33,11 +33,15 @@ class PhoneToolsTest {
         "device_status" to emptySet(),
         "screen_read" to emptySet(),
         "screen_act" to setOf("action", "node", "label", "text"),
+        "activity_since" to setOf("since"),
+        "location_get" to emptySet(),
+        "photos_since" to setOf("since"),
+        "steps_get" to emptySet(),
     )
 
     private val readOnly = setOf(
         "sms_list", "contacts_search", "calls_recent", "calendar_list", "notifications_list",
-        "reminders_list", "apps_list", "device_status", "screen_read",
+        "reminders_list", "apps_list", "device_status", "screen_read", "activity_since", "location_get", "photos_since", "steps_get",
     )
 
     @Test

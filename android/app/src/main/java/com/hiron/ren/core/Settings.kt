@@ -40,6 +40,19 @@ public class Settings(context: Context) {
         get() = prefs.getLong("phone_reported_at", 0L)
         set(value) = prefs.edit().putLong("phone_reported_at", value).apply()
 
+    /**
+     * The Oubli account signed in on the phone, as the app's pages last reported it; empty when signed out. The phone
+     * tells the server whose phone it is with it (`activity_since`), with the app closed too.
+     */
+    public var oubliUserId: String
+        get() = prefs.getString("oubli_user_id", "").orEmpty()
+        set(value) = prefs.edit().putString("oubli_user_id", value).apply()
+
+    /** Whether Oubli has asked once to be let off battery optimization (MainActivity). */
+    public var askedBattery: Boolean
+        get() = prefs.getBoolean("asked_battery", false)
+        set(value) = prefs.edit().putBoolean("asked_battery", value).apply()
+
     /** When Android last connected Oubli's app operator (epoch ms); 0 until it has. */
     public var operatorConnectedAt: Long
         get() = prefs.getLong("operator_connected_at", 0L)

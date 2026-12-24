@@ -276,7 +276,7 @@ public object AgentTools {
     public val NAMES: List<String> = listOf(
         "sms_send", "sms_list", "contacts_search", "contact_save", "calls_recent", "phone_call", "calendar_list", "calendar_create",
         "notifications_list", "notification_reply", "reminder_create", "reminders_list", "reminder_cancel", "notify_user", "email_draft",
-        "apps_list", "app_open", "device_status", "screen_read", "screen_act",
+        "apps_list", "app_open", "device_status", "screen_read", "screen_act", "activity_since", "location_get", "photos_since", "steps_get",
     )
 
     public const val REQUEST_APPROVAL: String = "request_approval"

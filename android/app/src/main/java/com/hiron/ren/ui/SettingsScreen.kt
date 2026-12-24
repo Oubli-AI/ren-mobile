@@ -45,6 +45,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import android.Manifest
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
@@ -560,12 +564,22 @@ internal fun RuntimeAccessRows(context: Context, refresh: Int, onChanged: () -> 
     val icons = mapOf(
         "Texts" to Icons.AutoMirrored.Outlined.Chat, "Contacts" to Icons.Outlined.Person, "Calendar" to Icons.Outlined.Event,
         "Phone" to Icons.Outlined.Call, "Microphone" to Icons.Outlined.Mic, "Notifications" to Icons.Outlined.Notifications,
+        "Location" to Icons.Outlined.Place, "Photos" to Icons.Outlined.Image, "Physical activity" to Icons.AutoMirrored.Outlined.DirectionsWalk,
     )
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onChanged() }
     val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onChanged() }
     PermissionGroups.ALL.forEach { g ->
         val granted = remember(refresh) { g.permissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED } }
         PermissionRow(Access(icons[g.name] ?: Icons.Outlined.Notifications, g.name, g.why), granted) { request.launch(g.permissions.toTypedArray()) }
+    }
+    // Android grants location all the time only on its own, after location while in use, from its settings page
+    // (https://developer.android.com/develop/sensors-and-location/location/permissions/background).
+    val foreground = remember(refresh) { ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED }
+    val always = remember(refresh) { ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED }
+    if (foreground) {
+        PermissionRow(Access(Icons.Outlined.Place, "Location all the time", "Where you are with Oubli closed, for your Oubli context: Allow all the time"), always) {
+            request.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+        }
     }
     val usage = remember(refresh) { AppUsage(context).allowed() }
     PermissionRow(Access(Icons.Outlined.QueryStats, "App usage", "Which apps you use, for your ren context"), usage) {

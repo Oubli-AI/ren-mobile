@@ -14,11 +14,13 @@ import org.json.JSONObject
 public class DeviceTools(
     private val context: Context,
     private val reminders: Reminders,
+    private val userId: () -> String,
     private val isVisible: () -> Boolean,
 ) {
     private val messaging = Messaging(context)
     private val calendar = CalendarTool(context)
     private val apps = Apps(context, isVisible)
+    private val activity = PhoneActivity(context, userId)
 
     private val tools: Map<String, Tool> = mapOf(
         "sms_send" to Tool(listOf(Manifest.permission.SEND_SMS)) { messaging.send(it.req("to"), it.req("body")) },
@@ -58,6 +60,10 @@ public class DeviceTools(
         "app_open" to Tool { apps.open(it.req("app")) },
         "device_status" to Tool { apps.status() },
         "screen_read" to Tool { ScreenOperator.read() },
+        "activity_since" to Tool { activity.since(it.optLong("since", 0L)) },
+        "location_get" to Tool(listOf(Manifest.permission.ACCESS_FINE_LOCATION)) { activity.location() },
+        "photos_since" to Tool(listOf(PhoneActivity.PHOTOS)) { activity.photos(it.optLong("since", 0L)) },
+        "steps_get" to Tool(listOf(Manifest.permission.ACTIVITY_RECOGNITION)) { activity.steps() },
         "screen_act" to Tool {
             ScreenOperator.act(
                 it.req("action"),

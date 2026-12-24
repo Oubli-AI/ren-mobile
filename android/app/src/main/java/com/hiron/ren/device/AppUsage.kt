@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Process
 import com.hiron.ren.browser.AppUse
+import org.json.JSONObject
 
 /**
  * Which apps the user had on screen and for how long, from Android's usage access (Settings › What Oubli can use › App
@@ -42,6 +43,34 @@ public class AppUsage(private val context: Context) {
         opened.forEach { (pkg, start) -> spent[pkg] = (spent[pkg] ?: 0L) + (until - start) }
         return spent.mapNotNull { (pkg, ms) -> (ms / 60_000L).toInt().takeIf { it >= 1 }?.let { AppUse(label(pkg), it) } }
             .sortedByDescending { it.minutes }
+    }
+
+    /**
+     * Each time an app was on screen between [since] and [until], oldest first, however short: the app, its package,
+     * and when it came up and went away (an app still on screen at [until] shows `until` as its end).
+     */
+    public fun spans(since: Long, until: Long): List<JSONObject> {
+        if (!allowed()) return emptyList()
+        val manager = context.getSystemService(UsageStatsManager::class.java) ?: return emptyList()
+        val skip = setOfNotNull(context.packageName, home())
+        val events = manager.queryEvents(since, until)
+        val event = UsageEvents.Event()
+        val opened = HashMap<String, Long>()
+        val spans = mutableListOf<Triple<String, Long, Long>>()
+        while (events.getNextEvent(event)) {
+            val pkg = event.packageName ?: continue
+            if (pkg in skip) continue
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> opened.putIfAbsent(pkg, event.timeStamp)
+                UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED ->
+                    opened.remove(pkg)?.let { start -> spans += Triple(pkg, start, event.timeStamp) }
+            }
+        }
+        opened.forEach { (pkg, start) -> spans += Triple(pkg, start, until) }
+        return spans.sortedBy { it.second }.map { (pkg, start, end) ->
+            JSONObject().put("app", label(pkg)).put("package", pkg).put("from", Times.format(start)).put("to", Times.format(end))
+                .put("seconds", (end - start) / 1000)
+        }
     }
 
     private fun label(pkg: String): String = runCatching {
