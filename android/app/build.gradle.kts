@@ -2,7 +2,6 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.Properties
-import java.util.zip.ZipInputStream
 
 plugins {
     alias(libs.plugins.android.application)
@@ -154,30 +153,26 @@ val webBuild = tasks.register<Exec>("webBuild") {
 }
 tasks.named("preBuild") { dependsOn(webBuild) }
 
-// sherpa-onnx (k2-fsa, Apache-2.0) hears "Hey Oubli" and checks the voice on the phone. Its Kotlin classes come from the
-// Android library on the project's GitHub releases (not on Maven Central): the build fetches it once, checks its SHA-256
-// and takes only its classes. Its native libraries are built by tools/sherpa/build.sh with only what Hey Oubli's three
-// models use and sit in src/main/jniLibs, which keeps the app under 20 MB.
+// sherpa-onnx (k2-fsa, Apache-2.0) hears "Hey Oubli" on the phone. Its Android library comes from the project's GitHub
+// releases (not on Maven Central), unchanged, with its own native libraries: the build fetches it once and checks its
+// SHA-256 (https://k2-fsa.github.io/sherpa/onnx/android/index.html).
 val sherpaVersion = "2.0.4"
 val sherpaSha256 = "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087"
 val sherpaUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-static-link-onnxruntime-$sherpaVersion.aar"
-val sherpaClasses: File = layout.buildDirectory.file("sherpa/sherpa-onnx-$sherpaVersion.jar").get().asFile
+val sherpaAar: File = layout.buildDirectory.file("sherpa/sherpa-onnx-$sherpaVersion.aar").get().asFile
 val sherpaDownload = tasks.register("sherpaDownload") {
     // Plain values, so the configuration cache can keep the action without the build script.
     val url = sherpaUrl
     val sha256 = sherpaSha256
-    val classes = sherpaClasses
+    val aar = sherpaAar
     inputs.property("sha256", sha256)
-    outputs.file(classes)
+    outputs.file(aar)
     doLast {
-        val aar = URI(url).toURL().openStream().use { it.readBytes() }
-        val digest = MessageDigest.getInstance("SHA-256").digest(aar).joinToString("") { "%02x".format(it) }
+        val bytes = URI(url).toURL().openStream().use { it.readBytes() }
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         if (digest != sha256) throw GradleException("$url didn't match its SHA-256 ($digest)")
-        classes.parentFile.mkdirs()
-        ZipInputStream(aar.inputStream()).use { zip ->
-            generateSequence { zip.nextEntry }.first { it.name == "classes.jar" }
-            classes.outputStream().use { zip.copyTo(it) }
-        }
+        aar.parentFile.mkdirs()
+        aar.writeBytes(bytes)
     }
 }
 
@@ -213,7 +208,7 @@ dependencies {
     implementation(libs.mozilla.publicsuffixlist)
     implementation(libs.mozilla.sitepermissions)
     implementation(libs.mozilla.concept.engine)
-    implementation(files(sherpaClasses).builtBy(sherpaDownload))
+    implementation(files(sherpaAar).builtBy(sherpaDownload))
     implementation(libs.commons.compress)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)

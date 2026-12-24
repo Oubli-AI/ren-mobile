@@ -982,8 +982,10 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
 - **"Hey Oubli"** (owner, 2026-12-12: "Hey Oubli" opens the agent, for every user; `voice/HeyRen.kt`, `TalkService`,
   `ui/HeyRenSetup.kt`): Android keeps its platform hotword (`createAlwaysOnHotwordDetector`) to preinstalled apps
   (`MANAGE_HOTWORD_DETECTION`, AOSP `core/res/AndroidManifest.xml`), so Oubli listens with sherpa-onnx 2.0.4 (k2-fsa,
-  Apache-2.0): its open-vocabulary keyword spotter (the 3.3M gigaspeech zipformer, keyword `▁HE Y ▁RE N` from
-  `sherpa-onnx-cli text2token`, sherpa-onnx's default trigger settings), read from the microphone exactly as
+  Apache-2.0): its open-vocabulary keyword spotter (`sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20`, whose tokens are English
+  phones: "Hey Oubli" written as said, "oo-blee", in four common forms, and "Hey Ren" from its `en.phone`; the
+  English-only gigaspeech model, which spells words in English sub-words, caught "Hey Oubli" in 0 of 20 test voices;
+  sherpa-onnx's default trigger settings), read from the microphone exactly as
   sherpa-onnx's Android keyword-spotting app (`android/SherpaOnnxKws` `MainActivity`: MIC, 16 kHz, twice the minimum
   buffer, 100 ms reads, reset after each keyword). There is no voice matching (owner, 2026-12-13: "Take it out"; any
   voice matching must be an existing solution); the voice check, its models and "Teach Oubli your voice" were removed,
@@ -991,13 +993,10 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   the overlay with `hey_ren`, which on a locked phone hands off to the app (`ACTION_UNLOCK`); the app shows over the
   lock screen, turns the screen on and calls `KeyguardManager.requestDismissKeyguard`, which brings up Android's own
   unlock (fingerprint, face or PIN), then talks; cancelled, it goes back behind the lock. Long-press Home on a locked
-  phone still shows the overlay's locked card. Its Kotlin classes come from sherpa-onnx's GitHub release (not on Maven
-  Central): Gradle's `sherpaDownload` fetches the AAR, checks its SHA-256 and takes its `classes.jar`; R8 keeps the
-  used classes' members and names for the JNI. Its native libraries (`src/main/jniLibs/arm64-v8a`) are built by
-  `tools/sherpa/build.sh`: ONNX Runtime 1.28.2 with only the operators in `tools/sherpa/ops.config` and sherpa-onnx's
-  JNI library with only the classes Oubli used exported. A new model needs its operators added to `ops.config` and a
-  rebuild. Release builds leave out kotlin-reflect, which only Ktor's server (the hub test) uses. The keyword model
-  downloads once from sherpa-onnx's releases (hash-checked) into `files/hey-ren` the first time the switch is turned
+  phone still shows the overlay's locked card. sherpa-onnx comes as its own Android library from its GitHub release (not on Maven Central), unchanged, native
+  libraries included: Gradle's `sherpaDownload` fetches the AAR and checks its SHA-256; R8 keeps its classes' members
+  and names for the JNI. Release builds leave out kotlin-reflect, which only Ktor's server (the hub test) uses. The keyword model
+  downloads once from sherpa-onnx's releases (hash-checked) into `files/hey-ren/kws-zh-en` the first time the switch is turned
   on (Settings › Agents, and the phone setup's last step); nothing the microphone hears leaves the phone.
   `RenRuntime.mic` is Talk during any voice conversation, Listen while "Hey Oubli" is on, its model downloaded, the
   microphone allowed and Oubli the default assistant, else Off; `TalkService` holds the microphone for both

@@ -26,11 +26,12 @@ import java.security.MessageDigest
  * sherpa-onnx's own GitHub releases, into [dir]; nothing the microphone hears leaves the phone.
  */
 internal class HeyRen(val dir: File) {
-    private val kws = File(dir, "kws")
+    private val kws = File(dir, "kws-zh-en")
 
     init {
-        // The voice check's models and the voice taught to it, from before it was taken out.
-        listOf("silero_vad.onnx", "speaker.onnx", "voice.json", "kws/hey-ren.txt").forEach { File(dir, it).delete() }
+        // What earlier versions kept here: the voice check's models and voice, and the English-only keyword model.
+        listOf("silero_vad.onnx", "speaker.onnx", "voice.json").forEach { File(dir, it).delete() }
+        File(dir, "kws").deleteRecursively()
     }
 
     /** The model is on the phone. */
@@ -87,7 +88,6 @@ internal class HeyRen(val dir: File) {
         if (!ready(kws)) throw IOException("the keyword model's archive is missing files")
     }
 
-    /** Loads the model; [Ear.close] frees it. */
     /** The spotter with the phrases it listens for, written beside the model each time so an update brings new ones. */
     fun ear(): Ear {
         File(kws, KEYWORDS).writeText(PHRASES)
@@ -156,29 +156,33 @@ internal class HeyRen(val dir: File) {
         const val RATE = 16000
         const val FEATURES = 80
 
-        const val ENCODER = "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
-        const val DECODER = "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
-        const val JOINER = "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+        const val ENCODER = "encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx"
+        // The model's page: "decoder does not benefit much from quantization, so we only provide fp32 versions, you can
+        // use int8 encoder and joiner and fp32 decoder together".
+        const val DECODER = "decoder-epoch-13-avg-2-chunk-16-left-64.onnx"
+        const val JOINER = "joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx"
         const val TOKENS = "tokens.txt"
         const val KEYWORDS = "hey-oubli.txt"
 
         /**
-         * sherpa-onnx's keyword file: each phrase as the model's BPE tokens (`sherpa-onnx-cli text2token` with the
-         * model's `bpe.model`), then its name. "Hey Oubli" as it is spelled and as it sounds ("oo-blee"), since the
-         * model spells what it hears in English; the app's first phrase stays so that it keeps answering to it.
+         * sherpa-onnx's keyword file: each line a phrase as the model's tokens, then its name. This model's tokens are
+         * English phones (CMUdict's, as in its `en.phone` lexicon), so "Oubli", which no English lexicon has, is written
+         * as it is said: "oo-blee", with the y-glide English puts between "hey" and "oo", and the shorter vowels people
+         * use in passing. "Hey Ren", the app's first phrase, is `en.phone`'s own HEY and REN.
          */
-        const val PHRASES = "▁HE Y ▁O U B LI @HEY_OUBLI\n" +
-            "▁HE Y ▁O O B LE E @HEY_OOBLEE\n" +
-            "▁HE Y ▁O O B LY @HEY_OOBLY\n" +
-            "▁HE Y ▁RE N @HEY_REN\n"
+        const val PHRASES = "HH EY1 Y UW1 B L IY0 @HEY_OUBLI\n" +
+            "HH EY1 UW1 B L IY0 @HEY_OUBLI\n" +
+            "HH EY1 OW1 B L IY0 @HEY_OUBLI\n" +
+            "HH EY1 AH0 B L IY1 @HEY_OUBLI\n" +
+            "HH EY1 R EH1 N @HEY_REN\n"
         val KWS_FILES = setOf(ENCODER, DECODER, JOINER, TOKENS)
 
         const val RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
         val KWS_DOWNLOAD = Download(
             "kws.tar.bz2",
-            "$RELEASES/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
-            "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a",
-            17_626_723,
+            "$RELEASES/kws-models/sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20.tar.bz2",
+            "68447f4fbc67e70eee3a93961f36e81e98f47aef73ce7e7ca00885c6cd3616a6",
+            32_885_699,
         )
     }
 }
