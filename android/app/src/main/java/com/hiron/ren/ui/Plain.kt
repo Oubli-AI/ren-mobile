@@ -27,6 +27,10 @@ public object Plain {
         "device_status" to ("Check the phone" to "Checked the phone"),
         "screen_read" to ("Read the screen" to "Read the screen"),
         "screen_act" to ("Tap or type on the screen" to "Tapped or typed on the screen"),
+        "activity_since" to ("Read what happened on your phone" to "Read what happened on the phone"),
+        "location_get" to ("Check where you are" to "Checked where you are"),
+        "photos_since" to ("Look at your new photos" to "Looked at new photos"),
+        "steps_get" to ("Check your steps" to "Checked your steps"),
     )
 
     private val KINDS = mapOf(

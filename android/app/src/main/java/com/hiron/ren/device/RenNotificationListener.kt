@@ -8,21 +8,27 @@ import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import com.hiron.ren.mcp.HubService
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * Reads the phone's notifications and replies to them through their own reply actions, which is how Oubli
- * answers texts in any messaging app (SMS, WhatsApp, Signal, ...) without holding that app's account.
+ * answers texts in any messaging app (SMS, WhatsApp, Signal, ...) without holding that app's account. Each notification
+ * goes into [ActivityLog] as it arrives, and Android connecting the listener starts Oubli's hub link.
  */
 public class RenNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
+        HubService.startInBackground(this)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName != packageName) record(this, sbn)?.let(posted)
+        if (sbn.packageName == packageName) return
+        val r = record(this, sbn) ?: return
+        ActivityLog.add(this, "notification", sbn.postTime, r)
+        posted(r)
     }
 
     override fun onListenerDisconnected() {

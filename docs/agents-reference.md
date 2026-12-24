@@ -163,6 +163,16 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   calls and texts since the last one (`calls_recent` and `sms_list` rows, `Messaging.calls` and `texts`) go with the
   apps and Oubli's actions. Twice a day the agent reviews its journal and, with OpenCode, recommends projects, apps and
   agents. Contacts in Settings › What Oubli can use asks for `WRITE_CONTACTS` too. Not run live (owner tests).
+- **The server reads the phone itself** (owner, 2026-12-24; ren `context_agent.check_phone`): `ActivityLog` keeps every
+  notification (as `RenNotificationListener` gets it) and each tap and typing in other apps (`ScreenOperator`, never a
+  password field) on disk, in `activity-log.jsonl`. The phone tool `activity_since(since)` (`PhoneActivity`) answers
+  everything after `since`: that log (taken off the disk up to `since`), each app on screen and when
+  (`AppUsage.spans`), calls, texts, new photos, the last known location, the step counter, the signed-in Oubli
+  account (`Settings.oubliUserId`, kept from the pages' account reports) and the permissions missing. `location_get`,
+  `photos_since` and `steps_get` read one each; What Oubli can use asks for Location (then Location all the time),
+  Photos and Physical activity. The notification listener and the App operator start the hub link when Android
+  connects them (`HubService.startInBackground`: the service only with battery optimization off, Android's exemption,
+  otherwise the link alone), and the app asks once to be let off battery optimization (`Settings.askedBattery`).
 - **Apps the Context Agent builds** (2026-11-17, ren PR #29): when the computer is configured, the Context Agent
   suggests a web or Android app (`recommend_app`, the same card as its agents, labelled Web app or Android app); Build
   sends `[approve_app <id>]`, OpenCode builds it in `/config/workspace` (a web app deployed with Vercel, with its

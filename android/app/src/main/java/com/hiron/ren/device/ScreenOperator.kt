@@ -25,6 +25,7 @@ import android.widget.TextView
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.hiron.ren.R
 import com.hiron.ren.core.ren
+import com.hiron.ren.mcp.HubService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +54,7 @@ public class ScreenOperator : AccessibilityService() {
         instance = this
         _state.value = true
         ren.settings.operatorConnectedAt = System.currentTimeMillis()
+        HubService.startInBackground(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -61,7 +63,7 @@ public class ScreenOperator : AccessibilityService() {
     }
 
     /**
-     * A tap or typing in another app, kept for the phone report the Context Agent reads
+     * A tap or typing in another app, kept on disk in [ActivityLog] and for the phone report the Context Agent reads
      * (https://developer.android.com/reference/android/view/accessibility/AccessibilityEvent#TYPE_VIEW_CLICKED).
      * Password fields are skipped; typing keeps only the latest text in each app's field.
      */
@@ -72,6 +74,12 @@ public class ScreenOperator : AccessibilityService() {
         if (text.isEmpty()) return
         val name = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString() }.getOrDefault(app)
         val now = System.currentTimeMillis()
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> ActivityLog.add(
+                this, if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) "tap" else "typing", now,
+                JSONObject().put("app", name).put("package", app).put("text", text).put("at", Times.format(now)),
+            )
+        }
         synchronized(actions) {
             when (event.eventType) {
                 AccessibilityEvent.TYPE_VIEW_CLICKED -> actions += PhoneAction("Tapped \"$text\" in $name", now)

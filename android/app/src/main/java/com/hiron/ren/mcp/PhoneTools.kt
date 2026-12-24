@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * The phone tools as MCP tools: the same 20 names and inputs [com.hiron.ren.device.DeviceTools] runs ([all]), then
+ * The phone tools as MCP tools: the same 24 names and inputs [com.hiron.ren.device.DeviceTools] runs ([all]), then
  * `request_approval` ([approval]) and the search tools ([searches]), the rest of what the agents call on the phone.
  */
 internal object PhoneTools {
@@ -55,6 +55,18 @@ internal object PhoneTools {
             "action" to enum("tap", "type", "scroll_down", "scroll_up", "back", "home", "recents", "notifications"),
             "node" to int("The element's number from screen_read"), "label" to str("The element's label exactly as screen_read showed it"), "text" to str("The text to type"),
         ),
+        tool(
+            "activity_since",
+            "Everything that happened on the phone after a moment: each notification as it arrived (kept even once dismissed), " +
+                "each tap and the text typed in other apps (never password fields), each app on screen and when, calls, texts, " +
+                "new photos, where the phone is, the step count, the signed-in Oubli account (user_id) and which permissions " +
+                "Oubli lacks (not_allowed). Notifications, taps and typing up to `since` are taken off the phone, so give the " +
+                "time you last read up to: the answer's `until`.",
+            true, none(), "since" to int("Epoch milliseconds; 0 for everything the phone kept"),
+        ),
+        tool("location_get", "Where the phone is: its last known location, with accuracy and when.", true, none()),
+        tool("photos_since", "Photos added to the phone after a moment, newest first.", true, none(), "since" to int("Epoch milliseconds")),
+        tool("steps_get", "The phone's step count since it last restarted.", true, none()),
     )
 
     /** `request_approval`, with the agents' own client tool definition. */

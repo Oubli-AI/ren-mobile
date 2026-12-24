@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
@@ -183,6 +184,13 @@ public class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         HubService.start(this)
+        // Once, Android's own "let app always run in background?" dialog: with battery optimization off, Oubli may start
+        // its hub link from the background and keep the network in Doze, so the server can read the phone with the app
+        // closed (https://developer.android.com/training/monitoring-device-state/doze-standby).
+        if (!ren.settings.askedBattery && getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == false) {
+            ren.settings.askedBattery = true
+            openSettingsPage(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
+        }
     }
 
     override fun onStop() {

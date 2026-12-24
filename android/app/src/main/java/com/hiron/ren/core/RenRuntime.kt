@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -118,7 +119,7 @@ public class RenRuntime(private val app: Context) {
         }
 
     public val reminders: Reminders = Reminders(app, ReminderStore(File(app.filesDir, ReminderStoreFile)))
-    public val tools: DeviceTools = DeviceTools(app, reminders) { visible }
+    public val tools: DeviceTools = DeviceTools(app, reminders, { settings.oubliUserId }) { visible }
 
     /** The user's logins, cards, bank accounts and API tokens, which the agents use without seeing. */
     public val vault: Vault = Vault(File(app.filesDir, "vault.bin"), KeystoreCipher())
@@ -233,6 +234,11 @@ public class RenRuntime(private val app: Context) {
                 Toast.makeText(app, found?.let { "Downloading ${it.name}…" } ?: "That app isn't in your Applications.", Toast.LENGTH_SHORT).show()
                 found?.let { applications.install(it) }?.let { Toast.makeText(app, it, Toast.LENGTH_LONG).show() }
             }
+        }
+        // The signed-in account, kept for the server's reads of the phone with the app closed (`activity_since`). The
+        // first value is the empty one the widget starts with, before any page has reported.
+        scope.launch {
+            contextWidget.account.drop(1).collect { settings.oubliUserId = if (it.signedIn) it.userId else "" }
         }
         scope.launch {
             mic.map { it != Mic.Off }.distinctUntilChanged().collect { if (it) TalkService.start(app) else TalkService.stop(app) }
