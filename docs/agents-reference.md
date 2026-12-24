@@ -803,7 +803,7 @@ that commit, in `/opt/emrys`, one job at a time; `POST /hooks/log` with the toke
 token is in the project's files (`server-deploy/token`), never in git; `deploy/vm/host/deploy-token.sha256` is its hash,
 which the server copied at setup. A job runs only when a session asks, at a commit it names, so a push to main deploys
 nothing by itself. Every change to the server is a job merged to main first. `deploy/vm/host/deploy-hook.sh` set it up
-once, from the IONOS remote console. `inspect`, `memory`, `check` and the `epmcp*` jobs only read. A deploy is `backup`
+once, from the IONOS remote console. `inspect`, `memory`, `check`, `server-room` and the `epmcp*` jobs only read. A deploy is `backup`
 (files, env files, Oubli's data volume and the running images as files: the hourly prune removes unused images whatever
 their tags), `build` (Oubli's, its browser's and God's Eye View's images beside the running ones, Oubli's code and
 electron-playwright-mcp from GitHub), `swap-stop` (which also puts the Caddyfile in `conf/` and starts the hub again if its settings changed), then `swap-start` (which
