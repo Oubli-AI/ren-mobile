@@ -6,11 +6,13 @@
 
 export type VibeProvider = 'gemini' | 'elevenlabs'
 export type VibeKind = 'music' | 'song' | 'sound' | 'speech' | 'voice' | 'image' | 'video' | 'dialogue' | 'stems' | 'isolated'
+/** What the library keeps: what the studio makes, and the Vibe agent's podcasts and round tables, which a Squad run holds. */
+export type VibeKept = VibeKind | 'podcast' | 'round_table'
 
 export interface VibeItem {
   id: string
-  kind: VibeKind
-  provider: VibeProvider
+  kind: VibeKept
+  provider: VibeProvider | 'deepgram' | 'livekit'
   title: string
   prompt: string
   mime: string
@@ -20,6 +22,8 @@ export interface VibeItem {
   interaction: string | null
   source: string | null
   text: string
+  /** The Squad run that plays a podcast and holds a round table's live room. */
+  run: string | null
 }
 
 export interface VibeVoice { id: string; name: string; provider: VibeProvider; description: string; designed: boolean; preview_url: string | null }
@@ -83,7 +87,8 @@ export type VibeClient = ReturnType<typeof createVibeClient>
 export function vibeTab(item: Pick<VibeItem, 'kind' | 'mime'>): 'image' | 'video' | 'music' | 'voice' {
   if (item.kind === 'image') return 'image'
   if (item.kind === 'video') return 'video'
-  if (item.kind === 'speech' || item.kind === 'voice' || item.kind === 'dialogue' || item.kind === 'isolated') return 'voice'
+  if (item.kind === 'speech' || item.kind === 'voice' || item.kind === 'dialogue' || item.kind === 'isolated' ||
+    item.kind === 'podcast' || item.kind === 'round_table') return 'voice'
   return 'music'
 }
 
