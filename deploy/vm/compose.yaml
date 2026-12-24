@@ -187,9 +187,6 @@ services:
     image: quickwit/quickwit@sha256:b51ce0fcea2c5c207d094ba06e0247769c0c3409c785dd9eb55760874ca2de8a
     command: run
     restart: unless-stopped
-    environment:
-      # Ingest V1 (quickwit.io/docs/main-branch/ingest-data/ingest-api): V2 answers 503 to files the size of the loader's.
-      QW_ENABLE_INGEST_V2: "false"
     volumes:
       - quickwit_data:/quickwit/qwdata
 

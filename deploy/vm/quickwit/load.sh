@@ -65,6 +65,7 @@ files() {
 }
 
 # load <index> <url>. One DuckDB runs at a time, with half of its default share of the memory (80%), which Quickwit needs.
+# Quickwit answers 503 while it opens another shard for an index that fills up; its CLI's --retries sends the batch again.
 load() {
   local index=$1 source=$2 documents=/tmp/documents.$1
   case $source in
@@ -75,7 +76,7 @@ load() {
   [[ $source == *.parquet ]] || source=/tmp/source.$index
   flock /tmp/duckdb duckdb -bail -c "LOAD httpfs" -c "SET memory_limit = '40%'" -c "SET VARIABLE source = '$source'" \
     -f "/load/sources/${index%-*}.sql" > "$documents" &&
-    quickwit index ingest --index "$index" --input-path "$documents"
+    quickwit index ingest --retries 10 --index "$index" --input-path "$documents"
 }
 
 # load_index <index>: every file in its list.
