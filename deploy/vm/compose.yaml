@@ -159,11 +159,23 @@ services:
       RON_QUICKWIT_URL: http://quickwit:7280
       # God's Eye View's globe for every agent (the `globe` service, on this container's loopback).
       RON_GLOBE_MCP_URL: http://localhost:4173/mcp
+      # Every agent's Python runs in `python-sandbox` (Strands' SshSandbox), logging in with the key that service made.
+      RON_PYTHON_SANDBOX_HOST: ren@python-sandbox
+      RON_PYTHON_SANDBOX_KEY: /home/ren/.python-sandbox/id_ed25519
     mem_limit: 4g
     volumes:
       - ren_data:/home/ren/data
       # The shared home, read-only: ren serves the APKs OpenCode builds in /config/workspace to the phone.
       - laptop_home:/config:ro
+      - type: volume
+        source: python_sandbox_ssh
+        target: /home/ren/.python-sandbox
+        read_only: true
+        volume:
+          subpath: client
+    networks:
+      - default
+      - python_sandbox
 
   # Squad's live voices (Oubli desktop's agent/rooms): a round table's speakers and a podcast's hosts, who join LiveKit
   # Cloud's rooms from here. It dials out and opens no port. Started once ren.env has LIVEKIT_URL, LIVEKIT_API_KEY,
@@ -180,6 +192,28 @@ services:
       RON_DEEP_RESEARCH_ARTIFACTS_DIR: /home/ren/data/deep-research/artifacts
     volumes:
       - ren_data:/home/ren/data
+
+  # Where every Oubli agent's Python runs (python-sandbox/Dockerfile): Oubli's image with an SSH server that takes only
+  # Oubli's key. It has Squad's working files at the path Oubli has them, none of Oubli's keys or other files, and a
+  # network with Oubli alone and no way out; it starts no connection itself (start.sh). No port is published.
+  python-sandbox:
+    build:
+      context: ./python-sandbox
+      args:
+        REN_IMAGE: *ren-image
+    image: ren-python-sandbox:9d3a96d
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - type: volume
+        source: ren_data
+        target: /home/ren/data/deep-research/artifacts
+        volume:
+          subpath: deep-research/artifacts
+      - python_sandbox_ssh:/etc/ssh/sandbox
+    networks:
+      - python_sandbox
 
   # Oubli's search engine: Quickwit's own image, unchanged, reached only over the compose network. Its MCP server is on main
   # after 0.9.3, so the image is the `edge` build of 2026-12-01, pinned by digest.
@@ -251,3 +285,8 @@ volumes:
   caddy_config:
   laptop_home:
   x11:
+  python_sandbox_ssh:
+
+networks:
+  python_sandbox:
+    internal: true
