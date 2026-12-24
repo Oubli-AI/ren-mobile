@@ -156,8 +156,8 @@ export function Stage({ cast, label, floor, voice }: {
                   </div>
                 </div>
                 <div className="relative z-[2] flex h-[88px] w-full flex-col items-center px-2 text-center">
-                  <p className={cn('max-w-full truncate font-display text-[16px] font-semibold', speaking ? 'text-volt-600' : 'text-ink')}>{speaker.name}</p>
-                  <p className="mt-0.5 line-clamp-2 font-sans text-[12px] leading-snug text-[#5d5a53]">{speaker.position ?? speaker.about}</p>
+                  <p className={cn('max-w-full truncate font-display text-[16px] font-semibold', speaking ? 'text-volt-600 dark:text-volt-600' : 'text-ink dark:text-ink')}>{speaker.name}</p>
+                  <p className="mt-0.5 line-clamp-2 font-sans text-[12px] leading-snug text-[#5d5a53] dark:text-[#5d5a53]">{speaker.position ?? speaker.about}</p>
                 </div>
               </li>
             )

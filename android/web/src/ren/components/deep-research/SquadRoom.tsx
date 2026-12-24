@@ -109,7 +109,7 @@ function OpenRoom({ live, kind, table, before }: { live: LiveRoom; kind: RoomKin
         />
         <CameraButton />
         <p role="status" className="min-w-0 flex-1 truncate font-sans text-[13px] text-ink-secondary dark:text-ink-inverse-secondary">
-          {live.error ?? (floor === undefined ? 'They are coming in…' : live.part === 'in' ? 'You’re in. Just talk.' : guest ? `${personName(guest)} is talking with them` : floor === '' ? 'The floor is open' : `${floor} has the floor`)}
+          {live.error ?? (floor === undefined ? 'They are coming in…' : live.part === 'in' ? 'You’re in. Just talk.' : guest ? `${personName(guest) === 'You' ? 'You are' : `${personName(guest)} is`} talking with them` : floor === '' ? 'The floor is open' : `${floor} has the floor`)}
         </p>
         <button type="button" onClick={() => void live.leave()}
           className="inline-flex h-11 items-center gap-2 rounded-full px-4 font-sans text-[13.5px] font-semibold text-ink-secondary hover:bg-surface-100 dark:text-ink-inverse-secondary dark:hover:bg-surface-800">
