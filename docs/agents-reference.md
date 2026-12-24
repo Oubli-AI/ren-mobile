@@ -173,6 +173,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Photos and Physical activity. The notification listener and the App operator start the hub link when Android
   connects them (`HubService.startInBackground`: the service only with battery optimization off, Android's exemption,
   otherwise the link alone), and the app asks once to be let off battery optimization (`Settings.askedBattery`).
+  The server's hourly read is on (`RON_CONTEXT_PHONE_CHECKS: "1"` in `compose.yaml`, owner, 2026-12-24): a phone
+  without `activity_since` answers an error, the mark stays, and the next hour tries again.
 - **Apps the Context Agent builds** (2026-11-17, ren PR #29): when the computer is configured, the Context Agent
   suggests a web or Android app (`recommend_app`, the same card as its agents, labelled Web app or Android app); Build
   sends `[approve_app <id>]`, OpenCode builds it in `/config/workspace` (a web app deployed with Vercel, with its
