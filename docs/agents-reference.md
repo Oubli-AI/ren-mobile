@@ -865,14 +865,16 @@ that for `sites` beside a running load. Every index loads at the same time (owne
 one pipeline, and its docs say to use several indexes to put more than four processors to work
 (quickwit.io/docs/deployment/cluster-sizing). So the web pages are three indexes, `web` (the news, the newest crawl and the
 pages Grok finds), `web-2` and `web-3` (the two crawls before it), all made from `indexes/web.yaml` and searched together as
-`web*`. DuckDB prepares one file at a time, for the server's memory. A file that fails goes to the back of its list, and one
+`web*`. DuckDB prepares one file at a time, for the server's memory. Quickwit takes the files in
+through its default intake, Ingest V2 (quickwit.io/docs/main-branch/ingest-data/ingest-api): V1 takes one batch at a time
+for all indexes together, so more indexes didn't load faster on it (2026-12-24). V2 answers 503 while it opens another
+shard, and the CLI's `--retries` sends the batch again. A file that fails goes to the back of its list, and one
 that fails again there is set aside: its error is in the loader's log, and the log's last line names the files set aside.
 While a source or Quickwit doesn't answer, compose restarts the loader on the same files until they do. (Until
 2026-12-23 one cut-off abstract in OpenAlex's `updated_date=2025-11-06/part_0062.parquet` restarted it without end; such a
 work is now kept without its abstract.) A file whose ingest is cut off midway is ingested again whole, so part of it is in
 the index twice.
-`QW_ENABLE_INGEST_V2` is off because ingest V2 answered the loader's files with 503 when they came back to back; with
-V1 the same files loaded and a remade index held each document once.
+Checked on the same build with documents still waiting in V1 when V2 took over: each document was in its index once.
 
 Semantic Scholar's papers come live and are not indexed. The Scholarly tab asks its Academic Graph API
 (`/graph/v1/paper/search`) and shows its papers first, then the index's others. The agents use Ai2's own MCP server for it
