@@ -151,23 +151,24 @@ export function runningAgents(message: PanelMessage | undefined): RunningAgent[]
   return agents
 }
 
-/** A team Squad's lead runs with its `graph` or `swarm` tool (`agent/api/core/formation.py`; `form_team` in chats saved
- * before they had those names). Other agents' are Strands' own: their `graph` has `nodes`, and their `swarm` no `name`. */
-export const isTeamCall = (tool: Pick<ToolPart, 'name' | 'input'>): boolean =>
-  tool.name === 'form_team' || (tool.name === 'graph' && !('nodes' in record(tool.input))) ||
+/** A team Squad's lead runs with Strands' `graph` or `swarm` tool. Chats saved while Squad had tools of its own say
+ * `form_team`, a `graph` with `formations`, or a `swarm` with a `name`. */
+export const isTeamCall = (tool: Pick<ToolPart, 'name' | 'input'>, squad: boolean): boolean =>
+  (squad && (tool.name === 'graph' || tool.name === 'swarm')) || tool.name === 'form_team' || (tool.name === 'graph' && !('nodes' in record(tool.input))) ||
   (tool.name === 'swarm' && 'name' in record(tool.input))
 export interface TeamStep {
   name: string
   state: 'waiting' | 'working' | 'done'
-  /** The steps at work inside it, when it is a formation of its own. */
+  /** The agents at work inside it, when it runs a team of its own. */
   inside: string[]
 }
 
-/** The outer steps of the team a team's call runs: those of its design, in order, and how far each is. */
+/** The agents of the team a team's call runs: those of its design, in order, and how far each is. */
 export function teamSteps(tool: ToolPart, parts: readonly PanelPart[]): { name: string; steps: TeamStep[] } {
   const design = record(tool.input)
   const formations = Array.isArray(design["formations"]) ? design["formations"].map(record) : []
   const outer = tool.name === 'swarm' ? { name: design["name"], steps: design["agents"] }
+    : 'nodes' in design ? { name: undefined, steps: design["nodes"] }
     : formations.find((formation) => formation["name"] === design["start"]) ?? formations[0]
   // A team that was refused, or that broke, leaves steps that never ran.
   const failed = tool.status === 'error' || tool.status === 'failed'

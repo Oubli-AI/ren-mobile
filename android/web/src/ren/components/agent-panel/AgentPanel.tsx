@@ -733,7 +733,7 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
                     </button>)}
                   </div>}
                 </div>}
-                <PanelSteering chat={chat}>
+                <PanelSteering chat={chat} squad={squad}>
                   {messages.map((message) => <MessageBubble key={message.id} message={message} status={!eleven && message.runId === chat.runId ? status : 'completed'} onUiAction={onUiAction} onSendMessage={onMcpMessage} superseded={supersededViews} />)}
                   {eleven && elevenLabs.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{elevenLabs.error}</p>}
                 </PanelSteering>
@@ -1197,6 +1197,8 @@ export interface PanelSteeringValue {
   error?: string | undefined
   /** Chains still working after their run ended: the tool fixer's `repair:<rev>`. */
   live?: ReadonlySet<string> | undefined
+  /** The conversation is with a Squad run's lead, whose `graph` and `swarm` calls show as a team. */
+  squad?: boolean | undefined
 }
 const NO_LIVE: ReadonlySet<string> = new Set()
 const PanelSteeringContext = createContext<PanelSteeringValue | null>(null)
@@ -1207,7 +1209,7 @@ export function SteeringProvider({ value, children }: { value: PanelSteeringValu
 }
 
 /** Lets the conversation's running subagents and graph or swarm nodes take a message of their own (`SteerTarget`). */
-export function PanelSteering({ chat, children }: { chat: PanelChat; children: ReactNode }) {
+export function PanelSteering({ chat, squad, children }: { chat: PanelChat; squad?: boolean | undefined; children: ReactNode }) {
   const message = chat.status === 'running'
     ? chat.messages.find((item) => item.role === 'assistant' && item.runId === chat.runId) : undefined
   const fixing = chat.repair?.state === 'investigating' ? chat.repair : undefined
@@ -1215,8 +1217,8 @@ export function PanelSteering({ chat, children }: { chat: PanelChat; children: R
     ...(fixing ? [{ agent: FIXER_AGENT, label: 'the tool fixer', detail: fixing.tool, count: 1 }] : [])], [message, fixing])
   const live = useMemo(() => fixing ? new Set([repairChainId(fixing.rev)]) : NO_LIVE, [fixing])
   const { steering, runId, controlBusy, steerAgent } = chat
-  const value = useMemo(() => ({ running, busy: controlBusy, steer: steerAgent, live,
-    records: (steering ?? []).filter((item) => item.runId === runId) }), [running, controlBusy, steerAgent, steering, runId, live])
+  const value = useMemo(() => ({ running, busy: controlBusy, steer: steerAgent, live, squad,
+    records: (steering ?? []).filter((item) => item.runId === runId) }), [running, controlBusy, steerAgent, steering, runId, live, squad])
   return <PanelSteeringContext.Provider value={value}>{children}</PanelSteeringContext.Provider>
 }
 
@@ -1296,9 +1298,9 @@ export function MessageBubble({ message, status, onUiAction, onSendMessage, supe
   }, [message.parts, message.role])
   // Nested output of a chain tool (`think`, the tool fixer's `repair`) renders as a
   // chain-of-thought block; every other part renders flat.
-  const live = useContext(PanelSteeringContext)?.live ?? NO_LIVE
+  const { live = NO_LIVE, squad = false } = useContext(PanelSteeringContext) ?? {}
   // What a Squad team's steps do is on its card, and in full in the run's formation.
-  const teams = useMemo(() => new Set(message.parts.flatMap((part) => part.kind === 'tool' && isTeamCall(part) ? [part.id] : [])), [message.parts])
+  const teams = useMemo(() => new Set(message.parts.flatMap((part) => part.kind === 'tool' && isTeamCall(part, squad) ? [part.id] : [])), [message.parts, squad])
   const items = useMemo(() => groupThinkParts(message.parts.filter((part) => !sent.has(part.key) && !teams.has(String(part.path[0]))), status === 'running', live), [message.parts, sent, teams, status, live])
   return <Message from={message.role}>
     {sent.size > 0 && <SentAttachments attachments={[...sent.values()]} />}
@@ -1417,6 +1419,7 @@ function xSearchFinalItemPresent(parts: PanelPart[]): boolean {
 }
 
 function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, superseded }: { part: PanelPart; allParts: PanelPart[]; isUser: boolean; status: RunStatus; onUiAction: UiActionHandler; onSendMessage?: ((text: string) => void) | undefined; superseded: boolean }) {
+  const squad = useContext(PanelSteeringContext)?.squad ?? false
   const path = part.path.length ? part.path.map(displayValue).join(' / ') : ''
   if (part.kind === 'tool' && part.name === RENDER_UI_TOOL && part.finished) {
     // The agent built a view: render it (sandboxed iframe or the component kit) instead of its JSON result.
@@ -1444,7 +1447,7 @@ function PartView({ part, allParts, isUser, status, onUiAction, onSendMessage, s
         <SearchChain view={sv} path={path} />
       </>
     }
-    if (isTeamCall(part)) return <TeamCard tool={part} parts={allParts} running={status === 'running'} />
+    if (isTeamCall(part, squad)) return <TeamCard tool={part} parts={allParts} running={status === 'running'} />
     const failed = part.status === 'error' || part.status === 'failed'
     const toolState = part.finished ? failed ? 'output-error' : 'output-available' : status === 'running' ? 'input-available' : 'input-streaming'
     return <>
