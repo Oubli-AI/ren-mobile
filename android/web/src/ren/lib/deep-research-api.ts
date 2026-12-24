@@ -192,6 +192,11 @@ export interface DeepResearchTraceEntry {
   tool_id?: string
 }
 
+export interface SquadApproval {
+  id: string
+  prompt: string
+}
+
 export interface DeepResearchSnapshot {
   session_id: string
   user_id: string
@@ -222,6 +227,8 @@ export interface DeepResearchSnapshot {
   formation: FormationTopology
   /** Messages sent to the run's agents and whether each has read it. */
   steering?: SteeringRecord[] | undefined
+  /** The calls an agent waits for the user's yes on. */
+  approvals?: SquadApproval[] | undefined
   usage: DeepResearchUsage
   execution_time_ms: number
   files: string[]
@@ -1028,6 +1035,10 @@ function foldEvent(snapshot: DeepResearchSnapshot, path: string[], event: Json, 
       const steered: SteeringRecord = { id, agent: asString(event["agent"]), message: asString(event["message"]), runId: snapshot.session_id, status }
       return { ...snapshot, steering: [...(snapshot.steering ?? []).filter((item) => item.id !== id), steered] }
     }
+    case 'approval_asked':
+      return { ...snapshot, approvals: [...(snapshot.approvals ?? []), { id: asString(event["id"]), prompt: asString(event["prompt"]) }] }
+    case 'approval_closed':
+      return { ...snapshot, approvals: snapshot.approvals?.filter((item) => item.id !== event["id"]) }
     case 'multiagent_node_start': {
       const key = nodePathKey(nodePath)
       const nodeType = asString(event["node_type"])
@@ -1296,6 +1307,19 @@ export async function steerDeepResearchRun(
 ): Promise<void> {
   await request(runPath(sessionId, userId, '/steer'), options, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent, message }),
+  })
+}
+
+/** Answer an agent of the run that waits for the user's yes. */
+export async function answerSquadApproval(
+  sessionId: string,
+  approvalId: string,
+  response: 'yes' | 'no',
+  userId = 'default',
+  options: RequestOptions = {},
+): Promise<void> {
+  await request(runPath(sessionId, userId, `/approvals/${encodeURIComponent(approvalId)}`), options, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ response }),
   })
 }
 

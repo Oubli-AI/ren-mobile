@@ -101,7 +101,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: &ren-image ren-api:7f2274f
+    image: &ren-image ren-api:5e3e419
     restart: unless-stopped
     env_file:
       # The Brave keys and NIM's key.
@@ -208,7 +208,7 @@ services:
         # Oubli's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:7f2274f
+    image: ren-browser:5e3e419
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop
