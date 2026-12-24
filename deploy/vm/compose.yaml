@@ -126,6 +126,8 @@ services:
     environment:
       # Brave on the Search page and Discover's feed.
       RON_BRAVE_TOOLS: "1"
+      # The Context Agent reads the phone through the hub once an hour and runs only when something is new (Tim, 2026-12-24).
+      RON_CONTEXT_PHONE_CHECKS: "1"
       # The app's bundled pages (androidx.webkit's WebViewAssetLoader) are the one origin that calls it.
       CORS_ORIGINS: https://appassets.androidplatform.net
       # Sessions, run journals and memory in Oubli desktop's own bucket, so the phone and the desktop share one account.
