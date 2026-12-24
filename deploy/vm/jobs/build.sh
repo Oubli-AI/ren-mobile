@@ -10,9 +10,14 @@ for service in ren browser; do
   [ $service = browser ] && args="--build-arg VITE_SUPABASE_URL=$(sed -n 's/^SUPABASE_URL=//p' .env) --build-arg VITE_SUPABASE_ANON_KEY=$(sed -n 's/^SUPABASE_ANON_KEY=//p' .env)"
   docker build --progress=plain $args -t "$tag" "$REPO/deploy/vm/$service"
 done
+# The Python sandbox is built on Oubli's image, so it comes after it.
+echo "== python-sandbox"
+tag=$(grep -o "ren-python-sandbox:[0-9a-f]*" "$REPO/deploy/vm/compose.yaml")
+docker image inspect "$tag" > /dev/null 2>&1 && echo "already here" || docker build --progress=plain \
+  --build-arg REN_IMAGE="$(grep -o 'ren-api:[0-9a-f]*' "$REPO/deploy/vm/compose.yaml")" -t "$tag" "$REPO/deploy/vm/python-sandbox"
 echo "== globe"
 tag=$(grep -o "oubli-globe:[0-9a-f]*" "$REPO/deploy/vm/compose.yaml")
 docker image inspect "$tag" > /dev/null 2>&1 && echo "already here" || docker build --progress=plain -t "$tag" "$REPO/deploy/vm/globe"
 echo "== quickwit"
 docker pull "$(sed -n 's/^ *image: \(quickwit\/quickwit@sha256:[0-9a-f]*\)$/\1/p' "$REPO/deploy/vm/compose.yaml")"
-docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedSince}}' | grep -E '^(ren-(api|browser)|oubli-globe):'
+docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedSince}}' | grep -E '^(ren-(api|browser|python-sandbox)|oubli-globe):'
