@@ -807,7 +807,8 @@ once, from the IONOS remote console. `inspect`, `memory`, `check`, `server-room`
 (files, env files, Oubli's data volume and the running images as files: the hourly prune removes unused images whatever
 their tags), `build` (Oubli's, its browser's and God's Eye View's images beside the running ones, Oubli's code and
 electron-playwright-mcp from GitHub), `swap-stop` (which also puts the Caddyfile in `conf/` and starts the hub again if its settings changed), then `swap-start` (which
-reloads Caddy); `restore` goes back to the newest backup. When only Oubli desktop's screens changed, `build` then
+reloads Caddy); `restore` goes back to the newest backup. `delete-old-versions` deletes every
+older backup and old version (owner, 2026-12-24). When only Oubli desktop's screens changed, `build` then
 `swap-browser` replaces the server's Oubli window alone, and Oubli keeps running. The log `/hooks/log` returns is the last 100 kB.
 
 ### God's Eye View
