@@ -4,13 +4,14 @@
  * behind each point. Anyone presses Speak: whoever is speaking stops and welcomes them, and they just talk.
  */
 import { useEffect, useState } from 'react'
-import { RoomAudioRenderer, RoomContext, StartAudio, VideoTrack, useLocalParticipant, useParticipants, useSpeakingParticipants, useTracks } from '@livekit/components-react'
+import { AudioTrack, RoomContext, StartAudio, VideoTrack, useLocalParticipant, useParticipants, useSpeakingParticipants, useTracks } from '@livekit/components-react'
 import { Track } from 'livekit-client'
 import { Loader2, LogOut, UserPlus, Video, VideoOff, X } from 'lucide-react'
 import { conversation, fetchEpisode, fetchRoundTable, fetchTranscript, inviteGuest, removeGuest, type Evidence, type RoomKind, type RoomPass, type Said, type Speaker } from '@/lib/squad-rooms'
 import { cn } from '@/utils/cn'
 import { JoinButton, Portrait, Turns } from './LiveConversation'
-import { useFloor, useGuest, useHeard, useLiveRoom, type LiveRoom } from './useLiveRoom'
+import { Saying, Stage } from './Stage'
+import { useFloor, useGuest, useHeard, useLiveRoom, useVoice, type LiveRoom } from './useLiveRoom'
 
 interface Table { title: string; seats: Speaker[]; evidence: Evidence[] }
 
@@ -23,27 +24,10 @@ async function openTable(sessionId: string, kind: RoomKind): Promise<Table | nul
   return episode && { title: episode.title, seats: episode.hosts, evidence: episode.evidence }
 }
 
-function Seats({ seats, floor }: { seats: Speaker[]; floor: string | undefined }) {
-  const names = seats.map((seat) => seat.name)
-  return (
-    <ul aria-label="Speakers" className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(210px,1fr))]">
-      {seats.map((seat) => (
-        <li
-          key={seat.name}
-          className={cn(
-            'flex items-start gap-3 rounded-2xl border bg-surface-0 p-4 transition-colors dark:bg-surface-850',
-            floor === seat.name ? 'border-volt' : 'border-surface-200 dark:border-surface-800',
-          )}
-        >
-          <Portrait name={seat.name} names={names} speaking={floor === seat.name} />
-          <div className="min-w-0">
-            <p className="truncate font-sans text-[14px] font-semibold text-ink dark:text-ink-inverse">{seat.name}</p>
-            <p className="mt-0.5 line-clamp-3 font-sans text-[12.5px] leading-snug text-ink-secondary dark:text-ink-inverse-secondary">{seat.position ?? seat.about}</p>
-          </div>
-        </li>
-      ))}
-    </ul>
-  )
+/** The other people's voices. The speakers' is the stage's to play. */
+function PeopleAudio() {
+  const people = useTracks([Track.Source.Microphone]).filter((track) => !track.participant.isLocal && !track.participant.isAgent)
+  return people.map((track) => <AudioTrack key={track.publication.trackSid} trackRef={track} />)
 }
 
 function People({ guest }: { guest: string }) {
@@ -96,6 +80,7 @@ function CameraButton() {
 function OpenRoom({ live, kind, table, before }: { live: LiveRoom; kind: RoomKind; table: Table; before: readonly Said[] }) {
   const floor = useFloor()
   const guest = useGuest()
+  const voice = useVoice()
   const heard = useHeard(floor)
   const people = useParticipants()
   const names = table.seats.map((seat) => seat.name)
@@ -104,11 +89,13 @@ function OpenRoom({ live, kind, table, before }: { live: LiveRoom; kind: RoomKin
     return person?.isLocal ? 'You' : person?.name || 'Someone'
   }
   const turns = conversation(before, heard).map((turn) => (turn.person && turn.id.startsWith('before-') ? turn : turn.person ? { ...turn, speaker: personName(turn.speaker) } : turn))
+  const speaking = turns.findLast((turn) => !turn.person && !turn.id.startsWith('before-'))
   return (
     <>
-      <RoomAudioRenderer />
+      <PeopleAudio />
       <StartAudio label="Turn the sound on" className="self-start rounded-full bg-volt px-4 py-2 font-sans text-[13px] font-semibold text-white" />
-      <Seats seats={table.seats} floor={floor} />
+      <Stage label="Speakers" cast={table.seats} floor={floor} voice={voice} />
+      <Saying text={speaking?.text ?? ''} evidence={table.evidence} />
       <People guest={guest} />
       <Turns turns={turns} evidence={table.evidence} names={names} follow className="min-h-24" />
       <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-2.5 rounded-2xl border border-surface-200 bg-surface-0/95 p-3 backdrop-blur dark:border-surface-800 dark:bg-surface-900/95">
@@ -222,7 +209,7 @@ export function SquadRoom({ sessionId, kind, join, available, version = '' }: {
           <OpenRoom live={live} kind={kind} table={table} before={before} />
         ) : (
           <>
-            <Seats seats={table.seats} floor={undefined} />
+            <Stage label="Speakers" cast={table.seats} floor={undefined} voice={undefined} />
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"

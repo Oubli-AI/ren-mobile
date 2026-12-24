@@ -8,7 +8,7 @@ import { request, runPath, type RequestOptions } from './deep-research-api.ts'
 export type RoomKind = 'podcast' | 'screening' | 'round_table'
 
 export interface RoomPass { url: string; token: string }
-export interface Speaker { name: string; voice: string; about: string; position?: string }
+export interface Speaker { name: string; voice: string; about: string; position?: string; /** Who they are on the stage. */ character?: string }
 export interface Evidence { id: string; claim: string; source: string; url: string }
 export interface EpisodeLine { host: string; text: string; file: string }
 export interface Episode { title: string; hosts: Speaker[]; lines: EpisodeLine[]; evidence: Evidence[] }
@@ -23,6 +23,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 
 const speakerOf = (raw: Json): Speaker => ({
   name: text(raw["name"]), voice: text(raw["voice"]), about: text(raw["about"]), ...(raw["position"] ? { position: text(raw["position"]) } : {}),
+  ...(raw["character"] ? { character: text(raw["character"]) } : {}),
 })
 const evidenceOf = (raw: Json): Evidence => ({ id: text(raw["id"]), claim: text(raw["claim"]), source: text(raw["source"]), url: text(raw["url"]) })
 
@@ -146,3 +147,8 @@ export function citations(said: string, evidence: readonly Evidence[]): { text: 
   })
   return { text: words.replace(/\s*\[[A-Za-z0-9_-]*$/, ''), cited }
 }
+
+const sentences = new Intl.Segmenter('en', { granularity: 'sentence' })
+
+/** The sentence being said, in words that are still arriving. */
+export const lastSentence = (said: string): string => [...sentences.segment(said.trim())].at(-1)?.segment.trim() ?? ''

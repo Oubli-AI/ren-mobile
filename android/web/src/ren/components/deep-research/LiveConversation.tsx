@@ -38,6 +38,27 @@ export function Portrait({ name, names, speaking, className }: { name: string; n
   )
 }
 
+/** The sources behind a point, each opening its page. */
+export function Sources({ cited }: { cited: readonly Evidence[] }) {
+  if (!cited.length) return null
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      {cited.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          disabled={!item.url}
+          onClick={() => openSourceInNewTab(item.url)}
+          title={item.claim}
+          className="max-w-full truncate rounded-full border border-surface-200 px-2.5 py-1 font-sans text-[11.5px] font-medium text-blurple-700 enabled:hover:bg-surface-100 disabled:text-ink-muted dark:border-surface-700 dark:text-blurple-300 dark:enabled:hover:bg-surface-800"
+        >
+          {item.source}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function Turns({ turns, evidence, names, follow = false, className }: {
   turns: ReadonlyArray<Said & { id: string }>; evidence: readonly Evidence[]; names: readonly string[]; className?: string
   /** Keep what is being said in view. */
@@ -58,22 +79,7 @@ export function Turns({ turns, evidence, names, follow = false, className }: {
             <div className="min-w-0 flex-1">
               <p className="font-sans text-[12.5px] font-semibold text-ink dark:text-ink-inverse">{turn.speaker}</p>
               <p className="mt-0.5 break-words font-sans text-[14px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">{text}</p>
-              {cited.length > 0 && (
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {cited.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      disabled={!item.url}
-                      onClick={() => openSourceInNewTab(item.url)}
-                      title={item.claim}
-                      className="max-w-full truncate rounded-full border border-surface-200 px-2.5 py-1 font-sans text-[11.5px] font-medium text-blurple-700 enabled:hover:bg-surface-100 disabled:text-ink-muted dark:border-surface-700 dark:text-blurple-300 dark:enabled:hover:bg-surface-800"
-                    >
-                      {item.source}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <Sources cited={cited} />
             </div>
           </div>
         )
