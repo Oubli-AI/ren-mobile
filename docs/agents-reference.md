@@ -827,6 +827,11 @@ globe's tools only (`ChatEvents.kt`), since its short result has no view in it. 
 reach it at `https://<REN_HOST>/globe/mcp` with Oubli's pass: Caddy sends it to socat on 4174, which hands it over from
 loopback, with God's Eye View's own Host and none of the forwarding headers or Origin.
 
+It is also search's map (owner, 2026-12-24: "use god's eye view for maps and street views"): Places shows its MCP App
+over the results' area with a pin for each place, and each place's Street view opens the drawer at street level. The
+street photos are the nearest within 50 m that KartaView, Mapillary and Panoramax hold; Google's need a Google Maps key
+on the globe, which has none.
+
 ### Oubli's search engine
 
 `quickwit` in compose is Quickwit's own image, unchanged, on the compose network only (its endpoints have no sign-in).

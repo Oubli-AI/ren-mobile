@@ -1,14 +1,16 @@
 /**
  * The Places panel — Brave place search as compact cards: a 64px photo, the name,
  * one line of rating ★ (reviews) · price dots · categories, then single-line hours
- * and address, and phone + distance in small mono. Cards open the place's page and
- * directions to it; the map above them shows them all.
+ * and address, and phone + distance in small mono. Cards open the place's page,
+ * directions to it and its street view; the map above them shows them all.
  */
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { MapPin, Navigation, Star } from 'lucide-react'
+import { MapPin, Navigation, PersonStanding, Star } from 'lucide-react'
 import { sectionItems, type SearchRunState } from '@/lib/search-api'
 import type { DiscoverItem } from '@/lib/discover-feed'
+import { globeView } from '@/lib/globe-view'
+import { useGlobeDrawerStore } from '@/stores/globeDrawerStore'
 import { Bar, EmptyState, CardSkeleton, SourceErrorNotice } from './primitives'
 import { rowMotion } from './ResultRow'
 import { openResult } from './open-result'
@@ -42,11 +44,14 @@ function directionsUrl(item: DiscoverItem): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`
 }
 
-function mapPlaces(items: DiscoverItem[]): MapPlace[] {
-  return items.flatMap((item) => {
-    const latitude = item.place?.["latitude"], longitude = item.place?.["longitude"]
-    return typeof latitude === 'number' && typeof longitude === 'number' ? [{ id: item.id, title: item.title, latitude, longitude }] : []
-  })
+function mapPlace(item: DiscoverItem): MapPlace | null {
+  const latitude = item.place?.["latitude"], longitude = item.place?.["longitude"]
+  return typeof latitude === 'number' && typeof longitude === 'number' ? { id: item.id, title: item.title, latitude, longitude } : null
+}
+
+/** God's Eye View opens the street photo nearest the place, in the globe's drawer. */
+async function showStreetView({ title, latitude: lat, longitude: lon }: MapPlace): Promise<void> {
+  useGlobeDrawerStore.getState().show(await globeView(title, { area: { lat, lon, radius_km: 1 }, street_level: { lat, lon } }))
 }
 
 function PriceDots({ priceRange }: { priceRange: unknown }) {
@@ -61,6 +66,8 @@ function PriceDots({ priceRange }: { priceRange: unknown }) {
   )
 }
 
+const ACTION = 'inline-flex h-7 items-center gap-1.5 rounded-lg bg-surface-100 px-2.5 text-[12px] font-medium text-ink transition-colors duration-150 hover:bg-surface-200 dark:bg-surface-800 dark:text-ink-inverse dark:hover:bg-surface-700'
+
 function PlaceCard({ item, index }: { item: DiscoverItem; index: number }) {
   const reduced = useReducedMotion()
   const [broken, setBroken] = useState(false)
@@ -73,6 +80,7 @@ function PlaceCard({ item, index }: { item: DiscoverItem; index: number }) {
   const distance = formatDistance(place["distance"])
   const categories = Array.isArray(place["categories"]) ? (place["categories"] as string[]).slice(0, 2) : []
   const address = typeof place["address"] === 'string' && place["address"] ? place["address"] : null
+  const spot = mapPlace(item)
   const phone = typeof place["phone"] === 'string' && place["phone"] ? place["phone"] : null
 
   return (
@@ -110,15 +118,18 @@ function PlaceCard({ item, index }: { item: DiscoverItem; index: number }) {
           {phone && <span className="mt-0.5 block font-mono text-[10.5px] text-ink-muted dark:text-ink-inverse-muted">{phone}</span>}
         </span>
       </button>
-      <button
-        type="button"
-        onClick={() => openResult(directionsUrl(item))}
-        aria-label={`Directions to ${item.title}`}
-        className="ml-[76px] mt-2 inline-flex h-7 items-center gap-1.5 rounded-lg bg-surface-100 px-2.5 text-[12px] font-medium text-ink transition-colors duration-150 hover:bg-surface-200 dark:bg-surface-800 dark:text-ink-inverse dark:hover:bg-surface-700"
-      >
-        <Navigation className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
-        Directions
-      </button>
+      <span className="ml-[76px] mt-2 flex flex-wrap gap-2">
+        <button type="button" onClick={() => openResult(directionsUrl(item))} aria-label={`Directions to ${item.title}`} className={ACTION}>
+          <Navigation className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+          Directions
+        </button>
+        {spot && (
+          <button type="button" onClick={() => void showStreetView(spot)} aria-label={`Street view of ${item.title}`} className={ACTION}>
+            <PersonStanding className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+            Street view
+          </button>
+        )}
+      </span>
     </motion.li>
   )
 }
@@ -165,7 +176,7 @@ export function LocalResults({ state, onRetry, location, onLocationChange }: {
   onLocationChange?: (location: string) => void
 }) {
   const section = state.sections.places
-  const places = useMemo(() => mapPlaces(section?.items ?? []), [section])
+  const places = useMemo(() => (section?.items ?? []).flatMap((item) => mapPlace(item) ?? []), [section])
   if (!section) return <CardSkeleton cards={4} />
   if (section.status === 'error') return <div className="max-w-[680px]"><SourceErrorNotice error={{ source: 'brave', ...section.error! }} onRetry={onRetry} /></div>
 

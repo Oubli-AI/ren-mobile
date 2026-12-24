@@ -24,7 +24,7 @@ import {
   type McpAppResourcePayload,
 } from '@/lib/mcp-app'
 import type { ToolPart } from '@/lib/panel-stream'
-import { GLOBE_APP } from '@/lib/globe'
+import { GLOBE_APP, globeViewFromToolPart } from '@/lib/globe'
 import { useGlobeDrawerStore } from '@/stores/globeDrawerStore'
 
 const HOST_INFO = { name: 'Oubli Browser', version: '1.0.0' }
@@ -186,9 +186,13 @@ export function McpAppView({ app, part, onSendMessage }: McpAppViewProps) {
       }
 
       bridge.onopenlink = async ({ url }) => {
-        // The globe's link is the server's own address, which no other machine can load: its drawer grows instead.
+        // The globe's link is the server's own address, which no other machine can load: its drawer grows instead, and
+        // opens first for a globe drawn outside it (the search page's map).
         if (app.server === GLOBE_APP.server) {
-          useGlobeDrawerStore.getState().toggleFull()
+          const drawer = useGlobeDrawerStore.getState()
+          const view = drawer.open ? null : globeViewFromToolPart(part)
+          if (view) drawer.show(view)
+          drawer.toggleFull()
           return {}
         }
         if (!isSafeMcpAppLink(url)) {
