@@ -42,24 +42,6 @@
 		}
 		respond 401
 	}
-	# God's Eye View's MCP server (globe/Dockerfile), for the ElevenLabs agents, behind Oubli's pass. It answers only
-	# requests that look local, so the proxy sends its own Host and none of the forwarding headers its README lists, nor the caller's Origin.
-	@globe path /globe/*
-	handle @globe {
-		@token header Authorization "Bearer {$EMRYS_GEMINI_TOKEN}"
-		handle @token {
-			uri strip_prefix /globe
-			reverse_proxy ren:4174 {
-				header_up Host localhost:4173
-				header_up -X-Forwarded-For
-				header_up -X-Forwarded-Proto
-				header_up -X-Forwarded-Host
-				header_up -Via
-				header_up -Origin
-			}
-		}
-		respond 401
-	}
 	# Quickwit's own MCP server (read only), for the ElevenLabs agents, behind Oubli's pass. Nothing else of Quickwit's is
 	# reachable from outside: its endpoints have no sign-in.
 	@quickwit path /quickwit/mcp
@@ -77,10 +59,13 @@
 		respond 404
 	}
 	# Oubli's MCP servers are mounted apps, which FastAPI's global dependency (Oubli's own pass check) doesn't cover, so
-	# the pass is checked here: the ElevenLabs agents send it as X-Ren-Token, a page as its cookie.
+	# the pass is checked here: the ElevenLabs agents send it as X-Ren-Token (God's Eye View's, /globe/mcp, as a bearer
+	# token), a page as its cookie, which a browser leaves off the OPTIONS request it asks first with.
 	@mcp {
-		path /mcp /mcp/* /memory/mcp /memory/mcp/* /search/mcp /search/mcp/* /skills/mcp /skills/mcp/* /connections/mcp /connections/mcp/*
+		path /mcp /mcp/* /memory/mcp /memory/mcp/* /search/mcp /search/mcp/* /skills/mcp /skills/mcp/* /connections/mcp /connections/mcp/* /globe /globe/*
+		not method OPTIONS
 		not header X-Ren-Token {$EMRYS_GEMINI_TOKEN}
+		not header Authorization "Bearer {$EMRYS_GEMINI_TOKEN}"
 		not header Cookie *ren_token={$EMRYS_GEMINI_TOKEN}*
 	}
 	handle @mcp {
