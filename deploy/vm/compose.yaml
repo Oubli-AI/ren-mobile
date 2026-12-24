@@ -91,6 +91,9 @@ services:
     build: ./hub
     image: ren-hub:3.4.0
     restart: unless-stopped
+    # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
+    logging:
+      driver: journald
     mem_limit: 1g
     # Inbound texts to Oubli's number go in ren-texts here, where the agents' file tools read them.
     volumes:
@@ -103,6 +106,9 @@ services:
     build: ./ren
     image: &ren-image ren-api:5e3e419
     restart: unless-stopped
+    # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
+    logging:
+      driver: journald
     env_file:
       # The Brave keys and NIM's key.
       - search.env
