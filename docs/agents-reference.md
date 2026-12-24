@@ -844,8 +844,8 @@ Oubli's pass, which Caddy checks.
 Quickwit does not crawl the web: like its own web search (quickwit.io/blog/commoncrawl), it finds what is loaded. Its
 indexes (`deploy/vm/quickwit/indexes`) are filled from open datasets, no key and no cost:
 - `web`: web pages and news stories in English from Common Crawl's Atlantic-CC (Common Crawl's terms of use), which keeps
-  one copy of each page: the news of the newest year and the three newest crawls, 362 million pages at about 0.9 KB each
-  (measured on 100,000), what the server's disk has room for;
+  one copy of each page: the news of the newest year and the three newest crawls, 362 million pages at about 0.7 KB each
+  (measured on the first 300,000), what the server's disk has room for;
 - `sites`: official websites from Wikidata (CC0) through QLever, with each one's other names;
 - `scholarly` from OpenAlex (CC0), `entertainment` (films, series, music, games, books) from English Wikipedia's weekly
   search dump (CC BY-SA 4.0, credited on the page) and `places` from Overture Maps.
@@ -856,7 +856,8 @@ engine's older stories. Pictures, videos and places come live from Grok. Nothing
 `jobs/load-search.sh` starts `quickwit-load` (`deploy/vm/quickwit`: Quickwit's CLI and DuckDB), which makes each index it
 doesn't have yet and ingests its dataset file by file, ahead of what is still waiting (owner, 2026-12-24: websites before
 the research papers), keeping what is left in a volume. Nothing reloads by itself, and an index that exists is never
-emptied: delete it (`quickwit index delete`) to load a newer release. Two files load at a time (three could run the
+emptied: delete it (`quickwit index delete`) to load a newer release; `jobs/reload-sites.sh` does that for `sites` beside a
+running load. Two files load at a time (three could run the
 server out of memory on the largest), each from its own half of the list. A file that fails goes to the back of its half,
 and one that fails again there is set aside: its error is in the loader's log, and the log's last line names the files set
 aside. While a source or Quickwit doesn't answer, compose restarts the loader on the same files until they do. (Until
