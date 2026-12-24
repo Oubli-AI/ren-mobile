@@ -1,10 +1,11 @@
 #!/bin/bash
 # Fills Quickwit's indexes from their open datasets: load.sh <index>... Each index is made anew from its config, then
 # every file of the dataset's latest release goes through DuckDB (sources/<index>.sql) into `quickwit index ingest`.
-# What is left to load is kept in /load/state/todo, so a restarted run goes on where it stopped; run again after it has
-# finished, it loads the latest release from the start. A file that fails goes to the back of the queue; one that fails
-# again there is set aside in /load/state/failed. When the source or Quickwit doesn't answer, no file is at fault: the run
-# ends and compose restarts it on the same file.
+# Two files are loaded at a time, each from its own half of the list. What is left of a half is kept in
+# /load/state/todo.<half>, so a restarted run goes on where it stopped; run again after it has finished, it loads the
+# latest release from the start. A file that fails goes to the back of its half; one that fails again there is set aside
+# in /load/state/failed. When the source or Quickwit doesn't answer, no file is at fault: the run ends and compose
+# restarts it on the same files.
 set -euo pipefail
 todo=/load/state/todo
 failed=/load/state/failed
@@ -35,17 +36,39 @@ files() {
   esac
 }
 
+# load <index> <url> <half>. Each DuckDB gets half of its default share of the memory (80%), since two run.
 load() {
-  local index=$1 source=$2
+  local index=$1 source=$2 documents=/tmp/documents.$3
   if [[ $source == *.bz2 ]]; then
-    curl -fsSL "$source" | bunzip2 > /tmp/source || return
-    source=/tmp/source
+    curl -fsSL "$source" | bunzip2 > "/tmp/source.$3" || return
+    source=/tmp/source.$3
   fi
-  duckdb -bail -c "LOAD httpfs" -c "SET VARIABLE source = '$source'" -f "/load/sources/$index.sql" > /tmp/documents.ndjson &&
-    quickwit index ingest --index "$index" --input-path /tmp/documents.ndjson
+  duckdb -bail -c "LOAD httpfs" -c "SET memory_limit = '40%'" -c "SET VARIABLE source = '$source'" \
+    -f "/load/sources/$index.sql" > "$documents" &&
+    quickwit index ingest --index "$index" --input-path "$documents"
 }
 
-if [ ! -s "$todo" ]; then
+# load_half <half>: every file in /load/state/todo.<half>.
+load_half() {
+  local index url again half=$todo.$1
+  while read -r index url again < "$half"; do
+    echo "$(wc -l < "$half") files left in half $1: $index $url"
+    if ! load "$index" "$url" "$1"; then
+      curl -sSI -o /dev/null "$url"
+      quickwit index describe --index "$index" > /dev/null
+      if [ -z "$again" ]; then
+        echo "failed, tried again after the others: $index $url"
+        echo "$index $url again" >> "$half"
+      else
+        echo "failed again, set aside: $index $url"
+        echo "$index $url" >> "$failed"
+      fi
+    fi
+    sed -i 1d "$half"
+  done
+}
+
+if [ ! -s "$todo" ] && [ ! -s "$todo.0" ] && [ ! -s "$todo.1" ]; then
   rm -f "$todo.new" "$failed"
   for index in "$@"; do
     quickwit index create --index-config "/load/indexes/$index.yaml" --overwrite --yes
@@ -53,20 +76,13 @@ if [ ! -s "$todo" ]; then
   done
   mv "$todo.new" "$todo"
 fi
+if [ -s "$todo" ]; then
+  split --number=r/2 --numeric-suffixes --suffix-length=1 "$todo" "$todo."
+  rm "$todo"
+fi
 
-while read -r index url again < "$todo"; do
-  echo "$(wc -l < "$todo") files left: $index $url"
-  if ! load "$index" "$url"; then
-    curl -sSI -o /dev/null "$url"
-    quickwit index describe --index "$index" > /dev/null
-    if [ -z "$again" ]; then
-      echo "failed, tried again after the others: $index $url"
-      echo "$index $url again" >> "$todo"
-    else
-      echo "failed again, set aside: $index $url"
-      echo "$index $url" >> "$failed"
-    fi
-  fi
-  sed -i 1d "$todo"
-done
+load_half 0 &
+load_half 1 &
+wait -n
+wait -n
 echo "finished, files set aside: $(cat "$failed" 2> /dev/null || echo none)"

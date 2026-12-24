@@ -60,6 +60,17 @@
 		}
 		respond 401
 	}
+	# Quickwit's own MCP server (read only), for the ElevenLabs agents, behind Oubli's pass. Nothing else of Quickwit's is
+	# reachable from outside: its endpoints have no sign-in.
+	@quickwit path /quickwit/mcp
+	handle @quickwit {
+		@token header Authorization "Bearer {$EMRYS_GEMINI_TOKEN}"
+		handle @token {
+			uri strip_prefix /quickwit
+			reverse_proxy quickwit:7280
+		}
+		respond 401
+	}
 	# The server's Oubli, for the phone and Oubli desktop, on every path they call. Oubli checks its pass itself on every call
 	# and WebSocket (Oubli's core/server_pass.py). /a2a stays loopback-only, as Oubli desktop keeps it.
 	handle /a2a* {

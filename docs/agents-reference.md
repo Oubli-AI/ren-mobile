@@ -830,7 +830,9 @@ loopback, with God's Eye View's own Host and none of the forwarding headers or O
 `quickwit` in compose is Quickwit's own image, unchanged, on the compose network only (its endpoints have no sign-in).
 Oubli's backend reads it at `RON_QUICKWIT_URL`: the Search page through its Elasticsearch-compatible search, every Strands
 agent through its MCP server (`/mcp`, read only: list indexes, field capabilities, search, count). The MCP server is on
-Quickwit's main and in no release up to 0.9.3, so the image is the `edge` build of 2026-12-01, pinned by digest.
+Quickwit's main and in no release up to 0.9.3, so the image is the `edge` build of 2026-12-01, pinned by digest. The
+ElevenLabs agents reach that MCP server, and nothing else of Quickwit's, at `https://<REN_HOST>/quickwit/mcp` with
+Oubli's pass, which Caddy checks.
 
 Quickwit does not crawl the web. Its indexes (`deploy/vm/quickwit/indexes`) are filled from open datasets, no key and no
 cost: `scholarly` from OpenAlex (CC0), `entertainment` (films, series, music, games, books) from English Wikipedia's
@@ -839,9 +841,10 @@ the Places cards come live from Brave, whose terms forbid storing its results. N
 
 `jobs/load-search.sh` starts `quickwit-load` (`deploy/vm/quickwit`: Quickwit's CLI and DuckDB), which makes each index
 anew and ingests its dataset file by file, keeping what is left in a volume. An index is empty until its files are in
-again. Nothing reloads by itself. A file that fails goes to the back of the queue, and one that fails again there is set
+again. Nothing reloads by itself. Two files load at a time (three could run the server out of memory on the largest),
+each from its own half of the list. A file that fails goes to the back of its half, and one that fails again there is set
 aside: its error is in the loader's log, and the log's last line names the files set aside. While a source or Quickwit
-doesn't answer, compose restarts the loader on the same file until they do. (Until 2026-12-23 one cut-off abstract in
+doesn't answer, compose restarts the loader on the same files until they do. (Until 2026-12-23 one cut-off abstract in
 OpenAlex's `updated_date=2025-11-06/part_0062.parquet` restarted it without end; such a work is now kept without its
 abstract.) A file whose ingest is cut off midway is ingested again whole, so part of it is in the index twice. The full
 load is estimated, not measured, at 11 to 16 hours and 110 to 160 GB.
