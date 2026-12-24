@@ -841,20 +841,28 @@ Quickwit's main and in no release up to 0.9.3, so the image is the `edge` build 
 ElevenLabs agents reach that MCP server, and nothing else of Quickwit's, at `https://<REN_HOST>/quickwit/mcp` with
 Oubli's pass, which Caddy checks.
 
-Quickwit does not crawl the web. Its indexes (`deploy/vm/quickwit/indexes`) are filled from open datasets, no key and no
-cost: `scholarly` from OpenAlex (CC0), `entertainment` (films, series, music, games, books) from English Wikipedia's
-weekly search dump (CC BY-SA 4.0, credited on the page) and `places` from Overture Maps. Web, news, pictures, videos and
-the Places cards come live from Brave, whose terms forbid storing its results. Nothing personal is indexed.
+Quickwit does not crawl the web: like its own web search (quickwit.io/blog/commoncrawl), it finds what is loaded. Its
+indexes (`deploy/vm/quickwit/indexes`) are filled from open datasets, no key and no cost:
+- `web`: web pages and news stories in English from Common Crawl's Atlantic-CC (Common Crawl's terms of use), which keeps
+  one copy of each page: the news of the newest year and the three newest crawls, 362 million pages at about 0.9 KB each
+  (measured on 100,000), what the server's disk has room for;
+- `sites`: official websites from Wikidata (CC0) through QLever, with each one's other names;
+- `scholarly` from OpenAlex (CC0), `entertainment` (films, series, music, games, books) from English Wikipedia's weekly
+  search dump (CC BY-SA 4.0, credited on the page) and `places` from Overture Maps.
 
-`jobs/load-search.sh` starts `quickwit-load` (`deploy/vm/quickwit`: Quickwit's CLI and DuckDB), which makes each index
-anew and ingests its dataset file by file, keeping what is left in a volume. An index is empty until its files are in
-again. Nothing reloads by itself. Two files load at a time (three could run the server out of memory on the largest),
-each from its own half of the list. A file that fails goes to the back of its half, and one that fails again there is set
-aside: its error is in the loader's log, and the log's last line names the files set aside. While a source or Quickwit
-doesn't answer, compose restarts the loader on the same files until they do. (Until 2026-12-23 one cut-off abstract in
-OpenAlex's `updated_date=2025-11-06/part_0062.parquet` restarted it without end; such a work is now kept without its
-abstract.) A file whose ingest is cut off midway is ingested again whole, so part of it is in the index twice. The full
-load is estimated, not measured, at 11 to 16 hours and 110 to 160 GB.
+The Web tab is the engine's: the official site the query names, then its best pages. News is Grok's latest, then the
+engine's older stories. Pictures, videos and places come live from Grok. Nothing personal is indexed.
+
+`jobs/load-search.sh` starts `quickwit-load` (`deploy/vm/quickwit`: Quickwit's CLI and DuckDB), which makes each index it
+doesn't have yet and ingests its dataset file by file, ahead of what is still waiting (owner, 2026-12-24: websites before
+the research papers), keeping what is left in a volume. Nothing reloads by itself, and an index that exists is never
+emptied: delete it (`quickwit index delete`) to load a newer release. Two files load at a time (three could run the
+server out of memory on the largest), each from its own half of the list. A file that fails goes to the back of its half,
+and one that fails again there is set aside: its error is in the loader's log, and the log's last line names the files set
+aside. While a source or Quickwit doesn't answer, compose restarts the loader on the same files until they do. (Until
+2026-12-23 one cut-off abstract in OpenAlex's `updated_date=2025-11-06/part_0062.parquet` restarted it without end; such a
+work is now kept without its abstract.) A file whose ingest is cut off midway is ingested again whole, so part of it is in
+the index twice.
 `QW_ENABLE_INGEST_V2` is off because ingest V2 answered the loader's files with 503 when they came back to back; with
 V1 the same files loaded and a remade index held each document once.
 

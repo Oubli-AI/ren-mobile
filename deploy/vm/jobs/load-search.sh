@@ -1,6 +1,7 @@
 # Fills Oubli's search engine (compose's quickwit) from its open datasets, in the background: hours, so the hook does not
-# wait for it. Run again after a reboot it goes on where it stopped; run after it has finished, it loads the latest
-# release. Needs /opt/emrys's compose.yaml to have quickwit-load; quickwit/ becomes this commit's.
+# wait for it. Runs this commit's quickwit/ and its quickwit-load as compose.yaml has it: it goes on where the last run
+# stopped, an index it doesn't have yet first. Quickwit itself is left running.
 rm -rf quickwit && cp -a "$REPO/deploy/vm/quickwit" quickwit
-docker compose up -d --build quickwit-load
-docker compose logs --tail 5 quickwit-load
+docker compose --project-directory . --file "$REPO/deploy/vm/compose.yaml" up -d --build --no-deps quickwit-load
+sleep 60
+docker compose --profile load logs --tail 20 quickwit-load
