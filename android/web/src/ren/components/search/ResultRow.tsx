@@ -15,7 +15,7 @@ import { openResult } from './open-result'
 
 export function ProvenanceMark({ origin, hue: _hue }: { origin: MergedResult['origin']; hue?: string }) {
   if (origin === 'brave') return null
-  const title = origin === 'both' ? 'Consensus — found by the agent and Brave' : 'Agent pick — a source the answer used'
+  const title = origin === 'both' ? 'Consensus — found by the agent and Oubli’s engine' : 'Agent pick — a source the answer used'
   return (
     <span title={title} className="inline-flex flex-shrink-0 items-center gap-[3px]" aria-label={title} role="img">
       <span className="h-[5px] w-[5px] rounded-full bg-blurple-600 dark:bg-blurple-400" />
@@ -117,7 +117,7 @@ export function ResultCard({ result, index = 0, lead }: ResultCardProps) {
   )
 }
 
-/** The single best-corroborated result: found by BOTH the agent and Brave. */
+/** The single best-corroborated result: found by BOTH the agent and Oubli's engine. */
 export function ConsensusHero({ result, label = 'Top result' }: { result: MergedResult; hue?: string; label?: string }) {
   return <ResultCard result={result} index={0} lead={label} />
 }

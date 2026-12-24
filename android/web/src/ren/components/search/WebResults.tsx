@@ -1,7 +1,7 @@
 /**
  * The Web panel — "Brief". Results are ranked by provenance instead of a flat list:
- * CONSENSUS first (both the search agent and Brave surfaced it), then Agent
- * picks (sources the answer was built from), then the breadth of Brave. Each result
+ * CONSENSUS first (both the search agent and Oubli's engine surfaced it), then Agent
+ * picks (sources the answer was built from), then the breadth of the engine. Each result
  * is a truncated two-line row. On wide screens a sticky rail summarises the agent's
  * answer (a volt-rule Oubli card), its top sources and the provenance legend, so a glance
  * answers the query and the list is only for going deeper.
@@ -84,7 +84,7 @@ function BriefRail({ state, onOpenAnswer }: { state: SearchRunState; onOpenAnswe
             <span className="h-[5px] w-[5px] rounded-full bg-blurple-600 dark:bg-blurple-400" />
             <span className="h-[5px] w-[5px] rounded-full bg-blurple-600/40 dark:bg-blurple-400/40" />
           </span>
-          Consensus — the agent and Brave agree
+          Consensus — the agent and Oubli’s engine agree
         </p>
         <p className="flex items-center gap-2 text-[12px] text-ink-muted dark:text-ink-inverse-muted">
           <span className="inline-flex w-4 flex-shrink-0 justify-end pr-2">
