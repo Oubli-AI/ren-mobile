@@ -4,7 +4,29 @@
 # removes the image.
 image=unclecode/crawl4ai:0.9.7@sha256:4164cb5aa9e5541c9ed1ddc68e76080c6faf1224e0f3594fca1aedaaacf7be8c
 free -m; df -h /
-timeout 1800 docker pull -q "$image"
+echo "== the file each of the paused loader's lists is at (partly loaded)"
+(cd "$(docker volume inspect --format '{{.Mountpoint}}' emrys_quickwit_load)" && head -n 1 todo.[a-z]*)
+# Only while nobody uses Oubli, and with twice the container's memory free.
+used=$(journalctl CONTAINER_NAME=emrys-ren-1 --since -10min -o cat --no-pager | { grep -aE '(INFO|WARNING): +[^ ]+ - "' || true; } | { grep -avcE ' 127\.0\.0\.1:|" 401' || true; })
+[ "$used" = 0 ] || { echo "Oubli was asked $used times in the last 10 minutes: try later"; exit 1; }
+[ "$(free -m | awk '/^Mem:/ { print $7 }')" -ge 8192 ] || { echo "less than 8 GB of memory is free"; exit 1; }
+# Docker downloads and unpacks the image itself, so the job can't give that a lower disk priority: it stops the download
+# when Oubli takes over 2 seconds to answer twice in a row.
+oubli="http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' emrys-ren-1 | cut -d ' ' -f 1):8765/health"
+answer() { curl -s -m 5 -o /dev/null -w '%{time_total}' "$oubli" || true; }
+echo "== Oubli answers in $(answer) s before the download, started $(date -u +%T)"
+timeout 1800 docker pull -q "$image" &
+pull=$!
+slow=0 slowest=0
+while kill -0 $pull 2> /dev/null; do
+  took=$(answer)
+  slowest=$(echo "$took $slowest" | awk '{ print ($1 > $2) ? $1 : $2 }')
+  if [ "$(echo "$took" | awk '{ print ($1 > 2) }')" = 1 ]; then slow=$((slow + 1)); else slow=0; fi
+  [ $slow -lt 2 ] || { kill $pull; echo "stopped the download: Oubli took $took s to answer"; exit 1; }
+  sleep 3
+done
+wait $pull
+echo "== downloaded by $(date -u +%T); Oubli's slowest answer meanwhile: $slowest s"
 trap 'docker rm -f crawl4ai-try' EXIT
 docker run -d --name crawl4ai-try --network "$(docker inspect -f '{{.HostConfig.NetworkMode}}' emrys-ren-1)" --memory 4g --shm-size 1g \
   -e CRAWL4AI_API_TOKEN="$(openssl rand -hex 32)" -e GUNICORN_BIND=0.0.0.0:11235 \
@@ -57,6 +79,7 @@ async def main() -> None:
 asyncio.run(main())
 PY
 echo "peak memory, bytes: $(cat "/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' crawl4ai-try).scope/memory.peak" || true)"
+echo "== Oubli answers in $(answer) s"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'
 free -m
 docker logs --tail 40 crawl4ai-try 2>&1
