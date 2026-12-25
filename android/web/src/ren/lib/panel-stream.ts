@@ -515,6 +515,12 @@ function isSyntheticBackgroundGet(name: unknown, id: unknown, input: unknown): b
   return name === BACKGROUND_MANAGE_TOOL && fields["mode"] === 'get' && typeof id === 'string' && fields["task_id"] === id
 }
 
+/** Where one agent's latest part is: another agent streaming at the same time puts its own parts in between. */
+function lastOfPath(parts: PanelPart[], pathKey: string): number {
+  for (let i = parts.length - 1; i >= 0; i--) if (JSON.stringify(parts[i]?.path) === pathKey) return i
+  return -1
+}
+
 function foldBackgroundChildEvent(
   parts: PanelPart[],
   runId: string,
@@ -549,17 +555,19 @@ function foldBackgroundChildEvent(
     }
   }
   if (typeof rawData["data"] === 'string') {
-    const last = parts[parts.length - 1]
-    if (last?.kind === 'text' && !last.discarded && JSON.stringify(last.path) === childPathKey) {
-      parts[parts.length - 1] = { ...last, text: last.text + rawData["data"] }
+    const at = lastOfPath(parts, childPathKey)
+    const last = parts[at]
+    if (last?.kind === 'text' && !last.discarded) {
+      parts[at] = { ...last, text: last.text + rawData["data"] }
     } else {
       parts.push({ kind: 'text', key: childKey, path: childPath, text: rawData["data"] })
     }
   }
   if (typeof rawData["reasoningText"] === 'string' && rawData["reasoningText"].trim()) {
-    const last = parts[parts.length - 1]
-    if (last?.kind === 'reasoning' && !last.discarded && JSON.stringify(last.path) === childPathKey) {
-      parts[parts.length - 1] = { ...last, text: last.text + rawData["reasoningText"] }
+    const at = lastOfPath(parts, childPathKey)
+    const last = parts[at]
+    if (last?.kind === 'reasoning' && !last.discarded) {
+      parts[at] = { ...last, text: last.text + rawData["reasoningText"] }
     } else {
       parts.push({ kind: 'reasoning', key: childKey, path: childPath, text: rawData["reasoningText"] })
     }
@@ -1049,10 +1057,11 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
   } else if (event.type === 'text_delta' || event.type === 'reasoning_delta') {
     if (typeof event["data"] !== 'string') throw new Error(`${event.type} is missing text data`)
     const kind = event.type === 'text_delta' ? 'text' : 'reasoning'
-    const last = parts[parts.length - 1]
-    if (last?.kind === kind && !last.discarded && JSON.stringify(last.path) === pathKey &&
+    const at = lastOfPath(parts, pathKey)
+    const last = parts[at]
+    if (last?.kind === kind && !last.discarded &&
         last.modelAttempt === event["model_attempt"] && last.cycle === event["cycle"]) {
-      parts[parts.length - 1] = { ...last, text: last.text + event["data"] }
+      parts[at] = { ...last, text: last.text + event["data"] }
     } else if (kind === 'reasoning' && !event["data"].trim()) {
       return next
     } else parts.push({ kind, key, path: event.node_path, text: event["data"], modelAttempt: event["model_attempt"], cycle: event["cycle"] })
