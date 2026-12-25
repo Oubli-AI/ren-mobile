@@ -1,13 +1,15 @@
 # Read only, no model: whether Oubli's own Crawl4AI client connects and reads one page, the server's memory, the requests
 # to models since Oubli started, and which tracing settings Oubli has (names only).
-docker compose exec -T ren python - <<'PY' 2>&1 | grep -avE '^(INFO|DEBUG)' | cut -c1-300
+docker compose exec -T ren python -u - <<'PY' 2>&1 | grep -avE '^(INFO|DEBUG)' | cut -c1-300
+import os
+
 from agent.api.core.web_tools import crawl4ai_clients
 
 for client in crawl4ai_clients():
-    with client:
-        print("tools:", [tool.tool_name for tool in client.list_tools_sync()])
-        result = client.call_tool_sync("live-check", "md", {"url": "https://example.com"})
-        print("example.com:", result["status"], str(result["content"])[:160])
+    print("tools:", [tool.tool_name for tool in client.list_tools_sync()])
+    result = client.call_tool_sync("live-check", "md", {"url": "https://example.com"})
+    print("example.com:", result["status"], str(result["content"])[:160])
+os._exit(0)
 PY
 echo "== memory"
 free -m | head -n 2
