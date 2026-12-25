@@ -1,9 +1,9 @@
-# Deploy, step 2 of 2: starts Oubli, its browser, God's Eye View and its search engine (quickwit) on the images
+# Deploy, step 2 of 2: starts Oubli, its browser, God's Eye View, its search engine (quickwit) and Crawl4AI on the images
 # compose.yaml names.
 # Only these, without their dependencies: swap-stop has started the hub, and the browser's `laptop` is left as it runs.
 # The Python sandbox first: it makes the key Oubli mounts.
 docker compose up -d --no-build --no-deps python-sandbox
-docker compose up -d --no-build --no-deps quickwit ren browser globe
+docker compose up -d --no-build --no-deps quickwit crawl4ai ren browser globe
 # Squad's live voices, once they have a LiveKit account to join.
 ! grep -q '^LIVEKIT_URL=.' ren.env || docker compose up -d --no-build --no-deps rooms
 # Caddy reads the Caddyfile swap-stop put in place, without a restart.
