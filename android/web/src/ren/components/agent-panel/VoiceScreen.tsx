@@ -161,7 +161,9 @@ export function VoiceScreen(props: VoiceScreenProps) {
       const showing = v.answered?.card ?? p.card ?? null
       const small = Boolean(showing)
       hear(p.said, now, small ? EACH.small : EACH[p.said?.who ?? 'oubli'])
-      const key = [p.look, p.word, p.mic, showing?.id ?? '', p.aside ?? '', p.offer?.label ?? ''].join('|')
+      // While the person types, the screen is the design's Typing state.
+      const { look, word, mic } = v.typing ? { look: 'idle' as const, word: 'Typing', mic: 'off' as const } : p
+      const key = [look, word, mic, showing?.id ?? '', p.aside ?? '', p.offer?.label ?? ''].join('|')
       if (key !== moment) { moment = key; since = now }
       const t = now - since
       const goal: Soft = { show: showing && !v.open ? 1 : 0, open: v.open ? 1 : 0, type: v.typing ? 1 : 0, beside: p.aside ? 1 : 0,
@@ -177,7 +179,7 @@ export function VoiceScreen(props: VoiceScreenProps) {
       if (p.sharing) asked.sharing = p.sharing.label
       const press = pressing.current ? 1 : v.answered ? 1 - smooth(clamp((now - v.answered.at) / 0.3)) : 0
       panel.draw({
-        ...soft, ...asked, look: p.look, word: p.word, mic: p.mic, now, voice, press, height, with: 'dental',
+        ...soft, ...asked, look, word, mic, now, voice, press, height, with: 'dental',
         says: turns.flatMap((turn) => sentences(turn, small ? EACH.small : EACH[turn.who], small)),
         card: showing ? 'text' : '', answer: v.answered && !v.answered.yes ? 'no' : 'yes', typed: v.typed,
         lines: p.lines.map((line) => [line.who, spoken.current(line.id), line.text] as const),

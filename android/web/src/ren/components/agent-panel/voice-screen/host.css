@@ -17,3 +17,5 @@
 .oubli-voice-host .panel-field input { position: absolute; inset: 0; width: 100%; padding: 0 56px 0 20px; border: 0; border-radius: 28px; background: none; color: transparent; caret-color: transparent; font: inherit; outline: none; }
 .oubli-voice-host .panel-field > button { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border-radius: 50%; }
 .oubli-voice-host .panel-more { padding: 0 24px 16px; }
+/* Oubli's own focus ring stays off the screen; the design's buttons draw their own. */
+.oubli-voice-host :focus-visible { box-shadow: none; }
