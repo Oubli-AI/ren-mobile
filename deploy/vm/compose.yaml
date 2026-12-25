@@ -104,7 +104,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: &ren-image ren-api:b576099
+    image: &ren-image ren-api:70e1d62
     restart: unless-stopped
     # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
     logging:
@@ -123,6 +123,8 @@ services:
       # LIVEKIT_API_SECRET for Squad's live rooms;
       # REN_HUB_TOKEN, Oubli's pass (computer.env's EMRYS_GEMINI_TOKEN), which Oubli checks on every call from outside.
       - ren.env
+      # Crawl4AI's token.
+      - crawl4ai.env
     environment:
       # Brave on the Search page and Discover's feed.
       RON_BRAVE_TOOLS: "1"
@@ -167,6 +169,8 @@ services:
       RON_MEMORY_DREAMING: "1"
       # Oubli's own search engine, for the Search page and every agent.
       RON_QUICKWIT_URL: http://quickwit:7280
+      # Crawl4AI's page reader, on every agent.
+      RON_CRAWL4AI_URL: http://crawl4ai:11235
       # God's Eye View's globe for every agent (the `globe` service, on this container's loopback).
       RON_GLOBE_MCP_URL: http://localhost:4173/mcp
       # Every agent's Python runs in `python-sandbox` (Strands' SshSandbox), logging in with the key that service made.
@@ -210,7 +214,7 @@ services:
       context: ./python-sandbox
       args:
         REN_IMAGE: *ren-image
-    image: ren-python-sandbox:b576099
+    image: ren-python-sandbox:70e1d62
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
@@ -245,6 +249,23 @@ services:
     volumes:
       - quickwit_load:/load/state
 
+  # Crawl4AI's own server, unchanged: its MCP tools read web pages for every agent, over the compose network only and with
+  # its token (crawl4ai.env, made on the server by jobs/build.sh). It refuses addresses inside this network itself
+  # (its CRAWL4AI_ALLOW_INTERNAL_URLS, off). Its Docker guide asks for 4 GB of memory and `--shm-size=1g`
+  # (docs.crawl4ai.com/core/self-hosting).
+  crawl4ai:
+    image: unclecode/crawl4ai:0.9.7@sha256:4164cb5aa9e5541c9ed1ddc68e76080c6faf1224e0f3594fca1aedaaacf7be8c
+    restart: unless-stopped
+    env_file: crawl4ai.env
+    environment:
+      GUNICORN_CMD_ARGS: --config /start/robots.py
+      # Its own default needs IPv6 in the container.
+      GUNICORN_BIND: 0.0.0.0:11235
+    shm_size: 1g
+    mem_limit: 4g
+    volumes:
+      - ./crawl4ai:/start:ro
+
   # Oubli's own browser: Oubli desktop's window on the server desktop (display :1, watched and signed in to at
   # desktop.<REN_HOST>), in Oubli's network so Oubli's `cloud` browser target reaches it on loopback.
   browser:
@@ -254,7 +275,7 @@ services:
         # Oubli's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:3f347fe
+    image: ren-browser:70e1d62
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop
