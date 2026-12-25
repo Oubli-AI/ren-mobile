@@ -9,16 +9,13 @@ import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.view.View
 import android.view.WindowManager
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -35,20 +32,19 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.hiron.ren.MainActivity
 import com.hiron.ren.core.ren
 import com.hiron.ren.service.Notifications
-import com.hiron.ren.ui.AgentMatrixView
+import com.hiron.ren.core.ApprovalAnswer
 import com.hiron.ren.ui.AssistOverlay
-import com.hiron.ren.ui.LocalPalette
+import com.hiron.ren.ui.VoiceScreenView
+import com.hiron.ren.ui.VoiceShown
+import com.hiron.ren.ui.VoiceTap
 import com.hiron.ren.ui.RenTheme
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 
 /**
  * The assistant overlay in the session's own window, over whatever app is showing. It starts Oubli's voice agent as
- * soon as it opens, the same live conversation as the app's talk key (two-way audio the user can interrupt, and the
- * ElevenLabs voice agent's Matrix), with [TalkService] holding the microphone; typing sends to the text agent with
- * `ren.ask`. Both show from `ren.state`. A session window is not an activity, so the session owns the lifecycle, saved state and
+ * soon as it opens, the same live conversation as the app's talk key (two-way audio the user can interrupt), on Oubli's
+ * voice screen, with [TalkService] holding the microphone; typing sends to the text agent with `ren.ask`. Both show from
+ * `ren.state`, from what was said since the overlay opened. A locked phone shows the overlay's own panel, which asks to unlock. A session window is not an activity, so the session owns the lifecycle, saved state and
  * view-model store that Compose looks up from the view tree.
  */
 public class RenSession(context: Context) :
@@ -75,6 +71,9 @@ public class RenSession(context: Context) :
 
     /** Approvals already pending when the overlay opened; any others are notified when it closes unseen. */
     private var knownApprovals = emptySet<String>()
+
+    /** How many messages the chat held when the overlay opened; the screen shows what was said after. */
+    private var shownFrom = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -113,27 +112,30 @@ public class RenSession(context: Context) :
     private fun Overlay() {
         val state by runtime.state.collectAsStateWithLifecycle()
         val mine by local.collectAsStateWithLifecycle()
-        AssistOverlay(
-            AssistModel.ui(mine, state),
-            onMic = ::mic,
-            onTyping = ::typing,
-            onSend = ::ask,
-            onOpen = { open(null) },
-            onAllowMic = { open(RenVoiceService.ACTION_ALLOW_MIC) },
-            onDismiss = ::hide,
-            matrix = { Matrix() },
-        )
-    }
-
-    /** The ElevenLabs voice agent's Matrix, on the panel's own surface; other providers' voice shows none. */
-    @Composable
-    private fun Matrix() {
-        val shown by remember { runtime.matrix.map { it != null }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
-        if (!shown) return
-        val p = LocalPalette.current
-        CompositionLocalProvider(LocalPalette provides p.copy(bg = p.raised)) {
-            AgentMatrixView(runtime.matrix, Modifier.fillMaxWidth().height(MATRIX_HEIGHT))
-        }
+        if (mine.locked) return AssistOverlay(AssistModel.ui(mine, state), onDismiss = ::hide)
+        val presence by runtime.presence.collectAsStateWithLifecycle()
+        val muted by runtime.muted.collectAsStateWithLifecycle()
+        val said = state.copy(messages = state.messages.drop(shownFrom))
+        val shown = VoiceShown.of(said, presence, muted, !mine.needsMic, heyOubli = false, more = listOf(OPEN to "Open Oubli"))
+        VoiceScreenView(shown, runtime.voiceLevel, onTap = { tap ->
+            when (tap) {
+                VoiceTap.Mic -> when (shown.mic) {
+                    "ready" -> if (!state.voice) talk()
+                    "on" -> runtime.agent.mute(true)
+                    "off" -> if (state.voice) runtime.agent.mute(false) else talk()
+                    "stop" -> runtime.agent.cutIn()
+                }
+                VoiceTap.End -> {
+                    quiet()
+                    hide()
+                }
+                VoiceTap.Offer -> if (mine.needsMic) open(RenVoiceService.ACTION_ALLOW_MIC) else talk()
+                // The fingerprint that approves needs an activity: the app asks for it.
+                is VoiceTap.Answer -> if (tap.yes) open(null) else runtime.answer(tap.id, ApprovalAnswer(false))
+                is VoiceTap.Send -> ask(tap.text)
+                is VoiceTap.More -> if (tap.id == OPEN) open(null)
+            }
+        }, Modifier.fillMaxSize().imePadding())
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
@@ -144,6 +146,7 @@ public class RenSession(context: Context) :
             handedOff = false
             locking = false
             knownApprovals = runtime.state.value.approvals.map { it.id }.toSet()
+            shownFrom = runtime.state.value.messages.size
         }
         // As with the app on screen: device tools may open apps directly, and approvals show here instead of as
         // notifications.
@@ -188,9 +191,6 @@ public class RenSession(context: Context) :
         registry.currentState = Lifecycle.State.CREATED
     }
 
-    private fun mic() {
-        if (runtime.state.value.voice) quiet() else talk()
-    }
 
     /** Talks with Oubli's voice agent, as the app's talk key does, once the microphone is allowed. */
     private fun talk() {
@@ -208,10 +208,6 @@ public class RenSession(context: Context) :
         if (runtime.agent.mode == AgentMode.Voice) runtime.agent.stop()
     }
 
-    private fun typing(on: Boolean) {
-        if (on) quiet()
-        local.update { it.copy(typing = on) }
-    }
 
     private fun ask(text: String) {
         val request = text.trim()
@@ -227,5 +223,4 @@ public class RenSession(context: Context) :
     }
 }
 
-/** The voice agent's Matrix strip, as in the agent panel: the 7 by 7 Matrix (148 px) with room around it. */
-private val MATRIX_HEIGHT = 176.dp
+private const val OPEN = "open"

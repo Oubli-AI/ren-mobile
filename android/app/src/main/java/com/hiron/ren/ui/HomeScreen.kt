@@ -127,8 +127,6 @@ import com.hiron.ren.core.PromptAttachments
 import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.core.RenState
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import java.util.Calendar
 import java.util.Date
 
@@ -176,8 +174,6 @@ public fun HomeScreen(
     val offReason = remember(blind) { if (blind) ScreenOperator.offReason(context) else null }
     var setup by rememberSaveable { mutableStateOf(false) }
     if (setup) ScreenAccessSheet(onDismiss = { setup = false })
-    // The ElevenLabs voice agent shows as its Matrix while the user talks to it; the strip recomposes only as it comes and goes.
-    val matrix by remember(runtime) { runtime.matrix.map { it != null }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
     Column(Modifier.fillMaxSize().background(p.bg)) {
         AnimatedVisibility(state.approvals.isNotEmpty()) {
             val count = state.approvals.size
@@ -186,7 +182,6 @@ public fun HomeScreen(
         AnimatedVisibility(blind && state.approvals.isEmpty()) {
             Banner(offReason ?: "Oubli can't see your screen", "Set up") { setup = true }
         }
-        if (matrix) AgentMatrixView(runtime.matrix, Modifier.fillMaxWidth().height(MATRIX_HEIGHT))
         if (chatting) {
             ChatView(state, Modifier.weight(1f).fillMaxWidth())
         } else {
@@ -194,7 +189,7 @@ public fun HomeScreen(
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gutter())) {
                 val room = maxHeight
                 Column {
-                    if (!matrix && room >= GREETING_ROOM) Greeting(voice, Modifier.padding(top = 24.dp))
+                    if (room >= GREETING_ROOM) Greeting(voice, Modifier.padding(top = 24.dp))
                     state.lastError?.let { ErrorNote(it, Modifier.padding(top = 24.dp)) }
                 }
             }
@@ -237,9 +232,6 @@ public fun HomeScreen(
         )
     }
 }
-
-/** The voice agent's Matrix strip: the 7 by 7 Matrix (148 px) with room around it. */
-private val MATRIX_HEIGHT = 176.dp
 
 /** The height the greeting needs: its top margin, two display lines and the line under them. */
 private val GREETING_ROOM = 160.dp

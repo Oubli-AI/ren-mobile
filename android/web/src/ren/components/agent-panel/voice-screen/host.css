@@ -1,0 +1,19 @@
+/* Ours, around the design's own panel.css: where the screen sits, and what a real device draws instead of the design's. */
+/* The design page's own reset, which panel.css is drawn against. */
+:where(.oubli-voice-host *) { box-sizing: border-box; margin: 0; }
+.oubli-voice-host { position: relative; width: 100%; height: 100%; overflow: clip; background: #0c0d11; }
+/* Nothing scrolls the screen itself, not even focusing the field. */
+.oubli-voice-host .panel { overflow: clip; }
+/* The phone's own status bar, home bar and keyboard stand where the design draws its pictures of them. */
+.oubli-voice-host .panel-bar, .oubli-voice-host .panel-home, .oubli-voice-host .panel-board { display: none; }
+/* Only what is showing can be tapped. */
+.oubli-voice-host .panel-glow, .oubli-voice-host .panel-peer, .oubli-voice-host .panel-rings, .oubli-voice-host .panel-say, .oubli-voice-host .panel-note,
+.oubli-voice-host:not([data-card]) .panel-card, .oubli-voice-host:not([data-offer]) .panel-ask, .oubli-voice-host:not([data-sharing]) .panel-share { pointer-events: none; }
+/* "Always allow" only where the app keeps that choice. */
+.oubli-voice-host:not([data-always]) .panel-always { display: none; }
+/* Typing: the real field over the design's, which draws the words and the caret, over the drawer as the design's keyboard is. */
+.oubli-voice-host[data-typing] .panel-sheet { visibility: hidden; }
+.oubli-voice-host .panel-field { position: relative; }
+.oubli-voice-host .panel-field input { position: absolute; inset: 0; width: 100%; padding: 0 56px 0 20px; border: 0; border-radius: 28px; background: none; color: transparent; caret-color: transparent; font: inherit; outline: none; }
+.oubli-voice-host .panel-field > button { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border-radius: 50%; }
+.oubli-voice-host .panel-more { padding: 0 24px 16px; }

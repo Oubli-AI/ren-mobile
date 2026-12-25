@@ -1,0 +1,21 @@
+/* The voice screen takes the whole page, on its own background. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #0c0d11;
+}
+
+/* What else the session offers, at the foot of the open drawer, in the card's own quiet button. */
+.ren-voice-more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ren-voice-more button {
+  height: 48px;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.075);
+  font-weight: 500;
+}
