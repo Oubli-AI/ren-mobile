@@ -199,6 +199,11 @@ export function LocalResults({ state, onRetry, location, onLocationChange }: {
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {items.map((item, i) => <PlaceCard key={item.id} item={item} index={i} />)}
       </ul>
+      {items.some((item) => item.source === 'OpenStreetMap') && (
+        <button type="button" className="px-3 text-[11.5px] text-ink-muted underline dark:text-ink-inverse-muted" onClick={() => openResult('https://www.openstreetmap.org/copyright')}>
+          © OpenStreetMap contributors
+        </button>
+      )}
     </div>
   )
 }

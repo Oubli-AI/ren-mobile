@@ -1,6 +1,6 @@
 /**
  * The Shopping panel — powered by the Strands Harness Shopping Subagent (`create_harness`
- * on `xai/grok-4.7` with `brave_web_search`, `brave_local_search`, `brave_image_search`,
+ * on the search model with `brave_web_search`, `brave_local_search`, `brave_image_search`,
  * and `web_fetch`). Streams a structured buying guide and surfaces both Online Retailers
  * (grouped by merchant with product imagery and prices) and Brick-and-Mortar / Local Stores
  * (with address, rating, hours, phone, and website/storefront links).
