@@ -166,7 +166,7 @@ services:
       # the server (the `browser` service, on this container's loopback), so they browse with the user's computer off.
       RON_BROWSER_DEFAULT: cloud
       # Memory dreaming runs on this one production server.
-      RON_MEMORY_DREAMING: "1"
+      RON_MEMORY_DREAMING: "0"
       # Oubli's own search engine, for the Search page and every agent.
       RON_QUICKWIT_URL: http://quickwit:7280
       # Crawl4AI's page reader, on every agent.
