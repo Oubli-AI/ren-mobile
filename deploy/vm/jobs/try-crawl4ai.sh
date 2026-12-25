@@ -1,21 +1,22 @@
-# Starts Crawl4AI's server alone, beside everything that runs (nothing is restarted, and nothing uses it yet), has it read
-# public pages, prints what came back and the memory it took, and stops it. No model is called. Makes its token on first
-# use, on this server only.
-[ -s crawl4ai.env ] || (umask 077; echo "CRAWL4AI_API_TOKEN=$(openssl rand -hex 32)" > crawl4ai.env)
-rm -rf crawl4ai && cp -a "$REPO/deploy/vm/crawl4ai" crawl4ai
-compose() { docker compose --project-directory . -f "$REPO/deploy/vm/compose.yaml" "$@"; }
+# Starts Crawl4AI's server alone, beside everything that runs (nothing is restarted, and nothing uses it), has it read
+# public pages, prints what came back and the memory it took, and removes it. No model is called. Its settings are the ones
+# it would run with: its Docker guide's 4 GB and `--shm-size=1g` (docs.crawl4ai.com/core/self-hosting). The hourly prune
+# removes the image.
+image=unclecode/crawl4ai:0.9.7@sha256:4164cb5aa9e5541c9ed1ddc68e76080c6faf1224e0f3594fca1aedaaacf7be8c
 free -m; df -h /
-timeout 1800 docker compose --project-directory . -f "$REPO/deploy/vm/compose.yaml" pull -q crawl4ai
-trap 'compose stop crawl4ai' EXIT
-compose up -d --no-build --no-deps crawl4ai
+timeout 1800 docker pull -q "$image"
+trap 'docker rm -f crawl4ai-try' EXIT
+docker run -d --name crawl4ai-try --network "$(docker inspect -f '{{.HostConfig.NetworkMode}}' emrys-ren-1)" --memory 4g --shm-size 1g \
+  -e CRAWL4AI_API_TOKEN="$(openssl rand -hex 32)" -e GUNICORN_BIND=0.0.0.0:11235 \
+  -e GUNICORN_CMD_ARGS='--config /start/robots.py' -v "$REPO/deploy/vm/crawl4ai:/start:ro" "$image"
 for i in $(seq 30); do
-  compose exec -T crawl4ai curl -sf -m 5 http://localhost:11235/health > /dev/null && break
+  docker exec -i crawl4ai-try curl -sf -m 5 http://localhost:11235/health > /dev/null && break
   sleep 2
 done
 echo "== from Oubli's container"
-docker exec emrys-ren-1 curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://crawl4ai:11235/health || true
+docker exec emrys-ren-1 curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://crawl4ai-try:11235/health || true
 # Pages their websites open to automated readers, then one Wikipedia's robots.txt closes and one inside this network.
-compose exec -T crawl4ai python - <<'PY'
+docker exec -i crawl4ai-try python - <<'PY'
 import asyncio
 import os
 import time
@@ -55,7 +56,7 @@ async def main() -> None:
 
 asyncio.run(main())
 PY
-echo "peak memory, bytes: $(cat "/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' emrys-crawl4ai-1).scope/memory.peak" || true)"
+echo "peak memory, bytes: $(cat "/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' crawl4ai-try).scope/memory.peak" || true)"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'
 free -m
-compose logs --tail 40 crawl4ai
+docker logs --tail 40 crawl4ai-try 2>&1

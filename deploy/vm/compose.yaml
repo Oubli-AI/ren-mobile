@@ -245,23 +245,6 @@ services:
     volumes:
       - quickwit_load:/load/state
 
-  # Crawl4AI's own server, unchanged: its MCP tools read web pages for every agent, over the compose network only and with
-  # its token (crawl4ai.env, made on the server by jobs/try-crawl4ai.sh). It refuses addresses inside this network itself
-  # (its CRAWL4AI_ALLOW_INTERNAL_URLS, off). Its Docker guide asks for 4 GB of memory and `--shm-size=1g`
-  # (docs.crawl4ai.com/core/self-hosting).
-  crawl4ai:
-    image: unclecode/crawl4ai:0.9.7@sha256:4164cb5aa9e5541c9ed1ddc68e76080c6faf1224e0f3594fca1aedaaacf7be8c
-    restart: unless-stopped
-    env_file: crawl4ai.env
-    environment:
-      GUNICORN_CMD_ARGS: --config /start/robots.py
-      # Its own default needs IPv6 in the container.
-      GUNICORN_BIND: 0.0.0.0:11235
-    shm_size: 1g
-    mem_limit: 4g
-    volumes:
-      - ./crawl4ai:/start:ro
-
   # Oubli's own browser: Oubli desktop's window on the server desktop (display :1, watched and signed in to at
   # desktop.<REN_HOST>), in Oubli's network so Oubli's `cloud` browser target reaches it on loopback.
   browser:
