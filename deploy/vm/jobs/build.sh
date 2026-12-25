@@ -24,4 +24,7 @@ echo "== crawl4ai"
 docker pull "$(sed -n 's/^ *image: \(unclecode\/crawl4ai:[^ ]*\)$/\1/p' "$REPO/deploy/vm/compose.yaml")"
 # Its token, made once, on this server only.
 [ -s crawl4ai.env ] || (umask 077; echo "CRAWL4AI_API_TOKEN=$(openssl rand -hex 32)" > crawl4ai.env)
+# The search engine's password for Oubli on the owner's Mac, made the same way; Caddy reads only its hash.
+[ -s quickwit.env ] || (umask 077; echo "QUICKWIT_PASSWORD=$(openssl rand -hex 32)" > quickwit.env)
+[ -s conf/quickwit-users ] || echo "oubli $(sed -n 's/^QUICKWIT_PASSWORD=//p' quickwit.env | docker compose exec -T caddy caddy hash-password)" > conf/quickwit-users
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedSince}}' | grep -E '^(ren-(api|browser|python-sandbox)|oubli-globe):'
