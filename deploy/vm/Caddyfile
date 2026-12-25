@@ -96,6 +96,28 @@ code.{$REN_HOST:rivet.ron-ai.dev} {
 	reverse_proxy code:3000
 }
 
+# Crawl4AI's own MCP server, for Oubli on the owner's Mac. Crawl4AI checks its token itself; it has an address of its own
+# because it names its paths from the root (/mcp/messages/). Nothing else of Crawl4AI's is reachable from outside.
+crawl4ai.{$REN_HOST:rivet.ron-ai.dev} {
+	handle /mcp/* {
+		reverse_proxy crawl4ai:11235
+	}
+	respond 404
+}
+
+# Oubli's search engine, for Oubli on the owner's Mac: the calls Oubli makes to it, and no others. Quickwit has no sign-in,
+# so Caddy asks for the password (caddyserver.com/docs/caddyfile/directives/basic_auth), which jobs/build.sh made.
+quickwit.{$REN_HOST:rivet.ron-ai.dev} {
+	basic_auth {
+		import /etc/caddy/quickwit-users
+	}
+	@oubli path /mcp /api/v1/_elastic/*/_search /api/v1/web/ingest
+	handle @oubli {
+		reverse_proxy quickwit:7280
+	}
+	respond 404
+}
+
 {$REN_HOOKS_HOST:hooks.oubliai.com} {
 	reverse_proxy hooks:8090
 }
