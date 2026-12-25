@@ -104,7 +104,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: &ren-image ren-api:52c7b9d
+    image: &ren-image ren-api:116d7a6
     restart: unless-stopped
     # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
     logging:
@@ -166,7 +166,7 @@ services:
       # the server (the `browser` service, on this container's loopback), so they browse with the user's computer off.
       RON_BROWSER_DEFAULT: cloud
       # Memory dreaming runs on this one production server.
-      RON_MEMORY_DREAMING: "0"
+      RON_MEMORY_DREAMING: "1"
       # Oubli's own search engine, for the Search page and every agent.
       RON_QUICKWIT_URL: http://quickwit:7280
       # Crawl4AI's page reader, on every agent.
@@ -214,7 +214,7 @@ services:
       context: ./python-sandbox
       args:
         REN_IMAGE: *ren-image
-    image: ren-python-sandbox:52c7b9d
+    image: ren-python-sandbox:116d7a6
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
