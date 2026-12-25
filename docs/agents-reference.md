@@ -822,7 +822,10 @@ hourly prune removes unused images whatever their tags), `build` (Oubli's, its b
 electron-playwright-mcp from GitHub), `swap-stop` (which also puts the Caddyfile in `conf/` and starts the hub again if its settings changed), then `swap-start` (which
 reloads Caddy); `restore` goes back to the newest backup. `delete-old-versions` deletes every
 older backup and old version (owner, 2026-12-24). When only Oubli desktop's screens changed, `build` then
-`swap-browser` replaces the server's Oubli window alone, and Oubli keeps running. The log `/hooks/log` returns is the last 100 kB.
+`swap-browser` replaces the server's Oubli window alone, and Oubli keeps running. `bucket-cleanup` puts the Hugging Face bucket's daily cleanup
+(`host/bucket-cleanup.{py,service,timer}`, a systemd timer like the image prune) and the bucket's README in place and runs it once:
+chats, Squad runs, tool repairs, large tool results and filed past chats unchanged for 14 days go, in one batch delete, with each
+deleted chat's title in Supabase's `threads` (owner, 2026-12-25; Hugging Face buckets have no expiry rules). The log `/hooks/log` returns is the last 100 kB.
 
 ### Crawl4AI
 
