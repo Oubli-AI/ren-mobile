@@ -1,5 +1,5 @@
 /**
- * The Answer panel — the Strands Harness Search Agent's (`xai/grok-4.7`) streamed
+ * The Answer panel — the Strands Harness Search Agent's (`mistral/mistral-5-nano`) streamed
  * answer as a single reading column. Every answer is a card with a 2px volt rule and a
  * mono "REN" label: an AI Elements Chain of Thought (the agent's reasoning, each search it ran with its
  * results as badges and its pictures and video stills as images), the answer itself with a caret
@@ -241,7 +241,7 @@ export function AgentAnswer({
 
         {run.status === 'done' && (
           <p className="mt-5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-muted dark:text-ink-inverse-muted">
-            <span>{run.model || 'xai/grok-4.7'}</span>
+            <span>{run.model || 'mistral/mistral-5-nano'}</span>
             {effort && (
               <>
                 <span aria-hidden>·</span>
@@ -275,7 +275,7 @@ export function AgentAnswer({
             <PromptInputFooter className="px-3 pb-2.5 pt-1">
               <PromptInputTools className="gap-2">
                 <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-surface-100 px-2.5 font-mono text-[11px] text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary">
-                  <span>{run.model || 'xai/grok-4.7'}</span>
+                  <span>{run.model || 'mistral/mistral-5-nano'}</span>
                   {effort && (
                     <>
                       <span aria-hidden className="text-ink-muted dark:text-ink-inverse-muted">/</span>

@@ -49,13 +49,15 @@ export const SEARCH_NATIVE: Record<string, string> = {
 
 const sentence = (doing: string, word: string, alone = doing) => (subject?: string) => subject ? `${doing} ${word}${subject}` : alone
 
-/** What each of xAI's own tools, and Strands' `web_fetch`, is doing, by the names its calls carry (https://docs.grok.com/developers/tools/tool-usage-details). */
+/** What each of xAI's own tools, Strands' `web_fetch`, Crawl4AI's `md` and Oubli's `search_sites` is doing, by the names its calls carry (https://docs.grok.com/developers/tools/tool-usage-details). */
 const XAI_STEPS: Record<string, (subject?: string) => string> = {
   web_search: sentence('Searching the web', 'for '),
+  search_sites: sentence('Reading websites', 'for '),
   web_search_with_snippets: sentence('Searching the web', 'for '),
   search_images: sentence('Searching for pictures', 'of '),
   browse_page: sentence('Reading', '', 'Reading a page'),
   web_fetch: sentence('Reading', '', 'Reading a page'),
+  crawl4ai_md: sentence('Reading', '', 'Reading a page'),
   open_page: sentence('Reading', '', 'Reading a page'),
   open_page_with_find: sentence('Reading', '', 'Reading a page'),
   view_image: sentence('Looking at a picture', 'from '),

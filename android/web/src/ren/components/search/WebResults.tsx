@@ -160,6 +160,13 @@ export function WebResults({ state, onRetry, onOpenAnswer, deeper }: {
             <ShowMore hidden={items.length - shown} onClick={() => setShown((n) => n + PAGE * 2)} />
           </section>
         ))}
+        {results.length > 0 && (
+          <p className="mt-6 px-3 text-[11.5px] text-ink-muted dark:text-ink-inverse-muted">
+            This product includes software developed by{' '}
+            <button type="button" className="underline" onClick={() => openResult('https://x.com/unclecode')}>UncleCode</button> as part of the{' '}
+            <button type="button" className="underline" onClick={() => openResult('https://github.com/unclecode/crawl4ai')}>Crawl4AI project</button>.
+          </p>
+        )}
       </div>
 
       {railVisible && (
