@@ -826,11 +826,8 @@ older backup and old version (owner, 2026-12-24). When only Oubli desktop's scre
 
 ### Crawl4AI
 
-`crawl4ai` in compose is Crawl4AI's own server image, unchanged, with a token made on the server (`crawl4ai.env`).
-Oubli on the owner's Mac uses it and the search engine through Caddy (owner, 2026-12-25): `crawl4ai.<REN_HOST>` passes only
-`/mcp/*`, which Crawl4AI's token guards, and `quickwit.<REN_HOST>` only the calls Oubli makes, behind Caddy's `basic_auth`
-(password in `quickwit.env`, its hash in `conf/quickwit-users`, both made by `jobs/build.sh`). `jobs/mac-search.sh` hands the
-Mac's settings over, encrypted. Owner, 2026-12-24: "Now we use crawl4ai with mistral 5 nano". Its robots.txt check (which
+`crawl4ai` in compose is Crawl4AI's own server image, unchanged, on the compose network only, with a token made on the server (`crawl4ai.env`).
+Owner, 2026-12-24: "Now we use crawl4ai with mistral 5 nano". Its robots.txt check (which
 lets a page through when the website doesn't hand that file over) is on for every page through its own server-wide default (`deploy/vm/crawl4ai/robots.py`, read by Gunicorn's `--config`), and it refuses
 addresses inside the network by itself. Every agent reads
 pages with its `md` tool through Strands' `MCPClient` (Oubli's `RON_CRAWL4AI_URL`).
