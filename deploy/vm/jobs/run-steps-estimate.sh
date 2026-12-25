@@ -16,7 +16,8 @@ for row in saved["rows"]:
     if key not in seen:
         seen.add(key)
         by[tuple(row["path"])].append(row)
-WEB = re.compile(r"urlopen|requests\.|httpx|curl |https?://|fetch|retrieve|search")
+WEB = re.compile(r"urlopen\(|requests\.(?:get|post|Session)|httpx\.|\bcurl |\bwget |(?:fetch|retrieve|search)\w*\.py")
+RUN = re.compile(r"/Users/tims-stuff/\.ron/deep-research/artifacts/[\w-]+|/research/")
 SEARCH = {"brave_web_search", "exa_web_search_exa", "http_request", "brightdata_search_engine_batch"}
 LOOK = SEARCH | {"read", "skills", "local_list_directory", "todo_write", "local_get_config"}
 
@@ -24,7 +25,7 @@ LOOK = SEARCH | {"read", "skills", "local_list_directory", "todo_write", "local_
 def kind(row):
     if not row["uses"]:
         return "text"
-    if all(use[1] in SEARCH or (use[1] == "shell" and WEB.search(use[2])) for use in row["uses"]):
+    if all(use[1] in SEARCH or (use[1] == "shell" and WEB.search(RUN.sub("/", use[2]))) for use in row["uses"]):
         return "web"
     if all(use[1] in LOOK for use in row["uses"]):
         return "look"
@@ -36,6 +37,14 @@ def kind(row):
 total = sum(map(len, by.values()))
 kinds = Counter(kind(row) for steps in by.values() for row in steps)
 print("calls", total, dict(kinds))
+print("== shell calls counted as file work, picked evenly")
+files = [row["uses"][0][2] for steps in by.values() for row in steps if kind(row) == "files by shell"]
+for text in files[:: max(1, len(files) // 14)][:14]:
+    print("-", RUN.sub("/", text)[13:260].replace("\\n", " / "))
+web = [row["uses"][0][2] for steps in by.values() for row in steps if kind(row) == "web" and row["uses"][0][1] == "shell"]
+print("== shell calls counted as web work, picked evenly")
+for text in web[:: max(1, len(web) // 14)][:14]:
+    print("-", RUN.sub("/", text)[13:260].replace("\\n", " / "))
 for name, joined in {"web and look-ups in a row as one": {"web", "look"}, "also file work by shell": {"web", "look", "files by shell"}}.items():
     left = 0
     for steps in by.values():
@@ -60,15 +69,4 @@ for path, steps in by.items():
             first |= urls
 print(dict(own))
 print("calls until each agent's first web call:", sorted(next((i for i, row in enumerate(steps) if kind(row) == "web"), len(steps)) for steps in by.values()))
-for path, text in saved["names"]:
-    if "subagent#noe6yWdDf" in path[-1] or path[-1].startswith("graph"):
-        print("-", text[:400])
-for steps in by.values():
-    for row in steps:
-        for use in row["uses"]:
-            if use[1] == "write" and "Record all tool-based" in use[2]:
-                print("RULE", use[2][use[2].index("Record all tool-based"):][:900])
-            if use[1] in ("subagent", "graph", "use_skill"):
-                for found in re.findall(r"[^.\\]*(?:JSONL|jsonl|log )[^.\\]*\.", use[2])[:1]:
-                    print("ASK", row["path"][-1:], use[1], found[:330])
 PY
