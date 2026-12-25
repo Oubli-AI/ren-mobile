@@ -4,6 +4,8 @@
 # tags. Also the files only Oubli's running container holds (docs.docker.com/reference/cli/docker/container/diff), which
 # an update would lose, without its caches: ren-only.txt lists them, ren-only.tar.gz holds them. Changes nothing that
 # runs. restore.sh puts back the newest one, named in /opt/oubli-deploy/last-backup.
+# Last in line for the processors and the disk, so Oubli answers first (man7.org/linux/man-pages/man1/ionice.1.html).
+renice -n 19 -p $$ && ionice -c 3 -p $$
 backup=/opt/emrys/backup-$(date -u +%Y%m%dT%H%M%SZ)-deploy
 install -d -m 700 "$backup"
 cp -a compose.yaml Caddyfile conf ren browser hub computer laptop host .env code-token ./*.env "$backup"/

@@ -824,14 +824,17 @@ reloads Caddy); `restore` goes back to the newest backup. `delete-old-versions` 
 older backup and old version (owner, 2026-12-24). When only Oubli desktop's screens changed, `build` then
 `swap-browser` replaces the server's Oubli window alone, and Oubli keeps running. The log `/hooks/log` returns is the last 100 kB.
 
+<<<<<<< HEAD
 ### Crawl4AI
 
 `crawl4ai` in compose is Crawl4AI's own server image, unchanged, on the compose network only, with a token made on the
-server (`crawl4ai.env`). Owner, 2026-12-24: "Now we use crawl4ai with mistral 5 nano". Its robots.txt check is on for every
-page through its own server-wide default (`deploy/vm/crawl4ai/robots.py`, read by Gunicorn's `--config`), and it refuses
+server (`crawl4ai.env`). Owner, 2026-12-24: "Now we use crawl4ai with mistral 5 nano". Its robots.txt check (which
+lets a page through when the website doesn't hand that file over) is on for every page through its own server-wide default (`deploy/vm/crawl4ai/robots.py`, read by Gunicorn's `--config`), and it refuses
 addresses inside the network by itself. Every agent reads
 pages with its `md` tool through Strands' `MCPClient` (Oubli's `RON_CRAWL4AI_URL`).
 
+=======
+>>>>>>> origin/main
 ### God's Eye View
 
 Owner, 2026-12-23: God's Eye View (github.com/bilawalsidhu/gods-eye-view, MIT) runs on the server, unmodified, for
