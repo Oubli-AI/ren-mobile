@@ -142,6 +142,10 @@ services:
       RON_BUILD_ROOT: /home/ren/data/build
       RON_FIRECRAWL_OAUTH_DIR: /home/ren/data/firecrawl-oauth
       NIM_MODEL: minimaxai/minimax-m3.1-flash
+      # Mistral's client makes no retries of its own, so a failed model call is tried only by Strands' retry strategy
+      # (strandsagents.com/docs/user-guide/sdk/agents/retry-strategies/), not again inside each of its tries
+      # (github.com/openai/openai-python#retries: "retried 2 times by default"; Oubli's panel_agent._native_client_args).
+      MISTRAL_MAX_RETRIES: "0"
       # The Context Agent hands app builds to OpenCode on the computer, over the compose network (Caddy's token guards
       # only the public route; ren needs a token set, which the computer's port does not check).
       RON_COMPUTER_MCP_URL: http://computer:8080/computer/mcp
