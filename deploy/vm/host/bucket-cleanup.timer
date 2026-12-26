@@ -1,0 +1,9 @@
+[Unit]
+Description=Delete what Oubli no longer needs from its Hugging Face bucket, once a day
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

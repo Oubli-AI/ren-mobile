@@ -1,0 +1,9 @@
+[Unit]
+Description=Delete what Oubli no longer needs from its Hugging Face bucket (bucket-cleanup.py)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/emrys
+ExecStart=/usr/bin/docker compose run --rm --no-deps -T -v /opt/emrys/bucket-cleanup.py:/tmp/bucket-cleanup.py:ro --entrypoint python ren -u /tmp/bucket-cleanup.py
