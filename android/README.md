@@ -8,7 +8,8 @@ Needs JDK 21, the Android SDK (platform 36, build-tools 36) and Node 22 with npm
 cd android
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 ./gradlew testDebugUnitTest lintDebug assembleRelease
-# app/build/outputs/apk/release/app-release.apk (minified, arm64-v8a only, signed with the release key ren.local.properties names, else unsigned)
+# app/build/outputs/apk/release/app-release.apk: the finished app (minified, arm64-v8a only, packed again with zipalign's
+# Zopfli and signed with the release key ren.local.properties names; without that key, app-release-unsigned.apk, not packed again)
 ```
 
 `ren.local.properties` (gitignored, next to this file) bakes defaults into the build: `answeringNumber`,
