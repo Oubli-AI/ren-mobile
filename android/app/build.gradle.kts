@@ -165,9 +165,9 @@ androidComponents {
     }
 }
 
-// The build finishes the release APK itself: Android's zipalign packs every file again with Zopfli, which takes some five
-// minutes and 0.8 MB off (https://developer.android.com/tools/zipalign), then apksigner signs it as the Android Gradle
-// plugin does (v2 alone), since packing drops the signature. Without the release key the APK stays as the plugin makes it.
+// The build finishes the release APK itself: Android's zipalign packs every file again with Zopfli, which takes off 0.8 MB
+// in about five minutes (https://developer.android.com/tools/zipalign), then apksigner signs it as the Android Gradle plugin
+// does (v2 alone), since packing drops the signature. Without the release key the APK stays as the plugin makes it.
 abstract class PackApk : DefaultTask() {
     @get:InputFiles abstract val signed: DirectoryProperty
     @get:OutputDirectory abstract val packed: DirectoryProperty
