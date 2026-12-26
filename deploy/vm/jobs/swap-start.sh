@@ -6,7 +6,9 @@ docker compose up -d --no-build --no-deps python-sandbox
 docker compose up -d --no-build --no-deps quickwit crawl4ai ren browser globe
 # Squad's live voices, once they have a LiveKit account to join.
 ! grep -q '^LIVEKIT_URL=.' ren.env || docker compose up -d --no-build --no-deps rooms
-# Caddy reads the Caddyfile swap-stop put in place, without a restart.
+# Caddy reads the Caddyfile swap-stop put in place, without a restart; it is made again only when compose.yaml changed it
+# (its networks), after Oubli, which made their network.
+docker compose up -d --no-build --no-deps caddy
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 sleep 60
 docker compose ps -a

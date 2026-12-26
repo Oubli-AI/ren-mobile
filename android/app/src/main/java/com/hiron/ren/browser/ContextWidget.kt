@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
+import com.hiron.ren.BuildConfig
 import com.hiron.ren.core.PromptAttachment
 import com.hiron.ren.core.PromptAttachments
 import com.hiron.ren.core.ren
@@ -276,7 +277,7 @@ public class ContextWidget(
         }
         // Oubli's pass as the cookie `ren_token` on the server, which the page's calls carry (`credentials: "include"`).
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-        CookieManager.getInstance().setCookie(Applications.API, "ren_token=${token()}; Path=/; Secure; HttpOnly; SameSite=None")
+        CookieManager.getInstance().setCookie(Applications.API, "ren_token=${token()}; Domain=${BuildConfig.WORKSPACE_HOST}; Path=/; Secure; HttpOnly; SameSite=None")
         loadUrl(PAGE)
     }
 

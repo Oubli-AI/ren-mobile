@@ -88,6 +88,26 @@
 	}
 }
 
+# God's Eye View's whole app, behind Oubli's pass (the cookie Oubli desktop and the phone set for the whole domain, or the
+# pass as a header), as its SECURITY.md's "Behind a trusted reverse proxy" says: the original Host, and Caddy's
+# X-Forwarded-Host and Via left off. It trusts Caddy's address on the globe_proxy network (compose.yaml).
+globe.{$REN_HOST:rivet.ron-ai.dev} {
+	@pass {
+		not header X-Ren-Token {$EMRYS_GEMINI_TOKEN}
+		not header Authorization "Bearer {$EMRYS_GEMINI_TOKEN}"
+		not header Cookie *ren_token={$EMRYS_GEMINI_TOKEN}*
+	}
+	handle @pass {
+		respond 401
+	}
+	handle {
+		reverse_proxy 10.73.73.3:4173 {
+			header_up -X-Forwarded-Host
+			header_up -Via
+		}
+	}
+}
+
 desktop.{$REN_HOST:rivet.ron-ai.dev} {
 	reverse_proxy laptop:3000
 }

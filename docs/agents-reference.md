@@ -850,7 +850,18 @@ the app's own chat (`src/panel`, every agent, the ElevenLabs ones included) and 
 links the tools return are the server's own `localhost`, so a tap on one opens the drawer. The chat page draws it like
 Oubli's pages do: the sandbox origin (`McpAppSandbox.kt`), and the workspace's cookie for the globe's calls, which is a
 third-party cookie to the bundled page (`ChatView.kt`). ElevenLabs' `full_tool_result` is passed to the chat for the
-globe's tools only (`ChatEvents.kt`), since its short result has no view in it. Oubli's pages and the
+globe's tools only (`ChatEvents.kt`), since its short result has no view in it.
+
+Its whole app (owner, 2026-12-26) is at `https://globe.<REN_HOST>`, behind Caddy and Oubli's pass, set up as its
+SECURITY.md's "Behind a trusted reverse proxy" says: it listens beyond loopback (`HOST=0.0.0.0`), takes its own name
+(`GEV_ALLOWED_HOSTS`) and trusts only Caddy's address on `globe_proxy`, a network of Caddy and Oubli alone
+(`GEV_TRUSTED_PROXY_IPS`); Caddy passes the original Host and leaves off `X-Forwarded-Host` and `Via`. Its MCP server
+still answers only loopback, and its Provider Settings refuse anyone through the proxy, so users set no keys. The pass
+cookie covers the server's whole domain (Browser.kt, ContextWidget.kt, Oubli desktop's main.ts). Its own open links
+open the whole app in a tab. Its keys are in `globe.env` (mode 600, never in git): `jobs/build.sh` copies Oubli's own
+Gemini key there, and its Gemini voice and typed chat use Oubli's Gemini models (compose.yaml). The owner's keys for its sources (Mapillary, NASA FIRMS, OpenAQ, TomTom, and Google's Maps Demo Key as its server-side
+key only, which Google limits to Places) go in by `jobs/globe-key.sh`, sealed to the server's key (`jobs/secret-key.sh`).
+The agents' prompts don't name the whole app: it opens only on the person's tap (owner, 2026-12-26). Oubli's pages and the
 ElevenLabs agents reach it at `https://<REN_HOST>/globe/mcp` with Oubli's pass: FastMCP's own proxy, mounted in Oubli
 (`agent/api/main.py`), since it answers only its own machine. The pages use the official MCP client there
 (`src/ren/lib/globe-client.ts`), and the globe's own Expand button gives it the whole screen (the MCP Apps SDK's
