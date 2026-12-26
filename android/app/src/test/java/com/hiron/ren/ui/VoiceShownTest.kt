@@ -20,15 +20,14 @@ class VoiceShownTest {
     private val talk = listOf(ChatMessage("u1", true, "Text Sam I'm on my way"), ChatMessage("s1", false, "note", system = true), ChatMessage("a1", false, "Sending it now."))
     private val live = Presence(connecting = false)
 
-    private fun shown(state: RenState, presence: Presence? = null, muted: Boolean = false, mic: Boolean = true, hey: Boolean = false) =
-        VoiceShown.of(state, presence, muted, mic, hey).let { Triple(it.look, it.word, it.mic) }
+    private fun shown(state: RenState, presence: Presence? = null, muted: Boolean = false, mic: Boolean = true) =
+        VoiceShown.of(state, presence, muted, mic).let { Triple(it.look, it.word, it.mic) }
 
     @Test
     fun idleSaysOnlyWhatIsTrue() {
         assertEquals(Triple("idle", "Tap to talk", "ready"), shown(RenState()))
-        assertEquals(Triple("idle", "Say “Hey Oubli” or tap", "ready"), shown(RenState(), hey = true))
         assertEquals(Triple("idle", "Microphone off", "off"), shown(RenState(), mic = false))
-        val failed = VoiceShown.of(RenState(activity = Activity.Failed, lastError = "ElevenLabs ended the session"), null, false, true, false)
+        val failed = VoiceShown.of(RenState(activity = Activity.Failed, lastError = "ElevenLabs ended the session"), null, false, true)
         assertEquals(listOf("No connection", "ElevenLabs ended the session", VoiceShown.TRY_AGAIN), listOf(failed.word, failed.aside, failed.offer))
     }
 
@@ -46,7 +45,7 @@ class VoiceShownTest {
     @Test
     fun anApprovalIsTheCard() {
         val asking = RenState(voice = true, approvals = listOf(ApprovalRequest("r1", PermAction.SendMessages, "Text Sam: I'm on my way")))
-        val screen = VoiceShown.of(asking, live, false, true, false)
+        val screen = VoiceShown.of(asking, live, false, true)
         assertEquals(Triple("listening", "Tap to approve", "quiet"), Triple(screen.look, screen.word, screen.mic))
         val card = JSONObject(screen.payload()).getJSONObject("card")
         assertEquals(listOf("r1", "Send messages", "Text Sam: I'm on my way", true), listOf(card.getString("id"), card.getString("action"), card.getString("details"), card.getBoolean("always")))
@@ -54,7 +53,7 @@ class VoiceShownTest {
 
     @Test
     fun theTranscriptLeavesOutTheAppsOwnLines() {
-        val page = JSONObject(VoiceShown.of(RenState(messages = talk), null, false, true, false, more = listOf("screen" to "Set up")).payload())
+        val page = JSONObject(VoiceShown.of(RenState(messages = talk), null, false, true, more = listOf("screen" to "Set up")).payload())
         assertEquals(2, page.getJSONArray("lines").length())
         assertEquals("oubli", page.getJSONObject("said").getString("who"))
         assertEquals("Sending it now.", page.getJSONObject("said").getString("text"))

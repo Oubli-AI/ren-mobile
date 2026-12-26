@@ -1,5 +1,3 @@
-import java.net.URI
-import java.security.MessageDigest
 import java.util.Base64
 import java.util.Properties
 
@@ -25,8 +23,8 @@ android {
         targetSdk = 36
         // Phones only: the ElevenLabs SDK's WebRTC library is ~12 MB per ABI, and the x86/armv7 copies were 34 MB.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 116
-        versionName = "0.5.103"
+        versionCode = 117
+        versionName = "0.5.104"
         // Ready-to-use defaults from ren.local.properties (never committed), or else from the build machine's
         // environment (REN_ANSWERING_NUMBER and the rest, a cloud environment's secrets); they stay editable in Settings.
         val local = Properties().apply {
@@ -153,33 +151,16 @@ val webBuild = tasks.register<Exec>("webBuild") {
 }
 tasks.named("preBuild") { dependsOn(webBuild) }
 
-// sherpa-onnx (k2-fsa, Apache-2.0) hears "Hey Oubli" on the phone. Its Android library comes from the project's GitHub
-// releases (not on Maven Central), unchanged, with its own native libraries: the build fetches it once and checks its
-// SHA-256 (https://k2-fsa.github.io/sherpa/onnx/android/index.html).
-val sherpaVersion = "2.0.4"
-val sherpaSha256 = "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087"
-val sherpaUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-static-link-onnxruntime-$sherpaVersion.aar"
-val sherpaAar: File = layout.buildDirectory.file("sherpa/sherpa-onnx-$sherpaVersion.aar").get().asFile
-val sherpaDownload = tasks.register("sherpaDownload") {
-    // Plain values, so the configuration cache can keep the action without the build script.
-    val url = sherpaUrl
-    val sha256 = sherpaSha256
-    val aar = sherpaAar
-    inputs.property("sha256", sha256)
-    outputs.file(aar)
-    doLast {
-        val bytes = URI(url).toURL().openStream().use { it.readBytes() }
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        if (digest != sha256) throw GradleException("$url didn't match its SHA-256 ($digest)")
-        aar.parentFile.mkdirs()
-        aar.writeBytes(bytes)
-    }
-}
-
 // Ktor's server, which only the hub's unit test runs, brings kotlin-reflect, 0.8 MB of code that the Kotlin standard
 // library looks up whenever it is present. Nothing the app runs reflects on Kotlin classes, so the app leaves it out.
 configurations.configureEach {
     if (name == "releaseRuntimeClasspath") exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
+}
+// What the libraries carry for that reflection, for debuggers and for build tools stays out of the release too.
+androidComponents {
+    onVariants(selector().withBuildType("release")) {
+        it.packaging.resources.excludes.addAll("**/*.kotlin_builtins", "DebugProbesKt.bin", "META-INF/*.version", "**/*.proto", "junit/**")
+    }
 }
 
 dependencies {
@@ -208,7 +189,6 @@ dependencies {
     implementation(libs.mozilla.publicsuffixlist)
     implementation(libs.mozilla.sitepermissions)
     implementation(libs.mozilla.concept.engine)
-    implementation(files(sherpaAar).builtBy(sherpaDownload))
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

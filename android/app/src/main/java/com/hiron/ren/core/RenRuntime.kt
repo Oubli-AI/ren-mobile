@@ -12,13 +12,9 @@ import com.hiron.ren.browser.PhoneReport
 import com.hiron.ren.browser.PhoneAction
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.browser.SitePermissionsManager
-import android.Manifest
 import android.app.Application
-import android.app.role.RoleManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import com.hiron.ren.BuildConfig
 import com.hiron.ren.device.AppUsage
 import com.hiron.ren.device.DeviceTools
@@ -111,12 +107,8 @@ public class RenRuntime(private val app: Context) {
             val appeared = value && !shown
             shown = value
             if (appeared) Notifications.clearApprovals(app, state.value.approvals.map { it.id })
-            if (appeared) {
-                // Oubli may have become the assistant, or got the microphone, while away.
-                checks.value++
-                // Android may refuse the microphone service from the background (after a reboot); the app in front may start it.
-                if (mic.value != Mic.Off && !TalkService.running) TalkService.start(app)
-            }
+            // Android may refuse the microphone service from the background; the app in front may start it.
+            if (appeared && talking.value && !TalkService.running) TalkService.start(app)
         }
 
     public val reminders: Reminders = Reminders(app, ReminderStore(File(app.filesDir, ReminderStoreFile)))
@@ -136,36 +128,14 @@ public class RenRuntime(private val app: Context) {
 
     internal val http: OkHttpClient = OkHttpClient.Builder().dns(browserDns).build()
 
-    private val listening = MutableStateFlow(settings.heyRen)
-    private val checks = MutableStateFlow(0)
-
-    /** What the microphone is held for: nothing, listening for "Hey Oubli", or a voice conversation. */
-    public enum class Mic { Off, Listen, Talk }
-
     /**
-     * Every voice conversation, the app's (on any provider) or one in Oubli's pages, holds the microphone in [TalkService],
-     * so it carries on with the screen off or another app in front, as Android's while-in-use rule for audio capture
-     * requires; between conversations it listens for "Hey Oubli" while that is on, Oubli is the phone's assistant and the
-     * microphone is allowed.
+     * Whether a voice conversation is on: the app's (on any provider) or one in Oubli's pages. It holds the microphone in
+     * [TalkService], so it carries on with the screen off or another app in front, as Android's while-in-use rule for
+     * audio capture requires.
      */
-    public val mic: StateFlow<Mic> by lazy {
-        combine(state.map { it.voice }, browser.voice.map { it.isNotEmpty() }, listening, checks) { native, page, hey, _ ->
-            when {
-                native || page -> Mic.Talk
-                hey && canListen() -> Mic.Listen
-                else -> Mic.Off
-            }
-        }.stateIn(scope, SharingStarted.Eagerly, Mic.Off)
-    }
-
-    private fun canListen(): Boolean =
-        ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
-            app.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
-
-    /** Turns "Hey Oubli" on or off. */
-    public fun heyRen(on: Boolean) {
-        settings.heyRen = on
-        listening.value = on
+    private val talking: StateFlow<Boolean> by lazy {
+        combine(state.map { it.voice }, browser.voice.map { it.isNotEmpty() }) { native, page -> native || page }
+            .stateIn(scope, SharingStarted.Eagerly, false)
     }
 
     /** Brave Search for the agents' search tools, with the keys in Settings. */
@@ -240,7 +210,7 @@ public class RenRuntime(private val app: Context) {
             contextWidget.account.drop(1).collect { settings.oubliUserId = if (it.signedIn) it.userId else "" }
         }
         scope.launch {
-            mic.map { it != Mic.Off }.distinctUntilChanged().collect { if (it) TalkService.start(app) else TalkService.stop(app) }
+            talking.collect { if (it) TalkService.start(app) else TalkService.stop(app) }
         }
         // Active text turns hold a remoteMessaging foreground service so Android keeps the SSE stream alive when the
         // user leaves the app or turns off the screen.

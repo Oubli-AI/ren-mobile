@@ -159,11 +159,6 @@ public class Settings(context: Context) {
         get() = prefs.getBoolean("voice_model", true)
         set(value) = prefs.edit().putBoolean("voice_model", value).apply()
 
-    /** "Hey Oubli" opens Oubli hands-free (Settings › Agents and the phone's setup). */
-    public var heyRen: Boolean
-        get() = prefs.getBoolean("hey_ren", false)
-        set(value) = prefs.edit().putBoolean("hey_ren", value).apply()
-
     /**
      * Who runs Oubli's agents: Mistral (the default, on Mistral 5 Flash, owner 2026-12-17), Gemini, NVIDIA NIM, DeepSeek,
      * Telnyx or xAI on the workspace VM, or the ElevenLabs agents.

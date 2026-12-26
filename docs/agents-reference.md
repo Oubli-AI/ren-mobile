@@ -359,12 +359,16 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
     a change of its schedule, a name clash, Back, the bots kept after Done and a reload, editing and deleting them.
     Not yet on the server (migration 025 waits on the owner), on the emulator, or run with a model.
   - **In the APK:** the engine is a chunk of its own (1.75 MB compressed), loaded when a spreadsheet first calculates
-    or opens. To stay under 20 MB, `vite.config.ts` leaves out what a phone never loads, 1.67 MB compressed: the
+    or opens. To stay under 20 MB, `vite.config.ts` leaves out what a phone never loads, 1.9 MB compressed: the
     hyphenation patterns of 77 languages, which Univer's layout loads for a cell laid out as a document whose text
     it reads as another language than English (it then logs "Invalid hyphenation pattern" and breaks lines without
-    hyphens), and KaTeX's WOFF and TrueType fonts beside the WOFF2 a WebView takes. The app also keeps only English
-    resources (`localeFilters`), which drops 0.88 MB of the libraries' translations. With all of it the release APK
-    is 19.79 MB (2026-11-21).
+    hyphens), KaTeX's WOFF and TrueType fonts beside the WOFF2 a WebView takes, and Shiki's 63 themes beside GitHub's
+    light and dark, the two that code is coloured in (a page that asks for another needs it taken out of `external`).
+    Terser packs the pages (`build.minify`). The app keeps only English resources (`localeFilters`); R8 shrinks code
+    and resources together and renames classes into one package; and the release leaves out kotlin-reflect, which only
+    Ktor's server (the hub test) uses, and what the libraries carry for debuggers and build tools. Last, `zipalign -z`
+    packs the whole APK again (AGENTS.md, "Validate before handing over an APK"). With all of it the release APK is
+    19.9 MB (0.5.104, 2026-12-26).
   - **A file a page makes** (a spreadsheet as Excel or CSV, Print's PDF, HTML and Word, a chat, an attachment) is a
     link with a `download` name on a `blob:` or `data:` address. WebView's download listener gets the address without
     that name, and the app reads a blob when the user says Save, by when Oubli's pages have let go of it (a second after
@@ -674,10 +678,10 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   muted, a waiting approval as the card, no connection, microphone off) and the voice's loudness (the peak of the
   agent's audio while it speaks, else the microphone's, `voice/VoicePresence.kt`). The phone's real status bar
   replaces the design's picture of one. It stays after the conversation ends until the user goes back. Words are only
-  true ones: "Say “Hey Oubli” or tap" only while Hey Oubli listens, else "Tap to talk"; a card says "Tap to approve",
-  since Oubli takes no spoken "Approve"; Approve asks for the fingerprint as the approval sheet does, and Always allow
-  is the sheet's. The centre button mutes (ElevenLabs' `setMicMuted`; Gemini Live stops sending the microphone) and
-  cuts Oubli off while it speaks (Gemini Live drops what hasn't played; the ElevenLabs Android SDK has no way to).
+  true ones: "Tap to talk", and on a card "Tap to approve", since Oubli takes no spoken "Approve"; Approve asks for the
+  fingerprint as the approval sheet does, and Always allow is the sheet's. The centre button mutes (ElevenLabs'
+  `setMicMuted`; Gemini Live stops sending the microphone) and cuts Oubli off while it speaks (Gemini Live drops what
+  hasn't played; the ElevenLabs Android SDK has no way to).
   The drawer's Screen, Camera, This page and Voice tiles do nothing on the phone. The long-press assistant shows the
   same screen (a locked phone keeps its unlock panel); there Approve opens the app for the fingerprint, and the drawer
   offers Open Oubli. The voice agent's `matrix_show` client tool is still set in ElevenLabs (the owner's to remove);
@@ -957,9 +961,12 @@ and some of its data carries non-commercial terms (semanticscholar.org/product/a
 - **Branches:** branch from `main` and merge through PRs; don't push to `main`.
 - **Match the surrounding code:** naming, comment density, evergreen comments with no "previously" or "now".
   Commits use conventional commit messages.
-- **Validate before handing over an APK:** `./gradlew testDebugUnitTest lintDebug assembleRelease`, review the
-  screenshots in `android/build/screens/`, check the APK (`apksigner verify`, `aapt2 dump badging`), and run one real
-  conversation on the emulator.
+- **Validate before handing over an APK:** `./gradlew testDebugUnitTest lintDebug assembleRelease`, then pack the release
+  APK again with Android's own tools, which takes off about 0.8 MB more: `zipalign -f -z 4 app-release.apk <name>.apk`
+  (Zopfli, some 5 minutes; https://developer.android.com/tools/zipalign), then `apksigner sign --v1-signing-enabled false
+  --v3-signing-enabled false` with the release key, since repacking drops the signature (v2 alone, as Gradle signs it).
+  Review the screenshots in `android/build/screens/`, check the packed APK (`apksigner verify`, `aapt2 dump badging`), and
+  run one real conversation on the emulator.
 - **APKs from a cloud session:** release APKs are signed with Oubli's release key (owner, 2026-12-18; cert SHA-256
   `6e0cac…f118`), so password managers can recognise Oubli as a browser. The keystore and its passwords stay out of
   git; `ren.local.properties` names them (`releaseStoreFile`, `releaseStorePassword`, `releaseKeyAlias`,
@@ -1050,33 +1057,13 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   The app no longer ends a voice conversation when it leaves the screen. A voice conversation in Oubli's pages (ren PR
   #78's `window.electron.voiceAwake`, which keeps a computer awake on the desktop) tells the app over `RenHost`
   (`voice-awake`): it holds the same service, and its tab keeps running while the app is out of view.
-- **"Hey Oubli"** (owner, 2026-12-12: "Hey Oubli" opens the agent, for every user; `voice/Ear.kt`, `TalkService`,
-  `ui/HeyRenSetup.kt`): Android keeps its platform hotword (`createAlwaysOnHotwordDetector`) to preinstalled apps
-  (`MANAGE_HOTWORD_DETECTION`, AOSP `core/res/AndroidManifest.xml`), so Oubli listens with sherpa-onnx 2.0.4 (k2-fsa,
-  Apache-2.0): its open-vocabulary keyword spotter (`sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20`, whose tokens are English
-  phones: "Hey Oubli" written as said, "oo-blee", in four common forms (owner, 2026-12-26: no more "Hey Ren"); the
-  English-only gigaspeech model, which spells words in English sub-words, caught "Hey Oubli" in 0 of 20 test voices;
-  sherpa-onnx's default trigger settings), read from the microphone exactly as
-  sherpa-onnx's Android keyword-spotting app (`android/SherpaOnnxKws` `MainActivity`: MIC, 16 kHz, twice the minimum
-  buffer, 100 ms reads, reset after each keyword). There is no voice matching (owner, 2026-12-13: "Take it out"; any
-  voice matching must be an existing solution); the voice check, its models and "Teach Oubli your voice" were removed. A locked phone asks for unlocking first (owner, 2026-12-13): "Hey Oubli" opens
-  the overlay with `hey_ren`, which on a locked phone hands off to the app (`ACTION_UNLOCK`); the app shows over the
-  lock screen, turns the screen on and calls `KeyguardManager.requestDismissKeyguard`, which brings up Android's own
-  unlock (fingerprint, face or PIN), then talks; cancelled, it goes back behind the lock. Long-press Home on a locked
-  phone still shows the overlay's locked card. sherpa-onnx comes as its own Android library from its GitHub release (not on Maven Central), unchanged, native
-  libraries included: Gradle's `sherpaDownload` fetches the AAR and checks its SHA-256; R8 keeps its classes' members
-  and names for the JNI. Release builds leave out kotlin-reflect, which only Ktor's server (the hub test) uses. The keyword model
-  ships in the app's assets (`assets/kws-zh-en`: the int8 encoder and joiner, the fp32 decoder and `tokens.txt`, byte for byte
-  from the release archive, plus `keywords.txt`) and loads from there with `KeywordSpotter(assetManager, config)`, as
-  SherpaOnnxKws does (owner, 2026-12-26); the switch (Settings › Agents, and the phone setup's last step) only asks for the
-  microphone. Nothing the microphone hears leaves the phone.
-  `RenRuntime.mic` is Talk during any voice conversation, Listen while "Hey Oubli" is on, the
-  microphone allowed and Oubli the default assistant, else Off; `TalkService` holds the microphone for both
-  (notification "Listening for “Hey Oubli”" with Turn off), pauses listening for a conversation, and on the keyword
-  calls `VoiceInteractionService.showSession`, which opens the overlay and its live voice agent as long-press Home
-  does. Android's while-in-use exemption covers the app that provides the `VoiceInteractionService`; whether Android
-  lets the service start from the background right after a reboot is unverified (the background-start exemptions
-  don't name it), so the app starts it again whenever it comes to the front.
+- **"Hey Oubli" is out for now** (owner, 2026-12-26, to make the app smaller; it was 13.9 MB of the 35.9 MB 0.5.103): the
+  listener, its engine (sherpa-onnx) and keyword model, the switches in Settings and the phone's setup, its notification
+  and the lock-screen unlock it asked for all left in one commit, `feat(phone): take Hey Oubli out for now`. Nothing in
+  the app listens for it or asks for the microphone for it; `TalkService` holds the microphone for voice conversations
+  only. To bring it back, revert that commit, which also restores this section's description of how it works. The
+  user's old choice (`hey_ren` in the app's preferences) is left as it was. A smaller engine for it is in the
+  project's files (`hey-oubli-small-engine/`, with its build script and how it was made).
 - **Notifications** (`service/Notifications.kt`): approvals ("Emrys needs your OK: …", cleared when the app comes to
   the front) and reminders.
 - **Device access**: SMS, contacts, calendar, call log, notification listener (reply in any app), call screening (logs

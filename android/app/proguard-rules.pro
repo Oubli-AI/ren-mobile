@@ -7,6 +7,10 @@
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean
 
+# Every class R8 may rename goes into one package, for shorter names and a smaller app
+# (https://developer.android.com/topic/performance/app-optimization/global-options).
+-repackageclasses
+
 # The SDK parses responses with Gson into private fields (TokenResponse.token); its own rules keep only public members,
 # so without this the voice token arrives blank and release builds can't start a voice session.
 -keepclassmembers class io.elevenlabs.** { <fields>; }
@@ -23,9 +27,3 @@
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep class mozilla.components.feature.sitepermissions.** { *; }
 -dontwarn mozilla.components.support.base.**
-
-# sherpa-onnx's JNI library reads its config classes' fields and builds its result classes by name, and its AAR ships
-# no consumer rules. The classes Hey Oubli uses keep every member and name; the rest (speech recognition, text to speech)
-# are left out like any unused code.
--keepclassmembers class com.k2fsa.sherpa.onnx.** { *; }
--keepnames class com.k2fsa.sherpa.onnx.**

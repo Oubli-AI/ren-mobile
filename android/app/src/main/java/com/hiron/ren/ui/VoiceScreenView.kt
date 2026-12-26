@@ -97,10 +97,9 @@ public data class VoiceShown(
 
         /**
          * The screen for [state] and the voice session's [presence], as the design's states table has them. The words
-         * it gives are only true ones: "Say “Hey Oubli” or tap" only while "Hey Oubli" listens ([heyOubli]), and "Tap
-         * to approve" for a card, since Oubli doesn't take a spoken "Approve".
+         * it gives are only true ones: "Tap to approve" for a card, since Oubli doesn't take a spoken "Approve".
          */
-        public fun of(state: RenState, presence: Presence?, muted: Boolean, micAllowed: Boolean, heyOubli: Boolean, more: List<Pair<String, String>> = emptyList()): VoiceShown {
+        public fun of(state: RenState, presence: Presence?, muted: Boolean, micAllowed: Boolean, more: List<Pair<String, String>> = emptyList()): VoiceShown {
             val lines = state.messages.filter { !it.system && it.text.isNotBlank() }.map { VoiceLine(it.id, it.fromUser, it.text) }
             val card = state.approvals.firstOrNull()?.let { VoiceCard(it.id, it.label, it.details.ifBlank { it.label }) }
             val working = state.activity in WORKING || presence?.tools.orEmpty().isNotEmpty()
@@ -117,7 +116,7 @@ public data class VoiceShown(
                 !micAllowed -> show("idle", "Microphone off", "off", offer = TURN_ON_MIC)
                 state.activity == Activity.Failed && state.lastError != null -> show("asleep", "No connection", "off", aside = state.lastError, offer = TRY_AGAIN)
                 working -> show("thinking", "Thinking", "ready")
-                else -> show("idle", if (heyOubli) "Say “Hey Oubli” or tap" else "Tap to talk", "ready")
+                else -> show("idle", "Tap to talk", "ready")
             }
         }
 
@@ -161,14 +160,13 @@ public fun VoiceHome(runtime: RenRuntime, state: RenState, listen: () -> Unit, m
     val context = LocalContext.current
     val presence by runtime.presence.collectAsStateWithLifecycle()
     val muted by runtime.muted.collectAsStateWithLifecycle()
-    val mic by runtime.mic.collectAsStateWithLifecycle()
     val operator by ScreenOperator.state.collectAsStateWithLifecycle()
     val offReason = remember(operator) { if (operator) null else ScreenOperator.offReason(context) }
     var setup by rememberSaveable { mutableStateOf(false) }
     if (setup) ScreenAccessSheet(onDismiss = { setup = false })
     val more = if (operator) emptyList() else listOf(SCREEN to (offReason ?: "Oubli can't see your screen"))
     val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-    val shown = VoiceShown.of(state, presence, muted, allowed, mic == RenRuntime.Mic.Listen, more)
+    val shown = VoiceShown.of(state, presence, muted, allowed, more)
     // Ask Oubli's voice talks with Gemini Live 1 Duplex whatever the provider; the screen follows whichever is on.
     val talking = { if (runtime.strands.mode == AgentMode.Voice) runtime.strands else runtime.agent }
     val view = LocalView.current
