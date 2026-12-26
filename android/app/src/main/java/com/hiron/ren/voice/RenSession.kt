@@ -116,7 +116,7 @@ public class RenSession(context: Context) :
         val presence by runtime.presence.collectAsStateWithLifecycle()
         val muted by runtime.muted.collectAsStateWithLifecycle()
         val said = state.copy(messages = state.messages.drop(shownFrom))
-        val shown = VoiceShown.of(said, presence, muted, !mine.needsMic, heyOubli = false, more = listOf(OPEN to "Open Oubli"))
+        val shown = VoiceShown.of(said, presence, muted, !mine.needsMic, more = listOf(OPEN to "Open Oubli"))
         VoiceScreenView(shown, runtime.voiceLevel, onTap = { tap ->
             when (tap) {
                 VoiceTap.Mic -> when (shown.mic) {
@@ -153,8 +153,6 @@ public class RenSession(context: Context) :
         runtime.visible = true
         registry.currentState = Lifecycle.State.RESUMED
         val locked = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
-        // "Hey Oubli" on a locked phone asks for the fingerprint first, in the app (ACTION_UNLOCK), then talks there.
-        if (locked && args?.getBoolean(RenVoiceService.HEY_REN) == true) return open(RenVoiceService.ACTION_UNLOCK)
         local.value = AssistLocal(locked = locked)
         if (!locked) talk()
     }
