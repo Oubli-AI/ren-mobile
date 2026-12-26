@@ -1,5 +1,5 @@
 /**
- * When the opening sequence plays: once, on a fresh install (before the first-run sign-in page), and again on
+ * When the opening (the first-run show) plays: once, on a fresh install (before the first-run sign-in page), and again on
  * demand with `#intro`. Finishing or skipping it marks it seen. `resetAppStorage` (Cmd/Ctrl+Shift+K) clears
  * localStorage, so a reset install sees it again like a new one.
  *
@@ -9,6 +9,8 @@ import { isFirstRun } from './sign-in.ts'
 
 export const INTRO_SEEN_KEY = 'ron-intro-seen-v1'
 export const INTRO_HASH = '#intro'
+/** The earlier opening, "The Forgetting", plays only when asked for by this hash. */
+export const FORGETTING_HASH = '#forgetting'
 
 type IntroStorage = Pick<Storage, 'getItem' | 'setItem'>
 

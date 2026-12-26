@@ -24,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -57,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hiron.ren.browser.Addresses
 import com.hiron.ren.core.RenRuntime
@@ -85,9 +86,6 @@ private const val STEPS = 3
 private val Headline = Type.display
 private val HEADLINE_MIN = 28.sp
 
-/** The opening's ink stage, behind ren://welcome while it loads. */
-private val STAGE = Color(0xFF06071A)
-
 /**
  * Oubli's first run, in Oubli desktop's order: ren://welcome (the opening, then Create account, then the interview), then
  * [Onboarding], the phone's own setup. Each part is remembered, so a first run left halfway picks up where it was.
@@ -95,31 +93,55 @@ private val STAGE = Color(0xFF06071A)
 @Composable
 public fun FirstRun(runtime: RenRuntime, onFinish: () -> Unit) {
     var welcomed by rememberSaveable { mutableStateOf(runtime.settings.welcomed) }
+    val context = LocalContext.current
+    val opened = remember { runtime.settings.theme }
     if (welcomed) {
         Onboarding(runtime, onFinish)
     } else {
         Welcome(runtime) {
             runtime.settings.welcomed = true
             welcomed = true
+            // The rest of the app takes the look chosen on the page, as it does when Settings changes the theme.
+            if (runtime.settings.theme != opened) {
+                runtime.themeChanged()
+                context.findActivity()?.recreate()
+            }
         }
     }
 }
 
-/** ren://welcome on the whole screen, with no browser chrome; the page says when it is through, and its tab closes. */
+/**
+ * ren://welcome on the whole screen, with no browser chrome. The page says which look was chosen, which becomes the app's
+ * theme (the system bars' icons follow at once), and when it is through, and its tab closes.
+ */
 @Composable
 private fun Welcome(runtime: RenRuntime, onDone: () -> Unit) {
     val browser = runtime.browser
     val id = remember(browser) {
         browser.state.value.tabs.firstOrNull { it.url == Addresses.WELCOME }?.id?.also(browser::select) ?: browser.open(Addresses.WELCOME)
     }
+    val window = LocalContext.current.findActivity()?.window
+    val systemDark = isSystemInDarkTheme()
     DisposableEffect(browser, id) {
+        browser.themeChosen = { theme ->
+            runtime.settings.theme = theme
+            window?.let {
+                val bars = WindowCompat.getInsetsController(it, it.decorView)
+                val light = theme == ThemeChoice.Light || (theme != ThemeChoice.Dark && !systemDark)
+                bars.isAppearanceLightStatusBars = light
+                bars.isAppearanceLightNavigationBars = light
+            }
+        }
         browser.welcomed = {
             browser.close(id)
             onDone()
         }
-        onDispose { browser.welcomed = {} }
+        onDispose {
+            browser.themeChosen = {}
+            browser.welcomed = {}
+        }
     }
-    Box(Modifier.fillMaxSize().background(STAGE).imePadding()) { TabView(browser, id) }
+    Box(Modifier.fillMaxSize().background(LocalPalette.current.bg).imePadding()) { TabView(browser, id) }
 }
 
 /**

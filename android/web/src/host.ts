@@ -406,6 +406,11 @@ export async function favorites(): Promise<Favorite[] | null> {
   return answer?.type === "favorites" ? answer.favorites : null
 }
 
+/** Keeps the look chosen on the first run as the app's theme. */
+export function setTheme(theme: ThemeName) {
+  tell("set-theme", { theme })
+}
+
 /** The theme chosen in the app's Settings (Light, Dark, Glass or System); null outside the app. */
 export async function theme(): Promise<ThemeName | null> {
   const answer = await ask("theme")

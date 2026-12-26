@@ -62,5 +62,5 @@ files through `/res/font/` (`android/web/src/page.css`).
   themed icon, the notification icon, the widgets' mark and the wordmark drawables from it; in Compose they are
   `OubliWordmark` and `OubliMonogram` (`ui/Chrome.kt`).
 - An eyebrow is a tag label after a short hairline.
-- The opening is Oubli desktop's own (`OpeningSequence`, "The Forgetting"), mounted from `web/src/destinations`.
+- The opening is Oubli desktop's own first-run show (`FirstRunOpening`), mounted from `web/src/destinations`.
 - There is no robot (owner, 2026-12-03).

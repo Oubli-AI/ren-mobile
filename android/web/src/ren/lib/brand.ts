@@ -11,6 +11,8 @@ export const BRAND = {
   /** Architectural wordmark text; rendered in thin tracked Panchang outlines by OubliWordmark / OubliWordmark. */
   wordmark: 'OUBLI',
   tagline: 'Forget the busywork.',
+  /** Tim's slogan (2026-12-26): the first-run show and the sign-in page. */
+  slogan: 'In a world of to-do’s, you need an AI Agent Browser that does...',
   /** The Build agent's hero line. */
   buildHook: 'Let Oubli cook.',
 } as const

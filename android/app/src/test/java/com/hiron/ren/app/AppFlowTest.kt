@@ -35,6 +35,7 @@ import com.hiron.ren.ui.ASK_REN_TAG
 import com.hiron.ren.ui.HOME_SEARCH_TAG
 import com.hiron.ren.ui.MORE_TAG
 import com.hiron.ren.ui.TABS_TAG
+import com.hiron.ren.ui.ThemeChoice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -116,6 +117,9 @@ class AppFlowTest {
         assertEquals(Addresses.WELCOME, runtime.browser.state.value.current?.url)
         assertEquals(1, webViews().size)
         assertEquals(0, compose.onAllNodesWithTextCount("See your screen."))
+        // The look chosen before the opening is the app's theme from then on.
+        compose.runOnUiThread { runtime.browser.themeChosen(ThemeChoice.Dark) }
+        assertEquals(ThemeChoice.Dark, runtime.settings.theme)
         passWelcome()
         assertTrue(runtime.settings.welcomed)
         assertTrue(runtime.browser.state.value.tabs.none { it.url == Addresses.WELCOME })

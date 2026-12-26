@@ -1,5 +1,6 @@
 /**
- * Oubli's opening, "The Forgetting" (`#intro`, DESIGN.md § Opening).
+ * Oubli's earlier opening, "The Forgetting" (DESIGN.md § Opening). The first-run show plays on a fresh install now;
+ * this one plays on demand with `#forgetting`.
  *
  * Oubli is French for forgetting, so the opening acts the name out with type alone:
  * 1. A ledger of what is on your mind writes itself onto the page.
@@ -15,7 +16,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
-import { INTRO_HASH, markIntroSeen, shouldPlayIntro } from '@/lib/intro'
+import { FORGETTING_HASH } from '@/lib/intro'
 import { BRAND } from '@/lib/brand'
 import { buildSearchRonUrl, looksLikeUrl } from '@/components/chrome/UrlBar'
 import { openInternalUrl } from '@/components/board/task-detail/editor/extensions/blocks/workspace'
@@ -351,29 +352,18 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
   )
 }
 
-/** Mounted once beside the app: plays the opening for a first-time user, or whenever the hash becomes `#intro`. */
+/** Mounted once beside the app: plays the earlier opening whenever the hash becomes `#forgetting`. */
 export function OpeningSequenceGate() {
-  const [playing, setPlaying] = useState(() => {
-    try {
-      return shouldPlayIntro()
-    } catch {
-      return false
-    }
-  })
+  const [playing, setPlaying] = useState(() => window.location.hash === FORGETTING_HASH)
   useEffect(() => {
     const onHash = () => {
-      if (window.location.hash === INTRO_HASH) setPlaying(true)
+      if (window.location.hash === FORGETTING_HASH) setPlaying(true)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
   const done = useCallback(() => {
-    try {
-      markIntroSeen()
-    } catch {
-      /* storage unavailable: it simply plays again next time */
-    }
-    if (window.location.hash === INTRO_HASH) {
+    if (window.location.hash === FORGETTING_HASH) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
     }
     setPlaying(false)
