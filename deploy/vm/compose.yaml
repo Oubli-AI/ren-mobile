@@ -110,7 +110,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: &ren-image ren-api:58cece0
+    image: &ren-image ren-api:0343e5c
     restart: unless-stopped
     # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
     logging:
@@ -225,7 +225,7 @@ services:
       context: ./python-sandbox
       args:
         REN_IMAGE: *ren-image
-    image: ren-python-sandbox:58cece0
+    image: ren-python-sandbox:0343e5c
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
@@ -286,7 +286,7 @@ services:
         # Oubli's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:58cece0
+    image: ren-browser:0343e5c
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop
