@@ -126,11 +126,9 @@ public class TalkService : LifecycleService() {
 
     /** Listens for "Hey Oubli" until the microphone is wanted for something else. */
     private suspend fun listen() {
-        val heyRen = ren.heyRen
-        if (!heyRen.ready) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         withContext(Dispatchers.IO) {
-            heyRen.ear().use { ear -> ear.listen(active = { isActive }) { RenVoiceService.show(heyRen = true) } }
+            Ear(assets).use { ear -> ear.listen(active = { isActive }) { RenVoiceService.show(heyRen = true) } }
         }
     }
 

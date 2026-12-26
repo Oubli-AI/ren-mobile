@@ -39,7 +39,6 @@ import com.hiron.ren.ui.Plain
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.Assistant
 import com.hiron.ren.voice.ChatService
-import com.hiron.ren.voice.HeyRen
 import com.hiron.ren.voice.MatrixShow
 import com.hiron.ren.voice.RenAgent
 import com.hiron.ren.voice.Provider
@@ -135,8 +134,6 @@ public class RenRuntime(private val app: Context) {
 
     internal val http: OkHttpClient = OkHttpClient.Builder().dns(browserDns).build()
 
-    /** "Hey Oubli": its listening model ([HeyRen]). */
-    internal val heyRen: HeyRen = HeyRen(File(app.filesDir, "hey-ren"))
     private val listening = MutableStateFlow(settings.heyRen)
     private val checks = MutableStateFlow(0)
 
@@ -153,7 +150,7 @@ public class RenRuntime(private val app: Context) {
         combine(state.map { it.voice }, browser.voice.map { it.isNotEmpty() }, listening, checks) { native, page, hey, _ ->
             when {
                 native || page -> Mic.Talk
-                hey && heyRen.ready && canListen() -> Mic.Listen
+                hey && canListen() -> Mic.Listen
                 else -> Mic.Off
             }
         }.stateIn(scope, SharingStarted.Eagerly, Mic.Off)
@@ -163,7 +160,7 @@ public class RenRuntime(private val app: Context) {
         ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
             app.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
 
-    /** Turns "Hey Oubli" on or off; on takes effect once its model is on the phone. */
+    /** Turns "Hey Oubli" on or off. */
     public fun heyRen(on: Boolean) {
         settings.heyRen = on
         listening.value = on
