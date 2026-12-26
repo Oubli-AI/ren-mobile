@@ -224,7 +224,10 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   `src/elevenlabs` (hash-checked with Oubli's files). Any voice there can be Oubli's voice (`Settings.renVoice`): Gemini
   Live talks in Google's 30 studio voices, and refuses designed ones (1007 "Replicated voice is not supported for this
   model", seen live 2026-11-20), so a designed or ElevenLabs voice reads the Strands text agent's replies aloud instead.
-  Keys: `GOOGLE_API_KEY` and `ELEVENLABS_TOOLS_API_KEY` in `gemini.env`. Lyria 3.5 costs $0.08 a song with no free tier;
+  The prompt box asks what to make first, then for one of the models that make it, from Google, ElevenLabs, Grok and
+  NVIDIA (owner, 2026-12-26; see "Vibe's prompt box and its models" in ren's `docs/agents-reference.md`).
+  Keys: `GOOGLE_API_KEY` and `ELEVENLABS_TOOLS_API_KEY` in `gemini.env`. A song starts on Lyria 4 ($0.10 a song), the only
+  Lyria that can change a song it made; Lyria 3.5 costs $0.08. Neither has a free tier;
   `lyria-realtime-exp` is experimental and not on Google's pricing page (2026-11-20). Not run live past the Gemini
   voice list and one Gemini speech.
 - **Squad, rebuilt** (owner's plan, approved 2026-12-23; how it works is in ren's `docs/agents-reference.md`): the lead

@@ -32,7 +32,7 @@ import { useComposerAttachments, type ComposerAttachmentsState } from './useComp
 import { messageTitle, parseAttachmentBlock, withAttachmentBlocks } from '@/lib/prompt-attachments'
 import { useContextSources } from './useContextSources'
 import { mentionAt, removeMention, searchContexts, type ContextCategory } from '@/lib/chat-context'
-import { DEFAULT_AGENT_MODEL, DEFAULT_SELECTION, ModelSelector, useAgentModels, withElevenLabs, type AgentModelSelection } from './ModelSelector'
+import { DEFAULT_AGENT_MODEL, DEFAULT_SELECTION, ModelSelector, useAgentModels, withElevenLabs, type AgentModelSelection, type ModelChoices, type ModelSelectorProps } from './ModelSelector'
 import { usePanelChat, type PanelChat, type WorkspaceChat } from './usePanelChat'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import { DEFAULT_RUNTIME_OPTIONS, panelStatusText } from '@/lib/panel-chat'
@@ -93,9 +93,30 @@ export function AgentPanel() {
   return mounted ? <AgentConversation key={user} destination="panel" /> : null
 }
 
+/** What a host's composer makes (Vibe): picked before anything is sent, then made by the agent or by the picked model itself. */
+export interface ComposerMaker {
+  /** Over the panel's own picker: the choices and, for one the agent doesn't make, the models that do. */
+  picker: Partial<ModelSelectorProps> & { choices: ModelChoices }
+  /** The message box's words. */
+  ask: string
+  /** The agent makes the pick, with the panel's models: how a message asking for it starts, or ''. */
+  agent?: { intro: string; /** With tools the ElevenLabs agents don't have. */ oubliOnly: boolean } | undefined
+  /** Makes the pick from the message, without the agent; false when it couldn't. With neither, nothing is picked yet. */
+  make?: ((prompt: string) => Promise<boolean>) | undefined
+  /** Nothing has to be typed (Play Oubli). */
+  bare: boolean
+  /** Above the message box and beside the picker, while the picked model makes it. */
+  before: ReactNode
+  tools: ReactNode
+  /** Something is made beside the conversation, which leaves the hero. */
+  open: boolean
+  /** Another conversation starts. */
+  reset: () => void
+}
+
 /** `onChat` receives the conversation's live chat state (session, messages, status, send) on every change,
  * so a host page (the Build workbench) can render the same session's files, preview and plan beside it. */
-export function AgentWorkspace({ destination, runId, onChat, hero, heroFooter }: {
+export function AgentWorkspace({ destination, runId, onChat, hero, heroFooter, maker }: {
   destination: AgentDestination; onChat?: ((chat: WorkspaceChat) => void) | undefined
   /** The Squad run whose lead this talks to (`destination: 'squad'`). */
   runId?: string | undefined
@@ -103,15 +124,17 @@ export function AgentWorkspace({ destination, runId, onChat, hero, heroFooter }:
   hero?: ((pick: (prompt: string) => void) => ReactNode) | undefined
   /** Rendered under the hero's composer (starter prompts); `pick` puts a prompt in the composer. */
   heroFooter?: ((pick: (prompt: string) => void) => ReactNode) | undefined
+  maker?: ComposerMaker | undefined
 }) {
   const user = useAuthStore((state) => state.user?.id || 'default')
-  return <AgentConversation key={`${user}:${destination}:${runId ?? ''}`} destination={destination} runId={runId} embedded onChat={onChat} hero={hero} heroFooter={heroFooter} />
+  return <AgentConversation key={`${user}:${destination}:${runId ?? ''}`} destination={destination} runId={runId} embedded onChat={onChat} hero={hero} heroFooter={heroFooter} maker={maker} />
 }
 
 type ConversationProps = {
   destination: AgentDestination; runId?: string | undefined; embedded?: boolean | undefined; onChat?: ((chat: WorkspaceChat) => void) | undefined
   hero?: ((pick: (prompt: string) => void) => ReactNode) | undefined
   heroFooter?: ((pick: (prompt: string) => void) => ReactNode) | undefined
+  maker?: ComposerMaker | undefined
 }
 
 /** ElevenLabs' SDK keeps its conversation in a provider, which the panel's ElevenLabs agents need around them. */
@@ -119,7 +142,7 @@ export function AgentConversation(props: ConversationProps) {
   return <ConversationProvider><PanelConversation {...props} /></ConversationProvider>
 }
 
-function PanelConversation({ destination, runId, embedded = false, onChat, hero, heroFooter }: ConversationProps) {
+function PanelConversation({ destination, runId, embedded = false, onChat, hero, heroFooter, maker }: ConversationProps) {
   const { isPanelOpen, closePanel, askRonPendingPrompt, consumeAskRonPendingPrompt,
     closeAskRon, agentPanelQueuedPrompts, consumeAgentPanelPrompt, agentPanelQueuedAttachments, consumeAgentPanelAttachments,
     interactionMode, setInteractionMode, liveDuplex, endDuplex } = useAgentUi()
@@ -219,7 +242,11 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
   // Another configuration picked: an ElevenLabs session still open ends.
   const endElevenLabs = elevenLabs.end
   useEffect(() => { if (!eleven) endElevenLabs() }, [eleven, endElevenLabs])
-  const pickerCatalogue = withElevenLabs(modelCatalogue)
+  const oubliOnly = Boolean(maker?.agent?.oubliOnly)
+  const pickerCatalogue = oubliOnly ? modelCatalogue : withElevenLabs(modelCatalogue)
+  useEffect(() => {
+    if (oubliOnly && eleven) setSelection({ model: defaultModel, provider: defaultProvider, effort: defaultEffort(destination, defaultModel) })
+  }, [oubliOnly, eleven, defaultModel, defaultProvider, destination])
   const configurationLocked = Boolean(chat.configurationLocked) || chat.connection === 'loading'
   const { status, sendMessage } = chat
   const messages = eleven ? elevenLabs.messages : chat.messages
@@ -237,6 +264,7 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
   const unavailable = !eleven && (chat.connection !== 'connected' || chat.controlBusy || paused || chat.recoveryRequired)
   const input = draft.text
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const pickerRef = useRef<HTMLButtonElement>(null)
   // `@` in the message mentions the same context the link button offers; it loads only while a mention is typed.
   const [mentionOpen, setMentionOpen] = useState(false)
   const mentionSources = useContextSources(mentionOpen)
@@ -446,6 +474,7 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
     }
     setModeNotice('')
     elevenLabs.reset()
+    maker?.reset()
     sessionRef.current = ''
     chat.openThread(id)
     attachments.clearContexts()
@@ -466,6 +495,7 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
     setAgentChoice(startWith ?? RON_AGENT)
     setOptions(runtimeOptions)
     elevenLabs.reset()
+    maker?.reset()
     sessionRef.current = ''
     chat.newChat()
     attachments.clearContexts()
@@ -516,6 +546,8 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
   // Attachments go with a new message, never with steering.
   const attachmentCount = draft.articles.length + attachments.count
   const message = attachments.messageFor(input)
+  // The picked model takes the message itself (Vibe): the agent, its run and its attachments stay as they are.
+  const direct = Boolean(maker?.make)
   const handleSend = () => {
     const text = input.trim()
     if (text) {
@@ -529,7 +561,15 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
         return
       }
     }
+    if (maker && !maker.agent) {
+      // Sent before anything is picked: the choices open.
+      if (!maker.make) { pickerRef.current?.click(); return }
+      if (!maker.bare) setInput('')
+      void maker.make(text).then((made) => { if (!made) setInput((current) => current || text) })
+      return
+    }
     if (!message.trim() || unavailable || (active && attachmentCount > 0)) return
+    const asked = maker?.agent?.intro ? `${maker.agent.intro}: ${message}` : message
     composer.setCommandFeedback('')
     followOutput.current = true
     const sentIds = [...draft.articles.map((article) => article.id), ...attachments.pasted.map((item) => item.id)]
@@ -538,20 +578,20 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
       // The agent gets the message as Chat would send it: the text, then one attachment block per card.
       const typed = input
       void attachments.forSend().then((items) => {
-        elevenLabs.send(withAttachmentBlocks(message, items))
+        elevenLabs.send(withAttachmentBlocks(asked, items))
         useArticleDraftStore.getState().clearSent(draftKey, typed, sentIds)
         attachments.clearContexts(sentContexts)
       }, (error: unknown) => composer.setCommandFeedback(error instanceof Error ? error.message : 'Attachments could not be read'))
       return
     }
-    void sendMessage(message, 'message', undefined, () => {
+    void sendMessage(asked, 'message', undefined, () => {
       useArticleDraftStore.getState().clearSent(draftKey, input, sentIds)
       attachments.clearContexts(sentContexts)
     })
   }
 
   // A host hero (Build) owns the empty conversation: the composer sits under it, centred, until the first message.
-  const heroMode = Boolean(hero) && !messages.length && !active
+  const heroMode = Boolean(hero) && !messages.length && !active && !maker?.open
   const pickStarter = (prompt: string) => {
     setInput(prompt)
     requestAnimationFrame(() => {
@@ -564,22 +604,24 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
   const composerBlock = <>
     <div className="max-h-48 overflow-auto">{draft.articles.map((article) => <ArticleAttachmentCard key={article.id} article={article}
       onRemove={() => useArticleDraftStore.getState().remove(draftKey, article.id)} />)}</div>
-    {active && attachmentCount > 0 && <p className="mb-2 text-xs text-ink-muted dark:text-ink-inverse-muted">Your attachments are saved for the next message. Wait for this run to finish or stop it.</p>}
-    <PanelComposer composer={composer} active={active} large={heroMode} onPaste={attachments.onPaste}
-      label={squad ? 'Message the lead' : active ? 'Steer the active run' : 'Message Oubli'}
-      placeholder={paused ? squad ? 'Answer the question above…' : 'Resume the run above…' : squad ? active ? 'Tell the lead something. It reads it when its team is back…' : 'Ask the lead, or say what to change or add…' : active ? 'Steer Oubli while it works…' : heroMode ? 'Describe what you want to build…' : 'Ask Oubli anything…'}
-      disabled={paused || chat.recoveryRequired} onSend={handleSend} sendDisabled={!message.trim() || unavailable || (active && attachmentCount > 0)}
+    {active && attachmentCount > 0 && !direct && <p className="mb-2 text-xs text-ink-muted dark:text-ink-inverse-muted">Your attachments are saved for the next message. Wait for this run to finish or stop it.</p>}
+    <PanelComposer composer={composer} active={active} steering={active && !direct} large={heroMode} onPaste={maker && !maker.agent ? undefined : attachments.onPaste}
+      label={squad ? 'Message the lead' : direct ? 'What to make' : active ? 'Steer the active run' : 'Message Oubli'}
+      placeholder={direct ? maker?.ask ?? '' : paused ? squad ? 'Answer the question above…' : 'Resume the run above…' : squad ? active ? 'Tell the lead something. It reads it when its team is back…' : 'Ask the lead, or say what to change or add…' : active ? 'Steer Oubli while it works…' : maker ? maker.ask : heroMode ? 'Describe what you want to build…' : 'Ask Oubli anything…'}
+      disabled={!direct && (paused || chat.recoveryRequired)} onSend={handleSend}
+      sendDisabled={maker && !maker.agent ? !input.trim() && !maker.bare : !message.trim() || unavailable || (active && attachmentCount > 0)}
       onStop={() => void chat.stop()} stopDisabled={chat.controlBusy}
-      before={<ComposerAttachmentTray attachments={attachments} className="pb-2.5" />}
+      before={direct ? maker?.before : <ComposerAttachmentTray attachments={attachments} className="pb-2.5" />}
       tools={<>
-        {!active && <ContextPicker selectedContexts={attachments.contexts} onContextsChange={attachments.setContexts} />}
-        <button type="button" onClick={() => setMemoryOpen((open) => !open)} aria-pressed={memoryOpen}
+        {!active && !direct && <ContextPicker selectedContexts={attachments.contexts} onContextsChange={attachments.setContexts} />}
+        {!direct && <button type="button" onClick={() => setMemoryOpen((open) => !open)} aria-pressed={memoryOpen}
           className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-100 hover:text-ink dark:text-ink-inverse-muted dark:hover:bg-surface-800 dark:hover:text-ink-inverse', memoryOpen && 'bg-surface-100 text-ink dark:bg-surface-800 dark:text-ink-inverse')}
-          title="Memory" aria-label="Memory"><LightBulbIcon className="w-4 h-4" /></button>
+          title="Memory" aria-label="Memory"><LightBulbIcon className="w-4 h-4" /></button>}
         {(!squad || chat.configuration) && <ModelSelector value={model} provider={provider} effort={effort} {...pickerCatalogue}
           disabled={squad || configurationLocked || (eleven && elevenLabs.messages.length > 0)}
           onChange={(model, provider, effort) => setSelection({ model, provider, effort })}
-          onOpen={refreshModels} className={MODEL_SELECTOR_CLASS} />}
+          onOpen={refreshModels} className={MODEL_SELECTOR_CLASS} triggerRef={pickerRef} {...maker?.picker} />}
+        {maker?.tools}
       </>} />
   </>
 
@@ -720,10 +762,10 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
                   {heroFooter?.(pickStarter)}
                 </div> : <>
                 {!messages.length && !active && <div className="flex h-full min-h-40 flex-col justify-center px-1.5 pb-4">
-                  <p className="tag-label tag-label-slash">{destination === 'search' ? 'Search' : squad ? 'Squad lead' : 'Ask Oubli'}</p>
+                  <p className="tag-label tag-label-slash">{destination === 'search' ? 'Search' : squad ? 'Squad lead' : maker ? 'Vibe' : 'Ask Oubli'}</p>
                   <h3 className="mt-3 font-display text-[30px] font-medium leading-[1.02] tracking-[-0.035em]">What’s the move?</h3>
                   <p className="mt-2.5 max-w-[36ch] text-[14px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary">
-                    {squad ? 'Ask about this run, change it, or add something for a team to make.' : destination === 'search' ? 'Ask a question. Oubli searches, reads the sources and cites every claim.' : 'Ask about this page, search the web, or hand Oubli a task. Oubli can drive this browser for you.'}
+                    {squad ? 'Ask about this run, change it, or add something for a team to make.' : maker ? 'What you make is in the studio. Make something else, or pick one there to change it.' : destination === 'search' ? 'Ask a question. Oubli searches, reads the sources and cites every claim.' : 'Ask about this page, search the web, or hand Oubli a task. Oubli can drive this browser for you.'}
                   </p>
                   {(STARTERS[destination] ?? []).length > 0 && <div className="mt-6 grid gap-2">
                     {(STARTERS[destination] ?? []).map((starter) => <button key={starter} type="button" onClick={() => pickStarter(starter)}
@@ -922,8 +964,10 @@ export function usePanelComposer(input: string, setInput: (value: string) => voi
 export type PanelComposerState = ReturnType<typeof usePanelComposer>
 
 /** The panel composer card: suggestions above, the message box, then tools (left) and Stop / Send or Steer (right). */
-export function PanelComposer({ composer, active, label, placeholder, disabled, onSend, sendDisabled, onStop, stopDisabled, before, tools, onPaste, large = false }: {
+export function PanelComposer({ composer, active, steering = active, label, placeholder, disabled, onSend, sendDisabled, onStop, stopDisabled, before, tools, onPaste, large = false }: {
   composer: PanelComposerState; active: boolean; label: string; placeholder: string; disabled?: boolean | undefined
+  /** Whether a message sent now goes to the active run. */
+  steering?: boolean | undefined
   onSend: () => void; sendDisabled?: boolean | undefined
   /** Without it there is no Stop key (a running subagent can't be stopped alone). */
   onStop?: (() => void) | undefined; stopDisabled?: boolean | undefined
@@ -980,20 +1024,20 @@ export function PanelComposer({ composer, active, label, placeholder, disabled, 
         <div className="flex shrink-0 items-center gap-1.5">
           {active && onStop && <button type="button" onClick={onStop} disabled={stopDisabled} aria-label="Stop agent run" title="Stop"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink text-surface-0 transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-ink-inverse dark:text-ink"><Square aria-hidden className="h-3 w-3 fill-current" /></button>}
-          <button type="button" onClick={send} disabled={sendDisabled} aria-label={active ? 'Send steering' : 'Send message'} title={active ? 'Steer' : 'Send'}
+          <button type="button" onClick={send} disabled={sendDisabled} aria-label={steering ? 'Send steering' : 'Send message'} title={steering ? 'Steer' : 'Send'}
             className={cn('inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full transition-all duration-200 ease-smooth',
               sendDisabled
                 ? 'bg-surface-200 text-ink-muted dark:bg-white/[0.06] dark:text-ink-inverse-muted'
                 : 'oubli-cta',
-              active ? 'px-3 text-[12px] font-semibold' : 'w-8')}>
-            {active && 'Steer'}<ArrowUp aria-hidden className="h-4 w-4" strokeWidth={2.25} />
+              steering ? 'px-3 text-[12px] font-semibold' : 'w-8')}>
+            {steering && 'Steer'}<ArrowUp aria-hidden className="h-4 w-4" strokeWidth={2.25} />
           </button>
         </div>
       </div>
     </div>
     {composer.commandFeedback && <p role="status" className="mt-2 text-xs text-ink-muted dark:text-ink-inverse-muted">{composer.commandFeedback}</p>}
     <p className="mt-2 text-center text-[10.5px] tracking-[0.01em] text-ink-muted/80 dark:text-ink-inverse-muted/80">
-      {active ? 'Steering updates the current run' : <>↵ send <span aria-hidden className="mx-1 opacity-50">·</span> ⇧↵ new line <span aria-hidden className="mx-1 opacity-50">·</span> / commands <span aria-hidden className="mx-1 opacity-50">·</span> @ context</>}
+      {steering ? 'Steering updates the current run' : <>↵ send <span aria-hidden className="mx-1 opacity-50">·</span> ⇧↵ new line <span aria-hidden className="mx-1 opacity-50">·</span> / commands <span aria-hidden className="mx-1 opacity-50">·</span> @ context</>}
     </p>
   </>
 }

@@ -46,6 +46,10 @@ html.dark {
   .ron-field {
     border-radius: 20px !important;
   }
+  /* A menu's search row runs edge to edge, so its line stays straight. */
+  [cmdk-input-wrapper].ron-field {
+    border-radius: 0 !important;
+  }
 
   /* No hairlines between a page and its header or footer, or between the parts of a card. */
   html:not(.glass) :is(header.border-b, footer.border-t),

@@ -49,7 +49,7 @@ function askBlockedReason(chat: WorkspaceChat): string {
 /** A tab another studio adds to Build's (Vibe's Image, Video, Music, ...), after Preview. */
 export interface StudioExtraTab { id: string; label: string; icon: LucideIcon; pane: ReactNode }
 
-export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabel = 'Preview', previewBar, extraTabs = [] }: {
+export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabel = 'Preview', previewBar, extraTabs = [], show = null }: {
   chat: WorkspaceChat
   userId: string
   /** A Studio button's message reached Oubli: show the chat, where Oubli replies (the narrow layout hides it). */
@@ -61,6 +61,8 @@ export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabe
   /** A row over the preview (Vibe's Play Oubli). */
   previewBar?: ReactNode
   extraTabs?: StudioExtraTab[]
+  /** The tab the host opens (Vibe's, on what is being made); a new object opens it again. */
+  show?: { tab: string } | null
 }) {
   const request = useMemo(() => createBuildRequest(API_BASE_URL), [])
   const sectionRef = useRef<HTMLElement>(null)
@@ -123,6 +125,7 @@ export function BuildStudio({ chat, userId, onAsked, name = 'Build', previewLabe
 
   // A new conversation starts with an empty studio.
   useEffect(() => { setWorkspace(null); setGit(null); setPicked(null); setOpenPath(null) }, [sessionId])
+  useEffect(() => { if (show) setPicked(show.tab) }, [show])
 
   const relative = useCallback((path: string) => workspace ? workspaceRelative(workspace, path) : null, [workspace])
   const openFile = useCallback((path: string) => { setOpenPath(path); setPicked('code') }, [])

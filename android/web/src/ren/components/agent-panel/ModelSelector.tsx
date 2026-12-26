@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
+import type { LucideIcon } from 'lucide-react'
 import {
   ModelSelector as AiModelSelector,
   ModelSelectorContent as AiModelSelectorContent,
@@ -12,12 +13,16 @@ import {
   ModelSelectorSeparator as AiModelSelectorSeparator,
   ModelSelectorTrigger as AiModelSelectorTrigger,
 } from '@/components/ai-elements/model-selector'
+import { Command } from '@/components/ui/command'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { API_BASE_URL } from '@/lib/api-base'
 import { cn } from '@/utils/cn'
 import { ELEVENLABS_MODEL, ELEVENLABS_PROVIDER } from '@/lib/elevenlabs-agents'
 
 export interface AgentModelOption {
   id: string
+  /** The provider's own name for it; without one the id is made readable. */
+  name?: string | undefined
   owned_by?: string | undefined
   provider?: string | undefined
 }
@@ -62,11 +67,13 @@ const SPECIAL_WORDS: Record<string, string> = {
   deepseek: 'DeepSeek',
   gpt: 'GPT',
   glm: 'GLM',
+  ttv: 'TTV',
 }
 
 function readableModelName(id: string): string {
   const rawName = id.includes('/') ? id.split('/').slice(1).join('/') : id
-  const words = rawName.split('-')
+  // ElevenLabs writes its ids with underscores ("music_v2_5").
+  const words = rawName.replace(/(\d)_(?=\d)/g, '$1.').split(/[-_]/)
   const formatted: string[] = []
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index] ?? ''
@@ -80,6 +87,8 @@ function readableModelName(id: string): string {
   }
   return formatted.join(' ')
 }
+
+const nameOf = (model: AgentModelOption): string => model.name || readableModelName(model.id)
 
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -163,7 +172,7 @@ function useResource<T>(url: string | null, parse: (raw: unknown) => T) {
 
 /** A picker's catalogue with the owner's ElevenLabs agents first: every agent conversation offers them. */
 export function withElevenLabs<T extends { providers: Record<string, boolean>; models: AgentModelOption[] }>(catalogue: T): T {
-  return { ...catalogue, providers: { ...catalogue.providers, [ELEVENLABS_PROVIDER]: true },
+  return { ...catalogue, providers: { [ELEVENLABS_PROVIDER]: true, ...catalogue.providers },
     models: [{ id: ELEVENLABS_MODEL, provider: ELEVENLABS_PROVIDER }, ...catalogue.models] }
 }
 
@@ -206,7 +215,16 @@ const muted = 'text-ink-muted dark:text-ink-inverse-muted'
 const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-surface-900'
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-interface ModelSelectorProps {
+/** A level above the providers: what is being made in Vibe. Each choice brings its own models. */
+export interface ModelChoices {
+  /** The level's heading, and what the trigger asks until a choice is picked. */
+  heading: string
+  items: readonly { id: string; label: string; icon: LucideIcon }[]
+  value: string
+  onPick: (id: string) => void
+}
+
+export interface ModelSelectorProps {
   value: string
   provider?: string | undefined
   effort?: string | undefined
@@ -223,6 +241,11 @@ interface ModelSelectorProps {
   onOpen?: (() => void) | undefined
   /** A last row under the reasoning levels: Squad's research depth, and only Squad's. */
   footer?: ReactNode
+  /** What is being made, picked before the model (Vibe). */
+  choices?: ModelChoices | undefined
+  /** Models that make something rather than reason: every one under its provider's heading, and a pick closes the picker. */
+  makers?: boolean | undefined
+  triggerRef?: Ref<HTMLButtonElement> | undefined
 }
 
 /**
@@ -230,89 +253,115 @@ interface ModelSelectorProps {
  * across all models when typing), and shows the chosen model's reasoning levels along the bottom. Picking a model
  * applies it at once with the provider's default reasoning ("Auto"); picking a level applies it and closes. The
  * levels are whatever `GET /models/{id}/efforts` reports for the chosen model, and the row is absent for a model
- * with none.
+ * with none. With `choices` (Vibe) it opens one level higher, on what to make, and drills into that choice's models;
+ * a locked conversation then lists only its own model, since what to make can still change. Vibe's is a menu on the
+ * prompt box, as the composer's context menu is; the panel's is a dialog.
  */
 export function ModelSelector({ value, provider = '', effort = '', models, providers = {}, providersLoading = false,
-  providersError = '', modelsLoading = false, modelsError = '', providerErrors = {}, disabled, className, onChange, onOpen, footer }: ModelSelectorProps) {
+  providersError = '', modelsLoading = false, modelsError = '', providerErrors = {}, disabled: locked, className, onChange, onOpen, footer,
+  choices, makers = false, triggerRef }: ModelSelectorProps) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [choosing, setChoosing] = useState(false)
   const [selectedProvider, setSelectedProvider] = useState<string | null>(null)
-  const capabilities = useModelEfforts(value, provider, open && !disabled && Boolean(value && provider) && provider !== ELEVENLABS_PROVIDER)
-  const modelName = value ? readableModelName(value) : 'Default model'
+  const disabled = Boolean(locked && !choices)
+  const picked = choices?.items.find((item) => item.id === choices.value)
+  const capabilities = useModelEfforts(value, provider,
+    open && !locked && !choosing && !makers && Boolean(value && provider) && provider !== ELEVENLABS_PROVIDER)
+  const current = models.find((model) => model.id === value && model.provider === provider)
+  const modelName = value ? nameOf(current ?? { id: value }) : 'Default model'
   const level = effort && (!capabilities.ready || capabilities.efforts.includes(effort)) ? effort : ''
-  const summary = [modelName, level && capitalize(level)].filter(Boolean).join(' · ')
+  const summary = choices && !picked ? choices.heading
+    : [picked?.label, (value || !makers) && modelName, level && capitalize(level)].filter(Boolean).join(' · ')
   const loading = providersLoading || modelsLoading
   const failure = providersError || modelsError
   const query = search.trim().toLowerCase()
   const sections = useMemo(() => {
-    return PROVIDERS.filter((item) => providers[item.id] === true).map((item) => ({
-      ...item,
-      error: providerErrors[item.id] ?? '',
-      models: models.filter((model) => model.provider === item.id &&
-        (!query || `${model.id} ${readableModelName(model.id)} ${item.label}`.toLowerCase().includes(query))),
-    })).filter((section) => section.models.length || (section.error && !query))
-  }, [models, providers, providerErrors, query])
+    // In the order the host gives them.
+    return Object.keys(providers).filter((id) => providers[id] === true).map((id) => ({
+      id, label: providerLabel(id),
+      error: providerErrors[id] ?? '',
+      models: models.filter((model) => model.provider === id && (!locked || (model.id === value && id === provider)) &&
+        (!query || `${model.id} ${nameOf(model)} ${providerLabel(id)}`.toLowerCase().includes(query))),
+    })).filter((section) => section.models.length || (section.error && !query && !locked))
+  }, [models, providers, providerErrors, query, locked, value, provider])
 
   const activeSection = selectedProvider ? sections.find((section) => section.id === selectedProvider) ?? null : null
-  const showModels = Boolean(selectedProvider || query)
+  const showModels = Boolean(selectedProvider || query || makers || locked)
   const visibleSections = selectedProvider ? (activeSection ? [activeSection] : []) : sections
 
   useEffect(() => {
     if (disabled) setOpen(false)
   }, [disabled])
 
-  return <AiModelSelector open={open && !disabled} onOpenChange={(next) => {
+  const menu = Boolean(choices || makers)
+  const Picker = menu ? Popover : AiModelSelector
+  const Trigger = menu ? PopoverTrigger : AiModelSelectorTrigger
+  return <Picker open={open && !disabled} onOpenChange={(next) => {
     if (next && disabled) return
-    if (next) { setSearch(''); setSelectedProvider(null); onOpen?.() }
+    if (next) { setSearch(''); setSelectedProvider(null); setChoosing(Boolean(choices)); onOpen?.() }
     setOpen(next)
   }}>
-    <AiModelSelectorTrigger asChild>
-      <button type="button" disabled={disabled}
-        title={`${providerLabel(provider)}${value ? ` · ${value}` : ''}${disabled ? '\nLocked for this conversation' : ''}`}
-        aria-label={`Model: ${summary}${disabled ? '. Locked for this conversation' : ''}`}
-        className={cn('inline-flex h-9 min-w-0 items-center gap-1.5 rounded-xl border border-surface-200/80 bg-white/70 px-2.5 text-xs font-semibold text-ink shadow-sm transition-colors hover:border-blurple-600 dark:hover:border-blurple-400 dark:border-surface-700 dark:bg-surface-850/80 dark:text-ink-inverse disabled:cursor-not-allowed disabled:opacity-60', focus, className)}>
+    <Trigger asChild>
+      <button ref={triggerRef} type="button" disabled={disabled}
+        title={choices && !picked ? choices.heading : `${providerLabel(provider)}${value ? ` · ${value}` : ''}${locked ? '\nLocked for this conversation' : ''}`}
+        aria-label={choices && !picked ? choices.heading : `Model: ${summary}${locked ? '. Locked for this conversation' : ''}`}
+        className={cn('inline-flex h-9 min-w-0 items-center gap-1.5 rounded-xl border border-surface-200/80 bg-white/70 px-2.5 text-xs font-semibold text-ink shadow-sm transition-colors hover:border-blurple-600 dark:hover:border-blurple-400 dark:border-surface-700 dark:bg-surface-850/80 dark:text-ink-inverse disabled:cursor-not-allowed disabled:opacity-60', focus, className,
+          choices && !picked && 'border-ink bg-ink text-surface-0 transition-opacity hover:opacity-85 dark:border-ink-inverse dark:bg-ink-inverse dark:text-ink')}>
+        {picked && <picked.icon aria-hidden className="h-3.5 w-3.5 shrink-0" />}
         <span className="min-w-0 flex-1 truncate text-left">{summary}</span>
         <ChevronDownIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-60" />
       </button>
-    </AiModelSelectorTrigger>
-    <AiModelSelectorContent title="Choose a model" showCloseButton={false}
-      className="z-[100] w-[340px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl bg-white text-ink shadow-xl dark:bg-surface-900 dark:text-ink-inverse">
-      <AiModelSelectorInput
+    </Trigger>
+    <PickerContent menu={menu} title={choosing && choices ? choices.heading : 'Choose a model'}>
+      {!choosing && <AiModelSelectorInput
         value={search}
         onValueChange={setSearch}
         aria-label="Search models"
         placeholder={selectedProvider ? `Search ${providerLabel(selectedProvider)} models…` : 'Search models…'}
-      />
+      />}
 
-      {selectedProvider && <div className="border-b border-surface-200 px-2 py-1 dark:border-surface-700">
+      {(selectedProvider || (choices && !choosing)) && <div className="border-b border-surface-200 px-2 py-1 dark:border-surface-700">
         <button type="button"
-          onClick={() => { setSelectedProvider(null); setSearch('') }}
+          onClick={() => { if (selectedProvider) setSelectedProvider(null); else setChoosing(true); setSearch('') }}
           className={cn('flex w-full items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs font-medium transition-colors hover:bg-surface-100 dark:hover:bg-surface-800', muted, focus)}>
           <ChevronLeftIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-          <span>All providers</span>
+          <span>{selectedProvider ? 'All providers' : picked?.label}</span>
         </button>
       </div>}
 
       {/* The model in use leads the list, so it is in view however long the catalogue is. */}
-      {value && !query && !selectedProvider && <div title={value} className="mx-2 mt-2 flex items-center gap-2 rounded-lg bg-blurple-50 px-2.5 py-1.5 text-xs font-semibold text-blurple-700 dark:bg-blurple-950/40 dark:text-blurple-300">
+      {value && !query && !selectedProvider && !choosing && !makers && !locked && <div title={value} className="mx-2 mt-2 flex items-center gap-2 rounded-lg bg-blurple-50 px-2.5 py-1.5 text-xs font-semibold text-blurple-700 dark:bg-blurple-950/40 dark:text-blurple-300">
         <span className="min-w-0 flex-1 truncate">{modelName}</span>
         <span className="shrink-0 text-[10px] font-medium opacity-70">{providerLabel(provider)}</span>
         <CheckIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
       </div>}
 
-      {loading && !sections.length && <p role="status" className={cn('px-3 py-2 text-xs', muted)}>Loading models…</p>}
-      {failure && <RequestError message={failure} onRetry={onOpen} />}
+      {!choosing && loading && !sections.length && <p role="status" className={cn('px-3 py-2 text-xs', muted)}>Loading models…</p>}
+      {!choosing && failure && <RequestError message={failure} onRetry={onOpen} />}
       {selectedProvider && providerErrors[selectedProvider] && (
         <RequestError message={providerErrors[selectedProvider]} onRetry={onOpen} />
       )}
 
-      <AiModelSelectorList className="max-h-[280px] p-1">
-        {!loading && !failure && !(selectedProvider && providerErrors[selectedProvider]) && (
+      <AiModelSelectorList className={cn('min-h-0 p-1', choosing ? 'max-h-[440px]' : 'max-h-[280px]')}>
+        {!choosing && !loading && !failure && !(selectedProvider && providerErrors[selectedProvider]) && (
           <AiModelSelectorEmpty className={cn('py-4 text-center text-xs', muted)}>
             {query ? 'No models match.' : 'No model provider is configured.'}
           </AiModelSelectorEmpty>
         )}
-        {!showModels ? (
+        {choosing && choices ? (
+          <AiModelSelectorGroup heading={choices.heading}>
+            {choices.items.map((item) => <AiModelSelectorItem key={item.id} value={item.label}
+              onSelect={() => { choices.onPick(item.id); setChoosing(false); setSearch('') }}
+              className={cn('flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium',
+                item.id === choices.value && 'bg-blurple-50/70 font-semibold text-blurple-700 dark:bg-blurple-950/30 dark:text-blurple-300')}>
+              <item.icon aria-hidden className="h-4 w-4 shrink-0" />
+              <AiModelSelectorName>{item.label}</AiModelSelectorName>
+              {item.id === choices.value && value && <span className={cn('truncate text-[10px] font-normal', muted)}>{modelName}</span>}
+              <ChevronRightIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 opacity-60" />
+            </AiModelSelectorItem>)}
+          </AiModelSelectorGroup>
+        ) : !showModels ? (
           <AiModelSelectorGroup heading="Providers">
             {sections.map((section) => {
               const isCurrentProvider = section.id === provider
@@ -333,22 +382,23 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
               )
             })}
           </AiModelSelectorGroup>
-        ) : visibleSections.filter((section) => section.models.length > 0).map((section, idx) => (
+        ) : visibleSections.filter((section) => section.models.length > 0 || makers).map((section, idx) => (
           <div key={section.id}>
             {idx > 0 && <AiModelSelectorSeparator />}
             <AiModelSelectorGroup heading={section.label}>
+              {makers && section.error && <RequestError message={section.error} onRetry={onOpen} />}
               {section.models.map((model) => {
                 const current = model.id === value && model.provider === provider
                 return (
                   <AiModelSelectorItem
                     key={modelOptionValue(model)}
-                    value={`${model.id} ${readableModelName(model.id)} ${section.label}`}
+                    value={`${model.id} ${nameOf(model)} ${section.label}`}
                     title={model.id}
-                    onSelect={() => { if (!current) onChange(model.id, section.id, '') }}
+                    onSelect={() => { if (!current) onChange(model.id, section.id, ''); if (makers) setOpen(false) }}
                     className={cn('flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs',
                       current && 'bg-blurple-50 font-semibold text-blurple-700 dark:bg-blurple-950/40 dark:text-blurple-300')}
                   >
-                    <AiModelSelectorName>{readableModelName(model.id)}</AiModelSelectorName>
+                    <AiModelSelectorName>{nameOf(model)}</AiModelSelectorName>
                     {current && <CheckIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
                   </AiModelSelectorItem>
                 )
@@ -370,8 +420,16 @@ export function ModelSelector({ value, provider = '', effort = '', models, provi
         </button>)}
       </div>}
       {footer}
-    </AiModelSelectorContent>
-  </AiModelSelector>
+    </PickerContent>
+  </Picker>
+}
+
+function PickerContent({ menu, title, children }: { menu: boolean; title: string; children: ReactNode }) {
+  const className = 'z-[100] w-[340px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl bg-white text-ink shadow-xl dark:bg-surface-900 dark:text-ink-inverse'
+  return menu ? <PopoverContent side="top" align="start" sideOffset={8} aria-label={title}
+    className={cn(className, 'flex max-h-[var(--radix-popover-content-available-height)] flex-col border-surface-200 p-0 dark:border-surface-700')}>
+    <Command tabIndex={0} className="min-h-0 bg-transparent text-inherit outline-none">{children}</Command>
+  </PopoverContent> : <AiModelSelectorContent title={title} showCloseButton={false} className={className}>{children}</AiModelSelectorContent>
 }
 
 function RequestError({ message, onRetry }: { message: string; onRetry?: (() => void) | undefined }) {
