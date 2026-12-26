@@ -131,6 +131,9 @@ export function VoiceScreen(props: VoiceScreenProps) {
     // With the drawer open while sharing, the pill sits under the state word, midway between it and the drawer (Tim, 2026-12-26).
     const pill = $<HTMLElement>('.panel-share'), stateWord = $<HTMLElement>('.panel-state'), sheet = $<HTMLElement>('.panel-sheet')
     const pillTop = pill ? parseFloat(getComputedStyle(pill).top) : 0
+    // Where the design's spot for the pill would cover the orb (a short screen), it sits under the state word too (Tim, 2026-12-26).
+    const orbEl = $<HTMLElement>('.persona'), said = $<HTMLElement>('.panel-say'), note = $<HTMLElement>('.panel-note')
+    let low = false
 
     const soft: Soft = { show: 0, open: 0, type: 0, beside: 0, offered: 0, done: 0, shared: 0 }
     const asked = { aside: '', offer: '', sharing: '' }
@@ -196,7 +199,16 @@ export function VoiceScreen(props: VoiceScreenProps) {
         const short = soft.open && soft.shared ? under + 2 * PILL_ROOM + pill.offsetHeight - sheet.offsetTop : 0
         if (short > 0) lines.style.maxHeight = `${Math.max(0, lines.offsetHeight - short)}px`
         const mid = under + (sheet.offsetTop - under - pill.offsetHeight) / 2
-        pill.style.top = soft.open ? `${pillTop + (mid - pillTop) * soft.open}px` : ''
+        if (!soft.open && orbEl) {
+          const box = panel.el.getBoundingClientRect(), k = box.width / 360 || 1
+          low = pillTop + pill.offsetHeight > (orbEl.getBoundingClientRect().top - box.top) / k
+        }
+        const closed = low ? under + PILL_ROOM : pillTop
+        pill.style.top = low || soft.open ? `${closed + (mid - closed) * soft.open}px` : ''
+        // Oubli's words, and the note under them, move down below the pill.
+        const below = low ? `0 ${(pill.offsetHeight + PILL_ROOM) * soft.shared * (1 - soft.open)}px` : ''
+        if (said) said.style.translate = below
+        if (note) note.style.translate = below
       }
       // The card's words are the request's own.
       if (showing && filled !== showing.id) {
