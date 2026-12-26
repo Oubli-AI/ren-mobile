@@ -209,7 +209,6 @@ dependencies {
     implementation(libs.mozilla.sitepermissions)
     implementation(libs.mozilla.concept.engine)
     implementation(files(sherpaAar).builtBy(sherpaDownload))
-    implementation(libs.commons.compress)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

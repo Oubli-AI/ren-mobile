@@ -1043,26 +1043,27 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   The app no longer ends a voice conversation when it leaves the screen. A voice conversation in Oubli's pages (ren PR
   #78's `window.electron.voiceAwake`, which keeps a computer awake on the desktop) tells the app over `RenHost`
   (`voice-awake`): it holds the same service, and its tab keeps running while the app is out of view.
-- **"Hey Oubli"** (owner, 2026-12-12: "Hey Oubli" opens the agent, for every user; `voice/HeyRen.kt`, `TalkService`,
+- **"Hey Oubli"** (owner, 2026-12-12: "Hey Oubli" opens the agent, for every user; `voice/Ear.kt`, `TalkService`,
   `ui/HeyRenSetup.kt`): Android keeps its platform hotword (`createAlwaysOnHotwordDetector`) to preinstalled apps
   (`MANAGE_HOTWORD_DETECTION`, AOSP `core/res/AndroidManifest.xml`), so Oubli listens with sherpa-onnx 2.0.4 (k2-fsa,
   Apache-2.0): its open-vocabulary keyword spotter (`sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20`, whose tokens are English
-  phones: "Hey Oubli" written as said, "oo-blee", in four common forms, and "Hey Ren" from its `en.phone`; the
+  phones: "Hey Oubli" written as said, "oo-blee", in four common forms (owner, 2026-12-26: no more "Hey Ren"); the
   English-only gigaspeech model, which spells words in English sub-words, caught "Hey Oubli" in 0 of 20 test voices;
   sherpa-onnx's default trigger settings), read from the microphone exactly as
   sherpa-onnx's Android keyword-spotting app (`android/SherpaOnnxKws` `MainActivity`: MIC, 16 kHz, twice the minimum
   buffer, 100 ms reads, reset after each keyword). There is no voice matching (owner, 2026-12-13: "Take it out"; any
-  voice matching must be an existing solution); the voice check, its models and "Teach Oubli your voice" were removed,
-  and old installs delete their files. A locked phone asks for unlocking first (owner, 2026-12-13): "Hey Oubli" opens
+  voice matching must be an existing solution); the voice check, its models and "Teach Oubli your voice" were removed. A locked phone asks for unlocking first (owner, 2026-12-13): "Hey Oubli" opens
   the overlay with `hey_ren`, which on a locked phone hands off to the app (`ACTION_UNLOCK`); the app shows over the
   lock screen, turns the screen on and calls `KeyguardManager.requestDismissKeyguard`, which brings up Android's own
   unlock (fingerprint, face or PIN), then talks; cancelled, it goes back behind the lock. Long-press Home on a locked
   phone still shows the overlay's locked card. sherpa-onnx comes as its own Android library from its GitHub release (not on Maven Central), unchanged, native
   libraries included: Gradle's `sherpaDownload` fetches the AAR and checks its SHA-256; R8 keeps its classes' members
   and names for the JNI. Release builds leave out kotlin-reflect, which only Ktor's server (the hub test) uses. The keyword model
-  downloads once from sherpa-onnx's releases (hash-checked) into `files/hey-ren/kws-zh-en` the first time the switch is turned
-  on (Settings › Agents, and the phone setup's last step); nothing the microphone hears leaves the phone.
-  `RenRuntime.mic` is Talk during any voice conversation, Listen while "Hey Oubli" is on, its model downloaded, the
+  ships in the app's assets (`assets/kws-zh-en`: the int8 encoder and joiner, the fp32 decoder and `tokens.txt`, byte for byte
+  from the release archive, plus `keywords.txt`) and loads from there with `KeywordSpotter(assetManager, config)`, as
+  SherpaOnnxKws does (owner, 2026-12-26); the switch (Settings › Agents, and the phone setup's last step) only asks for the
+  microphone. Nothing the microphone hears leaves the phone.
+  `RenRuntime.mic` is Talk during any voice conversation, Listen while "Hey Oubli" is on, the
   microphone allowed and Oubli the default assistant, else Off; `TalkService` holds the microphone for both
   (notification "Listening for “Hey Oubli”" with Turn off), pauses listening for a conversation, and on the keyword
   calls `VoiceInteractionService.showSession`, which opens the overlay and its live voice agent as long-press Home
