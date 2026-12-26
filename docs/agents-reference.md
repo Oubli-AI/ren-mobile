@@ -844,7 +844,8 @@ pages with its `md` tool through Strands' `MCPClient` (Oubli's `RON_CRAWL4AI_URL
 
 Owner, 2026-12-23: God's Eye View (github.com/bilawalsidhu/gods-eye-view, MIT) runs on the server, unmodified, for
 every agent, with its own drawer that opens slowly. `deploy/vm/globe` builds it at one commit with its README's
-`npm ci`, `npm run doctor`, `npm run dev` and its MCP guide's `npm run build:panel`, and no keys. Its MCP server
+`npm ci`, `npm run doctor` and its MCP guide's `npm run build:panel`. The container starts by building it with the keys
+in `globe.env` and serves that build (`npm run preview`, compose.yaml), so a changed key needs a new container. Its MCP server
 (`/mcp`, an MCP App: `show_in_gods_eye_view` carries `ui://gods-eye-view/globe`) answers only requests from its own
 machine, so the `globe` service runs in Oubli's network: Oubli's `RON_GLOBE_MCP_URL` (`http://localhost:4173/mcp`) puts
 it in Oubli's `McpAppRegistry`, so every Strands agent gets its `globe_*` tools. The globe shows in a drawer that holds
