@@ -66,3 +66,15 @@ export function globeViewFromToolPart(part: ToolPart): GlobeView | null {
     result,
   }
 }
+
+/**
+ * God's Eye View's whole app at a link it gave: its links carry its own loopback address, since it builds them from the
+ * address it was asked at and only its own machine may ask (its server/mcp/plugin.js), and it has no setting for a public
+ * one. The server serves the app at `globe.<host>` (Caddy), so only the address changes. Null for any other link.
+ */
+export function globeAppLink(url: string, apiBase: string): string | null {
+  let link: URL
+  try { link = new URL(url) } catch { return null }
+  if (link.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(link.hostname)) return null
+  return `https://globe.${new URL(apiBase).hostname}${link.pathname}${link.search}${link.hash}`
+}

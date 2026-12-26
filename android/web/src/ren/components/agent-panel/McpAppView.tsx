@@ -24,7 +24,7 @@ import {
   type McpAppResourcePayload,
   type McpCallToolResultPayload,
 } from '@/lib/mcp-app'
-import { GLOBE_APP } from '@/lib/globe'
+import { GLOBE_APP, globeAppLink } from '@/lib/globe'
 import { globeClient } from '@/lib/globe-client'
 
 const HOST_INFO = { name: 'Oubli Browser', version: '1.0.0' }
@@ -209,13 +209,9 @@ export function McpAppView({ app, input, result, onSendMessage, fullscreen }: Mc
         return { mode: fullscreenRef.current && mode === 'fullscreen' ? 'fullscreen' : 'inline' }
       }
 
-      bridge.onopenlink = async ({ url }) => {
-        // God's Eye View's MCP server makes every link with the address it was asked at, and it answers only its own
-        // machine's (its server/mcp/plugin.js, LOOPBACK_HOSTS), so no other machine can load one: the globe gets the room.
-        if (app.server === GLOBE_APP.server) {
-          fullscreenRef.current?.set(true)
-          return {}
-        }
+      bridge.onopenlink = async ({ url: asked }) => {
+        // God's Eye View's links open its whole app at that view, at the server's address for it.
+        const url = app.server === GLOBE_APP.server ? globeAppLink(asked, API_BASE_URL) ?? asked : asked
         if (!isSafeMcpAppLink(url)) {
           return { isError: true }
         }

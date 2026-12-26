@@ -126,6 +126,9 @@ export function VoiceScreen(props: VoiceScreenProps) {
     const lines = $<HTMLElement>('.panel-lines')
     if (lines) { const more = document.createElement('div'); more.className = 'panel-more'; lines.append(more); setDrawer(more) }
     setField($<HTMLElement>('.panel-field'))
+    // With the drawer open while sharing, the pill sits under the state word, midway between it and the drawer (Tim, 2026-12-26).
+    const pill = $<HTMLElement>('.panel-share'), stateWord = $<HTMLElement>('.panel-state'), sheet = $<HTMLElement>('.panel-sheet')
+    const pillTop = pill ? parseFloat(getComputedStyle(pill).top) : 0
 
     const soft: Soft = { show: 0, open: 0, type: 0, beside: 0, offered: 0, done: 0, shared: 0 }
     const asked = { aside: '', offer: '', sharing: '' }
@@ -184,6 +187,11 @@ export function VoiceScreen(props: VoiceScreenProps) {
         card: showing ? 'text' : '', answer: v.answered && !v.answered.yes ? 'no' : 'yes', typed: v.typed,
         lines: p.lines.map((line) => [line.who, spoken.current(line.id), line.text] as const),
       })
+      if (pill && stateWord && sheet) {
+        const under = stateWord.offsetTop + stateWord.offsetHeight
+        const mid = under + (sheet.offsetTop - under - pill.offsetHeight) / 2
+        pill.style.top = soft.open ? `${pillTop + (mid - pillTop) * soft.open}px` : ''
+      }
       // The card's words are the request's own.
       if (showing && filled !== showing.id) {
         filled = showing.id
