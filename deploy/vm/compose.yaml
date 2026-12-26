@@ -180,7 +180,6 @@ services:
       # God's Eye View's globe for every agent (the `globe` service, on this container's loopback).
       RON_GLOBE_MCP_URL: http://localhost:4173/mcp
       # God's Eye View's whole app (Caddy's globe.<REN_HOST>), which every agent's prompt names.
-      RON_GLOBE_APP_URL: https://globe.${REN_HOST:-rivet.ron-ai.dev}
       # Every agent's Python runs in `python-sandbox` (Strands' SshSandbox), logging in with the key that service made.
       RON_PYTHON_SANDBOX_HOST: ren@python-sandbox
       RON_PYTHON_SANDBOX_KEY: /home/ren/.python-sandbox/id_ed25519
