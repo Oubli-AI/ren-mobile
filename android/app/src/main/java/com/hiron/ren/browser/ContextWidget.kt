@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
+import com.hiron.ren.BuildConfig
 import com.hiron.ren.core.PromptAttachment
 import com.hiron.ren.core.PromptAttachments
 import com.hiron.ren.core.ren

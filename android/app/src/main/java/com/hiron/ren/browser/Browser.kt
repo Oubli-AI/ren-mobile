@@ -58,6 +58,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.hiron.ren.BuildConfig
 import com.hiron.ren.MainActivity
 import com.hiron.ren.R
 import com.hiron.ren.core.RenVoice
