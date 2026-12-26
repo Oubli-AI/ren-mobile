@@ -268,7 +268,7 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
   // `@` in the message mentions the same context the link button offers; it loads only while a mention is typed.
   const [mentionOpen, setMentionOpen] = useState(false)
   const mentionSources = useContextSources(mentionOpen)
-  const composer = usePanelComposer(input, setInput, inputRef, active ? undefined
+  const composer = usePanelComposer(input, setInput, inputRef, active || maker?.make ? undefined
     : { categories: mentionSources.categories, selected: attachments.contexts, onPick: attachments.addContext, onOpenChange: setMentionOpen })
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const sessionRef = useRef(chat.sessionId)
@@ -957,7 +957,7 @@ export function usePanelComposer(input: string, setInput: (value: string) => voi
   /** A new conversation clears the last command's feedback and re-enables the command list. */
   const reset = () => { setCommandFeedback(''); setCommandsDismissed(false); setMentionDismissedAt(null) }
   return { input, setInput, inputRef, assist, commandSuggestions, selectedCommand, chooseCommand, commandFeedback, setCommandFeedback, change, keyDown, reset,
-    mention, mentionResults, selectedMention, setMentionIndex, chooseMention, mentionLoading, trackCaret,
+    mentions: Boolean(mentions), mention, mentionResults, selectedMention, setMentionIndex, chooseMention, mentionLoading, trackCaret,
     mentionSelectedIds: new Set((mentions?.selected ?? []).map((item) => item.id)) }
 }
 
@@ -1037,7 +1037,7 @@ export function PanelComposer({ composer, active, steering = active, label, plac
     </div>
     {composer.commandFeedback && <p role="status" className="mt-2 text-xs text-ink-muted dark:text-ink-inverse-muted">{composer.commandFeedback}</p>}
     <p className="mt-2 text-center text-[10.5px] tracking-[0.01em] text-ink-muted/80 dark:text-ink-inverse-muted/80">
-      {steering ? 'Steering updates the current run' : <>↵ send <span aria-hidden className="mx-1 opacity-50">·</span> ⇧↵ new line <span aria-hidden className="mx-1 opacity-50">·</span> / commands <span aria-hidden className="mx-1 opacity-50">·</span> @ context</>}
+      {steering ? 'Steering updates the current run' : <>↵ send <span aria-hidden className="mx-1 opacity-50">·</span> ⇧↵ new line <span aria-hidden className="mx-1 opacity-50">·</span> / commands{composer.mentions && <> <span aria-hidden className="mx-1 opacity-50">·</span> @ context</>}</>}
     </p>
   </>
 }
