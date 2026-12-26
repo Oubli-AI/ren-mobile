@@ -195,8 +195,11 @@ services:
     networks:
       default:
       python_sandbox:
+      # Named here for Caddy (its Caddyfile), with no fixed address, so `docker compose run ren` (jobs, bucket-cleanup.service)
+      # can still start beside it.
       globe_proxy:
-        ipv4_address: 10.73.73.3
+        aliases:
+          - globe-app
 
   # Squad's live voices (Oubli desktop's agent/rooms): a round table's speakers and a podcast's hosts, who join LiveKit
   # Cloud's rooms from here. It dials out and opens no port. Started once ren.env has LIVEKIT_URL, LIVEKIT_API_KEY,
@@ -346,4 +349,6 @@ networks:
     internal: true
     ipam:
       config:
-        - subnet: 10.73.73.0/29
+        - subnet: 10.73.73.0/28
+          # Everything but Caddy gets its address from this half, so none takes Caddy's.
+          ip_range: 10.73.73.8/29

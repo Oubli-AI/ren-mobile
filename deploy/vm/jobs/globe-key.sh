@@ -19,6 +19,8 @@ while read -r name sealed want; do
   grep -v "^$name=" globe.env.new > globe.env.next || true
   printf '%s=%s\n' "$name" "$key" >> globe.env.next
   mv globe.env.next globe.env.new
-done <<< "$keys"
+done <<EOF
+$keys
+EOF
 chmod 600 globe.env.new && mv globe.env.new globe.env
 echo "globe.env: $(cut -d= -f1 globe.env | tr '\n' ' ')"
