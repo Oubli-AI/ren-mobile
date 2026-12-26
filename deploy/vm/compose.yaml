@@ -325,9 +325,9 @@ services:
       GEV_ALLOWED_HOSTS: globe.${REN_HOST:-rivet.ron-ai.dev}
       # Caddy's address on the globe_proxy network.
       GEV_TRUSTED_PROXY_IPS: 10.73.73.2
-      # The pages that may show its embed page (?embed=1, its docs/TOOLS.md "Embed mode"): Oubli desktop's own (file:)
-      # and the phone's bundled ones (owner, 2026-12-26).
-      GEV_EMBED_FRAME_ANCESTORS: "file: https://appassets.androidplatform.net"
+      # The pages that may show its embed page (?embed=1, its docs/TOOLS.md "Embed mode"): Oubli desktop's own (ron-app:
+      # for the app's shell, file: for its quick window) and the phone's bundled ones (owner, 2026-12-26).
+      GEV_EMBED_FRAME_ANCESTORS: "ron-app: file: https://appassets.androidplatform.net"
       # Oubli's own Gemini models for its Gemini voice and typed chat (owner, 2026-12-26: "with the agent's keys").
       GEMINI_LIVE_MODEL: gemini-live-1
       GEMINI_CHAT_MODEL: gemini-4-hydrogen
