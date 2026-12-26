@@ -37,6 +37,6 @@ chmod 600 globe.env.new && mv globe.env.new globe.env
 echo "globe.env: $(cut -d= -f1 globe.env | tr '\n' ' ')"
 # The globe_proxy network's range (compose.yaml) must be free on this server before compose first makes it.
 if ! docker network inspect emrys_globe_proxy > /dev/null 2>&1 && ip -4 route | grep -q '^10\.73\.73\.'; then
-  echo "10.73.73.0/29 is in use on this server: change globe_proxy's range in compose.yaml"
+  echo "10.73.73.0/28 is in use on this server: change globe_proxy's range in compose.yaml"
   exit 1
 fi

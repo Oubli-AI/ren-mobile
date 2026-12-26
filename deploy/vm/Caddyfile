@@ -101,7 +101,7 @@ globe.{$REN_HOST:rivet.ron-ai.dev} {
 		respond 401
 	}
 	handle {
-		reverse_proxy 10.73.73.3:4173 {
+		reverse_proxy globe-app:4173 {
 			header_up -X-Forwarded-Host
 			header_up -Via
 		}
