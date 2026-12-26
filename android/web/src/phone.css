@@ -122,3 +122,8 @@ html.dark {
     flex-shrink: 0;
   }
 }
+
+/* The first run's Skip sits below the phone's status bar. */
+.oubli-first-run .fr-skip {
+  top: 52px;
+}

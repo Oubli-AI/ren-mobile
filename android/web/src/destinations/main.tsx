@@ -10,7 +10,8 @@
  * Context widget; the interview and interest graph follow that account (`useAccountProfileSync`), so one taken on the
  * desktop counts here.
  *
- * ren://welcome (`?tab=welcome`) is the phone's first run, in Oubli desktop's order: the opening sequence, then the sign-in
+ * ren://welcome (`?tab=welcome`) is the phone's first run, in Oubli desktop's order: a look to choose and the opening
+ * show, then the sign-in
  * page on Create account, then the interview; once the account has finished it, or the user goes on as a guest, the page
  * tells the app (`welcome-done`), which goes on to the phone's own setup.
  *
@@ -19,7 +20,7 @@
  * Oubli's own (a project, a document, a story, another destination) opens here, as Oubli desktop's openInternalUrl does
  * without Electron.
  */
-import { favorites, reportAccount, saveFavorites, tell } from "../host"
+import { favorites, reportAccount, saveFavorites, setTheme, tell } from "../host"
 import { phoneOAuth } from "../oauth"
 import { Shell, followTabs } from "../shell"
 import { applyTheme } from "../theme"
@@ -33,10 +34,11 @@ import { StrictMode, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { AgentWorkspace } from "@/components/agent-panel/AgentPanel"
-import { OpeningSequence } from "@/components/brand/OpeningSequence"
+import { FirstRunOpening, type Finish } from "@/components/first-run/FirstRunOpening"
 import { DESTINATIONS, type Destination } from "@/components/navigation/destinations"
 import { AuthPageLayout } from "@/layouts/AuthPageLayout"
 import { opening } from "@/lib/grid"
+import { applyThemeClasses } from "@/lib/theme"
 import { parseResearchUrl, researchUrl } from "@/lib/deep-research-api"
 import { documentsLibraryUrl, parseDocumentsLibraryUrl } from "@/lib/project-documents"
 import { markIntroSeen } from "@/lib/intro"
@@ -173,9 +175,13 @@ function Content() {
   return <HomePage />
 }
 
-/** The first run: the opening, then Create account (or a guest), then the interview, then the app's own setup. */
+/** The looks of the opening, as the app names its themes. */
+const THEME = { paper: "light", obsidian: "dark", glass: "glass" } as const
+
+/** The first run: the opening (its look becomes the app's theme), then Create account (or a guest), then the interview, then the app's own setup. */
 function Welcome() {
   const [opening, setOpening] = useState(true)
+  const [finish, setFinish] = useState<Finish>(() => (document.documentElement.classList.contains("dark") ? "obsidian" : "paper"))
   const [guest, setGuest] = useState(false)
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const surveyComplete = useOnboardingStore((state) => state.isComplete)
@@ -184,15 +190,24 @@ function Welcome() {
   const done = !opening && (guest || (isAuthenticated && profileReady && surveyComplete))
   useEffect(() => { if (isAuthenticated) markLaunched() }, [isAuthenticated])
   useEffect(() => { if (done) tell("welcome-done", { guest }) }, [done, guest])
-  // OpeningSequence makes #root inert while it plays, so it goes over the page as the desktop's gate puts it.
-  if (opening) return createPortal(<OpeningSequence onDone={() => { markIntroSeen(); setOpening(false) }} />, document.body)
+  const choose = (look: Finish) => {
+    setFinish(look)
+    applyThemeClasses(THEME[look])
+    setTheme(THEME[look])
+  }
+  // The show goes over the sign-in page and fades into it, as the desktop's gate puts it.
+  const show = opening && createPortal(<FirstRunOpening finish={finish} onFinish={choose} onDone={() => { markIntroSeen(); setOpening(false) }} />, document.body)
   if (!isAuthenticated && !guest) {
     return (
-      <AuthPageLayout>
-        <SignInPage startOnSignUp onContinueAsGuest={() => { markLaunched(); setGuest(true) }} />
-      </AuthPageLayout>
+      <>
+        {show}
+        <AuthPageLayout>
+          <SignInPage startOnSignUp onContinueAsGuest={() => { markLaunched(); setGuest(true) }} />
+        </AuthPageLayout>
+      </>
     )
   }
+  if (opening) return show
   if (guest || !profileReady || surveyComplete) return null
   return <OnboardingPage />
 }

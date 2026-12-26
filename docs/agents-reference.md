@@ -1006,9 +1006,10 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   `Surfaces.kt`, `Chrome.kt` and `Meters.kt`; the brand mark is the "ren." logotype. The app opens on the browser
   (`BrowserScreen.kt`); the screens below are the agent panel and the pages its menu opens.
   - **First run** (`Onboarding.kt`, owner 2026-12-05/08: an epic opening, then create an account first, then a setup
-    that guides): `FirstRun` shows `ren://welcome` on the whole screen (`destinations/main.tsx`'s `Welcome`): ren
-    desktop's opening sequence (`OpeningSequence`, unmodified in `src/ren`: one SVG scene per sidebar word, then Home
-    with "More life. Less everything else."), Oubli's sign-in page on Create account (or a guest), then Oubli's interview
+    that guides): `FirstRun` shows `ren://welcome` on the whole screen (`destinations/main.tsx`'s `Welcome`): Oubli
+    desktop's first-run show (`FirstRunOpening`, unmodified in `src/ren`, three.js: a look to choose, then the slogan, the
+    storm of to-dos, the name with "The browser that ..." and the logo; owner, 2026-12-26). The look chosen is the app's
+    theme (`set-theme` over `RenHost`; the activity is recreated in it once the page is through). Then Oubli's sign-in page on Create account (or a guest), then Oubli's interview
     for a new account. The page then tells the app (`welcome-done` over `RenHost`, `Settings.welcomed`), its tab
     closes, and the phone's setup takes three steps, each the rows Settings › What Oubli can use shows with whether each
     is on, checked again whenever the user comes back from Android's page: See your screen (`ScreenAccessRows`:

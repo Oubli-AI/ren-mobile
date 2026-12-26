@@ -285,6 +285,9 @@ public class Browser internal constructor(
     /** ren://welcome is through: the opening, then an account or a guest, then the interview. */
     public var welcomed: () -> Unit = {}
 
+    /** The look chosen on ren://welcome, before the opening plays. */
+    public var themeChosen: (ThemeChoice) -> Unit = {}
+
     /** An Android app of the account's Applications to install, by id: Install on the Squad run that built it. */
     public var installApplication: (id: String) -> Unit = {}
 
@@ -1237,6 +1240,7 @@ public class Browser internal constructor(
                         }
                         "account" -> accountReported(RenAccount.parse(asked))
                         "welcome-done" -> welcomed()
+                        "set-theme" -> themeChosen(ThemeChoice.of(asked.optString("theme")))
                         "vibe" -> reply.postMessage(
                             JSONObject().put("type", "vibe").put("user", browserSettings?.userId.orEmpty())
                                 .put("voice", browserSettings?.renVoice?.json() ?: JSONObject.NULL).toString(),

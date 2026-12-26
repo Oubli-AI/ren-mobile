@@ -18,6 +18,7 @@ const entries = [
   "src/stores/interestsStore.ts", "src/stores/accountProfileStore.ts", "src/utils/cn.ts", "src/index.css", "src/vite-env.d.ts", "src/pages/types/electron.ts",
   "src/components/agent-panel/AgentPanel.tsx", "src/components/agent-panel/MusicSidePanel.tsx", "src/components/agent-panel/ScreenVisionOverlay.tsx",
   "src/components/agent-panel/RepairBridge.tsx", "src/pages/ArticleReaderPage.tsx", "src/lib/theme.ts", "src/components/brand/OpeningSequence.tsx",
+  "src/components/first-run/FirstRunOpening.tsx",
 ]
 // What desktop's pages load by address rather than import: the Rive player the voice screen's persona.js loads.
 const publicFiles = ["public/vendor/rive/rive.js", "public/vendor/rive/rive.wasm"]

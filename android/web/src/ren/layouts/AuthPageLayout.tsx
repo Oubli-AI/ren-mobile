@@ -60,15 +60,13 @@ function AuthPageLayoutInner({ children }: AuthPageLayoutProps) {
 
   return (
     <div className="ron-content relative flex h-screen w-full overflow-hidden bg-surface-0 text-ink dark:bg-surface-900 dark:text-ink-inverse">
-      {/* The poster: the tagline, the meridian with nothing left on your mind, and the name's meaning. */}
+      {/* The poster: Oubli's logo with the slogan (Tim, 2026-12-26), the meridian, and the name's meaning. */}
       <motion.div
-        className="relative hidden flex-col justify-between border-r border-[rgb(var(--oubli-hairline))] p-11 lg:flex lg:w-[52%] xl:w-[56%] xl:p-14"
+        className="relative hidden flex-col justify-end border-r border-[rgb(var(--oubli-hairline))] p-11 lg:flex lg:w-[52%] xl:w-[56%] xl:p-14"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.6, ease: EASE }}
       >
-        <OubliWordmark className="text-[22px]" />
-
         <div>
           <motion.div
             {...rise(0.08)}
@@ -84,16 +82,17 @@ function AuthPageLayoutInner({ children }: AuthPageLayoutProps) {
             animate={{ scaleX: 1 }}
             transition={{ duration: 1.1, delay: 0.2, ease: EASE }}
           />
-          <motion.h1
-            {...rise(0.16)}
-            className="mt-10 font-display text-[clamp(3rem,6vw,6.5rem)] font-normal leading-[0.94] tracking-[-0.04em]"
-          >
-            Forget the
-            <br />
-            busywork.
+          <motion.h1 {...rise(0.16)} className="mt-12 text-[clamp(3.5rem,8vw,8.5rem)] leading-none text-ink dark:text-ink-inverse">
+            <OubliWordmark variant="hairline" />
           </motion.h1>
           <motion.p
-            {...rise(0.24)}
+            {...rise(0.22)}
+            className="mt-10 max-w-[34rem] font-display text-[clamp(1.75rem,2.9vw,3rem)] font-normal leading-[1.04] tracking-[-0.035em]"
+          >
+            {BRAND.slogan}
+          </motion.p>
+          <motion.p
+            {...rise(0.3)}
             className="mt-10 max-w-[30rem] text-[15px] leading-relaxed text-ink-secondary dark:text-ink-inverse-secondary"
           >
             <span className="font-medium italic text-ink dark:text-ink-inverse">oubli</span>, French, noun. Forgetting: the relief
@@ -111,12 +110,12 @@ function AuthPageLayoutInner({ children }: AuthPageLayoutProps) {
           transition={{ duration: 0.6, delay: 0.12, ease: EASE }}
         >
           {/* Brand header when the split poster is hidden (narrow windows) */}
-          <motion.div className="mb-9 space-y-3 lg:hidden" {...rise(0)}>
+          <motion.div className="mb-9 space-y-6 lg:hidden" {...rise(0)}>
             <h1>
-              <OubliWordmark className="text-[26px] text-ink dark:text-ink-inverse" />
+              <OubliWordmark variant="hairline" className="text-[clamp(3rem,15vw,4.5rem)] text-ink dark:text-ink-inverse" />
             </h1>
-            <p className="font-display text-lg font-normal tracking-tight text-ink-secondary dark:text-ink-inverse-secondary">
-              {BRAND.tagline}
+            <p className="font-display text-2xl font-normal leading-[1.1] tracking-tight text-ink-secondary dark:text-ink-inverse-secondary">
+              {BRAND.slogan}
             </p>
           </motion.div>
 
