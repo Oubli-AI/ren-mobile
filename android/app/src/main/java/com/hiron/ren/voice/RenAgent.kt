@@ -34,6 +34,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -44,8 +47,8 @@ import java.util.UUID
  * Oubli's ElevenLabs agents, connected straight through the ElevenLabs Android SDK: [start] a voice or text
  * session, [sendText], [switchMode], [stop]. Every session starts with the user's id and their `perm_*` grants
  * as dynamic variables; the agents call the phone tools, `request_approval`, Oubli's browser ([browse]) and, with a
- * [search], the search tools ([SearchTools]) as client tools; the voice agent also has its Matrix ([matrix]). The chat is
- * built from the session's server messages ([ChatEvents]).
+ * [search], the search tools ([SearchTools]) as client tools. The chat is built from the session's server messages
+ * ([ChatEvents]).
  */
 public class RenAgent(
     private val context: Context,
@@ -65,8 +68,10 @@ public class RenAgent(
     private var starting: Job? = null
     private var queued = mutableListOf<String>()
 
-    /** ElevenLabs UI's Matrix for the voice agent, while a voice session is on. */
-    public val matrix: AgentMatrix = AgentMatrix()
+    override val presence: VoicePresence = VoicePresence()
+
+    private val _muted = MutableStateFlow(false)
+    override val muted: StateFlow<Boolean> = _muted.asStateFlow()
 
     @Volatile
     override var mode: AgentMode? = null
@@ -78,7 +83,7 @@ public class RenAgent(
         val messages = mutableListOf<String>().also { queued = it }
         firstMessage?.let(messages::add)
         this.mode = mode
-        if (mode == AgentMode.Voice) matrix.start()
+        if (mode == AgentMode.Voice) presence.start()
         update { it.copy(voice = mode == AgentMode.Voice) }
         starting = scope.launch(Dispatchers.Main) {
             var started: ConversationSession? = null
@@ -137,9 +142,22 @@ public class RenAgent(
         session = null
         mode = null
         ending?.let(::end)
-        matrix.stop()
+        presence.stop()
+        _muted.value = false
         update { it.copy(activity = if (it.activity == Activity.Listening) Activity.Idle else it.activity, voice = false) }
     }
+
+    /** The SDK's `setMicMuted`. */
+    override fun mute(on: Boolean) {
+        val live = session ?: return
+        scope.launch(Dispatchers.Main) {
+            live.setMicMuted(on)
+            _muted.value = on
+        }
+    }
+
+    /** The ElevenLabs Android SDK has no way to cut the agent off (ConversationSession, 0.13.0); the agent hears the user over it. */
+    override fun cutIn() {}
 
     private fun end(ending: ConversationSession) {
         scope.launch(Dispatchers.Main) { val _ = runCatching { ending.endSession() } }
@@ -154,11 +172,10 @@ public class RenAgent(
             dynamicVariables = settings.permissionVariables() + ("user_id" to settings.userId),
             textOnly = !voice,
             clientTools = AgentTools.build(::runOnPhone) + (AgentTools.REQUEST_APPROVAL to AgentTools.approval(approve)) + browse +
-                search?.let { SearchTools.build(it, update) }.orEmpty() +
-                (if (voice) mapOf(AgentMatrix.TOOL to matrix.tool) else emptyMap()),
+                search?.let { SearchTools.build(it, update) }.orEmpty(),
             onConnect = {
                 connected.complete(Unit)
-                if (voice) onMain(gen) { matrix.connected() }
+                if (voice) onMain(gen) { presence.connected() }
             },
             onDisconnect = { details ->
                 connected.completeExceptionally(IllegalStateException("the agent ended the session"))
@@ -178,7 +195,7 @@ public class RenAgent(
                     if (mode != heard) {
                         heard = mode
                         activity(if (mode == ConversationMode.LISTENING) Activity.Listening else Activity.Idle)
-                        if (voice) matrix.speaking(mode == ConversationMode.SPEAKING)
+                        if (voice) presence.speaking(mode == ConversationMode.SPEAKING)
                     }
                 }
             },
@@ -193,17 +210,17 @@ public class RenAgent(
             },
             onAgentToolRequest = { request ->
                 onMain(gen) {
-                    if (voice) matrix.toolStarted(request.toolCallId)
+                    if (voice) presence.toolStarted(request.toolCallId)
                     update { ChatEvents.toolRequested(it, request.toolCallId, request.toolName, request.toolType) }
                 }
             },
             onAgentToolResponse = { name, id, type, isError ->
                 onMain(gen) {
-                    if (voice) matrix.toolEnded(id)
+                    if (voice) presence.toolEnded(id)
                     update { ChatEvents.toolResponded(it, id, name, type, isError) }
                 }
             },
-            onAudioFrame = if (voice) { frame -> if (gen == generation) matrix.audio(frame) } else null,
+            onAudioFrame = if (voice) { frame -> if (gen == generation) presence.audio(frame) } else null,
             onStatusChange = { status ->
                 if (status == ConversationStatus.DISCONNECTED || status == ConversationStatus.ERROR) onMain(gen) { activity(Activity.Idle) }
             },
@@ -250,7 +267,7 @@ public class RenAgent(
     private fun fail(gen: Int, error: String) {
         if (gen != generation) return
         mode = null
-        matrix.stop()
+        presence.stop()
         failed(error)
     }
 

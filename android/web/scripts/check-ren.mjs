@@ -1,4 +1,4 @@
-// Verifies that the copied files under src/ren and src/data (ren desktop's) and src/elevenlabs (ElevenLabs UI's) are the
+// Verifies that the copied files under src/ren, src/data and src/ren-public (ren desktop's) and src/elevenlabs (ElevenLabs UI's) are the
 // ones their SHA256SUMS record (see each SOURCE.txt).
 import { createHash } from "node:crypto"
 import { readFileSync, readdirSync } from "node:fs"
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src")
 
 const problems = []
-for (const folder of ["ren", "data", "elevenlabs"]) {
+for (const folder of ["ren", "data", "ren-public", "elevenlabs"]) {
   const root = path.join(src, folder)
   const recorded = new Map(
     readFileSync(path.join(root, "SHA256SUMS"), "utf8")

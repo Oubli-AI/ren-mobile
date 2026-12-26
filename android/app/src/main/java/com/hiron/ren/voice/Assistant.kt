@@ -1,5 +1,7 @@
 package com.hiron.ren.voice
 
+import kotlinx.coroutines.flow.StateFlow
+
 public enum class AgentMode { Voice, Text }
 
 /**
@@ -20,6 +22,18 @@ public interface Assistant {
     public fun stop()
 
     public fun hasMicrophone(): Boolean
+
+    /** The voice session as the voice screen follows it. */
+    public val presence: VoicePresence
+
+    /** Whether the user muted the microphone in this voice session. */
+    public val muted: StateFlow<Boolean>
+
+    /** Mutes or unmutes the microphone for the rest of this voice session. */
+    public fun mute(on: Boolean)
+
+    /** Cuts the agent off while it speaks, where the provider allows it. */
+    public fun cutIn()
 }
 
 /**

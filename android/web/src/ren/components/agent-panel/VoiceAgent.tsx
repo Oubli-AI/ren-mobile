@@ -2,17 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { WebPreview, WebPreviewBody } from '@/components/ai-elements/web-preview'
-import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import { Message, MessageContent, MessageResponse } from '@/components/ai-elements/message'
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from '@/components/ai-elements/chain-of-thought'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
-import { AudioLinesIcon, ChevronDownIcon, MicIcon, MicOffIcon, MonitorUpIcon, CameraIcon, SquareIcon, PauseIcon, PhoneIcon, RefreshCwIcon } from 'lucide-react'
+import { ChevronDownIcon } from 'lucide-react'
 import { VoiceSettings } from './VoiceSettings'
+import { VoiceScreen } from './VoiceScreen'
 import { SearchChain } from '@/components/shared/SearchSteps'
 import { extractSearchView, isSearchToolCall } from '@/lib/search-view'
 import { useVoiceSettingsStore } from '@/stores/voiceSettingsStore'
-import { DUPLEX_LIVE_MODEL, liveModelLabel, micConstraints, isMicUnavailableError, personaState, personaCaption } from '@/lib/voice-settings'
+import { DUPLEX_LIVE_MODEL, liveModelLabel, micConstraints, isMicUnavailableError, personaState } from '@/lib/voice-settings'
 import type { LiveDuplex } from '@/context/AgentUiContext'
 import {
   EMPTY_LIVE_STATE, authFrame, canHandOff, contextFrame, isIssueScope, isScopeBlocker, liveQuery, pendingTools,
@@ -31,34 +30,12 @@ import { useLiveMusicStore } from '@/stores/liveMusicStore'
 import { LIVE_API_BASE_URL } from '@/pages/types/api'
 import { checkLiveApi, liveSocketUrl } from '@/lib/live-api'
 import { projectEndpoint } from '@/lib/project-endpoint'
-import { chosenMatrix, followVoice, frequencyLevels, MATRIX_BANDS, type MatrixShow } from '@/lib/elevenlabs-agents'
-import { AgentMatrix } from './ElevenLabsAgent'
 
 type Capture = { stream: MediaStream | null; timer: number }
 
 /** Graceful stop: how long to wait for `bidi_connection_stop` before force-closing. */
 const STOP_GRACE_MS = 15_000
 
-/** How often the Matrix reads the agent's audio while it speaks, as ElevenLabs UI's `useMultibandVolume` does. */
-const LEVELS_MS = 32
-
-/** The agent's audio as the Matrix's levels: 100 to 8000 Hz, the band ElevenLabs' SDK gives the ElevenLabs voice's Matrix. */
-function voiceLevels(frequency: { data: Uint8Array; binHz: number } | null): number[] {
-  if (!frequency) return Array.from({ length: MATRIX_BANDS }, () => 0)
-  return frequencyLevels(frequency.data.subarray(Math.floor(100 / frequency.binHz), Math.ceil(8000 / frequency.binHz)))
-}
-
-/** Live console: round hairline controls. The live microphone is volt, Pause is ink, Stop sharing is danger. */
-const CONSOLE_BUTTON = cn(
-  'size-10 rounded-full border-surface-200 bg-surface-0 text-ink-secondary shadow-none transition-colors duration-150',
-  'hover:bg-surface-50 hover:text-ink disabled:opacity-40',
-  'focus-visible:ring-2 focus-visible:ring-blurple-600/70 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0',
-  'dark:border-surface-800 dark:bg-surface-900 dark:text-ink-inverse-secondary dark:hover:bg-surface-850 dark:hover:text-ink-inverse',
-  'dark:focus-visible:ring-blurple-400/70 dark:focus-visible:ring-offset-surface-900',
-)
-const CONSOLE_VOLT = 'border-transparent bg-blurple-600 text-white hover:bg-blurple-700 hover:text-white active:bg-blurple-800 dark:border-transparent dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300 dark:hover:text-ink'
-const CONSOLE_INK = 'border-transparent bg-ink text-white hover:bg-surface-800 hover:text-white dark:border-transparent dark:bg-ink-inverse dark:text-ink dark:hover:bg-surface-200 dark:hover:text-ink'
-const CONSOLE_DANGER = 'border-transparent bg-danger text-white hover:bg-danger/90 hover:text-white dark:border-transparent dark:bg-danger dark:text-white dark:hover:bg-danger/90 dark:hover:text-white'
 const WARNING_NOTE = 'rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300'
 const DANGER_NOTE = 'rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200'
 
@@ -94,7 +71,7 @@ type LiveToolOutput = {
 }
 
 export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId, issue,
-  externalPrompt, onExternalPromptConsumed, registerHandOff, onToolSettled, owner = 'panel', compact = false, duplex, onDuplexEnd }: VoiceAgentProps) {
+  externalPrompt, onExternalPromptConsumed, registerHandOff, onToolSettled, owner = 'panel', duplex, onDuplexEnd }: VoiceAgentProps) {
   const [live, setLive] = useState<LiveState>(EMPTY_LIVE_STATE)
   const [toolOutputs, setToolOutputs] = useState<Record<string, LiveToolOutput>>({})
   // Live always drives the user's own browser; the server moves a thread to the cloud browser only on takeover.
@@ -108,14 +85,13 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
   const [error, setError] = useState('')
   const [permissionDeniedKind, setPermissionDeniedKind] = useState<'microphone' | 'camera' | null>(null)
   const [stopping, setStopping] = useState(false)
-  const [chosen, setChosen] = useState<MatrixShow | null>(null)
-  const [levels, setLevels] = useState<number[]>(() => voiceLevels(null))
   const socket = useRef<WebSocket | null>(null)
   const capture = useRef<Capture | null>(null)
   const capturePending = useRef(false)
   const generation = useRef(0)
   const microphone = useRef<MediaStream | null>(null)
   const micAudio = useRef<AudioContext | null>(null)
+  const micLevel = useRef(0)
   const video = useRef<HTMLVideoElement | null>(null)
   const state = useRef(live)
   state.current = live
@@ -185,7 +161,6 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
     sink.close()
     musicSink.close()
     setStopping(false)
-    setChosen(null)
     useLiveSessionStore.getState().release(historyKey, owner)
     const { turns, journalHtml, journalSaved, model, voice, effort, unknownResults, historySource } = state.current
     commit({
@@ -354,11 +329,6 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
           if (typeof result.toolUseId === 'string' && result.toolUseId) {
             const toolId = result.toolUseId
             const resultStatus = typeof result.status === 'string' ? result.status : undefined
-            const use = state.current.turns.find((turn) => turn.id === toolId && turn.toolName === 'matrix_show')
-            if (use && resultStatus === 'success') {
-              const picked = chosenMatrix(use.toolInput)
-              if ('show' in picked) setChosen(picked.show)
-            }
             const structured = result.structuredContent ?? result.structured_content
             setToolOutputs((prev) => ({
               ...prev,
@@ -535,6 +505,7 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
       let pending: number[] = []
       node.port.onmessage = (event: MessageEvent<Float32Array>) => {
         if (socket.current?.readyState !== WebSocket.OPEN || micAudio.current !== context) return
+        micLevel.current = event.data.reduce((loudest, value) => Math.max(loudest, Math.abs(value)), 0)
         pending.push(...event.data)
         if (pending.length < 1600) return
         const bytes = new Uint8Array(pending.length * 2)
@@ -590,110 +561,111 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
 
   const agentSpeaking = status === 'ready' && (live.playing || live.turns.some((turn) => turn.role === 'assistant' && turn.kind !== 'tool' && !turn.final))
   const presence = agentSpeaking ? 'speaking' : personaState(status, live.activity)
-  const caption = personaCaption(status, live.activity, mic, source)
-  const active = !!source || mic || live.playing
   const pending = pendingTools(live)
-  useEffect(() => {
-    if (!agentSpeaking) return
-    const timer = setInterval(() => setLevels(voiceLevels(sink.frequencyData())), LEVELS_MS)
-    return () => clearInterval(timer)
-  }, [agentSpeaking, sink.frequencyData])
-  const matrix = chosen ?? followVoice({ connecting: status === 'connecting', tools: pending.length, speaking: agentSpeaking, levels })
   const blocker = isScopeBlocker(live.errorCode) ? live.error : null
   // The thread's history lives in the native session (Threads list / `GET /sessions/{id}/thread`); this
   // view shows the turns of the current socket, which the BidiAgent restored into and appends to natively.
   const turns = live.turns
   const foreignOwner = Boolean(holder) && !claimed
 
-  // Styling only: any active capture (screen, camera, microphone) reads as recording.
-  const capturing = !!source || mic
+  // Tapping the microphone before Live is connected connects it, then opens the microphone.
+  const micWanted = useRef(false)
+  useEffect(() => {
+    if (status === 'ready' && micWanted.current) { micWanted.current = false; void startMic() }
+    if (status === 'idle') micWanted.current = false
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status])
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const speech = turns.filter((turn) => turn.kind !== 'tool' && turn.text.trim())
+  const said = speech.at(-1)
+  const level = () => {
+    if (agentSpeaking) {
+      const heard = sink.frequencyData()
+      if (!heard) return 0
+      const band = heard.data.subarray(0, Math.max(1, Math.floor(4000 / heard.binHz)))
+      return Math.max(...band) / 255
+    }
+    return mic ? micLevel.current : 0
+  }
+  const ready = status === 'ready'
+  const offline = status === 'idle' && Boolean(error) && !permissionDeniedKind
+  const screen = stopping ? { look: 'thinking' as const, word: 'Finishing pending work…', mic: 'stop' as const }
+    : permissionDeniedKind === 'microphone' ? { look: 'idle' as const, word: 'Microphone off', mic: 'off' as const }
+    : offline ? { look: 'asleep' as const, word: 'No connection', mic: 'off' as const }
+    : status === 'idle' ? { look: 'idle' as const, word: 'Tap to talk', mic: 'ready' as const }
+    : status === 'connecting' ? { look: 'thinking' as const, word: 'Connecting', mic: 'ready' as const }
+    : presence === 'speaking' ? { look: 'speaking' as const, word: 'Speaking', mic: 'stop' as const }
+    : presence === 'thinking' ? { look: 'thinking' as const, word: 'Thinking', mic: 'stop' as const }
+    : !mic ? { look: 'asleep' as const, word: 'Muted', mic: 'off' as const }
+    : { look: 'listening' as const, word: 'Listening', mic: 'on' as const }
+  const onMic = () => {
+    if (foreignOwner || stopping) return
+    if (status === 'idle') { micWanted.current = true; void connect(); return }
+    if (status !== 'ready') return
+    if (screen.mic === 'stop') stopPlayback()
+    else if (mic) stopMic()
+    else void startMic()
+  }
+  const unavailable = !ready || stopping
   return <div className="relative flex h-full min-h-0 w-full flex-1 flex-col">
-      <div className="relative flex min-h-0 flex-1 basis-0 flex-col gap-3 overflow-y-auto overscroll-contain scrollbar-thin px-4 pb-4 pt-4">
+    <VoiceScreen {...screen} onMic={onMic}
+      end={{ label: 'End', disabled: !ready || stopping, onClick: () => void gracefulStop(true) }}
+      said={said ? { id: said.id, who: said.role === 'user' ? 'you' : 'oubli', text: said.text } : null}
+      lines={speech.map((turn) => ({ id: turn.id, who: turn.role === 'user' ? 'you' : 'oubli', text: turn.text }))}
+      level={level}
+      aside={screen.word === 'Muted' ? 'Tap the microphone when you want me.' : offline ? error : undefined}
+      offer={offline ? { label: 'Try again', onClick: () => void connect() }
+        : permissionDeniedKind === 'microphone' ? { label: 'Turn on the microphone', onClick: () => void (window.electron?.media?.openSettings ? window.electron.media.openSettings('microphone') : startMic()) }
+        : null}
+      sharing={source ? { label: source === 'screen' ? 'Sharing your screen' : source === 'camera' ? 'Sharing your camera' : 'Sharing this page', onClick: stopVideo } : null}
+      tools={{
+        screen: { label: 'Screen', disabled: unavailable || !!source, onClick: () => void startVideo('screen') },
+        camera: { label: 'Camera', disabled: unavailable || !!source, onClick: () => void startVideo('camera') },
+        page: { label: 'This page', disabled: unavailable || !!duplex, onClick: () => void sendContext() },
+        voice: { label: 'Voice', onClick: () => setSettingsOpen((was) => !was) },
+      }}
+      onSend={duplex ? undefined : sendText}
+      more={<div className="dark flex flex-col gap-3 text-ink-inverse">
         {foreignOwner && <div role="alert" className={WARNING_NOTE}>
           A Live session for this conversation is already open in another view (<span className="font-mono">{holder}</span>). Stop it there before connecting here.
         </div>}
-        {(status === 'ready' || status === 'connecting') && <AgentMatrix show={matrix} />}
-        <div className={cn('shrink-0 rounded-2xl border border-surface-200 bg-surface-0 px-3 pb-3 pt-2.5 dark:border-surface-800 dark:bg-surface-900', compact && 'pb-2.5 pt-2')}>
-          <section aria-label="Live status" className={cn('flex w-full items-start justify-between gap-3 border-b border-surface-200 pb-2.5 dark:border-surface-800', compact && 'pb-2')}>
-            <p role="status" className="flex min-w-0 items-start gap-2 pt-1 text-[13px] font-medium leading-snug text-ink dark:text-ink-inverse">
-              <span aria-hidden className={cn('mt-[5px] size-2 shrink-0 rounded-full', status === 'ready' ? 'bg-success' : status === 'connecting' ? 'bg-amber-400' : 'bg-surface-300 dark:bg-surface-600')} />
-              <span className="min-w-0">{stopping ? 'Finishing pending work…' : caption}{status === 'ready' && live.processing && !live.playing ? ' · working' : ''}</span>
-            </p>
-            {active && <span className={cn('inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold',
-              capturing ? 'bg-ink text-white dark:bg-ink-inverse dark:text-ink' : 'bg-surface-100 text-ink-secondary dark:bg-surface-850 dark:text-ink-inverse-secondary')}>
-              <span aria-hidden className={cn('size-1.5 rounded-full', capturing ? 'bg-danger' : 'bg-blurple-600 dark:bg-blurple-400')} />
-              {source === 'screen' ? 'Sharing screen' : source === 'camera' ? 'Sharing camera' : source === 'page' ? 'Seeing this page' : mic ? 'Microphone on' : presence === 'speaking' ? 'Speaking' : 'Active'}
-            </span>}
-          </section>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-3">
-            <Button type="button" size="icon" variant="outline" className={cn(CONSOLE_BUTTON, mic && CONSOLE_VOLT)} disabled={status !== 'ready' || stopping} aria-pressed={mic} aria-label={mic ? 'Mute microphone' : 'Turn on microphone'} title={mic ? 'Mute microphone' : 'Turn on microphone'} onClick={() => mic ? stopMic() : void startMic()}>
-              {mic ? <MicIcon /> : <MicOffIcon />}
-            </Button>
-            <Button type="button" size="icon" variant="outline" className={CONSOLE_BUTTON} disabled={status !== 'ready' || !!source || stopping} aria-label="Share screen" title="Share screen" onClick={() => void startVideo('screen')}><MonitorUpIcon /></Button>
-            <Button type="button" size="icon" variant="outline" className={CONSOLE_BUTTON} disabled={status !== 'ready' || !!source || stopping} aria-label="Share camera" title="Share camera" onClick={() => void startVideo('camera')}><CameraIcon /></Button>
-            {source && <Button type="button" size="icon" variant="outline" className={cn(CONSOLE_BUTTON, CONSOLE_DANGER)} aria-label="Stop sharing" title="Stop sharing" onClick={stopVideo}><SquareIcon /></Button>}
-            {!duplex && <Button type="button" size="icon" variant="outline" className={CONSOLE_BUTTON} disabled={status !== 'ready' || stopping} aria-label="Share current page and conversation as context" title="Share this page and conversation as context" onClick={() => void sendContext()}><RefreshCwIcon /></Button>}
-            {status === 'ready' && <Button type="button" size="icon" variant="outline" className={cn(CONSOLE_BUTTON, CONSOLE_INK)} disabled={stopping} aria-label="Pause Live session" title="Pause Live session" onClick={() => void gracefulStop(true)}><PauseIcon /></Button>}
-          </div>
-        </div>
-        {status !== 'ready' && <Button type="button" className="h-10 w-full shrink-0 rounded-xl bg-blurple-600 text-[13px] font-semibold text-white shadow-none transition-colors duration-150 hover:bg-blurple-700 active:bg-blurple-800 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-blurple-600/70 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0 dark:bg-blurple-400 dark:text-ink dark:hover:bg-blurple-300 dark:focus-visible:ring-blurple-400/70 dark:focus-visible:ring-offset-surface-900" onClick={() => void connect()}
-          disabled={status === 'connecting' || stopping || foreignOwner}
-          aria-label="Connect Live">
-          <PhoneIcon />
-          {status === 'connecting' ? 'Connecting…' : 'Connect Live'}
-        </Button>}
-        <Accordion type="single" collapsible className="shrink-0 rounded-2xl border border-surface-200 bg-surface-0 px-3 dark:border-surface-800 dark:bg-surface-900">
-          <AccordionItem value="conversation" className="border-none">
-            <AccordionTrigger className="py-3 text-[13px] font-semibold text-ink hover:no-underline dark:text-ink-inverse">
-              <span className="flex items-center gap-2">Live conversation{turns.length > 0 && <span aria-hidden className="font-mono text-[11px] font-medium tabular-nums text-ink-muted dark:text-ink-inverse-muted">{turns.length}</span>}</span>
-            </AccordionTrigger>
-            <AccordionContent>
-              {duplex ? <p className="text-[12px] text-ink-muted dark:text-ink-inverse-muted">{liveModelLabel(DUPLEX_LIVE_MODEL)} · talk, no typing</p> : <VoiceSettings micDeviceId={settings.micDeviceId} onMicDeviceChange={settings.setMicDeviceId} micLocked={mic}
-                model={settings.model} onModelChange={settings.setModel}
-                voice={settings.voice} onVoiceChange={settings.setVoice} effort={settings.effort} onEffortChange={settings.setEffort}
-                sessionLocked={status !== 'idle'} />}
-              <Conversation className="relative mt-4 min-h-[12rem] border-t border-surface-200 pt-4 dark:border-surface-800">
-                <ConversationContent className="gap-3 p-0">
-                  {!turns.length && !live.reasoning && <ConversationEmptyState icon={<AudioLinesIcon className="size-5" aria-hidden />} title="Nothing said yet" description="Talk or type. Every turn lands here." className="py-6 text-xs" />}
-                  <LiveTranscript turns={turns} toolOutputs={toolOutputs} reasoning={live.reasoning} streaming={live.processing} />
-                </ConversationContent>
-                <ConversationScrollButton />
-              </Conversation>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
+        {settingsOpen && (duplex ? <p className="text-[12px] text-ink-inverse-muted">{liveModelLabel(DUPLEX_LIVE_MODEL)} · talk, no typing</p> : <VoiceSettings micDeviceId={settings.micDeviceId} onMicDeviceChange={settings.setMicDeviceId} micLocked={mic}
+          model={settings.model} onModelChange={settings.setModel}
+          voice={settings.voice} onVoiceChange={settings.setVoice} effort={settings.effort} onEffortChange={settings.setEffort}
+          sessionLocked={status !== 'idle'} />)}
+        <LiveTranscript turns={turns.filter((turn) => turn.kind === 'tool')} toolOutputs={toolOutputs} reasoning={live.reasoning} streaming={live.processing} />
         {live.warnings.map((warning) => <p key={warning} role="status" className={WARNING_NOTE}>{warning}</p>)}
         {live.restartNotice && <p role="status" className={WARNING_NOTE}>{live.restartNotice}</p>}
         {live.unknownResults?.length ? <p role="status" className={WARNING_NOTE}>
           Stopped with <span className="font-mono tabular-nums">{live.unknownResults.length}</span> tool result{live.unknownResults.length === 1 ? '' : 's'} unknown. Nothing was replayed; check the affected files or pages before continuing.
         </p> : null}
-        <video ref={video} autoPlay muted playsInline className={source ? 'w-full shrink-0 rounded-xl border border-surface-200 bg-surface-950 dark:border-surface-800' : 'hidden'} />
+        <video ref={video} autoPlay muted playsInline className={source && source !== 'page' ? 'w-full shrink-0 rounded-xl border border-surface-800 bg-surface-950' : 'hidden'} />
         {blocker && <div role="alert" className={DANGER_NOTE}>
           <p className="font-semibold">Live is not available for this {isIssueScope(agentScope) ? 'issue' : 'agent'}</p>
           <p className="mt-1 whitespace-pre-wrap break-words">{blocker}</p>
         </div>}
-        {error && !blocker && <div role="alert" className={DANGER_NOTE}>
+        {error && !blocker && !offline && <div role="alert" className={DANGER_NOTE}>
           <p className="whitespace-pre-wrap break-words">{error}</p>
-          {permissionDeniedKind && window.electron?.media?.openSettings && (
-            <Button type="button" size="sm" variant="outline" className="mt-2.5 h-8 rounded-lg border-red-200 bg-surface-0 px-3 text-xs font-semibold text-red-800 shadow-none hover:bg-red-100 hover:text-red-900 dark:border-red-900/60 dark:bg-surface-900 dark:text-red-200 dark:hover:bg-red-950/60 dark:hover:text-red-100"
-              onClick={() => void window.electron?.media?.openSettings(permissionDeniedKind)}>
-              Open {permissionDeniedKind === 'camera' ? 'Camera' : 'Microphone'} settings
+          {permissionDeniedKind === 'camera' && window.electron?.media?.openSettings && (
+            <Button type="button" size="sm" variant="outline" className="mt-2.5 h-8 rounded-lg border-red-900/60 bg-surface-900 px-3 text-xs font-semibold text-red-200 shadow-none hover:bg-red-950/60 hover:text-red-100"
+              onClick={() => void window.electron?.media?.openSettings('camera')}>
+              Open Camera settings
             </Button>
           )}
         </div>}
-        {pending.length > 0 && <p role="status" className="text-[11px] text-ink-muted dark:text-ink-inverse-muted"><span className="font-mono tabular-nums">{pending.length}</span> tool call{pending.length === 1 ? '' : 's'} running · switching to Chat waits for them</p>}
-        {live.journalHtml && <details className="group shrink-0 rounded-2xl border border-surface-200 bg-surface-0 p-3 dark:border-surface-800 dark:bg-surface-900">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-semibold text-ink dark:text-ink-inverse [&::-webkit-details-marker]:hidden">
+        {pending.length > 0 && <p role="status" className="text-[11px] text-ink-inverse-muted"><span className="font-mono tabular-nums">{pending.length}</span> tool call{pending.length === 1 ? '' : 's'} running · switching to Chat waits for them</p>}
+        {live.journalHtml && <details className="group shrink-0 rounded-2xl border border-surface-800 bg-surface-900 p-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-semibold [&::-webkit-details-marker]:hidden">
             <span>Session journal</span>
             <span className="flex min-w-0 items-center gap-2">
-              <span className={cn('truncate font-mono text-[11px] font-medium', live.journalSaved ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-300')}>{live.journalSaved ? 'saved to configured storage' : 'save failed'}</span>
-              <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-ink-muted transition-transform duration-200 group-open:rotate-180 dark:text-ink-inverse-muted" />
+              <span className={cn('truncate font-mono text-[11px] font-medium', live.journalSaved ? 'text-emerald-400' : 'text-red-300')}>{live.journalSaved ? 'saved to configured storage' : 'save failed'}</span>
+              <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-ink-inverse-muted transition-transform duration-200 group-open:rotate-180" />
             </span>
           </summary>
           <WebPreview className="mt-3 h-72"><WebPreviewBody srcDoc={live.journalHtml} sandbox="" title="Live session journal" /></WebPreview>
         </details>}
-      </div>
-    </div>
+      </div>} />
+  </div>
 }
 
 function LiveTranscript({

@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useConversation, useConversationClientTool, type ClientTools } from '@elevenlabs/react'
-import { PhoneIcon, PhoneOffIcon } from 'lucide-react'
-import { Matrix, chevronLeft, chevronRight, digits, loader, pulse, snake, wave, type Frame } from '@/elevenlabs/components/ui/matrix'
 import { Confirmation, ConfirmationAction, ConfirmationActions, ConfirmationRequest, ConfirmationTitle } from '@/components/ai-elements/confirmation'
 import { buildSearchRonUrl, looksLikeUrl } from '@/components/chrome/UrlBar'
 import { toNavigableUrl } from '@/lib/navigable-url'
@@ -9,16 +7,11 @@ import { useVoiceAwake } from '@/lib/voice-awake'
 import { useSearchStore } from '@/stores/searchStore'
 import type { PanelMessage, ToolPart } from '@/lib/panel-stream'
 import {
-  approvalResult, BROWSER_TOOLS, chosenMatrix, followVoice, frequencyLevels, MATRIX_BANDS, sessionVariables, TEXT_AGENT_ID, VOICE_AGENT_ID,
-  type MatrixShow,
+  approvalResult, BROWSER_TOOLS, sessionVariables, TEXT_AGENT_ID, VOICE_AGENT_ID,
 } from '@/lib/elevenlabs-agents'
-import { cn } from '@/utils/cn'
-import './elevenlabs-matrix.css'
+import { VoiceScreen } from './VoiceScreen'
 
-/** How often the Matrix reads the agent's audio while it speaks, as ElevenLabs UI's `useMultibandVolume` does. */
-const LEVELS_MS = 32
-
-interface Approval { action: string; details: string }
+interface Approval { id: string; action: string; details: string }
 
 function message(role: PanelMessage['role'], text: string): PanelMessage {
   return { id: `elevenlabs-${crypto.randomUUID()}`, role, parts: [{ kind: 'text', key: crypto.randomUUID(), path: [], text }] }
@@ -41,8 +34,8 @@ function address(parameters: Record<string, unknown>): Record<string, unknown> {
 /**
  * The owner's ElevenLabs agents in the agent panel, through ElevenLabs' own SDK and nothing between: typing talks to
  * the text agent (a text-only session, opened by the first message), the voice view to the voice agent. The desktop
- * answers the client tools it can: the 12 `browser_*` tools on this window's tabs, `request_approval` as a card, and
- * `matrix_show` for the voice agent. The phone's tools stay unregistered, so the SDK tells the agent they aren't
+ * answers the client tools it can: the 12 `browser_*` tools on this window's tabs, and `request_approval` as a card. The
+ * phone's tools stay unregistered, so the SDK tells the agent they aren't
  * defined here. `tools` adds a page's own client tools for the conversation's `sessionId` (Build's project files).
  * Must be used inside a `ConversationProvider`.
  */
@@ -56,8 +49,6 @@ export function useElevenLabsAgents(
   const [error, setError] = useState('')
   const [approval, setApproval] = useState<Approval | null>(null)
   const [running, setRunning] = useState<ReadonlySet<string>>(new Set())
-  const [chosen, setChosen] = useState<MatrixShow | null>(null)
-  const [levels, setLevels] = useState<number[]>(() => Array.from({ length: MATRIX_BANDS }, () => 0))
   const [voice, setVoice] = useState(false)
   const spoken = useRef(false)
   const queued = useRef<string[]>([])
@@ -87,14 +78,13 @@ export function useElevenLabsAgents(
     onError: (text) => setError(text),
     onDisconnect: (details) => {
       setRunning(new Set())
-      setChosen(null)
       decide(false)
       if (details.reason === 'error') setError(`ElevenLabs ended the conversation: ${details.message}`)
     },
   })
   sendRef.current = conversation.sendUserMessage
   sendContextRef.current = conversation.sendContextualUpdate
-  const { status, isSpeaking, getOutputByteFrequencyData, startSession, endSession, sendContextualUpdate } = conversation
+  const { status, isSpeaking, isMuted, setMuted, startSession, endSession, sendContextualUpdate, getInputVolume, getOutputVolume } = conversation
 
   const shown = useCallback(
     (name: string, call: (parameters: Record<string, unknown>) => Promise<string>) => async (parameters: Record<string, unknown>) => {
@@ -127,15 +117,8 @@ export function useElevenLabsAgents(
   useConversationClientTool('request_approval', (parameters: Record<string, unknown>) => new Promise<string>((resolve) => {
     answer.current?.(false)
     answer.current = (approved) => resolve(approvalResult(approved))
-    setApproval({ action: words(parameters['action_type']), details: words(parameters['details']) })
+    setApproval({ id: crypto.randomUUID(), action: words(parameters['action_type']), details: words(parameters['details']) })
   }))
-  useConversationClientTool('matrix_show', (parameters: Record<string, unknown>) => {
-    if (!spoken.current) throw new Error('matrix_show is only available in voice sessions.')
-    const result = chosenMatrix(parameters)
-    if ('error' in result) throw new Error(result.error)
-    setChosen(result.show)
-    return 'Shown.'
-  })
 
   const start = useCallback((isVoice: boolean) => {
     setError('')
@@ -173,35 +156,14 @@ export function useElevenLabsAgents(
   useVoiceAwake(voice && (status === 'connected' || status === 'connecting'))
 
   const speaking = voice && status === 'connected' && isSpeaking
-  useEffect(() => {
-    if (!speaking) return
-    const timer = setInterval(() => setLevels(frequencyLevels(getOutputByteFrequencyData())), LEVELS_MS)
-    return () => clearInterval(timer)
-  }, [speaking, getOutputByteFrequencyData])
-  const matrix = chosen ?? followVoice({ connecting: status === 'connecting', tools: running.size, speaking, levels })
 
-  return { sessionId, messages, status, error, voice, approval, decide, send, sendContextualUpdate, start, end, reset, matrix, working: running.size > 0 }
+  /** How loud whoever is talking is: the agent while it speaks, else the microphone (ElevenLabs' own meters). */
+  const level = useCallback(() => isSpeaking ? getOutputVolume() : getInputVolume(), [isSpeaking, getInputVolume, getOutputVolume])
+
+  return { sessionId, messages, status, error, voice, approval, decide, send, sendContextualUpdate, start, end, reset, speaking, working: running.size > 0, muted: isMuted, setMuted, level }
 }
 
 export type ElevenLabsAgents = ReturnType<typeof useElevenLabsAgents>
-
-const PRESETS: Record<Exclude<MatrixShow['preset'], 'vu' | 'digit' | 'pattern'>, Frame[]> = {
-  loader, pulse, wave, snake, chevron_left: [chevronLeft], chevron_right: [chevronRight],
-}
-
-/** The voice agent as ElevenLabs UI's Matrix, driven only by the Matrix's own props, in volt, 7 by 7. */
-export function AgentMatrix({ show }: { show: MatrixShow }) {
-  const digit = show.preset === 'digit' ? digits[show.digit ?? 0] : undefined
-  const frame = show.preset === 'pattern' ? show.pattern : digit
-  const frames = show.preset === 'vu' || show.preset === 'digit' || show.preset === 'pattern' ? undefined : PRESETS[show.preset]
-  return <div className="elevenlabs-matrix flex justify-center py-6 text-volt-600 dark:text-volt-400">
-    <Matrix rows={7} cols={show.preset === 'digit' ? 5 : 7} size={16} gap={6} ariaLabel="Oubli"
-      mode={show.preset === 'vu' ? 'vu' : 'default'} {...(show.preset === 'vu' && show.levels ? { levels: show.levels } : {})}
-      {...(frame ? { pattern: frame } : {})} {...(frames ? { frames } : {})}
-      {...(show.brightness !== undefined ? { brightness: show.brightness } : {})}
-      {...(show.fps !== undefined ? { fps: show.fps } : {})} {...(show.loop !== undefined ? { loop: show.loop } : {})} />
-  </div>
-}
 
 /** `request_approval` as a card: what the agent wants to do, with Approve and Deny. */
 export function ElevenLabsApproval({ agents }: { agents: ElevenLabsAgents }) {
@@ -234,18 +196,41 @@ export function ElevenLabsApproval({ agents }: { agents: ElevenLabsAgents }) {
   )
 }
 
-/** The voice view for the ElevenLabs voice agent: the Matrix, what was said, and Talk or End. */
-export function ElevenLabsVoice({ agents, transcript }: { agents: ElevenLabsAgents; transcript: ReactNode }) {
+/** The text of a message, as the voice screen shows it. */
+const said = (message: PanelMessage) => message.parts.flatMap((part) => part.kind === 'text' ? [part.text] : []).join(' ').trim()
+
+/** The voice view for the ElevenLabs voice agent: Oubli's voice screen, with `tools` (its tool cards) in the drawer. */
+export function ElevenLabsVoice({ agents, tools }: { agents: ElevenLabsAgents; tools: ReactNode }) {
   const live = agents.voice && (agents.status === 'connected' || agents.status === 'connecting')
-  return <div className="flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 scrollbar-thin">
-    {live && <AgentMatrix show={agents.matrix} />}
-    <button type="button" onClick={() => live ? agents.end() : agents.start(true)} disabled={agents.status === 'connecting' && !live}
-      className={cn('inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-xl text-[13px] font-semibold transition-colors disabled:opacity-40',
-        live ? 'bg-surface-100 text-ink hover:bg-surface-200 dark:bg-surface-800 dark:text-ink-inverse' : 'bg-blurple-600 text-white hover:bg-blurple-700 dark:bg-blurple-400 dark:text-ink')}>
-      {live ? <PhoneOffIcon className="h-4 w-4" /> : <PhoneIcon className="h-4 w-4" />}
-      {agents.status === 'connecting' && agents.voice ? 'Connecting…' : live ? 'End' : 'Talk to Oubli'}
-    </button>
-    {agents.error && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{agents.error}</p>}
-    {transcript}
+  const connected = live && agents.status === 'connected'
+  const offline = !live && Boolean(agents.error)
+  const spoken = agents.messages.flatMap((message) => {
+    const text = said(message)
+    return text ? [{ id: message.id, who: message.role === 'user' ? 'you' as const : 'oubli' as const, text }] : []
+  })
+  const approval = agents.approval
+  const screen = offline ? { look: 'asleep' as const, word: 'No connection', mic: 'off' as const }
+    : !live ? { look: 'idle' as const, word: 'Tap to talk', mic: 'ready' as const }
+    : !connected ? { look: 'thinking' as const, word: 'Connecting', mic: 'ready' as const }
+    : approval ? { look: 'listening' as const, word: 'Tap to approve', mic: 'quiet' as const }
+    : agents.speaking ? { look: 'speaking' as const, word: 'Speaking', mic: 'stop' as const }
+    : agents.working ? { look: 'thinking' as const, word: 'Thinking', mic: 'stop' as const }
+    : agents.muted ? { look: 'asleep' as const, word: 'Muted', mic: 'off' as const }
+    : { look: 'listening' as const, word: 'Listening', mic: 'on' as const }
+  const none = { label: '', disabled: true, onClick: () => {} }
+  return <div className="flex min-h-0 w-full flex-1">
+    <VoiceScreen {...screen}
+      onMic={() => !live ? agents.start(true) : connected && screen.mic !== 'stop' && screen.mic !== 'quiet' ? agents.setMuted(!agents.muted) : undefined}
+      end={{ label: 'End', disabled: !live, onClick: agents.end }}
+      said={spoken.at(-1) ?? null} lines={spoken} level={connected ? agents.level : undefined}
+      card={approval ? {
+        id: approval.id, action: approval.action ? approval.action.charAt(0).toUpperCase() + approval.action.slice(1).replaceAll('_', ' ') : 'Oubli needs your OK',
+        details: approval.details, done: { yes: 'Approved', no: 'Not approved' }, decide: agents.decide,
+      } : null}
+      aside={screen.word === 'Muted' ? 'Tap the microphone when you want me.' : offline ? agents.error : undefined}
+      offer={offline ? { label: 'Try again', onClick: () => agents.start(true) } : null}
+      tools={{ screen: none, camera: none, page: none, voice: none }}
+      onSend={connected ? (text) => { agents.send(text); return true } : undefined}
+      more={<div className="dark flex flex-col gap-3 text-ink-inverse">{tools}</div>} />
   </div>
 }

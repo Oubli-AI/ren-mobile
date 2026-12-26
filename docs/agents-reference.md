@@ -662,21 +662,23 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   answer through `Vault.scrub`) are client tools too (`AgentTools.browser`), defined in ElevenLabs with the same names,
   descriptions and parameters and attached to the text and voice agents. `browser_screenshot` is left out, since a
   client tool answers with text only.
-- **The voice agent as ElevenLabs UI's Matrix** (owner, 2026-12-04: "the voice agent represented by the matrix
-  component in ElevenLabs UI", through "the component's native means of controlling the visuals", voice agent only):
-  while the user talks to the ElevenLabs voice agent, the agent panel shows Oubli as ElevenLabs UI's Matrix
-  (`matrix.tsx` at `3a28ebab`, unmodified in `src/elevenlabs`, hash-checked) on a page of its own (`src/matrix`,
-  `ui/AgentMatrixView.kt`) in orange, 7 by 7. Text chats and the Strands providers don't show it. It takes only the
-  Matrix's own props (`voice/AgentMatrix.kt`): `loader` while the session connects, `snake` while one of the agent's
-  tools runs (the SDK's `onAgentToolRequest` and `onAgentToolResponse`), `pulse` while it listens, and `mode="vu"`
-  while it speaks, with `levels` from the agent's own audio (the SDK's `onAudioFrame`) worked out as the Matrix's docs
-  do, by ElevenLabs UI's `useMultibandVolume`: Web Audio's AnalyserNode (2048-point FFT under a Blackman window,
-  smoothing 0.8, decibels), bins 100 to 600 in 7 bands of `normalizeDb`, every 32 ms. The agent also chooses what it
-  shows with the client tool `matrix_show` (`tool_6101m902awm2f93szpaekeah27j8`, on the voice agent only; its prompt
-  is unchanged): a `preset` (loader, pulse, wave, snake, chevron_left, chevron_right, digit with `digit`, or pattern
-  with `pattern`, rows of 0 to 1), with `brightness`, `fps` and `loop`; its choice stays until it calls `matrix_show`
-  with `preset: "voice"`. ElevenLabs UI's Matrix paints unlit cells `var(--muted-foreground)` as a whole colour, so
-  its page gives that token Oubli's colour, written whole, around it (`src/matrix/matrix.css`). Not run live.
+- **The voice screen** (owner, 2026-12-25: the Matrix out, a new voice screen; "It has to match what the website
+  designer did verbattim"): while the user talks with Oubli, on any provider, the agent panel is the design's screen
+  (artifact FMiaGi39HTBaEJu9JMQU15, version 1798171774-c170), Oubli desktop's own `VoiceScreen.tsx` with the design's
+  files unmodified (`src/ren/components/agent-panel/voice-screen`, hash-checked) on a page of its own
+  (`src/voice.html`, `ui/VoiceScreenView.kt`), and the Rive player it loads beside the page (`src/ren-public`,
+  Vite's public folder). The app sends the screen's state (`VoiceShown.of`: connecting, listening, speaking, thinking,
+  muted, a waiting approval as the card, no connection, microphone off) and the voice's loudness (the peak of the
+  agent's audio while it speaks, else the microphone's, `voice/VoicePresence.kt`). The phone's real status bar
+  replaces the design's picture of one. It stays after the conversation ends until the user goes back. Words are only
+  true ones: "Say “Hey Oubli” or tap" only while Hey Oubli listens, else "Tap to talk"; a card says "Tap to approve",
+  since Oubli takes no spoken "Approve"; Approve asks for the fingerprint as the approval sheet does, and Always allow
+  is the sheet's. The centre button mutes (ElevenLabs' `setMicMuted`; Gemini Live stops sending the microphone) and
+  cuts Oubli off while it speaks (Gemini Live drops what hasn't played; the ElevenLabs Android SDK has no way to).
+  The drawer's Screen, Camera, This page and Voice tiles do nothing on the phone. The long-press assistant shows the
+  same screen (a locked phone keeps its unlock panel); there Approve opens the app for the fingerprint, and the drawer
+  offers Open Oubli. The voice agent's `matrix_show` client tool is still set in ElevenLabs (the owner's to remove);
+  the app no longer answers it. Not run live.
 - **`request_approval`** (client tool, `action_type` + `details`): shows the native approval sheet (`ui/ApprovalSheet.kt`)
   with what Emrys wants to do, an "Always allow" switch, Deny, and Approve behind biometrics or the screen lock. It
   answers `{"approved": …, "remember_decision": …}`; "Always allow" stores that `perm_<action>` as `granted` for later
@@ -1020,8 +1022,8 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   panel widget (4×2) with the last reply and how many approvals wait.
 - **Default assistant** (`voice/`): a `VoiceInteractionService` overlay over any app (long-press Home) that starts Oubli's
   voice agent as it opens, the same live conversation as the app's talk key: the picked provider's voice (the
-  ElevenLabs voice agent, real-time two-way audio the user can interrupt, with its Matrix; Gemini Live for the
-  others). The voice disc ends or restarts the conversation; typing sends to the text agent; closing the overlay ends
+  ElevenLabs voice agent, real-time two-way audio the user can interrupt; Gemini Live for the others), on the voice
+  screen. End ends the conversation and closes the overlay; typing sends to the text agent; closing the overlay ends
   the conversation, Open Oubli carries it on in the app, and the lock screen (which closes the overlay,
   `VoiceInteractionSession.onLockscreenShown`'s default) leaves it on. Locked out on a secured lock screen (owner,
   2026-12-05: it was speech-to-text into the text agent, turn by turn, with no voice).

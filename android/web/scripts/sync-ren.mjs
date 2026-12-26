@@ -1,5 +1,6 @@
-// Copies Oubli desktop's files (the import closure of the entries below, type imports included) into android/web/src/ren
-// and src/data, unmodified, and writes their SHA256SUMS. Usage: node scripts/sync-ren.mjs <ren desktop checkout> .
+// Copies Oubli desktop's files (the import closure of the entries below, type imports and stylesheets' url()s included) into
+// android/web/src/ren and src/data, and the files of its public folder that its pages load by address into src/ren-public,
+// unmodified, and writes their SHA256SUMS. Usage: node scripts/sync-ren.mjs <ren desktop checkout> .
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -18,6 +19,8 @@ const entries = [
   "src/components/agent-panel/AgentPanel.tsx", "src/components/agent-panel/MusicSidePanel.tsx", "src/components/agent-panel/ScreenVisionOverlay.tsx",
   "src/components/agent-panel/RepairBridge.tsx", "src/pages/ArticleReaderPage.tsx", "src/lib/theme.ts", "src/components/brand/OpeningSequence.tsx",
 ]
+// What desktop's pages load by address rather than import: the Rive player the voice screen's persona.js loads.
+const publicFiles = ["public/vendor/rive/rive.js", "public/vendor/rive/rive.wasm"]
 const extensions = ["", ".ts", ".tsx", ".d.ts", "/index.ts", "/index.tsx"]
 
 function resolve(from, spec) {
@@ -39,13 +42,18 @@ while (queue.length) {
   const file = queue.pop()
   if (seen.has(file)) continue
   seen.add(file)
-  if (!/\.(tsx?|css)$/.test(file)) continue
+  if (!/\.(tsx?|css|js)$/.test(file)) continue
   const text = readFileSync(file, "utf8")
-  const pattern = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]|@import\s+['"]([^'"]+)['"]/g
+  const pattern = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]|@import\s+['"]([^'"]+)['"]|url\(\s*['"]?(\.\.?\/[^'")]+)/g
   for (const match of text.matchAll(pattern)) {
-    const spec = match[1] ?? match[2]
+    const spec = match[1] ?? match[2] ?? match[3]
+    if (match[3] && !file.endsWith(".css")) continue
     const target = resolve(file, spec)
-    if (target) queue.push(target)
+    if (!target) continue
+    queue.push(target)
+    // A JavaScript file's types sit beside it.
+    const types = target.replace(/\.js$/, ".d.ts")
+    if (types !== target && existsSync(types)) queue.push(types)
   }
 }
 
@@ -53,17 +61,18 @@ const destination = (file) => {
   const relative = path.relative(desktop, file)
   if (relative.startsWith("src/")) return ["ren", relative.slice(4)]
   if (relative.startsWith("data/")) return ["data", relative.slice(5)]
+  if (relative.startsWith("public/")) return ["ren-public", relative.slice(7)]
   throw new Error(`outside src and data: ${relative}`)
 }
 
-const files = { ren: [], data: [] }
+const files = { ren: [], data: [], "ren-public": publicFiles.map((file) => path.join(desktop, file)) }
 for (const file of seen) files[destination(file)[0]].push(file)
 files.ren.push(path.join(desktop, "tailwind.config.ts"))
 
-for (const folder of ["ren", "data"]) {
+for (const folder of ["ren", "data", "ren-public"]) {
   const root = path.join(web, "src", folder)
   const keep = new Set(["SOURCE.txt"])
-  for (const name of readFileSync(path.join(root, "SHA256SUMS"), "utf8").trim().split("\n").map((line) => line.split(/\s+/)[1])) {
+  for (const name of readFileSync(path.join(root, "SHA256SUMS"), "utf8").trim().split("\n").filter(Boolean).map((line) => line.split(/\s+/)[1])) {
     if (!keep.has(name)) rmSync(path.join(root, name), { force: true })
   }
   const sums = []

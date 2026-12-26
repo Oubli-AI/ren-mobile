@@ -29,6 +29,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,11 +83,10 @@ public class StrandsAgent(
     private var textJob: Job? = null
     private val audio = GeminiAudio(scope)
 
-    /** What ElevenLabs UI's Matrix shows for a Gemini Live voice session, as for the ElevenLabs voice ([AgentMatrix]). */
-    public val matrix: AgentMatrix = AgentMatrix()
+    override val presence: VoicePresence = VoicePresence()
 
-    // The inputs of the agent's `matrix_show` calls, by tool use id, until their results come back.
-    private val matrixCalls = mutableMapOf<String, JSONObject>()
+    private val _muted = MutableStateFlow(false)
+    override val muted: StateFlow<Boolean> = _muted.asStateFlow()
     private var speaker: MediaPlayer? = null
 
     // Ktor's native SSE clients: POST starts never auto-replay; GET /events uses W3C Last-Event-ID reconnection.
@@ -126,7 +128,7 @@ public class StrandsAgent(
             fail(gen, RenAgent.NEEDS_MICROPHONE)
             return
         }
-        matrix.start()
+        presence.start()
         val request = Request.Builder().url(voiceUrl(duplex)).header(REN_TOKEN, settings.geminiToken).build()
         val opening = JSONObject().put("type", "context").put("context", context).toString()
         socket = http.newWebSocket(request, voiceListener(gen, firstMessage, opening))
@@ -183,8 +185,8 @@ public class StrandsAgent(
         val ending = socket
         socket = null
         audio.stop()
-        matrix.stop()
-        matrixCalls.clear()
+        presence.stop()
+        _muted.value = false
         speaker?.release()
         speaker = null
         mode = null
@@ -549,9 +551,14 @@ public class StrandsAgent(
             stop()
             return
         }
-        audio.start(send = { val _ = webSocket.send(audioFrame(it)) }, played = { pcm, more ->
-            matrix.audio(pcm)
-            matrix.speaking(more)
+        audio.start(send = {
+            if (!_muted.value) {
+                presence.heard(it)
+                val _ = webSocket.send(audioFrame(it))
+            }
+        }, played = { pcm, more ->
+            presence.audio(pcm)
+            presence.speaking(more)
         })
         update { it.copy(activity = Activity.Listening) }
     }
@@ -570,25 +577,26 @@ public class StrandsAgent(
         }
     }
 
-    /** The Matrix follows the session: ready, the agent's tools, and what it chooses with `matrix_show`. */
+    /** The voice screen follows the session: ready, and the agent's tools. */
     private fun shown(event: JSONObject) {
         when (event.optString("type")) {
-            "ready" -> matrix.connected()
+            "ready" -> presence.connected()
             "bidi_tool_use_blocks" -> event.optJSONArray("tool_uses")?.let { uses ->
-                for (use in (0 until uses.length()).mapNotNull(uses::optJSONObject)) {
-                    val id = use.optString("toolUseId").ifEmpty { continue }
-                    matrix.toolStarted(id)
-                    if (use.optString("name") == AgentMatrix.TOOL) matrixCalls[id] = use.optJSONObject("input") ?: JSONObject()
-                }
+                for (use in (0 until uses.length()).mapNotNull(uses::optJSONObject)) presence.toolStarted(use.optString("toolUseId").ifEmpty { continue })
             }
-            "tool_result" -> event.optJSONObject("tool_result")?.let { result ->
-                val id = result.optString("toolUseId")
-                matrix.toolEnded(id)
-                val input = matrixCalls.remove(id)
-                if (input != null && result.optString("status") == "success") AgentMatrix.chosen(input).onSuccess(matrix::choose)
-            }
-            "bidi_tool_cancel" -> event.optJSONArray("tool_use_ids")?.let { ids -> for (i in 0 until ids.length()) matrix.toolEnded(ids.optString(i)) }
+            "tool_result" -> event.optJSONObject("tool_result")?.let { presence.toolEnded(it.optString("toolUseId")) }
+            "bidi_tool_cancel" -> event.optJSONArray("tool_use_ids")?.let { ids -> for (i in 0 until ids.length()) presence.toolEnded(ids.optString(i)) }
         }
+    }
+
+    /** Stops sending the microphone to Gemini Live, or starts again. */
+    override fun mute(on: Boolean) {
+        if (mode == AgentMode.Voice) _muted.value = on
+    }
+
+    /** Drops what hasn't played yet, as a barge-in does. */
+    override fun cutIn() {
+        if (mode == AgentMode.Voice) audio.clear()
     }
 
     private fun onMain(gen: Int, block: () -> Unit) {
