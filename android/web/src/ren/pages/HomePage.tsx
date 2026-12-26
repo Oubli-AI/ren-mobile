@@ -17,6 +17,10 @@ import { ArticleAgentActions } from '@/components/home/ArticleAgentActions'
 import { StoryCard, STORY_CARD_HEIGHT, type StoryCardSize } from '@/components/home/StoryCard'
 import { FavoriteLinks } from '@/components/home/FavoriteLinks'
 import { GlobeCard } from '@/components/globe/GlobeCard'
+import { getSession } from '@/api/supabase'
+import { createMemoryRequest, entryTitle, memoryEntries } from '@/lib/memory-api'
+import { isGuestUserId } from '@/lib/sign-in'
+import { useAuthStore } from '@/stores/authStore'
 import { SearchHome } from '@/components/home/SearchHome'
 import { API_BASE_URL } from '@/lib/api-base'
 import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
@@ -184,6 +188,16 @@ function DiscoverContent() {
   const { sections, loading, error, fetchedAt, load } = useDiscoverFeedStore()
   const recordInteraction = useInterestsStore((state) => state.recordInteraction)
   const addContext = useContextAgentStore((state) => state.addContext)
+  const userId = useAuthStore((state) => state.user?.id || 'default')
+  const [places, setPlaces] = useState<string[]>([])
+  useEffect(() => {
+    if (isGuestUserId(userId)) { setPlaces([]); return }
+    let current = true
+    memoryEntries(createMemoryRequest(API_BASE_URL, getSession, userId), 'places').then(
+      ({ entries }) => { if (current) setPlaces(entries.map(entryTitle).filter((title) => title && title !== profile.location)) },
+      () => { if (current) setPlaces([]) })
+    return () => { current = false }
+  }, [userId, profile.location])
   const hasAnswers = useOnboardingStore((state) => state.answers.length > 0)
   const startRedo = useOnboardingStore((state) => state.startRedo)
   // Re-run the interview: back up current answers so Cancel can restore them, then route via #onboarding.
@@ -268,10 +282,12 @@ function DiscoverContent() {
     </header>
     <FavoriteLinks />
     {/* Weather and traffic where the user lives, on God's Eye View's own radar and live traffic layers; its Open button opens its whole app there. */}
-    {profile.location && <section aria-label="Weather and traffic" className="mb-12">
+    {/* Then each place the agents keep in the account's `places` memory store, the places the user goes often. */}
+    {(profile.location || places.length > 0) && <section aria-label="Weather and traffic" className="mb-12">
       <SectionRule label="Weather and traffic" />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <GlobeCard title={profile.location} input={{ area: { place: profile.location }, layers: WEATHER_AND_TRAFFIC }} size="card" />
+        {profile.location && <GlobeCard title={profile.location} input={{ area: { place: profile.location }, layers: WEATHER_AND_TRAFFIC }} size="card" />}
+        {places.map((place) => <GlobeCard key={place} title={place} input={{ area: { place }, layers: WEATHER_AND_TRAFFIC }} size="card" />)}
       </div>
     </section>}
     {/* At-a-glance cards fill the full content width: four across on desktop, every card stretched to the row's height. */}
