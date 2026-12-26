@@ -23,8 +23,8 @@ android {
         targetSdk = 36
         // Phones only: the ElevenLabs SDK's WebRTC library is ~12 MB per ABI, and the x86/armv7 copies were 34 MB.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 116
-        versionName = "0.5.103"
+        versionCode = 117
+        versionName = "0.5.104"
         // Ready-to-use defaults from ren.local.properties (never committed), or else from the build machine's
         // environment (REN_ANSWERING_NUMBER and the rest, a cloud environment's secrets); they stay editable in Settings.
         val local = Properties().apply {
@@ -155,6 +155,12 @@ tasks.named("preBuild") { dependsOn(webBuild) }
 // library looks up whenever it is present. Nothing the app runs reflects on Kotlin classes, so the app leaves it out.
 configurations.configureEach {
     if (name == "releaseRuntimeClasspath") exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
+}
+// What the libraries carry for that reflection, for debuggers and for build tools stays out of the release too.
+androidComponents {
+    onVariants(selector().withBuildType("release")) {
+        it.packaging.resources.excludes.addAll("**/*.kotlin_builtins", "DebugProbesKt.bin", "META-INF/*.version", "**/*.proto", "junit/**")
+    }
 }
 
 dependencies {

@@ -49,8 +49,13 @@ export default defineConfig({
     outDir: path.resolve(__dirname, "../app/src/main/assets/ren/web"),
     emptyOutDir: true,
     target: "es2022",
+    // Slower to build than Vite's own minifier, and smaller (https://vite.dev/config/build-options#build-minify).
+    minify: "terser",
     sourcemap: false,
     rollupOptions: {
+      // The pages colour code in GitHub's light and dark (the code block's and Streamdown's); Shiki's other 63 themes stay
+      // out of the APK (https://rollupjs.org/configuration-options/#external).
+      external: /^@shikijs\/themes\/(?!github-(?:light|dark)$)/,
       input: {
         search: path.resolve(__dirname, "src/search/index.html"),
         destinations: path.resolve(__dirname, "src/destinations/index.html"),

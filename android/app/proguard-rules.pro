@@ -7,6 +7,10 @@
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean
 
+# Every class R8 may rename goes into one package, for shorter names and a smaller app
+# (https://developer.android.com/topic/performance/app-optimization/global-options).
+-repackageclasses
+
 # The SDK parses responses with Gson into private fields (TokenResponse.token); its own rules keep only public members,
 # so without this the voice token arrives blank and release builds can't start a voice session.
 -keepclassmembers class io.elevenlabs.** { <fields>; }

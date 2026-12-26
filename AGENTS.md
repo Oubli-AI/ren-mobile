@@ -53,9 +53,12 @@ boundaries or how a feature works, update the reference too. Its sections:
 - **Branches:** branch from `main` and merge through PRs; don't push to `main`.
 - **Match the surrounding code:** naming, comment density, evergreen comments with no "previously" or "now".
   Commits use conventional commit messages.
-- **Validate before handing over an APK:** `./gradlew testDebugUnitTest lintDebug assembleRelease`, review the
-  screenshots in `android/build/screens/`, check the APK (`apksigner verify`, `aapt2 dump badging`), and run one real
-  conversation on the emulator.
+- **Validate before handing over an APK:** `./gradlew testDebugUnitTest lintDebug assembleRelease`, then pack the release
+  APK again with Android's own tools, which takes off about 0.8 MB more: `zipalign -f -z 4 app-release.apk <name>.apk`
+  (Zopfli, some 5 minutes; https://developer.android.com/tools/zipalign), then `apksigner sign --v1-signing-enabled false
+  --v3-signing-enabled false` with the release key, since repacking drops the signature (v2 alone, as Gradle signs it).
+  Review the screenshots in `android/build/screens/`, check the packed APK (`apksigner verify`, `aapt2 dump badging`), and
+  run one real conversation on the emulator.
 - **APKs from a cloud session:** release APKs are signed with Oubli's release key (owner, 2026-12-18; cert SHA-256
   `6e0cac…f118`), so password managers can recognise Oubli as a browser. The keystore and its passwords stay out of
   git; `ren.local.properties` names them (`releaseStoreFile`, `releaseStorePassword`, `releaseKeyAlias`,

@@ -359,12 +359,16 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
     a change of its schedule, a name clash, Back, the bots kept after Done and a reload, editing and deleting them.
     Not yet on the server (migration 025 waits on the owner), on the emulator, or run with a model.
   - **In the APK:** the engine is a chunk of its own (1.75 MB compressed), loaded when a spreadsheet first calculates
-    or opens. To stay under 20 MB, `vite.config.ts` leaves out what a phone never loads, 1.67 MB compressed: the
+    or opens. To stay under 20 MB, `vite.config.ts` leaves out what a phone never loads, 1.9 MB compressed: the
     hyphenation patterns of 77 languages, which Univer's layout loads for a cell laid out as a document whose text
     it reads as another language than English (it then logs "Invalid hyphenation pattern" and breaks lines without
-    hyphens), and KaTeX's WOFF and TrueType fonts beside the WOFF2 a WebView takes. The app also keeps only English
-    resources (`localeFilters`), which drops 0.88 MB of the libraries' translations. With all of it the release APK
-    is 19.79 MB (2026-11-21).
+    hyphens), KaTeX's WOFF and TrueType fonts beside the WOFF2 a WebView takes, and Shiki's 63 themes beside GitHub's
+    light and dark, the two that code is coloured in (a page that asks for another needs it taken out of `external`).
+    Terser packs the pages (`build.minify`). The app keeps only English resources (`localeFilters`); R8 shrinks code
+    and resources together and renames classes into one package; and the release leaves out kotlin-reflect, which only
+    Ktor's server (the hub test) uses, and what the libraries carry for debuggers and build tools. Last, `zipalign -z`
+    packs the whole APK again (AGENTS.md, "Validate before handing over an APK"). With all of it the release APK is
+    19.9 MB (0.5.104, 2026-12-26).
   - **A file a page makes** (a spreadsheet as Excel or CSV, Print's PDF, HTML and Word, a chat, an attachment) is a
     link with a `download` name on a `blob:` or `data:` address. WebView's download listener gets the address without
     that name, and the app reads a blob when the user says Save, by when Oubli's pages have let go of it (a second after
@@ -957,9 +961,12 @@ and some of its data carries non-commercial terms (semanticscholar.org/product/a
 - **Branches:** branch from `main` and merge through PRs; don't push to `main`.
 - **Match the surrounding code:** naming, comment density, evergreen comments with no "previously" or "now".
   Commits use conventional commit messages.
-- **Validate before handing over an APK:** `./gradlew testDebugUnitTest lintDebug assembleRelease`, review the
-  screenshots in `android/build/screens/`, check the APK (`apksigner verify`, `aapt2 dump badging`), and run one real
-  conversation on the emulator.
+- **Validate before handing over an APK:** `./gradlew testDebugUnitTest lintDebug assembleRelease`, then pack the release
+  APK again with Android's own tools, which takes off about 0.8 MB more: `zipalign -f -z 4 app-release.apk <name>.apk`
+  (Zopfli, some 5 minutes; https://developer.android.com/tools/zipalign), then `apksigner sign --v1-signing-enabled false
+  --v3-signing-enabled false` with the release key, since repacking drops the signature (v2 alone, as Gradle signs it).
+  Review the screenshots in `android/build/screens/`, check the packed APK (`apksigner verify`, `aapt2 dump badging`), and
+  run one real conversation on the emulator.
 - **APKs from a cloud session:** release APKs are signed with Oubli's release key (owner, 2026-12-18; cert SHA-256
   `6e0cac…f118`), so password managers can recognise Oubli as a browser. The keystore and its passwords stay out of
   git; `ren.local.properties` names them (`releaseStoreFile`, `releaseStorePassword`, `releaseKeyAlias`,
