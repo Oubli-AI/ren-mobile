@@ -31,7 +31,7 @@ def block(item: dict) -> str:
 
 
 async def main() -> None:
-    storage = get_user_session_storage(USER)
+    storage = get_user_session_storage(USER).namespace("session")  # where SnapshotSessionManager keeps it
     keys = sorted(await storage.list(f"{SESSION}/"))
     print("keys:", *keys, sep="\n  ")
     for key in keys:
