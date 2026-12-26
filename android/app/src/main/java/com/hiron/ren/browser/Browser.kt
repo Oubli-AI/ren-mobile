@@ -249,6 +249,10 @@ public class Browser internal constructor(
     private val _state: MutableStateFlow<BrowserState> = MutableStateFlow(BrowserState())
     public val state: StateFlow<BrowserState> = _state.asStateFlow()
 
+    private val _agentOpened: MutableStateFlow<String?> = MutableStateFlow(null)
+    /** The tab an agent last opened behind the user's, until the chrome has invited them to look ([lookedAt]). */
+    public val agentOpened: StateFlow<String?> = _agentOpened.asStateFlow()
+
     /** A download a page asked for; the chrome shows it and answers with [download] or [dismissDownload]. */
     public val downloadRequest: MutableStateFlow<DownloadRequest?> = MutableStateFlow(null)
 
@@ -339,7 +343,13 @@ public class Browser internal constructor(
             )
         }
         if (url != Addresses.HOME) load(id, url)
+        if (agent) _agentOpened.value = id
         return id
+    }
+
+    /** The chrome has invited the user to look at the tab an agent opened. */
+    public fun lookedAt() {
+        _agentOpened.value = null
     }
 
     public fun select(id: String) {
