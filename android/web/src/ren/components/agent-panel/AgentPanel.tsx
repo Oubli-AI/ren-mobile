@@ -700,8 +700,8 @@ function PanelConversation({ destination, runId, embedded = false, onChat, hero,
                 </form>
               )}
 
-              {eleven && <ElevenLabsApproval agents={elevenLabs} />}
-              {voice && eleven && !duplex ? <ElevenLabsVoice agents={elevenLabs} transcript={messages.map((message) =>
+              {eleven && !voice && <ElevenLabsApproval agents={elevenLabs} />}
+              {voice && eleven && !duplex ? <ElevenLabsVoice agents={elevenLabs} tools={messages.filter((message) => message.parts.some((part) => part.kind === 'tool')).map((message) =>
                 <MessageBubble key={message.id} message={message} status="completed" onUiAction={onUiAction} superseded={supersededViews} />)} />
               : voice ? <div className="flex min-h-0 flex-1">
                 <VoiceAgent key={duplex?.id ?? 'live'} userId={user} agentScope={destination} sessionId={chat.sessionId} owner={`${destination}-panel`}

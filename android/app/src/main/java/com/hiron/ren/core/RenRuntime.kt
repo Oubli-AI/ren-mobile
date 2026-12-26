@@ -40,7 +40,7 @@ import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.Assistant
 import com.hiron.ren.voice.ChatService
 import com.hiron.ren.voice.HeyRen
-import com.hiron.ren.voice.MatrixShow
+import com.hiron.ren.voice.Presence
 import com.hiron.ren.voice.RenAgent
 import com.hiron.ren.voice.Provider
 import com.hiron.ren.voice.StrandsAgent
@@ -51,6 +51,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -344,9 +346,16 @@ public class RenRuntime(private val app: Context) {
         contextWidget.account.value.let { if (it.signedIn) it.userId else "" }
     }
 
-    /** What ElevenLabs UI's Matrix shows for the voice, ElevenLabs' or Gemini Live's, or null with no voice session. */
-    public val matrix: StateFlow<MatrixShow?> = combine(elevenLabs.matrix.shown, strands.matrix.shown) { eleven, live -> eleven ?: live }
+    /** Where the voice session is, ElevenLabs' or Gemini Live's, or null with none. */
+    public val presence: StateFlow<Presence?> = combine(elevenLabs.presence.shown, strands.presence.shown) { eleven, live -> eleven ?: live }
         .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** How loud whoever is talking in the voice session is, 0 to 1. */
+    public val voiceLevel: Flow<Float> = merge(elevenLabs.presence.level, strands.presence.level)
+
+    /** Whether the user muted the voice session's microphone. */
+    public val muted: StateFlow<Boolean> = combine(elevenLabs.muted, strands.muted) { eleven, live -> eleven || live }
+        .stateIn(scope, SharingStarted.Eagerly, false)
 
     /** The agents for the provider chosen in Settings. */
     public val agent: Assistant

@@ -1,0 +1,1 @@
+Oubli desktop's public files its pages load by address (scripts/sync-ren.mjs), at the commit in src/ren/SOURCE.txt.

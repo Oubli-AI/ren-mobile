@@ -90,8 +90,6 @@ export function isMicUnavailableError(cause: unknown): boolean {
 }
 
 export type VoiceStatus = 'idle' | 'connecting' | 'ready'
-/** `page`: the browser tab Oubli is looking at, one screenshot a second (Ask Oubli's voice, Play Oubli). */
-export type VoiceSource = 'screen' | 'camera' | 'page' | null
 /** Mirrors `PersonaState` from the AI Elements persona without importing React. */
 export type PersonaStateLike = 'idle' | 'listening' | 'thinking' | 'speaking' | 'asleep'
 
@@ -101,13 +99,3 @@ export function personaState(status: VoiceStatus, activity: PersonaStateLike): P
   return activity
 }
 
-const ACTIVITY_LABEL: Record<PersonaStateLike, string> = {
-  listening: 'Listening', speaking: 'Speaking', thinking: 'Thinking', idle: 'Ready', asleep: 'Ready',
-}
-
-export function personaCaption(status: VoiceStatus, activity: PersonaStateLike, mic: boolean, source: VoiceSource): string {
-  if (status === 'idle') return 'Not connected'
-  if (status === 'connecting') return 'Connecting…'
-  const sharing = source === 'screen' ? 'Sharing screen' : source === 'camera' ? 'Sharing camera' : source === 'page' ? 'Seeing this page' : null
-  return [ACTIVITY_LABEL[activity], sharing, mic ? 'Mic on' : 'Mic muted'].filter(Boolean).join(' · ')
-}

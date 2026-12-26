@@ -94,6 +94,7 @@ import com.hiron.ren.ui.SettingsScreen
 import com.hiron.ren.ui.ThemeChoice
 import com.hiron.ren.ui.openSettingsPage
 import com.hiron.ren.service.Notifications
+import com.hiron.ren.ui.VoiceHome
 import com.hiron.ren.voice.AgentMode
 import com.hiron.ren.voice.RenVoiceService
 import com.hiron.ren.widget.RenWidgets
@@ -314,6 +315,10 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
     var panel by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var reviewing by rememberSaveable { mutableStateOf(false) }
+    // The voice screen takes the panel while the user talks with Oubli, and stays until they leave it.
+    var voiceView by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.voice) { if (state.voice) voiceView = true }
+    LaunchedEffect(panel) { if (!panel && !state.voice) voiceView = false }
     val context = LocalContext.current
 
     // The voice agent starts once the microphone is allowed; denied for good, only the app's settings page can allow it.
@@ -398,7 +403,7 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
                 enter = slideInVertically(tween(Motion.BASE, easing = Motion.Standard)) { it } + fadeIn(tween(Motion.QUICK)),
                 exit = slideOutVertically(tween(Motion.BASE, easing = Motion.Standard)) { it } + fadeOut(tween(Motion.QUICK)),
             ) {
-                AgentPanel(runtime, state, listen, { reviewing = true }, focusRequests, onClose = { panel = false })
+                AgentPanel(runtime, state, voiceView, listen, { reviewing = true }, focusRequests, onClose = { panel = false })
             }
             page?.let { shown ->
                 SubPage(shown, runtime, state, onClose = { page = null }, onOpen = { url ->
@@ -412,9 +417,11 @@ private fun RenAppUi(runtime: RenRuntime, listenRequests: Int, focusRequests: In
     }
     BackHandler(onboarded && page != null) { page = null }
     BackHandler(onboarded && page == null && panel) { panel = false }
+    BackHandler(onboarded && page == null && panel && voiceView && !state.voice) { voiceView = false }
     val contextLayout by runtime.contextWidget.layout.collectAsStateWithLifecycle()
     BackHandler(onboarded && page == null && !panel && contextLayout == ContextLayout.Panel) { runtime.contextWidget.close() }
-    if (onboarded && reviewing && state.approvals.isNotEmpty()) {
+    // On the voice screen the approval is its card.
+    if (onboarded && reviewing && state.approvals.isNotEmpty() && !(panel && voiceView)) {
         ApprovalSheet(state.approvals.first(), onAnswer = runtime::answer, onDismiss = { reviewing = false })
     }
     LaunchedEffect(state.approvals.size) {
@@ -426,10 +433,11 @@ public const val PANEL_TAG: String = "agent-panel"
 private const val BROWSER_TOOLS = "browser_"
 private const val BROWSING_HEIGHT = 0.5f
 
-/** The agent panel: Oubli over the browser, full height, with the conversation and the composer. */
+/** The agent panel: Oubli over the browser, full height, with the conversation and the composer, or the voice screen. */
 @Composable
-private fun AgentPanel(runtime: RenRuntime, state: RenState, listen: () -> Unit, onReviewApprovals: () -> Unit, focusRequests: Int, onClose: () -> Unit) {
+private fun AgentPanel(runtime: RenRuntime, state: RenState, voice: Boolean, listen: () -> Unit, onReviewApprovals: () -> Unit, focusRequests: Int, onClose: () -> Unit) {
     val p = LocalPalette.current
+    if (voice) return VoiceHome(runtime, state, listen, Modifier.fillMaxSize().imePadding().testTag(PANEL_TAG))
     Column(Modifier.fillMaxSize().background(p.bg).imePadding().testTag(PANEL_TAG)) {
         val chatting = state.messages.isNotEmpty() && !state.voice
         TopBar(onClose, center = { StateWord(state) }, end = {

@@ -423,9 +423,9 @@ function IssueChat({ user, projectsUser, issueId, issueKey, issue, hasUnsavedCha
     </header>
     {owner.id && <TeachSkill userId={owner.id} agentId={`issue:${issueId}`} apiBaseUrl={projectEndpoint(projectsUser, LIVE_API_BASE_URL)} />}
 
-    {eleven && <ElevenLabsApproval agents={elevenLabs} />}
+    {eleven && mode !== 'voice' && <ElevenLabsApproval agents={elevenLabs} />}
     {mode === 'voice' && eleven ? <div className="flex min-h-0 flex-1">
-      <ElevenLabsVoice agents={elevenLabs} transcript={messages.map((message) =>
+      <ElevenLabsVoice agents={elevenLabs} tools={messages.filter((message) => message.parts.some((part) => part.kind === 'tool')).map((message) =>
         <MessageBubble key={message.id} message={message} status="completed" onUiAction={onUiAction} superseded={supersededViews} />)} />
     </div> : mode === 'voice' ? <div className="flex min-h-0 flex-1">
       {owner.id

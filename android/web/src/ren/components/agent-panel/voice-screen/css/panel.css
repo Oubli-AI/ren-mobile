@@ -1,0 +1,133 @@
+/* The orb. The glass is AI Elements' obsidian Persona; the disc behind it and the ember inside it are Oubli's. */
+.persona { position: relative; isolation: isolate; display: block; width: 256px; height: 256px; background: url("../img/orb-idle.webp") center / 100% 100%; }
+.persona[data-state="listening"] { background-image: url("../img/orb-listening.webp"); }
+.persona[data-state="thinking"] { background-image: url("../img/orb-thinking.webp"); }
+.persona[data-state="speaking"] { background-image: url("../img/orb-speaking.webp"); }
+.persona[data-live] { background: none; }
+.persona:not([data-live]) > *, .persona:not([data-live])::before { visibility: hidden; }
+.persona canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.persona::before { content: ""; position: absolute; inset: 9%; border-radius: 50%; background: #0a0b0e; }
+.persona i { position: absolute; inset: 9%; border-radius: 50%; mix-blend-mode: multiply; background: radial-gradient(circle at 57% 58%, #ff7a2a 0, #ff6a1a 20%, #ff8a4a 38%, #ffc7a4 56%, #fff 76%); }
+.persona b { position: absolute; inset: 9%; border-radius: 50%; mix-blend-mode: plus-lighter; opacity: 0.34; transition: opacity 0.6s; background: radial-gradient(circle at 57% 60%, rgb(240 82 6 / 0.7) 0, rgb(240 82 6 / 0.3) 26%, rgb(240 82 6 / 0) 58%); }
+.persona[data-state="speaking"] b { opacity: 0.8; }
+.persona[data-state="listening"] b { opacity: 0.55; }
+.persona[data-state="thinking"] b { opacity: 0.45; }
+
+/*
+ * The voice screen, 360 wide in its own pixels. --o is how far the drawer is open, --c how far a card is out, --t the keyboard,
+ * --k how far the orb has made room for whoever it is phoning. --x, --y and --z place the orb; --px, --py and --pd the person.
+ */
+.panel {
+  --h: 780; --o: 0; --c: 0; --p: 0; --done: 0; --k: 0; --t: 0; --a: 0; --b: 0; --v: 0; --share: 0; --tight: 0; --cut: #23242a;
+  --foot: calc((var(--y) + var(--z) * 128 + 6) * 1px);
+  position: absolute; left: 0; top: 0; width: 360px; height: calc(var(--h) * 1px); overflow: hidden; transform-origin: 0 0;
+  background: #0c0d11; color: #f5f3ef; font: 400 15px/1.45 "Switzer", system-ui, sans-serif; text-align: left; -webkit-user-select: none; user-select: none;
+}
+.panel svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.panel small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; color: #9b9994; }
+.panel-glow { position: absolute; left: calc(var(--x) * 1px); top: calc(var(--y) * 1px); width: 760px; height: 760px; margin: -380px 0 0 -380px; transform: scale(calc(0.5 + 0.5 * var(--z))); background: radial-gradient(circle, rgb(240 82 6 / 0.2) 0, rgb(240 82 6 / 0.1) 22%, rgb(226 78 10 / 0.032) 40%, rgb(240 82 6 / 0) 58%); transition: opacity 0.7s; }
+.panel-glow { opacity: calc(1 - 0.8 * var(--t)); }
+.panel[data-look="asleep"] .panel-glow { opacity: 0.12; }
+.panel-bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 2px 22px 0 26px; font-weight: 500; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.panel-bar::after { content: ""; position: absolute; left: 174px; top: 15px; width: 13px; height: 13px; border-radius: 50%; background: #000; box-shadow: inset 0 0 0 1.5px #15161b; }
+.panel-bar .panel-bars { width: 48px; height: 14px; fill: currentColor; stroke: none; }
+.panel-name, .panel-line { position: absolute; left: 0; right: 0; top: 57px; text-align: center; font: 500 16px/1.2 "Clash Display", sans-serif; letter-spacing: -0.01em; color: rgb(245 243 239 / 0.86); opacity: 1; transition: opacity 0.5s; }
+.panel-line { opacity: 0; word-spacing: 0.06em; }
+.panel-line b { font-weight: 500; }
+.panel-line span { display: block; margin-top: 4px; font: 500 13.5px/18px "Switzer", sans-serif; letter-spacing: 0; color: #9b9994; font-variant-numeric: tabular-nums; }
+.panel[data-call] .panel-line { opacity: 1; }
+.panel[data-call] .panel-name { opacity: 0; }
+.panel .persona { position: absolute; left: calc(var(--x) * 1px); top: calc(var(--y) * 1px); margin: -128px 0 0 -128px; transform: scale(var(--z)); }
+/* Not listening: the same glass with its light out. */
+.panel[data-look="asleep"] .persona { filter: brightness(0.6); }
+.panel[data-look="asleep"] .persona i { opacity: 0.06; }
+.panel[data-look="asleep"] .persona b { opacity: 0; }
+.panel .persona { transition: filter 0.7s; }
+/* The caret has the ember while you type. */
+.panel .persona i { opacity: calc(1 - 0.92 * var(--t)); transition: opacity 0.7s; }
+.panel .persona b { filter: opacity(calc(1 - var(--t))); }
+.panel-share { position: absolute; left: 180px; top: 84px; height: 44px; display: flex; align-items: center; gap: 14px; padding: 0 5px 0 18px; border-radius: 22px; background: rgb(255 255 255 / 0.075); font-weight: 500; white-space: nowrap; opacity: var(--share); transform: translate(-50%, calc((var(--share) - 1) * 12px)); }
+.panel-share b { height: 34px; padding: 0 15px; border-radius: 17px; background: rgb(255 255 255 / 0.1); font-weight: 500; line-height: 34px; }
+
+/* Whoever is on the phone: beside the orb while they talk, lit by it when it speaks, then in the corner of the card. */
+.panel-peer { position: absolute; left: calc((var(--px) - var(--pd) / 2) * 1px); top: calc((var(--py) - var(--pd) / 2) * 1px); width: calc(var(--pd) * 1px); height: calc(var(--pd) * 1px); border-radius: 50%; opacity: var(--seen); box-shadow: 0 0 0 calc(var(--loud) * 9px) rgb(245 243 239 / 0.13), 0 0 0 calc(var(--loud) * 4px) rgb(245 243 239 / 0.2); }
+.panel-peer { container-type: size; }
+.panel-peer b { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: #2a2b32; font: 500 34cqw/1 "Clash Display", sans-serif; letter-spacing: -0.02em; filter: brightness(var(--dim)); }
+.panel-peer b:empty, .panel-peer img[hidden] { display: none; }
+.panel-peer img { display: block; width: 100%; height: 100%; border-radius: 50%; filter: brightness(var(--dim)); }
+.panel-peer::after { content: ""; position: absolute; inset: 0; border-radius: 50%; mix-blend-mode: plus-lighter; opacity: var(--lit); background: radial-gradient(circle at -14% 52%, rgb(240 82 6 / 0.85) 0, rgb(240 82 6 / 0.3) 34%, rgb(240 82 6 / 0) 62%); }
+.panel-peer { -webkit-mask: radial-gradient(circle at calc(var(--mx) * 1px + 20px) calc(var(--my) * 1px + 20px), transparent calc(var(--mr) * 1px), #000 calc(var(--mr) * 1px + 0.7px)) -20px -20px / calc(100% + 40px) calc(100% + 40px) no-repeat border-box; mask: radial-gradient(circle at calc(var(--mx) * 1px + 20px) calc(var(--my) * 1px + 20px), transparent calc(var(--mr) * 1px), #000 calc(var(--mr) * 1px + 0.7px)) -20px -20px / calc(100% + 40px) calc(100% + 40px) no-repeat; mask-clip: no-clip; -webkit-mask-clip: no-clip; }
+.panel-rings { position: absolute; left: calc((var(--px) - var(--pd) / 2) * 1px); top: calc((var(--py) - var(--pd) / 2) * 1px); width: calc(var(--pd) * 1px); height: calc(var(--pd) * 1px); }
+.panel-rings i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #f5f3ef; opacity: 0; }
+
+.panel-state { position: absolute; left: 0; right: 0; top: var(--foot); text-align: center; font-weight: 500; font-size: 13.5px; line-height: 18px; color: #9b9994; }
+.panel-say { position: absolute; left: 0; right: 0; top: calc(var(--foot) + 32px - 4px * var(--c)); opacity: calc(1 - 1.6 * var(--o)); }
+.panel-say p { position: absolute; left: 26px; right: 26px; top: 0; text-align: center; font: 500 calc(27px - 3.5px * var(--tight)) / calc(32px - 4.5px * var(--tight)) "Clash Display", sans-serif; letter-spacing: -0.018em; word-spacing: 0.09em; text-wrap: balance; }
+.panel-say p[data-small] { left: 30px; right: 30px; font-size: 22px; line-height: 27px; }
+.panel-say span { display: inline-block; }
+.panel-note { position: absolute; left: 40px; right: 40px; top: calc(var(--foot) + 76px); text-align: center; font-size: 15px; line-height: 21px; color: #9b9994; opacity: var(--b); word-spacing: 0.04em; text-wrap: balance; }
+.panel-ask { position: absolute; left: 180px; bottom: 204px; height: 48px; display: flex; align-items: center; padding: 0 26px; border-radius: 24px; background: #f5f3ef; color: #111114; font-weight: 500; font-size: 16px; white-space: nowrap; opacity: var(--a); transform: translate(-50%, calc((1 - var(--a)) * 14px)); }
+
+.panel-card { position: absolute; left: 16px; right: 16px; bottom: 172px; padding: 18px; border-radius: 26px; background: #191a20; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.055), 0 24px 60px rgb(0 0 0 / 0.4); opacity: var(--c); visibility: hidden; transform: translateY(calc((1 - var(--c)) * 36px)) scale(calc(0.96 + 0.04 * var(--c))); }
+.panel-card:not(:empty) { visibility: visible; }
+.panel-who { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 500; font-size: 16px; line-height: 21px; }
+.panel-who i { flex: none; width: 44px; }
+.panel-face { flex: none; border-radius: 50%; }
+.panel-quote { margin-top: 15px; font: 500 21px/26px "Clash Display", sans-serif; letter-spacing: -0.015em; word-spacing: 0.08em; }
+.panel-act { margin-top: 2px; }
+.panel-prose { margin-top: 8px; font-size: 16px; line-height: 23px; color: rgb(245 243 239 / 0.78); word-spacing: 0.04em; text-wrap: pretty; }
+.panel-always { height: 44px; margin: 4px 0 -10px; font-weight: 500; line-height: 44px; text-align: center; color: rgb(245 243 239 / 0.78); opacity: calc(1 - var(--done) * 1.6); }
+.panel-event { display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding: 13px 16px 14px; border-radius: 17px; background: rgb(255 255 255 / 0.055); font-weight: 500; line-height: 20px; white-space: nowrap; }
+.panel-times { font: 500 20px/24px "Clash Display", sans-serif; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.panel-times s { margin-right: 9px; color: #85837e; text-decoration-thickness: 1.5px; }
+.panel-times b { font-weight: 500; }
+.panel[data-answer="no"] .panel-times s { margin-right: 0; color: inherit; text-decoration: none; }
+.panel[data-answer="no"] .panel-times b { display: none; }
+.panel-answer { position: relative; display: flex; gap: 8px; margin-top: 14px; font-weight: 500; font-size: 16px; }
+.panel-answer span { flex: 1; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 24px; opacity: calc(1 - var(--done) * 1.6); }
+.panel-yes { background: #f5f3ef; color: #111114; }
+.panel-no { background: rgb(255 255 255 / 0.075); }
+.panel[data-answer="yes"] .panel-yes, .panel[data-answer="no"] .panel-no { transform: scale(calc(1 - 0.045 * var(--p))); filter: brightness(calc(1 - 0.14 * var(--p))); }
+.panel-answer .panel-done { position: absolute; inset: 0; opacity: calc(var(--done) * 1.6 - 0.6); transform: translateY(calc((1 - var(--done)) * 8px)); }
+.panel[data-answer="yes"] .panel-done[data-for="no"], .panel[data-answer="no"] .panel-done[data-for="yes"] { display: none; }
+
+.panel-sheet { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 28px 28px 0 0; background: #17181e; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07); }
+.panel button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.panel button:focus-visible { outline: 2px solid #f5f3ef; outline-offset: -3px; }
+.panel .panel-row { width: 100%; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px 0 24px; border-radius: 28px 28px 0 0; font-weight: 500; font-size: 15px; color: rgb(245 243 239 / 0.86); }
+.panel-row svg { transform: rotate(calc(var(--o) * 180deg)); color: #9b9994; }
+.panel-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; height: calc(var(--o) * 72px); margin: 0 16px; overflow: hidden; opacity: calc(var(--o) * 1.8 - 0.8); }
+.panel-tools p { display: grid; justify-items: center; align-content: center; gap: 5px; height: 66px; border-radius: 17px; background: rgb(255 255 255 / 0.055); font-weight: 500; font-size: 13px; line-height: 18px; color: rgb(245 243 239 / 0.86); }
+.panel-lines { height: calc(var(--o) * min(246px, var(--h) * 1px - 474px)); overflow: hidden auto; scrollbar-width: none; opacity: calc(var(--o) * 1.8 - 0.8); -webkit-mask: linear-gradient(transparent, #000 20px, #000 calc(100% - 22px), transparent); mask: linear-gradient(transparent, #000 20px, #000 calc(100% - 22px), transparent); }
+.panel-lines ol { margin: 0; padding: 14px 24px 12px; list-style: none; }
+.panel-lines li { padding: 0 0 16px; font-size: 16px; line-height: 23px; word-spacing: 0.05em; }
+.panel-lines li[data-who="you"], .panel-lines li[data-who="maya"] { color: rgb(245 243 239 / 0.72); }
+.panel-lines li[data-who="call"] { display: flex; align-items: center; gap: 12px; padding: 2px 0 18px; font-size: 13px; line-height: 18px; color: #9b9994; }
+.panel-lines li[data-who="call"]::after { content: ""; flex: 1; height: 1px; background: rgb(255 255 255 / 0.1); }
+.panel-lines small { margin-bottom: 2px; }
+
+/* The three buttons. White means it can hear you; a square, tap to cut in; a line through it, your microphone is off. */
+.panel-keys { display: flex; justify-content: center; gap: 36px; height: 100px; padding: 6px 0 0; }
+.panel-keys button { position: relative; flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 0.075); }
+.panel-keys svg { grid-area: 1 / 1; transition: opacity 0.35s, transform 0.5s cubic-bezier(0.19, 1, 0.22, 1); }
+.panel-keys .panel-mic { transition: background 0.4s, color 0.4s, box-shadow 0.4s; box-shadow: inset 0 0 0 1.5px rgb(245 243 239 / 0); }
+.panel-mic svg:nth-child(n + 2), .panel-end svg + svg { opacity: 0; transform: scale(0.7); }
+.panel[data-mic="on"] .panel-mic { background: #f5f3ef; color: #111114; }
+.panel[data-mic="on"] .panel-mic::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: rgb(245 243 239 / 0.16); transform: scale(calc(1.12 + 0.36 * var(--v))); }
+.panel[data-mic="ready"] .panel-mic, .panel[data-mic="stop"] .panel-mic { background: none; box-shadow: inset 0 0 0 1.5px rgb(245 243 239 / 0.55); }
+.panel:is([data-mic="off"], [data-mic="stop"]) .panel-mic svg:first-child, .panel[data-call] .panel-end svg:first-child { opacity: 0; transform: scale(0.7); }
+.panel[data-mic="off"] .panel-mic svg:nth-child(2), .panel[data-mic="stop"] .panel-mic svg:nth-child(3), .panel[data-call] .panel-end svg + svg { opacity: 1; transform: none; }
+.panel-sheet .panel-keys { position: relative; z-index: 0; }
+.panel-home { position: absolute; left: 126px; bottom: 9px; width: 108px; height: 4px; border-radius: 2px; background: rgb(245 243 239 / 0.42); }
+
+/* Typing instead: the same caret Oubli has everywhere, and the phone's own keyboard under it. */
+.panel-typing { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 14px 30px; border-radius: 28px 28px 0 0; background: #17181e; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07); transform: translateY(calc((1 - var(--t)) * 101%)); visibility: hidden; }
+.panel[data-type] .panel-typing, .panel-typing { visibility: visible; }
+.panel-field { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 6px 0 20px; border-radius: 28px; background: rgb(255 255 255 / 0.075); font-size: 17px; word-spacing: 0.04em; }
+.panel-field p::after { content: ""; display: inline-block; width: 2.5px; height: 23px; margin-left: 2px; vertical-align: -5px; border-radius: 2px; background: #f05206; }
+.panel-field b { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #f5f3ef; color: #111114; }
+.panel-board { display: grid; gap: 9px; margin-top: 14px; }
+.panel-board p { display: flex; justify-content: center; gap: 5px; }
+.panel-board u { flex: 0 0 28.4px; height: 42px; display: grid; place-items: center; border-radius: 7px; background: rgb(255 255 255 / 0.085); font-size: 18px; text-decoration: none; }
+.panel-board u[data-wide] { flex-basis: 44px; font-size: 15px; background: rgb(255 255 255 / 0.045); }
+.panel-board u[data-space] { flex: 1; }

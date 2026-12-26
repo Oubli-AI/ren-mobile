@@ -114,9 +114,8 @@ private val BlockedTitle = Type.display.copy(fontSize = 24.sp, lineHeight = 29.s
 private const val CARET = "caret"
 
 /**
- * Oubli over another app: a scrim, and a floating glass panel with the Oubli wordmark and status, the voice agent's [matrix]
- * while the user talks with it, what they said, Oubli's reply, and the voice disc, type and open-app keys. Tapping the
- * scrim closes it.
+ * Oubli over another app: a scrim, and a floating glass panel with the Oubli wordmark and status, what the user said,
+ * Oubli's reply, and the voice disc, type and open-app keys. Tapping the scrim closes it.
  */
 @Composable
 public fun AssistOverlay(
@@ -128,7 +127,6 @@ public fun AssistOverlay(
     onOpen: () -> Unit = {},
     onAllowMic: () -> Unit = {},
     onDismiss: () -> Unit = {},
-    matrix: (@Composable () -> Unit)? = null,
 ) {
     val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -144,7 +142,7 @@ public fun AssistOverlay(
             modifier = Modifier.statusBarsPadding(),
             enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 300f)) { it / 2 } + fadeIn(tween(Motion.BASE)),
         ) {
-            Panel(ui, onMic, onTyping, onSend, onOpen, onAllowMic, matrix)
+            Panel(ui, onMic, onTyping, onSend, onOpen, onAllowMic)
         }
     }
 }
@@ -175,7 +173,6 @@ private fun Panel(
     onSend: (String) -> Unit,
     onOpen: () -> Unit,
     onAllowMic: () -> Unit,
-    matrix: (@Composable () -> Unit)?,
 ) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(28.dp)
@@ -206,7 +203,6 @@ private fun Panel(
     ) {
         Header(ui.status, led)
         Rule(color = p.line)
-        if (ui.live && matrix != null) matrix()
         val blocked = ui.phase == AssistPhase.NeedsMic || ui.phase == AssistPhase.Locked
         // With the keyboard open and nothing asked yet, the field is the whole body.
         val heard = !blocked && !(ui.typing && ui.heard.isBlank() && ui.phase == AssistPhase.Ready)
