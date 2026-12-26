@@ -1,7 +1,8 @@
-/** The places on one map: God's Eye View's own MCP App over their area, with a pin named for each place. */
+/** The places on one map: God's Eye View's own embed page over their area, with a pin named for each place. */
 import { useEffect, useRef, useState } from 'react'
-import { McpAppView } from '@/components/agent-panel/McpAppView'
-import { GLOBE_APP, type GlobeView } from '@/lib/globe'
+import { Maximize2 } from 'lucide-react'
+import { GlobeFrame } from '@/components/globe/GlobeFrame'
+import type { GlobeView } from '@/lib/globe'
 import { showOnGlobe } from '@/lib/globe-client'
 import { useGlobeDrawerStore } from '@/stores/globeDrawerStore'
 
@@ -40,8 +41,12 @@ export default function PlacesMap({ places }: { places: readonly MapPlace[] }) {
   }, [places])
   if (failed) return null
   return (
-    <div ref={frame} role="region" aria-label="Map of these places" className="h-[320px] w-full overflow-hidden rounded-xl bg-surface-100 dark:bg-surface-800 [&_header]:hidden [&_iframe]:!h-[320px] [&_section]:my-0">
-      {view && <McpAppView app={GLOBE_APP} input={view.input} result={view.result} fullscreen={{ on: false, set: () => openInDrawer(view) }} />}
+    <div ref={frame} role="region" aria-label="Map of these places" className="relative h-[320px] w-full overflow-hidden rounded-xl bg-surface-100 dark:bg-surface-800">
+      {view && <GlobeFrame view={view} />}
+      {view && <button type="button" onClick={() => openInDrawer(view)} aria-label="More room for the map"
+        className="absolute right-2 top-2 rounded-md bg-surface-0/90 p-1.5 text-ink shadow-sm hover:bg-surface-0 dark:bg-surface-900/90 dark:text-ink-inverse">
+        <Maximize2 className="h-3.5 w-3.5" />
+      </button>}
     </div>
   )
 }

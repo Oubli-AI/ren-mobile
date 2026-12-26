@@ -1,11 +1,11 @@
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { EmbedTabs } from '@/components/board/task-detail/editor/extensions/blocks/EmbedTabs'
-import { McpAppBlock } from '@/components/board/task-detail/editor/extensions/blocks/McpAppBlock'
+import { GlobeBlock } from '@/components/board/task-detail/editor/extensions/blocks/GlobeBlock'
 import '@/components/board/task-detail/editor/extensions/blocks/blocks.css'
-import { GLOBE_APP, type GlobeView } from '@/lib/globe'
+import type { GlobeView } from '@/lib/globe'
 
-const EXTENSIONS = [StarterKit, EmbedTabs, McpAppBlock]
+const EXTENSIONS = [StarterKit, EmbedTabs, GlobeBlock]
 
 /** The globe views in the pages' own Embed tabs block, a tab each; the first one is open. */
 export function GlobeTabs({ views }: { views: GlobeView[] }) {
@@ -14,7 +14,7 @@ export function GlobeTabs({ views }: { views: GlobeView[] }) {
     extensions: EXTENSIONS,
     content: {
       type: 'doc',
-      content: [{ type: 'embedTabs', content: views.map(({ title, input, result }) => ({ type: 'mcpApp', attrs: { title, app: GLOBE_APP, input, result } })) }],
+      content: [{ type: 'embedTabs', content: views.map((view) => ({ type: 'globeView', attrs: { title: view.title, view } })) }],
     },
   })
   return <EditorContent editor={editor} />

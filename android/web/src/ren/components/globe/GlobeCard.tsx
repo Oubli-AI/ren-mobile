@@ -1,14 +1,14 @@
 /**
- * A view of God's Eye View in a card: its own MCP App, shown as `show_in_gods_eye_view` returns it, and a button that
+ * A view of God's Eye View in a card: its own embed page at the view `show_in_gods_eye_view` returns, and a button that
  * opens its whole app at that view in a new tab. Only the person's tap opens the whole app (owner, 2026-12-26).
  */
 import { useEffect, useState } from 'react'
 import { Maximize2 } from 'lucide-react'
-import { McpAppView } from '@/components/agent-panel/McpAppView'
 import { openResult } from '@/components/search/open-result'
 import { API_BASE_URL } from '@/lib/api-base'
-import { GLOBE_APP, globeAppLink, type GlobeView } from '@/lib/globe'
+import { globeAppLink, type GlobeView } from '@/lib/globe'
 import { showOnGlobe } from '@/lib/globe-client'
+import { GlobeFrame } from './GlobeFrame'
 import { cn } from '@/utils/cn'
 
 /** God's Eye View's whole app at a view, in a new tab. */
@@ -50,8 +50,8 @@ export function GlobeCard({ title, input, size }: { title: string; input: Record
           Open
         </button>
       </header>
-      <div className={cn('w-full bg-surface-100 dark:bg-surface-800 [&_header]:hidden [&_section]:my-0', SIZES[size])}>
-        {view && <McpAppView app={GLOBE_APP} input={view.input} result={view.result} fullscreen={{ on: false, set: () => openGlobeApp(view) }} />}
+      <div className={cn('w-full bg-surface-100 dark:bg-surface-800', SIZES[size])}>
+        {view && <GlobeFrame view={view} />}
       </div>
     </section>
   )
