@@ -56,6 +56,8 @@ export interface VoiceScreenProps {
   more?: ReactNode
 }
 
+/** The room above and below the sharing pill with the drawer open, as the design's own 780-tall screen leaves it. */
+const PILL_ROOM = 18
 /** The design's easing rates and word pace (its index.html and states.js). */
 const SOFT = { show: 5, open: 5.5, type: 5.5, beside: 5, offered: 5, done: 6, shared: 5 } as const
 type Soft = Record<keyof typeof SOFT, number>
@@ -187,8 +189,12 @@ export function VoiceScreen(props: VoiceScreenProps) {
         card: showing ? 'text' : '', answer: v.answered && !v.answered.yes ? 'no' : 'yes', typed: v.typed,
         lines: p.lines.map((line) => [line.who, spoken.current(line.id), line.text] as const),
       })
-      if (pill && stateWord && sheet) {
+      if (pill && stateWord && sheet && lines) {
         const under = stateWord.offsetTop + stateWord.offsetHeight
+        // When the screen is short, the transcript gives up height so the pill keeps its room above and below.
+        lines.style.maxHeight = ''
+        const short = soft.open && soft.shared ? under + 2 * PILL_ROOM + pill.offsetHeight - sheet.offsetTop : 0
+        if (short > 0) lines.style.maxHeight = `${Math.max(0, lines.offsetHeight - short)}px`
         const mid = under + (sheet.offsetTop - under - pill.offsetHeight) / 2
         pill.style.top = soft.open ? `${pillTop + (mid - pillTop) * soft.open}px` : ''
       }
