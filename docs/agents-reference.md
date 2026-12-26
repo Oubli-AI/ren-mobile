@@ -859,7 +859,9 @@ SECURITY.md's "Behind a trusted reverse proxy" says: it listens beyond loopback 
 still answers only loopback, and its Provider Settings refuse anyone through the proxy, so users set no keys. The pass
 cookie covers the server's whole domain (Browser.kt, ContextWidget.kt, Oubli desktop's main.ts). Its own open links
 open the whole app in a tab. Its keys are in `globe.env` (mode 600, never in git): `jobs/build.sh` copies Oubli's own
-Gemini key there, and its Gemini voice and typed chat use Oubli's Gemini models (compose.yaml). Oubli's pages and the
+Gemini key there, and its Gemini voice and typed chat use Oubli's Gemini models (compose.yaml). The owner's keys for its sources (Mapillary, NASA FIRMS, OpenAQ, TomTom, and Google's Maps Demo Key as its server-side
+key only, which Google limits to Places) go in by `jobs/globe-key.sh`, sealed to the server's key (`jobs/secret-key.sh`).
+The agents' prompts don't name the whole app: it opens only on the person's tap (owner, 2026-12-26). Oubli's pages and the
 ElevenLabs agents reach it at `https://<REN_HOST>/globe/mcp` with Oubli's pass: FastMCP's own proxy, mounted in Oubli
 (`agent/api/main.py`), since it answers only its own machine. The pages use the official MCP client there
 (`src/ren/lib/globe-client.ts`), and the globe's own Expand button gives it the whole screen (the MCP Apps SDK's
