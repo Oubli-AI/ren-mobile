@@ -893,22 +893,30 @@ function withPlan(snapshot: DeepResearchSnapshot, path: readonly string[], event
   }))
 }
 
-/** The tools `make_graph` and `make_swarm` name `graph` and `swarm`. */
+/** The lead's team tools. */
 const FORMATION_TOOLS = new Map<string, FormationNodeKind>([
+  ['workflow', 'workflow'],
   ['graph', 'graph'],
   ['swarm', 'swarm'],
 ])
 
-/** A `graph` call's `nodes` and `edges`, or a `swarm` call's `agents`, as one formation. */
-function formationOf(toolUse: Json, kind: FormationNodeKind): FormationTopologyNode {
-  const input = asRecord(toolUse["input"])
-  const children = asArray(kind === 'graph' ? input["nodes"] : input["agents"])
+const FORMATION_LABELS: Record<FormationNodeKind, string> = { workflow: 'Workflow', graph: 'Graph', swarm: 'Swarm', agent: 'Agent' }
+
+/** The steps and connections of one team in a team call: its `nodes` or a swarm's `agents`, and its `edges`. A step whose
+ * work is a team of the call's `formations` holds that team. */
+function teamOf(team: Json, formations: readonly Json[]): Pick<FormationTopologyNode, 'children' | 'edges'> {
+  const children = asArray(team["nodes"] ?? team["agents"])
     .map(asRecord)
     .flatMap((spec): FormationTopologyNode[] => {
       const name = asString(spec["name"]).trim()
       const instructions = asString(spec["instructions"])
       const role = asString(spec["agent_type"])
       const makes = SQUAD_OUTCOMES.find((outcome) => outcome === role) ?? ''
+      const inside = formations.find((formation) => formation["name"] === spec["formation"])
+      if (name && inside) {
+        const kind = inside["kind"] === 'swarm' ? 'swarm' : 'graph'
+        return [{ id: name, label: humanizeIdentifier(name), kind, ...teamOf(inside, formations.filter((formation) => formation !== inside)) }]
+      }
       return name ? [{
         id: name, label: humanizeIdentifier(name), kind: 'agent',
         ...(instructions ? { description: instructions } : {}),
@@ -916,18 +924,26 @@ function formationOf(toolUse: Json, kind: FormationNodeKind): FormationTopologyN
         design: { system_prompt: instructions, user_prompt: '', tools: asArray(spec["tools"]).map(asString), makes, specialist: '', sign_off: false },
       }] : []
     })
-  const edges = asArray(input["edges"])
+  const edges = asArray(team["edges"])
     .map(asRecord)
-    .map((edge) => ({ from: asString(edge["from_node"]), to: asString(edge["to_node"]) }))
+    .map((edge): FormationTopologyEdge => {
+      const when = asString(edge["when_result_contains"])
+      return { from: asString(edge["from_node"]), to: asString(edge["to_node"]), ...(when ? { when } : {}) }
+    })
     .filter((edge) => edge.from && edge.to)
+  return { children, edges }
+}
+
+/** A team call's design as one formation. */
+function formationOf(toolUse: Json, kind: FormationNodeKind): FormationTopologyNode {
+  const input = asRecord(toolUse["input"])
   const task = asString(input["task"])
   return {
     id: asString(toolUse["toolUseId"]),
-    label: kind === 'graph' ? 'Graph' : 'Swarm',
+    label: FORMATION_LABELS[kind],
     kind,
     ...(task ? { description: task } : {}),
-    children,
-    edges,
+    ...teamOf(input, asArray(input["formations"]).map(asRecord)),
   }
 }
 
@@ -966,7 +982,7 @@ function foldAgentEvent(snapshot: DeepResearchSnapshot, path: string[], event: J
 export const TEAM_EVENT = 'form_team'
 
 /** One event of a team: the team stands in the run after the one before it, and its agents' events nest under it. The
- * first event of a `graph` or `swarm` call carries its input, the team's design. */
+ * first event of a team call carries its input, the team's design. */
 function foldTeamEvent(snapshot: DeepResearchSnapshot, call: Json, event: Json, seq: number): DeepResearchSnapshot {
   const id = asString(call["toolUseId"])
   const kind = FORMATION_TOOLS.get(asString(call["name"]))
