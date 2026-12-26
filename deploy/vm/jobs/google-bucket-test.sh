@@ -1,7 +1,7 @@
 # Tests searching from Tim's Google bucket (oubli_search, 2026-12-26): copies the entertainment index's files there, opens
 # them with a second Quickwit of the same image, and times the same new searches on both. The live engine is only read.
 # Its key travels encrypted to the server's own key (secret-key.sh) and is never printed.
-sealed=@SEALED@
+sealed=pumQUYOI/sWp4WOt8usv1IU3SuXkQ6cW2ImIjusMMQVuS0+2saVLRrthXFECHx/y/nBHHSQBD61y4yxJlpdGwxrYiqGEWJWu73wjs4mm8wTj9YBaU5LfOM5srmU7tC9bXMCEEMsxH4DJl8R3uq0zCxAeJN0eI+eLJUjVYdzsIyaXOiggGY7pUVgCvTQdjSVz23IFmmMKjaWqlL7+wDNk5qSOMXsNE1ukciAvitV2w14KFlf38KDcPfcq2+vH4UbOKQ4bYrd0a7UZ4vEc1QGihto2LkUbmf96Wf9rjOrVdLuxvXQN0Ui2fcpfiXMsfmlkiGOobiVueZcdE7lV5P8cZI2EQ5wqOqm9wvjOW9Two5mrV91gUWiZCITe5+sUxotqx7cgeqSL3sBDQ1pSZmXCbOAauvR1Fwag7RWbzzcKvu6555wlw1/akjna+ASJ2dFMxYdNc0nrHnhihLm98YDuCWKL4T2f040IdKCovFrBhplp6Y+wuGJivSVa+6lteT2r
 image=$(docker inspect -f '{{.Config.Image}}' emrys-quickwit-1)
 ren=$(docker inspect -f '{{.Config.Image}}' emrys-ren-1)
 umask 077
