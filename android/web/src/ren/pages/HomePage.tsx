@@ -16,6 +16,7 @@ import { RichAnswerCard } from '@/components/home/RichAnswerCard'
 import { ArticleAgentActions } from '@/components/home/ArticleAgentActions'
 import { StoryCard, STORY_CARD_HEIGHT, type StoryCardSize } from '@/components/home/StoryCard'
 import { FavoriteLinks } from '@/components/home/FavoriteLinks'
+import { GlobeCard } from '@/components/globe/GlobeCard'
 import { SearchHome } from '@/components/home/SearchHome'
 import { API_BASE_URL } from '@/lib/api-base'
 import { navigateTabByIdOrActive, useTabPane } from '@/context/TabPaneContext'
@@ -159,6 +160,9 @@ async function lazyExtractStory(story: Story): Promise<ArticleAttachment | null>
 }
 
 /** A section's micro label on a hairline rule; decorative, the section itself carries the accessible name. */
+/** God's Eye View's layers for the weather and traffic cards: its weather radar and its live traffic (its src/data/layerState.js). */
+const WEATHER_AND_TRAFFIC = ['weather-radar', 'traffic']
+
 function SectionRule({ label }: { label: string }) {
   return (
     <div aria-hidden className="mb-4 flex items-center gap-3">
@@ -263,6 +267,13 @@ function DiscoverContent() {
       </div>
     </header>
     <FavoriteLinks />
+    {/* Weather and traffic where the user lives, on God's Eye View's own radar and live traffic layers; its Open button opens its whole app there. */}
+    {profile.location && <section aria-label="Weather and traffic" className="mb-12">
+      <SectionRule label="Weather and traffic" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <GlobeCard title={profile.location} input={{ area: { place: profile.location }, layers: WEATHER_AND_TRAFFIC }} size="card" />
+      </div>
+    </section>}
     {/* At-a-glance cards fill the full content width: four across on desktop, every card stretched to the row's height. */}
     {answers.length > 0 && <section aria-label="At a glance" className="mb-12">
       <SectionRule label="At a glance" />

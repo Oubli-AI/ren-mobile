@@ -2,7 +2,7 @@
  * The Places panel — Brave place search as compact cards: a 64px photo, the name,
  * one line of rating ★ (reviews) · price dots · categories, then single-line hours
  * and address, and phone + distance in small mono. Cards open the place's page,
- * directions to it and its street view; the map above them shows them all.
+ * directions to it and its street view in God's Eye View; the map above them shows them all.
  */
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -10,6 +10,7 @@ import { MapPin, Navigation, PersonStanding, Star } from 'lucide-react'
 import { sectionItems, type SearchRunState } from '@/lib/search-api'
 import type { DiscoverItem } from '@/lib/discover-feed'
 import { showOnGlobe } from '@/lib/globe-client'
+import { openGlobeApp } from '@/components/globe/GlobeCard'
 import { useGlobeDrawerStore } from '@/stores/globeDrawerStore'
 import { Bar, EmptyState, CardSkeleton, SourceErrorNotice } from './primitives'
 import { rowMotion } from './ResultRow'
@@ -37,11 +38,17 @@ function formatHours(hours: unknown): string | null {
   return ranges.length ? ranges.join(' · ') : null
 }
 
-/** Google Maps' directions to the place (developers.google.com/maps/documentation/urls/get-started#directions-action). */
-function directionsUrl(item: DiscoverItem): string {
+/**
+ * Directions to the place in God's Eye View's whole app (owner, 2026-12-26): its view there with its own keyless
+ * directions layer on and a pin on the place, in a new tab; the person sets where they start in the app.
+ */
+async function showDirections(item: DiscoverItem): Promise<void> {
+  const spot = mapPlace(item)
   const address = item.place?.["address"]
-  const destination = [item.title, address].filter((part) => typeof part === 'string' && part).join(', ')
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`
+  const area = spot ? { lat: spot.latitude, lon: spot.longitude, radius_km: 1 }
+    : { place: [item.title, address].filter((part) => typeof part === 'string' && part).join(', ') }
+  const annotations = spot ? [{ type: 'pin', latitude: spot.latitude, longitude: spot.longitude, label: item.title }] : []
+  openGlobeApp(await showOnGlobe(item.title, { area, layers: ['directions'], annotations }))
 }
 
 function mapPlace(item: DiscoverItem): MapPlace | null {
@@ -119,7 +126,7 @@ function PlaceCard({ item, index }: { item: DiscoverItem; index: number }) {
         </span>
       </button>
       <span className="ml-[76px] mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => openResult(directionsUrl(item))} aria-label={`Directions to ${item.title}`} className={ACTION}>
+        <button type="button" onClick={() => void showDirections(item)} aria-label={`Directions to ${item.title}`} className={ACTION}>
           <Navigation className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
           Directions
         </button>

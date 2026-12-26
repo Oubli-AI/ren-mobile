@@ -3,7 +3,7 @@
  * which follows the theme (blurple 600 on paper, 400 on ink). `hue` stays on the contract so
  * panels can tint small marks, and every tab resolves to the same volt colour.
  */
-export type SearchTab = 'agent' | 'web' | 'local' | 'news' | 'images' | 'videos' | 'scholarly' | 'entertainment' | 'shopping'
+export type SearchTab = 'agent' | 'web' | 'local' | 'maps' | 'news' | 'images' | 'videos' | 'scholarly' | 'entertainment' | 'shopping'
 
 export interface TabMeta {
   id: SearchTab
@@ -21,6 +21,7 @@ export const SEARCH_TABS: readonly TabMeta[] = [
   { id: 'images', label: 'Images', hue: SEARCH_ACCENT },
   { id: 'videos', label: 'Videos', hue: SEARCH_ACCENT },
   { id: 'local', label: 'Places', hue: SEARCH_ACCENT },
+  { id: 'maps', label: 'Maps', hue: SEARCH_ACCENT },
   { id: 'scholarly', label: 'Scholarly', hue: SEARCH_ACCENT },
   { id: 'entertainment', label: 'Entertainment', hue: SEARCH_ACCENT },
   { id: 'shopping', label: 'Shopping', hue: SEARCH_ACCENT },
