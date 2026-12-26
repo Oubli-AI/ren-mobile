@@ -9,7 +9,8 @@ import java.nio.ByteOrder
 import kotlin.math.abs
 
 /** Where a voice session is, for the voice screen: still connecting, the agent speaking, its tools running. */
-public data class Presence(val connecting: Boolean = true, val speaking: Boolean = false, val tools: Set<String> = emptySet())
+/** [globe]: the last view the agent showed on God's Eye View, as its tool call and result (JSON), for the screen's globe drawer. */
+public data class Presence(val connecting: Boolean = true, val speaking: Boolean = false, val tools: Set<String> = emptySet(), val globe: String? = null)
 
 /**
  * One voice session as the voice screen follows it, from what the SDK reports: connecting until it is open, the
@@ -44,6 +45,8 @@ public class VoicePresence {
     public fun toolStarted(id: String): Unit = change { it.copy(tools = it.tools + id) }
 
     public fun toolEnded(id: String): Unit = change { it.copy(tools = it.tools - id) }
+
+    public fun globe(call: String): Unit = change { it.copy(globe = call) }
 
     /** One frame of the ElevenLabs agent's audio (the SDK's `onAudioFrame`, on LiveKit's audio thread). */
     public fun audio(frame: AudioFrame) {

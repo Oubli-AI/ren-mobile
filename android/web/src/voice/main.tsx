@@ -1,14 +1,18 @@
 /*
  * Oubli's voice screen in the app (assets/ren/web/voice.html): Oubli desktop's own VoiceScreen, the design's screen,
  * unmodified in src/ren. The app sends what the session is doing (ui/VoiceScreenView.kt) once the page says it's ready,
- * and the voice's loudness as it changes; the page sends back every tap.
+ * and the voice's loudness as it changes; the page sends back every tap. A view the agent shows on God's Eye View opens
+ * in the globe's drawer, as it does in the chat.
  */
 import "../page.css"
 import "@/index.css"
 import "./voice.css"
-import { StrictMode, useSyncExternalStore } from "react"
+import { StrictMode, useEffect, useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
+import { GlobeDrawer } from "@/components/agent-panel/GlobeDrawer"
 import { VoiceScreen, type VoiceLine, type VoiceSaid } from "@/components/agent-panel/VoiceScreen"
+import { globeViewFromToolPart } from "@/lib/globe"
+import { useGlobeDrawerStore } from "@/stores/globeDrawerStore"
 import type { PanelLook, PanelMic } from "@/components/agent-panel/voice-screen/js/panel.js"
 
 /** What the screen shows, as the app sends it. */
@@ -24,6 +28,8 @@ interface Shown {
   offer: string | null
   typing: boolean
   more: { id: string; label: string }[]
+  /** The last God's Eye View call the agent made, with its result (voice/StrandsAgent.kt). */
+  globe: { id: string; name: string; input: unknown; status: string; content: unknown } | null
 }
 
 declare global {
@@ -62,6 +68,13 @@ const none = { label: "", disabled: true, onClick: () => {} }
 
 function RenVoice() {
   const shown = useSyncExternalStore(subscribe, () => current)
+  const globe = shown?.globe ?? null
+  useEffect(() => {
+    if (globe === null) return
+    const view = globeViewFromToolPart({ kind: "tool", key: globe.id, id: globe.id, name: globe.name, path: [], input: globe.input,
+      progress: [], status: globe.status, output: globe.content, finished: true })
+    if (view?.shown) useGlobeDrawerStore.getState().show(view)
+  }, [globe?.id])
   if (shown === null) return null
   const card = shown.card
   return (
@@ -101,9 +114,13 @@ function RenVoice() {
 const root = document.getElementById("root")
 if (root === null) throw new Error("The voice page has no root element.")
 
+// Where the globe's MCP App runs, as the other pages have it from the app (host.ts).
+Object.assign(window, { electron: { ...window.electron, mcpApps: { sandboxOrigin: () => Promise.resolve("https://sandbox.androidplatform.net") } } })
+
 createRoot(root).render(
   <StrictMode>
     <RenVoice />
+    <GlobeDrawer placement="bottom" />
   </StrictMode>,
 )
 tell("ready")

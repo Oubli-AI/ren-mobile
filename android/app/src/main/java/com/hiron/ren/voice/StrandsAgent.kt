@@ -49,6 +49,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** One model in a provider's live catalogue on the workspace VM. */
 public data class TextModel(val id: String, val ownedBy: String)
@@ -84,6 +85,9 @@ public class StrandsAgent(
     private val audio = GeminiAudio(scope)
 
     override val presence: VoicePresence = VoicePresence()
+
+    /** God's Eye View's tool calls waiting on their results, by id (the socket's thread adds and takes them). */
+    private val globeCalls = ConcurrentHashMap<String, JSONObject>()
 
     private val _muted = MutableStateFlow(false)
     override val muted: StateFlow<Boolean> = _muted.asStateFlow()
@@ -582,9 +586,21 @@ public class StrandsAgent(
         when (event.optString("type")) {
             "ready" -> presence.connected()
             "bidi_tool_use_blocks" -> event.optJSONArray("tool_uses")?.let { uses ->
-                for (use in (0 until uses.length()).mapNotNull(uses::optJSONObject)) presence.toolStarted(use.optString("toolUseId").ifEmpty { continue })
+                for (use in (0 until uses.length()).mapNotNull(uses::optJSONObject)) {
+                    val id = use.optString("toolUseId").ifEmpty { continue }
+                    if (use.optString("name").startsWith(GLOBE_TOOLS)) globeCalls[id] = use
+                    presence.toolStarted(id)
+                }
             }
-            "tool_result" -> event.optJSONObject("tool_result")?.let { presence.toolEnded(it.optString("toolUseId")) }
+            "tool_result" -> event.optJSONObject("tool_result")?.let { result ->
+                val id = result.optString("toolUseId")
+                // The view goes to the voice screen's globe drawer, as the chat's does.
+                globeCalls.remove(id)?.let { use ->
+                    presence.globe(JSONObject().put("id", id).put("name", use.optString("name")).put("input", use.opt("input") ?: JSONObject())
+                        .put("status", result.optString("status")).put("content", result.optJSONArray("content") ?: JSONArray()).toString())
+                }
+                presence.toolEnded(id)
+            }
             "bidi_tool_cancel" -> event.optJSONArray("tool_use_ids")?.let { ids -> for (i in 0 until ids.length()) presence.toolEnded(ids.optString(i)) }
         }
     }
@@ -628,6 +644,9 @@ public class StrandsAgent(
 
         /** The opening frame `/bidi` waits for: no browser context from the phone. */
         private const val DUPLEX = "gemini-live-duplex-1"
+
+        /** Strands names the globe's MCP tools `globe_*` (Oubli desktop's src/lib/globe.ts). */
+        private const val GLOBE_TOOLS = "globe_"
 
         /** A microphone chunk as `/bidi` takes it: `{"audio_delta":{"source":{"bytes":<base64 PCM>}}}`. */
         internal fun audioFrame(pcm: ByteArray): String =

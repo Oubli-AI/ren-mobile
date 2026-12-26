@@ -3,6 +3,7 @@ package com.hiron.ren.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -71,6 +72,7 @@ public data class VoiceShown(
     val aside: String? = null,
     val offer: String? = null,
     val more: List<Pair<String, String>> = emptyList(),
+    val globe: String? = null,
 ) {
     /** `window.renVoice.show`'s argument (android/web/src/voice). */
     public fun payload(): String {
@@ -85,6 +87,7 @@ public data class VoiceShown(
             .put("offer", offer ?: JSONObject.NULL)
             .put("typing", true)
             .put("more", JSONArray(more.map { (id, label) -> JSONObject().put("id", id).put("label", label) }))
+            .put("globe", globe?.let(::JSONObject) ?: JSONObject.NULL)
             .toString()
     }
 
@@ -103,7 +106,7 @@ public data class VoiceShown(
             val working = state.activity in WORKING || presence?.tools.orEmpty().isNotEmpty()
             val live = state.voice
             fun show(look: String, word: String, mic: String, aside: String? = null, offer: String? = null) =
-                VoiceShown(look, word, mic, live, lines, card, aside, offer, more)
+                VoiceShown(look, word, mic, live, lines, card, aside, offer, more, presence?.globe)
             return when {
                 live && (presence == null || presence.connecting) -> show("thinking", "Connecting", "ready")
                 card != null -> show("listening", "Tap to approve", "quiet")
@@ -217,8 +220,8 @@ private class VoiceHost(context: Context, private val onTap: (VoiceTap) -> Unit)
             .addPathHandler("/res/", WebViewAssetLoader.ResourcesPathHandler(context))
             .build()
         webViewClient = object : WebViewClientCompat() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
-                loader.shouldInterceptRequest(request.url) ?: WebResourceResponse("text/plain", "utf-8", 404, "blocked", null, null)
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                loader.shouldInterceptRequest(request.url) ?: com.hiron.ren.browser.McpAppSandbox.intercept(request.url)
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
 
@@ -238,6 +241,8 @@ private class VoiceHost(context: Context, private val onTap: (VoiceTap) -> Unit)
                 if (isMainFrame) onMessage(message.data.orEmpty())
             }
         }
+        // The globe's page and data come from the server's Oubli, whose pass is the cookie the browser keeps (Browser.kt).
+        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         loadUrl(VoicePage.PAGE)
     }
 
