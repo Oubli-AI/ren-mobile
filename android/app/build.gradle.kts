@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.ArtifactTransformationRequest
+import com.android.build.api.artifact.SingleArtifact
 import java.util.Base64
 import java.util.Properties
 
@@ -160,6 +162,58 @@ configurations.configureEach {
 androidComponents {
     onVariants(selector().withBuildType("release")) {
         it.packaging.resources.excludes.addAll("**/*.kotlin_builtins", "DebugProbesKt.bin", "META-INF/*.version", "**/*.proto", "junit/**")
+    }
+}
+
+// The build finishes the release APK itself: Android's zipalign packs every file again with Zopfli, which takes some five
+// minutes and 0.8 MB off (https://developer.android.com/tools/zipalign), then apksigner signs it as the Android Gradle
+// plugin does (v2 alone), since packing drops the signature. Without the release key the APK stays as the plugin makes it.
+abstract class PackApk : DefaultTask() {
+    @get:InputFiles abstract val signed: DirectoryProperty
+    @get:OutputDirectory abstract val packed: DirectoryProperty
+    @get:Internal abstract val apks: Property<ArtifactTransformationRequest<PackApk>>
+    @get:Input abstract val buildTools: Property<String>
+    @get:Internal abstract val storeFile: RegularFileProperty
+    @get:Internal abstract val storePassword: Property<String>
+    @get:Internal abstract val keyAlias: Property<String>
+    @get:Internal abstract val keyPassword: Property<String>
+    @get:Inject abstract val processes: ExecOperations
+
+    @TaskAction
+    fun pack() {
+        apks.get().submit(this) { apk ->
+            val output = packed.get().file(File(apk.outputFile).name).asFile
+            processes.exec { commandLine("${buildTools.get()}/zipalign", "-f", "-z", "4", apk.outputFile, output) }
+            processes.exec {
+                environment("STORE_PASSWORD", storePassword.get())
+                environment("KEY_PASSWORD", keyPassword.get())
+                commandLine(
+                    "${buildTools.get()}/apksigner", "sign", "--ks", storeFile.get(), "--ks-key-alias", keyAlias.get(),
+                    "--ks-pass", "env:STORE_PASSWORD", "--key-pass", "env:KEY_PASSWORD", "--v1-signing-enabled", "false",
+                    "--v2-signing-enabled", "true", "--v3-signing-enabled", "false", "--v4-signing-enabled", "false",
+                    "--alignment-preserved", "true", output,
+                )
+            }
+            output
+        }
+    }
+}
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val key = android.signingConfigs.getByName("release")
+        if (key.storeFile != null) {
+            val toolsVersion = android.buildToolsVersion
+            val packApk = tasks.register<PackApk>("packReleaseApk") {
+                buildTools = sdkComponents.sdkDirectory.map { it.dir("build-tools/$toolsVersion").asFile.path }
+                storeFile = key.storeFile
+                storePassword = key.storePassword
+                keyAlias = key.keyAlias
+                keyPassword = key.keyPassword
+            }
+            // The plugin hands its APK to the task and puts the task's in outputs/apk (https://developer.android.com/build/extend-agp).
+            val request = variant.artifacts.use(packApk).wiredWithDirectories(PackApk::signed, PackApk::packed).toTransformMany(SingleArtifact.APK)
+            packApk.configure { apks = request }
+        }
     }
 }
 
