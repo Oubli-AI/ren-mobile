@@ -78,3 +78,15 @@ export function globeAppLink(url: string, apiBase: string): string | null {
   if (link.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(link.hostname)) return null
   return `https://globe.${new URL(apiBase).hostname}${link.pathname}${link.search}${link.hash}`
 }
+
+/**
+ * God's Eye View's own embed page at a view (`?embed=1`, its docs/TOOLS.md "Embed mode"): the globe alone, loaded straight
+ * from its server at `globe.<host>`, which lets Oubli's pages frame it (`GEV_EMBED_FRAME_ANCESTORS`). Null for any other link.
+ */
+export function globeEmbedLink(url: string, apiBase: string): string | null {
+  const app = globeAppLink(url, apiBase)
+  if (app === null) return null
+  const link = new URL(app)
+  link.searchParams.set('embed', '1')
+  return link.href
+}
