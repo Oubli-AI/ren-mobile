@@ -64,12 +64,12 @@ public class Messaging(private val context: Context) {
     }
 
     public suspend fun list(contact: String?, limit: Int): ToolResult = withContext(Dispatchers.IO) {
-        val rows = texts(contact, limit, 0L)
+        val rows = texts(contact, limit.coerceIn(1, 100), 0L)
         ToolResult.ok(JSONObject().put("messages", rows).put("count", rows.length()))
     }
 
-    /** Texts, newest first, from [since] on (`sms_list`'s rows); none without the SMS permission. */
-    public fun texts(contact: String?, limit: Int, since: Long): JSONArray {
+    /** Texts, newest first, from [since] on (`sms_list`'s rows), at most [limit] (null: every one); none without the SMS permission. */
+    public fun texts(contact: String?, limit: Int?, since: Long): JSONArray {
         val rows = JSONArray()
         if (!granted(Manifest.permission.READ_SMS)) return rows
         val want = contact?.let { Phones.digits(it).takeLast(7) }?.takeIf { it.length >= 4 }
@@ -80,7 +80,7 @@ public class Messaging(private val context: Context) {
             arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ),
             "${Telephony.Sms.DATE} >= ?", arrayOf(since.toString()), "${Telephony.Sms.DATE} DESC",
         )?.use { c ->
-            while (c.moveToNext() && rows.length() < limit.coerceIn(1, 100)) {
+            while (c.moveToNext() && (limit == null || rows.length() < limit)) {
                 val address = c.getString(0).orEmpty()
                 if (want != null && !Phones.digits(address).endsWith(want)) continue
                 val name = names.getOrPut(address) { lookupName(address) }
@@ -183,11 +183,49 @@ public class Messaging(private val context: Context) {
     private fun key(value: String): String = if ('@' in value) value.trim().lowercase() else value.filter(Char::isDigit).takeLast(10)
 
     public suspend fun recentCalls(limit: Int): ToolResult = withContext(Dispatchers.IO) {
-        ToolResult.ok(JSONObject().put("calls", calls(limit, 0L)))
+        ToolResult.ok(JSONObject().put("calls", calls(limit.coerceIn(1, 100), 0L)))
     }
 
-    /** Calls, newest first, from [since] on (`calls_recent`'s rows); none without the call log permission. */
-    public fun calls(limit: Int, since: Long): JSONArray {
+    /**
+     * Picture and group messages (MMS), newest first, from [since] on: who from or to, their text and the kinds of
+     * attachment, never the attachments; none without the SMS permission. Android keeps them apart from texts, with
+     * their senders and parts in sub-tables (https://developer.android.com/reference/android/provider/Telephony.Mms).
+     */
+    public fun mms(since: Long): JSONArray {
+        val rows = JSONArray()
+        if (!granted(Manifest.permission.READ_SMS)) return rows
+        val resolver = context.contentResolver
+        resolver.query(
+            Telephony.Mms.CONTENT_URI, arrayOf(Telephony.Mms._ID, Telephony.Mms.DATE, Telephony.Mms.MESSAGE_BOX, Telephony.Mms.READ),
+            "${Telephony.Mms.DATE} > ?", arrayOf((since / 1000).toString()), "${Telephony.Mms.DATE} DESC",
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                val sent = c.getInt(2) == Telephony.Mms.MESSAGE_BOX_SENT
+                val people = JSONArray()
+                resolver.query(Uri.parse("content://mms/$id/addr"), arrayOf(Telephony.Mms.Addr.ADDRESS, Telephony.Mms.Addr.TYPE), null, null, null)
+                    ?.use { a -> while (a.moveToNext()) people.put(JSONObject().put("number", a.getString(0).orEmpty()).put("role", if (a.getInt(1) == FROM) "from" else "to")) }
+                val text = StringBuilder()
+                val attached = JSONArray()
+                resolver.query(Uri.parse("content://mms/part"), arrayOf(Telephony.Mms.Part.CONTENT_TYPE, Telephony.Mms.Part.TEXT),
+                    "${Telephony.Mms.Part.MSG_ID} = ?", arrayOf(id.toString()), null)
+                    ?.use { p ->
+                        while (p.moveToNext()) {
+                            val type = p.getString(0).orEmpty()
+                            if (type == "text/plain") text.append(p.getString(1).orEmpty()) else if (type != "application/smil") attached.put(type)
+                        }
+                    }
+                rows.put(
+                    JSONObject().put("from", if (sent) "me" else JSONObject.NULL).put("people", people).put("text", text.toString())
+                        .put("attachments", attached).put("at", Times.format(c.getLong(1) * 1000)).put("unread", c.getInt(3) == 0),
+                )
+            }
+        }
+        return rows
+    }
+
+    /** Calls, newest first, from [since] on (`calls_recent`'s rows), at most [limit] (null: every one); none without the call log permission. */
+    public fun calls(limit: Int?, since: Long): JSONArray {
         val rows = JSONArray()
         if (!granted(Manifest.permission.READ_CALL_LOG)) return rows
         context.contentResolver.query(
@@ -195,7 +233,7 @@ public class Messaging(private val context: Context) {
             arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION),
             "${CallLog.Calls.DATE} >= ?", arrayOf(since.toString()), "${CallLog.Calls.DATE} DESC",
         )?.use { c ->
-            while (c.moveToNext() && rows.length() < limit.coerceIn(1, 100)) {
+            while (c.moveToNext() && (limit == null || rows.length() < limit)) {
                 rows.put(
                     JSONObject()
                         .put("number", c.getString(0).orEmpty())
@@ -255,3 +293,6 @@ public class Messaging(private val context: Context) {
 public object Phones {
     public fun digits(value: String): String = value.filter { it.isDigit() }
 }
+
+/** An MMS address row's type for its sender: PduHeaders.FROM, 0x89 in AOSP's telephony PDU headers (OMA MMS encapsulation). */
+private const val FROM = 0x89

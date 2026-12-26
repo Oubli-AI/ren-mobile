@@ -564,7 +564,7 @@ internal fun RuntimeAccessRows(context: Context, refresh: Int, onChanged: () -> 
     val icons = mapOf(
         "Texts" to Icons.AutoMirrored.Outlined.Chat, "Contacts" to Icons.Outlined.Person, "Calendar" to Icons.Outlined.Event,
         "Phone" to Icons.Outlined.Call, "Microphone" to Icons.Outlined.Mic, "Notifications" to Icons.Outlined.Notifications,
-        "Location" to Icons.Outlined.Place, "Photos" to Icons.Outlined.Image, "Physical activity" to Icons.AutoMirrored.Outlined.DirectionsWalk,
+        "Location" to Icons.Outlined.Place, "Photos and videos" to Icons.Outlined.Image, "Physical activity" to Icons.AutoMirrored.Outlined.DirectionsWalk,
     )
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onChanged() }
     val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onChanged() }
