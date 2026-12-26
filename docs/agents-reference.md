@@ -861,7 +861,7 @@ cookie covers the server's whole domain (Browser.kt, ContextWidget.kt, Oubli des
 open the whole app in a tab. Its keys are in `globe.env` (mode 600, never in git): `jobs/build.sh` copies Oubli's own
 Gemini key there, and its Gemini voice and typed chat use Oubli's Gemini models (compose.yaml). The owner's keys for its sources (Mapillary, NASA FIRMS, OpenAQ, TomTom, and one Google Maps key that the
 browser and the server share) go in by `jobs/globe-key.sh`, sealed to the server's key (`jobs/secret-key.sh`).
-The agents' prompts don't name the whole app: it opens only on the person's tap (owner, 2026-12-26). Oubli's pages and the
+The agents' prompts don't name the whole app: it opens only on the person's tap (owner, 2026-12-26). Discover has a Weather and traffic card over the profile's home, search has a Maps tab, and a place's Directions button opens the whole app with its keyless directions layer (Oubli desktop's `GlobeCard`, owner 2026-12-26); only a tap opens the whole app. Oubli's pages and the
 ElevenLabs agents reach it at `https://<REN_HOST>/globe/mcp` with Oubli's pass: FastMCP's own proxy, mounted in Oubli
 (`agent/api/main.py`), since it answers only its own machine. The pages use the official MCP client there
 (`src/ren/lib/globe-client.ts`), and the globe's own Expand button gives it the whole screen (the MCP Apps SDK's

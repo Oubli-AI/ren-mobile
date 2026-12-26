@@ -48,6 +48,7 @@ import { ImageMasonry } from '@/components/search/ImageMasonry'
 import { VideoResults } from '@/components/search/VideoResults'
 import { WorkResults } from '@/components/search/WorkResults'
 import { ShoppingResults } from '@/components/search/ShoppingResults'
+import { GlobeCard } from '@/components/globe/GlobeCard'
 
 export interface SearchResultsPageProps {
   query: string
@@ -58,7 +59,7 @@ export interface SearchResultsPageProps {
 }
 
 const PANEL_KEY: Record<SearchTab, string> = {
-  agent: 'panel-agent', web: 'panel-web', local: 'panel-local', news: 'panel-news',
+  agent: 'panel-agent', web: 'panel-web', local: 'panel-local', maps: 'panel-maps', news: 'panel-news',
   images: 'panel-images', videos: 'panel-videos', scholarly: 'panel-scholarly', entertainment: 'panel-entertainment', shopping: 'panel-shopping',
 }
 
@@ -170,6 +171,8 @@ export function SearchResultsPage({ query, level, contextId = null, onBack }: Se
         count: webCount,
       },
       local: sectionLens('places'),
+      // God's Eye View finds the place itself when its tab shows it.
+      maps: { status: 'done', count: null },
       news: sectionLens('news'),
       images: {
         status: !imagesSection && !run.agent.images.length
@@ -301,6 +304,7 @@ export function SearchResultsPage({ query, level, contextId = null, onBack }: Se
                   onLocationChange={updatePlacesLocation}
                 />
               )}
+              {activeTab === 'maps' && <GlobeCard title={query} input={{ area: { place: query } }} size="page" />}
               {activeTab === 'news' && <NewsResults state={run} onRetry={fire} onOpenWeb={openWeb} />}
               {activeTab === 'images' && <ImageMasonry state={run} hue={hue} onRetry={fire} />}
               {activeTab === 'videos' && <VideoResults state={run} onRetry={fire} />}
