@@ -71,7 +71,7 @@ export function deriveNodeState(snapshot: DeepResearchSnapshot, path: readonly s
   }
 
   const activeKey = nodePathKey(snapshot.active_node_path)
-  if (activeKey === key || activeKey.startsWith(prefix)) {
+  if (snapshot.active && (activeKey === key || activeKey.startsWith(prefix))) {
     return { status: 'executing', nodeSnap: undefined, skills, handoffs }
   }
 

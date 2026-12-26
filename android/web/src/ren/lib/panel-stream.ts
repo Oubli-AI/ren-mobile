@@ -151,10 +151,10 @@ export function runningAgents(message: PanelMessage | undefined): RunningAgent[]
   return agents
 }
 
-/** A team Squad's lead runs with Strands' `graph` or `swarm` tool. Chats saved while Squad had tools of its own say
+/** A team Squad's lead runs with `workflow`, `graph` or `swarm`. Chats saved while Squad had tools of its own say
  * `form_team`, a `graph` with `formations`, or a `swarm` with a `name`. */
 export const isTeamCall = (tool: Pick<ToolPart, 'name' | 'input'>, squad: boolean): boolean =>
-  (squad && (tool.name === 'graph' || tool.name === 'swarm')) || tool.name === 'form_team' || (tool.name === 'graph' && !('nodes' in record(tool.input))) ||
+  (squad && ['workflow', 'graph', 'swarm'].includes(tool.name)) || tool.name === 'form_team' || (tool.name === 'graph' && !('nodes' in record(tool.input))) ||
   (tool.name === 'swarm' && 'name' in record(tool.input))
 export interface TeamStep {
   name: string
