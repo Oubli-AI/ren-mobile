@@ -20,6 +20,8 @@ import {
 import { liveKey, liveOwner, useLiveSessionStore } from '@/stores/liveSessionStore'
 import { acquireScreenCapture, clearLiveTools, noteLiveTools, rememberSnapshot } from '@/stores/agentPresenceStore'
 import { cn } from '@/utils/cn'
+import { globeViewFromToolPart } from '@/lib/globe'
+import { useGlobeDrawerStore } from '@/stores/globeDrawerStore'
 import { imageFrameMessage, loadImage, recordingCanSend, videoFrameMessage, VIDEO_FRAME_INTERVAL_MS } from '@/lib/bidi-recording'
 import pcmWorkletUrl from '@/lib/bidi-pcm.worklet.js?url&no-inline'
 import { getAccessToken } from '@/api/supabase'
@@ -338,6 +340,13 @@ export function VoiceAgent({ userId = 'default', agentScope = 'panel', sessionId
                 ...(structured !== undefined ? { structuredContent: structured } : {}),
               },
             }))
+            // A view the agent shows on God's Eye View opens in the globe's drawer, as it does from the chat.
+            const turn = state.current.turns.find((it) => it.id === toolId)
+            const view = turn?.toolName ? globeViewFromToolPart({
+              kind: 'tool', key: toolId, id: toolId, name: turn.toolName, path: [], input: turn.toolInput, progress: [],
+              status: resultStatus, output: result.content, structuredContent: structured, finished: true,
+            }) : null
+            if (view?.shown) useGlobeDrawerStore.getState().show(view)
           }
           onToolSettled?.()
         }
