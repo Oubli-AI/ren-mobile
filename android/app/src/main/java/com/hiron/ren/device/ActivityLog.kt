@@ -6,9 +6,10 @@ import java.io.File
 
 /**
  * Oubli's own record of what happened on the phone as it happened, kept on disk so it outlives the app's process: every
- * notification another app posts and every tap and bit of typing in other apps (never in a password field). Android keeps
- * no history of either (the NotificationListenerService and AccessibilityService references only hand them over as they
- * happen), so this is the one place the server's Context Agent can read them back ([since], the `activity_since` tool).
+ * notification another app posts and takes away, every tap, bit of typing and screen in any app (never in a password
+ * field) and every location fix. Android keeps no history of these (the NotificationListenerService,
+ * AccessibilityService and LocationManager references only hand them over as they happen), so this is the one place the
+ * server's Context Agent can read them back ([since], the `activity_since` tool).
  *
  * One JSON object a line, each with `t`, when it happened in epoch ms, and `kind`.
  */

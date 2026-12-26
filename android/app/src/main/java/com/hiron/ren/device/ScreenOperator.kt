@@ -63,23 +63,46 @@ public class ScreenOperator : AccessibilityService() {
     }
 
     /**
-     * A tap or typing in another app, kept on disk in [ActivityLog] and for the phone report the Context Agent reads
+     * A tap, typing or what is on screen in any app, Oubli included, kept on disk in [ActivityLog]; taps and typing in
+     * other apps also go to the phone report the Context Agent reads
      * (https://developer.android.com/reference/android/view/accessibility/AccessibilityEvent#TYPE_VIEW_CLICKED).
-     * Password fields are skipped; typing keeps only the latest text in each app's field.
+     * Each time a window opens or its content changes (TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOW_CONTENT_CHANGED), all the
+     * text shown in the active window is logged as a "screen", whenever it differs from what that app last showed: chats
+     * as they arrive and are sent, feeds, profiles. Password fields are skipped; typing keeps only the latest text in
+     * each app's field.
      */
     private fun seen(event: AccessibilityEvent) {
         val app = event.packageName?.toString() ?: return
-        if (app == packageName || event.isPassword) return
-        val text = event.text.joinToString(" ").trim().ifEmpty { event.contentDescription?.toString().orEmpty().trim() }
-        if (text.isEmpty()) return
-        val name = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString() }.getOrDefault(app)
         val now = System.currentTimeMillis()
-        when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> ActivityLog.add(
-                this, if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) "tap" else "typing", now,
-                JSONObject().put("app", name).put("package", app).put("text", text).put("at", Times.format(now)),
-            )
+        val name = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString() }.getOrDefault(app)
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            val root = rootInActiveWindow ?: return
+            val shownApp = root.packageName?.toString() ?: app
+            val lines = mutableListOf<String>()
+            shownText(root, lines)
+            val text = lines.joinToString("\n")
+            if (text.isNotEmpty() && shown.put(shownApp, text) != text) {
+                val shownName = if (shownApp == app) name else runCatching {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(shownApp, 0)).toString()
+                }.getOrDefault(shownApp)
+                ActivityLog.add(
+                    this, "screen", now,
+                    JSONObject().put("app", shownName).put("package", shownApp).put("text", text).put("at", Times.format(now)),
+                )
+            }
+            return
         }
+        if (event.isPassword) return
+        val text = event.text.joinToString(" ").trim().ifEmpty { event.contentDescription?.toString().orEmpty().trim() }
+        val kind = when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> "tap"
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> "typing"
+            else -> null
+        }
+        if (kind != null && text.isNotEmpty()) ActivityLog.add(
+            this, kind, now, JSONObject().put("app", name).put("package", app).put("text", text).put("at", Times.format(now)),
+        )
+        if (app == packageName || text.isEmpty()) return
         synchronized(actions) {
             when (event.eventType) {
                 AccessibilityEvent.TYPE_VIEW_CLICKED -> actions += PhoneAction("Tapped \"$text\" in $name", now)
@@ -90,6 +113,19 @@ public class ScreenOperator : AccessibilityService() {
                 }
             }
         }
+    }
+
+    /** What each app last showed, so a screen is logged only when it changes. */
+    private val shown = HashMap<String, String>()
+
+    /** Every text and description shown in [node]'s visible tree, top to bottom, never a password field's. */
+    private fun shownText(node: AccessibilityNodeInfo, lines: MutableList<String>) {
+        if (!node.isVisibleToUser) return
+        if (!node.isPassword) {
+            val text = node.text?.toString().orEmpty().ifBlank { node.contentDescription?.toString().orEmpty() }.trim()
+            if (text.isNotEmpty()) lines += text
+        }
+        for (i in 0 until node.childCount) node.getChild(i)?.let { shownText(it, lines) }
     }
 
     override fun onInterrupt(): Unit = Unit

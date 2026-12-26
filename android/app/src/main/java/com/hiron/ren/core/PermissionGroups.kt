@@ -16,7 +16,7 @@ public object PermissionGroups {
         add(PermissionGroup("Phone", "Place calls and read recent calls", listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALL_LOG)))
         add(PermissionGroup("Microphone", "Talk to Oubli out loud", listOf(Manifest.permission.RECORD_AUDIO)))
         add(PermissionGroup("Location", "Where you are", listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)))
-        add(PermissionGroup("Photos", "The photos you take, for your Oubli context", listOf(PhoneActivity.PHOTOS)))
+        add(PermissionGroup("Photos and videos", "The photos and videos you take, for your Oubli context", listOf(PhoneActivity.PHOTOS, PhoneActivity.VIDEOS).distinct()))
         add(PermissionGroup("Physical activity", "Your steps, for your Oubli context", listOf(Manifest.permission.ACTIVITY_RECOGNITION)))
         if (Build.VERSION.SDK_INT >= 33) {
             add(PermissionGroup("Notifications", "Show approvals and reminders", listOf(Manifest.permission.POST_NOTIFICATIONS)))

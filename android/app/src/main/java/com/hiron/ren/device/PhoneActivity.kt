@@ -29,6 +29,7 @@ import kotlin.coroutines.resume
 public class PhoneActivity(private val context: Context, private val userId: () -> String) {
     public suspend fun since(since: Long): ToolResult = withContext(Dispatchers.IO) {
         val until = System.currentTimeMillis()
+        RenNotificationListener.locate()
         val logged = ActivityLog.since(context, since).filter { it.optLong("t") <= until }
         fun of(vararg kinds: String) = JSONArray(logged.filter { it.optString("kind") in kinds })
         val messaging = Messaging(context)
@@ -43,11 +44,17 @@ public class PhoneActivity(private val context: Context, private val userId: () 
                 .put("user_id", userId())
                 .put("since", since).put("until", until)
                 .put("notifications", of("notification"))
+                .put("notifications_removed", of("notification_removed"))
                 .put("actions", of("tap", "typing"))
+                .put("screens", of("screen"))
+                .put("locations", of("location"))
                 .put("apps", JSONArray(usage.spans(since, until)))
-                .put("calls", messaging.calls(ROWS, since))
-                .put("sms", messaging.texts(null, ROWS, since))
+                .put("device", JSONArray(usage.device(since, until)))
+                .put("calls", messaging.calls(null, since))
+                .put("sms", messaging.texts(null, null, since))
+                .put("mms", messaging.mms(since))
                 .put("photos", photoRows(since))
+                .put("videos", videoRows(since))
                 .put("location", whereabouts() ?: JSONObject.NULL)
                 .put("steps", stepCount() ?: JSONObject.NULL)
                 .put("not_allowed", missing),
@@ -80,22 +87,27 @@ public class PhoneActivity(private val context: Context, private val userId: () 
             .put("at", Times.format(newest.time))
     }
 
-    private fun photoRows(since: Long): JSONArray {
+    private fun photoRows(since: Long): JSONArray = mediaRows(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, PHOTOS, since)
+
+    private fun videoRows(since: Long): JSONArray = mediaRows(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, VIDEOS, since)
+
+    /** The pictures or videos at [collection] added since [since], newest first: where, name, dates, album and size, never the media itself. */
+    private fun mediaRows(collection: android.net.Uri, permission: String, since: Long): JSONArray {
         val rows = JSONArray()
-        if (!granted(PHOTOS)) return rows
+        if (!granted(permission)) return rows
         context.contentResolver.query(
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            collection,
             arrayOf(
-                MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATE_TAKEN,
-                MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.BUCKET_DISPLAY_NAME, MediaStore.Images.Media.MIME_TYPE,
-                MediaStore.Images.Media.WIDTH, MediaStore.Images.Media.HEIGHT, MediaStore.Images.Media.SIZE,
+                MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_TAKEN,
+                MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.BUCKET_DISPLAY_NAME, MediaStore.MediaColumns.MIME_TYPE,
+                MediaStore.MediaColumns.WIDTH, MediaStore.MediaColumns.HEIGHT, MediaStore.MediaColumns.SIZE,
             ),
-            "${MediaStore.Images.Media.DATE_ADDED} > ?", arrayOf((since / 1000).toString()), "${MediaStore.Images.Media.DATE_ADDED} DESC",
+            "${MediaStore.MediaColumns.DATE_ADDED} > ?", arrayOf((since / 1000).toString()), "${MediaStore.MediaColumns.DATE_ADDED} DESC",
         )?.use { c ->
             while (c.moveToNext()) {
                 rows.put(
                     JSONObject()
-                        .put("uri", ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(0)).toString())
+                        .put("uri", ContentUris.withAppendedId(collection, c.getLong(0)).toString())
                         .put("name", c.getString(1).orEmpty())
                         .put("taken", if (c.isNull(2)) JSONObject.NULL else Times.format(c.getLong(2)))
                         .put("added", Times.format(c.getLong(3) * 1000))
@@ -136,16 +148,17 @@ public class PhoneActivity(private val context: Context, private val userId: () 
     private fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     public companion object {
-        /** Texts and calls in one answer, the most [Messaging] gives at once. */
-        private const val ROWS = 100
-
         /** Reading photos: READ_MEDIA_IMAGES from Android 13, READ_EXTERNAL_STORAGE before. */
         public val PHOTOS: String =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
 
+        /** Videos: their own permission from API 33, before it the same storage permission as photos. */
+        public val VIDEOS: String =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+
         private val PERMISSIONS = listOf(
             "Texts" to Manifest.permission.READ_SMS, "Phone (calls)" to Manifest.permission.READ_CALL_LOG,
-            "Photos" to PHOTOS, "Location" to Manifest.permission.ACCESS_FINE_LOCATION,
+            "Photos" to PHOTOS, "Videos" to VIDEOS, "Location" to Manifest.permission.ACCESS_FINE_LOCATION,
             "Location all the time" to Manifest.permission.ACCESS_BACKGROUND_LOCATION,
             "Physical activity" to Manifest.permission.ACTIVITY_RECOGNITION,
         )

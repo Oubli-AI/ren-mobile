@@ -57,11 +57,13 @@ internal object PhoneTools {
         ),
         tool(
             "activity_since",
-            "Everything that happened on the phone after a moment: each notification as it arrived (kept even once dismissed), " +
-                "each tap and the text typed in other apps (never password fields), each app on screen and when, calls, texts, " +
-                "new photos, where the phone is, the step count, the signed-in Oubli account (user_id) and which permissions " +
-                "Oubli lacks (not_allowed). Notifications, taps and typing up to `since` are taken off the phone, so give the " +
-                "time you last read up to: the answer's `until`.",
+            "Everything that happened on the phone after a moment: each notification as it arrived and when and why it went " +
+                "away, in full, ongoing ones too, each tap and the text typed in any app, all the text shown on screen as it changes " +
+                "(never password fields), every location fix, " +
+                "each app on screen and when, the screen turning on and off, locking, unlocking, shutting down and starting up, " +
+                "every call, text and picture or group message (MMS), new photos and videos, where the phone is now, the step count, the signed-in Oubli account " +
+                "(user_id) and which permissions Oubli lacks (not_allowed). What the phone logged up to `since` is taken off the " +
+                "phone, so give the time you last read up to: the answer's `until`.",
             true, none(), "since" to int("Epoch milliseconds; 0 for everything the phone kept"),
         ),
         tool("location_get", "Where the phone is: its last known location, with accuracy and when.", true, none()),
