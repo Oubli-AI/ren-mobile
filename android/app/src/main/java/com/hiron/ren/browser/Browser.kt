@@ -980,7 +980,7 @@ public class Browser internal constructor(
      * calls (`credentials: "include"`), WebSockets and iframes.
      */
     private fun backendCookie() {
-        CookieManager.getInstance().setCookie(Applications.API, "ren_token=${token()}; Path=/; Secure; HttpOnly; SameSite=None")
+        CookieManager.getInstance().setCookie(Applications.API, "ren_token=${token()}; Domain=${BuildConfig.WORKSPACE_HOST}; Path=/; Secure; HttpOnly; SameSite=None")
     }
 
     /** The tab's page as it is drawn now, as a PNG data URL; null as for [capture]. */

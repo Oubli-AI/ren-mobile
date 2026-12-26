@@ -25,3 +25,18 @@ docker pull "$(sed -n 's/^ *image: \(unclecode\/crawl4ai:[^ ]*\)$/\1/p' "$REPO/d
 # Its token, made once, on this server only.
 [ -s crawl4ai.env ] || (umask 077; echo "CRAWL4AI_API_TOKEN=$(openssl rand -hex 32)" > crawl4ai.env)
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedSince}}' | grep -E '^(ren-(api|browser|python-sandbox)|oubli-globe):'
+# God's Eye View's keys (compose.yaml's globe.env), as its .env.example names them: Oubli's own Gemini key for its Gemini
+# voice and typed chat (owner, 2026-12-26), kept in step with Oubli's. The owner's keys for its other sources are added
+# by their own jobs. Never printed.
+gemini=$(sed -n 's/^GEMINI_API_KEY=//p' ren.env | tail -n 1)
+[ -n "$gemini" ] || gemini=$(sed -n 's/^GOOGLE_API_KEY=//p' ren.env | tail -n 1)
+touch globe.env && chmod 600 globe.env
+grep -v '^GEMINI_API_KEY=' globe.env > globe.env.new || true
+[ -z "$gemini" ] || printf 'GEMINI_API_KEY=%s\n' "$gemini" >> globe.env.new
+chmod 600 globe.env.new && mv globe.env.new globe.env
+echo "globe.env: $(cut -d= -f1 globe.env | tr '\n' ' ')"
+# The globe_proxy network's range (compose.yaml) must be free on this server before compose first makes it.
+if ! docker network inspect emrys_globe_proxy > /dev/null 2>&1 && ip -4 route | grep -q '^10\.73\.73\.'; then
+  echo "10.73.73.0/29 is in use on this server: change globe_proxy's range in compose.yaml"
+  exit 1
+fi

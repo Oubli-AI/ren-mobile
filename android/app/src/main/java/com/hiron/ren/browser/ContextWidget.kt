@@ -276,7 +276,7 @@ public class ContextWidget(
         }
         // Oubli's pass as the cookie `ren_token` on the server, which the page's calls carry (`credentials: "include"`).
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-        CookieManager.getInstance().setCookie(Applications.API, "ren_token=${token()}; Path=/; Secure; HttpOnly; SameSite=None")
+        CookieManager.getInstance().setCookie(Applications.API, "ren_token=${token()}; Domain=${BuildConfig.WORKSPACE_HOST}; Path=/; Secure; HttpOnly; SameSite=None")
         loadUrl(PAGE)
     }
 
