@@ -851,7 +851,8 @@ every agent, with its own drawer that opens slowly. `deploy/vm/globe` builds it 
 `npm ci`, `npm run doctor` and its MCP guide's `npm run build:panel`. The container starts by building it with the keys
 in `globe.env` and serves that build (`npm run preview`, compose.yaml), so a changed key needs a new container. Its MCP server
 (`/mcp`, an MCP App: `show_in_gods_eye_view` carries `ui://gods-eye-view/globe`) answers only requests from its own
-machine, so the `globe` service runs in Oubli's network: Oubli's `RON_GLOBE_MCP_URL` (`http://localhost:4173/mcp`) puts
+machine, so the `globe` service runs in Oubli's network, which the `network` service holds so that Oubli can restart
+without cutting the others off: Oubli's `RON_GLOBE_MCP_URL` (`http://localhost:4173/mcp`) puts
 it in Oubli's `McpAppRegistry`, so every Strands agent gets its `globe_*` tools. The globe shows in a drawer that holds
 Oubli's own Embed tabs, a tab per view: it slides in beside the chat on desktop and up from the bottom on the phone, in
 the app's own chat (`src/panel`, every agent, the ElevenLabs ones included) and on Oubli's pages (`src/shell.tsx`). The

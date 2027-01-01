@@ -105,6 +105,24 @@ services:
     volumes:
       - laptop_home:/config
 
+  # Holds the network that Oubli, its browser and God's Eye View share, and does nothing else (Kubernetes' pause container,
+  # which holds a pod's network the same way). A container that joins another's network loses it when Docker restarts that
+  # one by itself, and Compose's `depends_on: restart: true` leaves such restarts out (docs.docker.com/reference/compose-file),
+  # so the one they join must be one that doesn't restart when Oubli does.
+  network:
+    image: registry.k8s.io/pause:3.10.1
+    restart: unless-stopped
+    networks:
+      # Oubli's name for the other services and Caddy.
+      default:
+        aliases:
+          - ren
+      python_sandbox:
+      # Named here for Caddy (its Caddyfile), with no fixed address, so a container made again can start beside it.
+      globe_proxy:
+        aliases:
+          - globe-app
+
   # Oubli desktop's backend (its agent/api/main.py, as Oubli desktop runs it) for Oubli's pages in the app: search, Discover,
   # Projects, Documents, Calendar, Vibe and Build, and Oubli itself for the phone (chat, voice, Oubli's number), at
   # https://rivet.ron-ai.dev/.
@@ -192,14 +210,9 @@ services:
         read_only: true
         volume:
           subpath: client
-    networks:
-      default:
-      python_sandbox:
-      # Named here for Caddy (its Caddyfile), with no fixed address, so `docker compose run ren` (jobs, bucket-cleanup.service)
-      # can still start beside it.
-      globe_proxy:
-        aliases:
-          - globe-app
+    network_mode: service:network
+    depends_on:
+      - network
 
   # Squad's live voices (Oubli desktop's agent/rooms): a round table's speakers and a podcast's hosts, who join LiveKit
   # Cloud's rooms from here. It dials out and opens no port. Started once ren.env has LIVEKIT_URL, LIVEKIT_API_KEY,
@@ -288,7 +301,7 @@ services:
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
     image: ren-browser:edfb138
     restart: unless-stopped
-    network_mode: service:ren
+    network_mode: service:network
     ipc: service:laptop
     # Chromium's sandbox needs it for its namespaces (the setuid helper, see browser/Dockerfile).
     cap_add:
@@ -315,7 +328,7 @@ services:
     build: ./globe
     image: oubli-globe:f08086cd
     restart: unless-stopped
-    network_mode: service:ren
+    network_mode: service:network
     # Its built app (its docs/CURRENT-STATE.md "Local build preview"), not its dev server's 1,900 files a view. It builds as
     # it starts, because the build takes its browser keys from globe.env; the panel's build goes into the first one's folder.
     command: sh -c "npm run build && npm run build:panel && exec npm run preview"
