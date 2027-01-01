@@ -32,15 +32,21 @@ import androidx.webkit.WebViewFeature
 import com.hiron.ren.core.Activity
 import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
-import com.hiron.ren.core.ImageItem
-import com.hiron.ren.core.PlaceItem
+import com.hiron.ren.core.Answer
+import com.hiron.ren.core.ChainOfThought
+import com.hiron.ren.core.ImageResult
+import com.hiron.ren.core.ImageSearchApiResponse
+import com.hiron.ren.core.LlmContextApiResponse
+import com.hiron.ren.core.LocalPlaceSearchApiResponse
+import com.hiron.ren.core.LocationResult
+import com.hiron.ren.core.NewsSearchApiResponse
 import com.hiron.ren.core.Reply
 import com.hiron.ren.core.SearchKind
+import com.hiron.ren.core.SearchResult
 import com.hiron.ren.core.ToolState
 import com.hiron.ren.core.ToolStep
-import com.hiron.ren.core.ChainOfThought
-import com.hiron.ren.core.VideoItem
-import com.hiron.ren.core.WebItem
+import com.hiron.ren.core.VideoSearchApiResponse
+import com.hiron.ren.core.WebSearchApiResponse
 import com.hiron.ren.voice.SearchTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -105,26 +111,23 @@ public object ChatPage {
 
     private fun step(step: ToolStep): JSONObject {
         val kind = SearchTools.NAMES[step.name]
-        val results = step.search
-        val items = results?.items.orEmpty()
-        val links = when (kind) {
-            SearchKind.Web, SearchKind.News, SearchKind.Context -> items.filterIsInstance<WebItem>().map { link(it.title, it.url, it.site ?: host(it.url)) }
-            SearchKind.Places -> items.filterIsInstance<PlaceItem>().map { link(it.title, geo(it), it.title) }
-            SearchKind.Answers -> results?.citations.orEmpty().map { link(it.snippet ?: it.url, it.url, host(it.url)) }
-            else -> emptyList()
+        val found = step.search?.response
+        val links = when (found) {
+            is WebSearchApiResponse -> found.web?.results.orEmpty().map(::link)
+            is NewsSearchApiResponse -> found.results.map(::link)
+            is LlmContextApiResponse -> found.grounding.generic.map { link(it.title, it.url, found.sources[it.url]?.siteName ?: host(it.url)) }
+            is LocalPlaceSearchApiResponse -> found.results.orEmpty().map { link(it.title, geo(it), it.title) }
+            is Answer -> found.citations.map { link(it.snippet ?: it.url, it.url, host(it.url)) }
+            is ImageSearchApiResponse, is VideoSearchApiResponse, null -> emptyList()
         }
-        val pictures = items.filterIsInstance<ImageItem>().take(PICTURES).mapIndexed { i, image ->
-            JSONObject().put("n", i + 1).put("title", image.title).put("thumbnail", image.thumbnail)
+        val pictures = images(step).take(PICTURES).mapIndexed { i, image ->
+            JSONObject().put("n", i + 1).put("title", image.title).put("thumbnail", image.thumbnail?.src)
         }
-        val videos = items.filterIsInstance<VideoItem>().take(VIDEOS).map { video ->
+        val videos = (found as? VideoSearchApiResponse)?.results.orEmpty().take(VIDEOS).map { video ->
             JSONObject().put("title", video.title).put("url", video.url)
-                .put("thumbnail", video.thumbnail ?: JSONObject.NULL).put("duration", video.duration ?: JSONObject.NULL)
+                .put("thumbnail", video.thumbnail?.src ?: JSONObject.NULL).put("duration", video.video?.duration ?: JSONObject.NULL)
         }
-        val detail = when {
-            step.state == ToolState.Failed -> "Didn't work"
-            results != null -> (results.altered ?: results.query).takeIf { it.isNotBlank() }?.let { "“$it”" }
-            else -> null
-        }
+        val detail = if (step.state == ToolState.Failed) "Didn't work" else step.search?.query?.takeIf { it.isNotBlank() }?.let { "“$it”" }
         return JSONObject().put("type", "tool").put("id", step.id)
             .put("name", step.name)
             .put("kind", kind?.wire ?: "tool")
@@ -164,20 +167,24 @@ public object ChatPage {
         }
     }
 
+    private fun link(result: SearchResult) = link(result.title, result.url, result.profile?.name ?: host(result.url))
+
     private fun link(title: String, url: String, name: String) = JSONObject().put("title", title).put("url", url).put("name", name)
 
     private fun host(url: String): String = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
 
     /** Maps' `geo:` search at the place, labelled with its name, or by its address when it has no coordinates. */
-    private fun geo(place: PlaceItem): String = place.at?.let { "geo:0,0?q=${it.lat},${it.lng}(${Uri.encode(place.title)})" }
-        ?: "geo:0,0?q=${Uri.encode(place.address ?: place.title)}"
+    private fun geo(place: LocationResult): String = place.coordinates?.let { (lat, long) -> "geo:0,0?q=$lat,$long(${Uri.encode(place.title)})" }
+        ?: "geo:0,0?q=${Uri.encode(place.postalAddress?.displayAddress ?: place.title)}"
+
+    private fun images(step: ToolStep): List<ImageResult> = (step.search?.response as? ImageSearchApiResponse)?.results.orEmpty()
 
     /** The image result [n] (from 1) of the step [step]. */
-    public fun image(state: RenState, step: String, n: Int): ImageItem? = state.messages.asSequence()
+    public fun image(state: RenState, step: String, n: Int): ImageResult? = state.messages.asSequence()
         .flatMap { it.parts }
         .filterIsInstance<ToolStep>()
         .firstOrNull { it.id == step }
-        ?.search?.items?.filterIsInstance<ImageItem>()?.getOrNull(n - 1)
+        ?.let(::images)?.getOrNull(n - 1)
 }
 
 /**
@@ -190,7 +197,7 @@ public fun ChatView(state: RenState, modifier: Modifier = Modifier) {
     val latest by rememberUpdatedState(state)
     val zoom = (LocalDensity.current.fontScale * 100).roundToInt()
     val background = LocalPalette.current.bg.toArgb()
-    var viewing by remember { mutableStateOf<Pair<ImageItem, Int>?>(null) }
+    var viewing by remember { mutableStateOf<Pair<ImageResult, Int>?>(null) }
     // A page whose renderer died comes back as a new one.
     var life by remember { mutableIntStateOf(0) }
     key(life) {

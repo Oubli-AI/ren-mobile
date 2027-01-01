@@ -21,7 +21,7 @@ import org.json.JSONObject
 /**
  * Oubli's phone as one MCP server: the phone tools, `request_approval`, the search tools, the browser's tools and the
  * vault's. The device tools go to [run], the same function the client tools use; `request_approval` goes to [approve]
- * and the search tools to [search] (served only with one), which answer what the agent is told or why the call failed;
+ * and the search tools to [search] (served only with one), which answer what the agent is told;
  * the `browser_*` tools drive [browser], and they and the `vault_*` tools use [vault]'s items, each use after
  * [consent]; `app_crashes` answers with Oubli's own crash log ([crashes]). Every answer leaves with the vault's
  * values taken out ([Vault.scrub]).
@@ -32,7 +32,7 @@ public class PhoneMcpServer(
     private val browser: Browser,
     private val level: () -> SearchLevel,
     private val approve: suspend (JSONObject) -> Result<String>,
-    private val search: (suspend (String, JSONObject) -> Result<String>)?,
+    private val search: (suspend (String, JSONObject) -> String)?,
     private val vault: Vault,
     private val consent: suspend (VaultItem, String) -> Boolean,
     private val http: OkHttpClient,
@@ -48,7 +48,7 @@ public class PhoneMcpServer(
         PhoneTools.all.forEach { tool -> add(tool) { answer(run(tool.name, it)) } }
         add(PhoneTools.approval) { answer(approve(it)) }
         add(PhoneTools.crashes) { answer(ToolResult.ok(crashes())) }
-        search?.let { search -> PhoneTools.searches.forEach { tool -> add(tool) { answer(search(tool.name, it)) } } }
+        search?.let { search -> PhoneTools.searches.forEach { tool -> add(tool) { CallToolResult.success(search(tool.name, it)) } } }
         val pages = BrowserTools(browser, level, vault, consent)
         pages.tools.forEach { tool -> add(tool) { pages.call(tool.name, it) } }
         val safe = VaultTools(vault, http, consent)

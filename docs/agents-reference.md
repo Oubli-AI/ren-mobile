@@ -645,10 +645,11 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
     VM and from Oubli desktop's own NIM code and venv on the owner's Mac; other NIM models on the same key answer in
     under a second, and Settings › Agents picks one. The VM's NIM default is `minimaxai/minimax-m3.1-flash` (owner,
     2026-11-13), set with Oubli's own `NIM_MODEL` in `compose.yaml`.
-  - The phone's seven search tools (`web_search` and the rest, on the hub and as client tools) search Brave with the
-    keys in Settings, baked from `braveSearchKey` and `braveAnswersKey` in `android/ren.local.properties`. Without them
-    they answer "Search isn't set up yet: add the Brave key in Settings.", which Gemini Live got when it chose
-    `web_search` for a spoken web question. The Strands agents also have Oubli's own `brave_*` tools on the VM's keys.
+  - The phone's seven search tools (`web_search` and the rest, on the hub and as client tools) call Brave's Search API
+    straight from the phone (`core/Search.kt`) with the keys baked from `braveSearchKey` and `braveAnswersKey` in
+    `android/ren.local.properties`. The agent's parameters are Brave's own and go as they are, so Brave's defaults and
+    limits apply; the agent gets Brave's response with the fields Oubli reads, under Brave's names, and a refusal in
+    Brave's own words. `SearchTest` reads real Brave responses (`web/src/data`) without running a search.
 
 ## How it works
 

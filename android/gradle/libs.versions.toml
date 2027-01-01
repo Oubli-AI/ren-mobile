@@ -54,6 +54,7 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
+okhttp-sse = { module = "com.squareup.okhttp3:okhttp-sse", version.ref = "okhttp" }
 okhttp-dnsoverhttps = { module = "com.squareup.okhttp3:okhttp-dnsoverhttps", version.ref = "okhttp" }
 mozilla-publicsuffixlist = { module = "org.mozilla.components:lib-publicsuffixlist", version.ref = "mozillaComponents" }
 mozilla-sitepermissions = { module = "org.mozilla.components:feature-sitepermissions", version.ref = "mozillaComponents" }
@@ -63,3 +64,4 @@ mozilla-concept-engine = { module = "org.mozilla.components:concept-engine", ver
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

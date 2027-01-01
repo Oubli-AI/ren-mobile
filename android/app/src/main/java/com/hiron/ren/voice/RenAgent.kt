@@ -7,12 +7,11 @@ import androidx.core.content.ContextCompat
 import com.hiron.ren.core.Activity
 import com.hiron.ren.core.ApprovalAnswer
 import com.hiron.ren.core.ApprovalRequest
+import com.hiron.ren.core.BraveSearch
 import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.RenStore
 import com.hiron.ren.core.PermAction
-import com.hiron.ren.core.SearchQuery
-import com.hiron.ren.core.SearchResults
 import com.hiron.ren.core.Settings
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.device.ToolResult
@@ -56,7 +55,7 @@ public class RenAgent(
     private val approve: suspend (ApprovalRequest) -> ApprovalAnswer,
     private val update: ((RenState) -> RenState) -> Unit,
     private val scope: CoroutineScope,
-    private val search: (suspend (SearchQuery) -> Result<SearchResults>)?,
+    private val search: BraveSearch?,
     private val browse: Map<String, ClientTool>,
     private val connect: suspend (ConversationConfig, Context) -> ConversationSession = { config, context -> ConversationClient.startSession(config, context) },
 ) : Assistant {

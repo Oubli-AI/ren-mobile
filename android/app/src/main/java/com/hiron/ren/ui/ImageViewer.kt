@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
-import com.hiron.ren.core.ImageItem
+import com.hiron.ren.core.ImageResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,9 +87,9 @@ public object Share {
     }
 
     /** Downloads [item]'s full image and shares it; when it can't be had, shares the title and link instead. */
-    public suspend fun image(context: Context, images: Images?, item: ImageItem) {
+    public suspend fun image(context: Context, images: Images?, item: ImageResult) {
         val uri = images?.let { saved(context, it, item) }
-        start(context, if (uri != null) image(uri, item.title) else text(item.title, item.url))
+        start(context, if (uri != null) image(uri, item.title.orEmpty()) else text(item.title.orEmpty(), item.url.orEmpty()))
     }
 
     public fun start(context: Context, intent: Intent) {
@@ -100,10 +100,10 @@ public object Share {
         }
     }
 
-    private suspend fun saved(context: Context, images: Images, item: ImageItem): Uri? = withContext(Dispatchers.IO) {
+    private suspend fun saved(context: Context, images: Images, item: ImageResult): Uri? = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, DIR).apply { deleteRecursively(); mkdirs() }
         val file = File(dir, "image")
-        val ok = images.download(item.image, file) || images.download(item.thumbnail, file)
+        val ok = listOfNotNull(item.properties?.url, item.thumbnail?.src).any { images.download(it, file) }
         val mime = if (ok) BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(file.path, it) }.outMimeType else null
         if (mime == null) return@withContext null
         val named = File(dir, "ren-image." + mime.substringAfter('/').substringBefore('+'))
@@ -118,7 +118,7 @@ public object Share {
  * primary pill). A tap on the image hides or shows the caption; Back closes it.
  */
 @Composable
-public fun ImageViewer(item: ImageItem, n: Int, onDismiss: () -> Unit) {
+public fun ImageViewer(item: ImageResult, n: Int, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val images = LocalImages.current
@@ -134,7 +134,7 @@ public fun ImageViewer(item: ImageItem, n: Int, onDismiss: () -> Unit) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             RemoteImage(
-                item.image, item.title,
+                item.properties?.url ?: item.thumbnail?.src, item.title,
                 Modifier.fillMaxSize().transformable(zoom)
                     .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }
                     .clickable(remember { MutableInteractionSource() }, indication = null) { panel = !panel },
@@ -143,7 +143,7 @@ public fun ImageViewer(item: ImageItem, n: Int, onDismiss: () -> Unit) {
             )
             IconKey(Icons.Outlined.Close, "Close", onDismiss, Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopStart))
             Keycap(
-                "Open page", { val _ = openExternally(context, item.url) }, Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopEnd),
+                "Open page", { val _ = item.url?.let { openExternally(context, it) } }, Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopEnd),
                 icon = Icons.AutoMirrored.Outlined.OpenInNew,
             )
             AnimatedVisibility(
@@ -160,11 +160,12 @@ public fun ImageViewer(item: ImageItem, n: Int, onDismiss: () -> Unit) {
                     Text(
                         buildAnnotatedString {
                             withStyle(SpanStyle(color = p.ink2)) { append("$n.") }
-                            append(" ${item.title}")
+                            append(" ${item.title.orEmpty()}")
                         },
                         style = Type.heading.copy(fontSize = 26.sp, lineHeight = 31.sp), color = p.ink, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     )
-                    val meta = listOfNotNull(item.source, if (item.width != null && item.height != null) "${item.width} × ${item.height}" else null)
+                    val size = item.properties?.run { if (width != null && height != null) "$width × $height" else null }
+                    val meta = listOfNotNull(item.source, size)
                     if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = Type.caption, color = p.ink2)
                     Spacer(Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

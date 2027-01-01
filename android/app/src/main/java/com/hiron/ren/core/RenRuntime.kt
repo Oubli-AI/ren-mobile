@@ -138,11 +138,9 @@ public class RenRuntime(private val app: Context) {
             .stateIn(scope, SharingStarted.Eagerly, false)
     }
 
-    /** Brave Search for the agents' search tools, with the keys in Settings. */
-    public val search: BraveSearch = BraveSearch(http, settings::braveSearchKey, settings::braveAnswersKey)
-
-    /** [search] for the agents' search tools, which they get only while `braveSearchTools` is on ([BuildConfig.BRAVE_SEARCH_TOOLS]). */
-    private val braveSearch: (suspend (SearchQuery) -> Result<SearchResults>)? = if (BuildConfig.BRAVE_SEARCH_TOOLS) search::search else null
+    /** Brave Search for the agents' search tools, which they get only while `braveSearchTools` is on ([BuildConfig.BRAVE_SEARCH_TOOLS]). */
+    private val braveSearch: BraveSearch? =
+        if (BuildConfig.BRAVE_SEARCH_TOOLS) BraveSearch(http, settings::braveSearchKey, settings::braveAnswersKey) else null
 
     /** The browser's tabs. */
     public val favorites: Favorites = Favorites({ settings.favorites }, { settings.favorites = it })

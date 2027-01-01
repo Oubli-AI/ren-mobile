@@ -1,504 +1,237 @@
 package com.hiron.ren.core
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import okhttp3.Call
-import okhttp3.Callback
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.channels.trySendBlocking
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.runInterruptible
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.sse.EventSource
+import okhttp3.sse.EventSourceListener
+import okhttp3.sse.EventSources
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
-import java.io.InterruptedIOException
-import java.math.BigInteger
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
-/** A kind of Brave search the agents' search tools run; [wire] is its name. */
-public enum class SearchKind(public val wire: String, public val label: String, public val noun: String) {
-    Web("web", "Web", "web"),
-    News("news", "News", "news"),
-    Images("images", "Images", "image"),
-    Videos("videos", "Videos", "video"),
-    Places("places", "Places", "place"),
-    Context("context", "Pages", "web"),
-    Answers("answers", "Answer", "answer"),
-    ;
-
-    public companion object {
-        public fun of(wire: String?): SearchKind? = entries.firstOrNull { it.wire == wire }
-    }
+/** Brave's search endpoints, one for each of the agents' search tools; [wire] is its name on the chat page. */
+public enum class SearchKind(public val wire: String, internal val path: String, internal val response: DeserializationStrategy<SearchResponse>) {
+    // With Brave's default, descriptions carry highlight markup.
+    Web("web", "web/search?text_decorations=false", WebSearchApiResponse.serializer()),
+    News("news", "news/search", NewsSearchApiResponse.serializer()),
+    Images("images", "images/search", ImageSearchApiResponse.serializer()),
+    Videos("videos", "videos/search", VideoSearchApiResponse.serializer()),
+    Places("places", "local/place_search", LocalPlaceSearchApiResponse.serializer()),
+    Context("context", "llm/context?enable_source_metadata=true", LlmContextApiResponse.serializer()),
+    Answers("answers", "chat/completions", Answer.serializer()),
 }
 
-/** Brave's recency filter. */
-public enum class Freshness(public val wire: String) {
-    Day("pd"), Week("pw"), Month("pm"), Year("py");
-
-    public companion object {
-        public fun of(wire: String?): Freshness? = entries.firstOrNull { it.wire == wire }
-    }
+/** What Brave answered: its own types and names (its openapi.json), with the fields the chat shows and the agents read. */
+@Serializable
+public sealed interface SearchResponse {
+    /** Absent from Brave's place, page-text and answer responses. */
+    public val query: Query? get() = null
 }
 
-public data class LatLng(val lat: Double, val lng: Double)
-
-/** One result; every kind has a title and the page it came from. */
-public sealed interface SearchItem {
-    public val title: String
-    public val url: String
+@Serializable
+public data class Query(val original: String, val altered: String?) {
+    /** The query Brave ran: its spellchecker's when that changed it. */
+    val ran: String get() = altered ?: original
 }
 
-/** A web page, a news article ([breaking]) or a page's extracted text ([snippets], from `context`). */
-public data class WebItem(
-    override val title: String,
-    override val url: String,
-    val description: String?,
-    val site: String?,
-    val favicon: String?,
-    val thumbnail: String?,
-    val age: String?,
-    val breaking: Boolean = false,
-    val snippets: List<String> = emptyList(),
-) : SearchItem
+@Serializable
+@SerialName("search")
+public data class WebSearchApiResponse(override val query: Query?, val web: Search?) : SearchResponse
 
-public data class ImageItem(
-    override val title: String,
-    /** The page the image is on. */
-    override val url: String,
-    /** The full-size image. */
-    val image: String,
-    val thumbnail: String,
-    val width: Int?,
-    val height: Int?,
-    val source: String?,
-) : SearchItem
+@Serializable
+public data class Search(val results: List<SearchResult>)
 
-public data class VideoItem(
-    override val title: String,
-    override val url: String,
-    val description: String?,
-    val thumbnail: String?,
-    val duration: String?,
-    val views: Long?,
-    val creator: String?,
-    val publisher: String?,
-    val age: String?,
-    /** Set only for `https://www.youtube.com/watch?v=` links; those play inside Oubli. */
-    val youtubeId: String?,
-) : SearchItem
+@Serializable
+@SerialName("news")
+public data class NewsSearchApiResponse(override val query: Query, val results: List<SearchResult> = emptyList()) : SearchResponse
 
-public data class Hours(val opens: String, val closes: String)
+@Serializable
+public data class SearchResult(val title: String, val url: String, val description: String?, val age: String?, val profile: Profile?)
 
+@Serializable
+public data class Profile(val name: String)
+
+@Serializable
+@SerialName("images")
+public data class ImageSearchApiResponse(override val query: Query, val results: List<ImageResult>) : SearchResponse
+
+/** [url] is the page the image is on; [properties] has the full-size image. */
+@Serializable
+public data class ImageResult(val title: String?, val url: String?, val source: String?, val thumbnail: Thumbnail?, val properties: ImageProperties?)
+
+@Serializable
+public data class Thumbnail(val src: String?)
+
+@Serializable
+public data class ImageProperties(val url: String?, val width: Int?, val height: Int?)
+
+@Serializable
+@SerialName("videos")
+public data class VideoSearchApiResponse(override val query: Query, val results: List<VideoResult> = emptyList()) : SearchResponse
+
+@Serializable
+public data class VideoResult(val title: String, val url: String, val description: String?, val age: String?, val video: VideoData?, val thumbnail: Thumbnail?)
+
+@Serializable
+public data class VideoData(val duration: String?, val views: Long?, val creator: String?)
+
+@Serializable
+@SerialName("locations")
+public data class LocalPlaceSearchApiResponse(val results: List<LocationResult>?) : SearchResponse
+
+/** [coordinates] are latitude and longitude. */
+@Serializable
+public data class LocationResult(
+    val title: String,
+    val url: String,
+    val coordinates: List<Double>?,
+    @SerialName("postal_address") val postalAddress: PostalAddress?,
+    val contact: Contact?,
+    val rating: Rating?,
+    @SerialName("price_range") val priceRange: String?,
+    @SerialName("opening_hours") val openingHours: OpeningHours?,
+    val distance: Distance?,
+)
+
+@Serializable
+public data class PostalAddress(val displayAddress: String)
+
+@Serializable
+public data class Contact(val telephone: String?)
+
+@Serializable
+public data class Rating(val ratingValue: Double, val bestRating: Double, val reviewCount: Int?)
+
+@Serializable
+public data class OpeningHours(@SerialName("current_day") val currentDay: List<DayOpeningHours>?)
+
+@Serializable
+public data class DayOpeningHours(val opens: String, val closes: String)
+
+@Serializable
 public data class Distance(val value: Double, val units: String)
 
-public data class PlaceItem(
-    val id: String?,
-    override val title: String,
-    override val url: String,
-    /** Null when Brave gave no coordinates; such a place has no pin. */
-    val at: LatLng?,
-    val address: String?,
-    val phone: String?,
-    val rating: Double?,
-    val ratingMax: Double?,
-    val reviews: Int?,
-    val price: String?,
-    val categories: List<String>,
-    val thumbnail: String?,
-    val hoursToday: List<Hours>,
-    val timezone: String?,
-    val distance: Distance?,
-) : SearchItem
+/** Page text; [sources] is keyed by the pages' URLs. */
+@Serializable
+@SerialName("context")
+public data class LlmContextApiResponse(val grounding: LlmContext = LlmContext(), val sources: Map<String, Source> = emptyMap()) : SearchResponse
 
-/** A source Brave's answer cites; the answer marks it as `[number]`. */
+@Serializable
+public data class LlmContext(val generic: List<LlmContextItem> = emptyList())
+
+@Serializable
+public data class LlmContextItem(val url: String = "", val title: String = "", val snippets: List<String> = emptyList())
+
+@Serializable
+public data class Source(@SerialName("site_name") val siteName: String?)
+
+/** A streamed answer: its text, with each citation as the link Brave's own example makes of it, and the pages it cites. */
+@Serializable
+@SerialName("answer")
+public data class Answer(val text: String, val citations: List<Citation>) : SearchResponse
+
+@Serializable
 public data class Citation(val number: Int, val url: String, val snippet: String?)
 
-/** One search's results; [altered] is the query Brave actually ran when it corrected it. */
-public data class SearchResults(
-    val kind: SearchKind,
-    val query: String,
-    val altered: String?,
-    val items: List<SearchItem>,
-    val answer: String?,
-    val center: LatLng?,
-    val citations: List<Citation> = emptyList(),
-)
+/** One event of a streamed answer. */
+@Serializable
+private data class OpenAiChatResponse(val choices: List<ChoiceChunk>)
 
-/** Why a search gave no results, in words for the user and the agent. */
-public sealed class SearchError(override val message: String) : Exception(message) {
-    public class Busy(public val retryAfter: Int?) : SearchError("Search is busy. Try again in a moment.")
-    public data object NotSetUp : SearchError("Search isn't set up yet: add the Brave key in Settings.")
-    public data object Offline : SearchError("Oubli can't reach Brave Search right now. Check your connection.")
-    public class Failed(message: String) : SearchError(message)
-}
+@Serializable
+private data class ChoiceChunk(val delta: Delta)
 
-/** What to search for; [count], [freshness], [location] and [maxTokens] fall back to Brave's defaults here. */
-public data class SearchQuery(
-    val kind: SearchKind,
-    val q: String,
-    val count: Int? = null,
-    val freshness: Freshness? = null,
-    val location: String? = null,
-    val maxTokens: Int? = null,
-)
+@Serializable
+private data class Delta(val content: String?)
+
+/** What a search tool found, under the query Brave ran, or the agent's own where Brave's response has none. */
+public data class SearchResults(val query: String, val response: SearchResponse)
 
 /**
- * Brave Search, called straight from the phone with the user's keys: the Search plan for web, news, images, videos,
- * places and page text, the Answers plan for `answers`. Nothing is kept: Brave prohibits retaining API results.
- *
- * Upstream facts come from Brave's API reference (https://api-dashboard.search.brave.com/llms.txt): the base URL and
- * `X-Subscription-Token` header, the parameters and their ranges, and the response fields.
+ * Brave's Search API (https://api-dashboard.search.brave.com/llms.txt), called straight from the phone with the user's
+ * keys: the Search plan's, and the Answers plan's for [SearchKind.Answers]. The agent's parameters are Brave's own and go
+ * as they are, so Brave's defaults, limits and refusals apply. Nothing is kept: Brave prohibits retaining API results.
  */
 public class BraveSearch(private val http: OkHttpClient, private val searchKey: () -> String, private val answersKey: () -> String) {
-    public suspend fun search(query: SearchQuery): Result<SearchResults> {
-        val answers = query.kind == SearchKind.Answers
-        val key = (if (answers) answersKey() else searchKey()).trim()
-        if (key.isEmpty()) return Result.failure(SearchError.NotSetUp)
-        val request = if (answers) answersRequest(query.q.trim(), key) else searchRequest(query, key)
-        return try {
-            withContext(Dispatchers.IO) {
-                http.newCall(request).await().use { response ->
-                    when (response.code) {
-                        200 -> {
-                            val body = response.body ?: return@use Result.failure(SearchError.Failed(UNANSWERED))
-                            if (answers) {
-                                val (answer, citations) = BraveCodec.answer(BraveCodec.stream(body.source()::readUtf8Line))
-                                Result.success(SearchResults(query.kind, query.q.trim(), null, emptyList(), answer, null, citations))
-                            } else {
-                                val data = runCatching { JSONObject(body.string()) }.getOrNull() ?: return@use Result.failure(SearchError.Failed(UNANSWERED))
-                                Result.success(BraveCodec.results(query.kind, query.q.trim(), data))
-                            }
-                        }
-                        429 -> Result.failure(SearchError.Busy(BraveCodec.retryAfter(response.header("X-RateLimit-Reset"))))
-                        401, 403 -> Result.failure(SearchError.Failed("Brave didn't accept the search key. Check it in Settings."))
-                        else -> Result.failure(SearchError.Failed(UNANSWERED))
-                    }
-                }
+    /** [kind]'s answer to the query [parameters]; throws Brave's own words when it refuses. */
+    public suspend fun search(kind: SearchKind, parameters: Map<String, Any>): SearchResponse {
+        if (kind == SearchKind.Answers) return answer(parameters["q"])
+        val url = (API + kind.path).toHttpUrl().newBuilder()
+        parameters.forEach { (name, value) -> val _ = url.addQueryParameter(name, value.toString()) }
+        val request = Request.Builder().url(url.build()).header(KEY, searchKey()).build()
+        return runInterruptible(Dispatchers.IO) {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw refusal(response)
+                JSON.decodeFromString(kind.response, checkNotNull(response.body).string())
             }
-        } catch (e: InterruptedIOException) {
-            Result.failure(SearchError.Failed("Brave Search took too long."))
-        } catch (e: JSONException) {
-            Result.failure(SearchError.Failed(UNANSWERED))
-        } catch (e: IOException) {
-            Result.failure(SearchError.Offline)
         }
     }
 
-    private fun searchRequest(query: SearchQuery, key: String): Request {
-        val url = (BRAVE_API + PATHS.getValue(query.kind)).toHttpUrl().newBuilder()
-        params(query).forEach { (name, value) -> url.addQueryParameter(name, value) }
-        return Request.Builder().url(url.build()).header("X-Subscription-Token", key).header("Accept", "application/json").get().build()
+    /** Brave sends citations only on a stream, each `<citation>` whole in one event; other tags are to be skipped. */
+    private suspend fun answer(question: Any?): Answer {
+        val body = JSONObject().put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", question)))
+            .put("stream", true).put("enable_citations", true)
+        val request = Request.Builder().url(API + SearchKind.Answers.path).header(KEY, answersKey()).header("Accept", "application/json")
+            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        val text = StringBuilder()
+        val citations = mutableListOf<Citation>()
+        events(request).takeWhile { it != "[DONE]" }.collect { event ->
+            val content = JSON.decodeFromString<OpenAiChatResponse>(event).choices.firstOrNull()?.delta?.content.orEmpty()
+            if (content.startsWith("<citation>")) {
+                val citation = JSON.decodeFromString<Citation>(content.removeSurrounding("<citation>", "</citation>"))
+                citations += citation
+                text.append("[${citation.number}](${citation.url})")
+            } else if (!content.startsWith("<")) {
+                text.append(content)
+            }
+        }
+        return Answer(text.toString(), citations.distinctBy { it.number })
     }
 
-    /** Brave sends citations only on a stream. */
-    private fun answersRequest(q: String, key: String): Request {
-        val body = JSONObject()
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", q)))
-            .put("stream", true)
-            .put("enable_citations", true)
-        return Request.Builder().url(BRAVE_API + PATHS.getValue(SearchKind.Answers))
-            .header("X-Subscription-Token", key).header("Accept", "application/json")
-            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+    private fun events(request: Request): Flow<String> = callbackFlow {
+        val source = EventSources.createFactory(http).newEventSource(
+            request,
+            object : EventSourceListener() {
+                override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+                    val _ = trySendBlocking(data)
+                }
+
+                override fun onClosed(eventSource: EventSource) {
+                    val _ = close()
+                }
+
+                override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+                    val _ = close(t ?: response?.let(::refusal))
+                }
+            },
+        )
+        awaitClose { source.cancel() }
     }
+
+    private fun refusal(response: Response) = IOException("Brave answered ${response.code}: ${response.body?.string()}")
 
     public companion object {
-        public const val BRAVE_API: String = "https://api.search.brave.com/res"
+        private const val API = "https://api.search.brave.com/res/v1/"
+        private const val KEY = "X-Subscription-Token"
 
-        private const val UNANSWERED = "Brave Search didn't answer properly."
-
-        private val PATHS = mapOf(
-            SearchKind.Web to "/v1/web/search",
-            SearchKind.News to "/v1/news/search",
-            SearchKind.Images to "/v1/images/search",
-            SearchKind.Videos to "/v1/videos/search",
-            SearchKind.Places to "/v1/local/place_search",
-            SearchKind.Context to "/v1/llm/context",
-            SearchKind.Answers to "/v1/chat/completions",
-        )
-
-        /** Default and maximum `count` per kind, within Brave's own ranges. For context it is the number of pages. */
-        private val COUNTS = mapOf(
-            SearchKind.Web to (8 to 20),
-            SearchKind.News to (8 to 20),
-            SearchKind.Images to (12 to 50),
-            SearchKind.Videos to (8 to 20),
-            SearchKind.Places to (8 to 20),
-            SearchKind.Context to (5 to 20),
-        )
-
-        /** Default, minimum and maximum `maximum_number_of_tokens` for page text. */
-        private const val CONTEXT_TOKENS = 2048
-        private const val CONTEXT_TOKENS_MIN = 1024
-        private const val CONTEXT_TOKENS_MAX = 8192
-
-        /** Brave's query parameters for [query] (not answers, which is a POST). */
-        internal fun params(query: SearchQuery): List<Pair<String, String>> {
-            val kind = query.kind
-            val q = query.q.trim()
-            val out = mutableListOf<Pair<String, String>>()
-            if (q.isNotEmpty()) out += "q" to q
-            val count = COUNTS[kind]?.let { (default, ceiling) -> (query.count ?: default).coerceIn(1, ceiling) }
-            if (count != null && kind != SearchKind.Context) out += "count" to count.toString()
-            if (kind in FRESH) query.freshness?.let { out += "freshness" to it.wire }
-            // With Brave's default, descriptions carry highlight markup.
-            if (kind == SearchKind.Web) out += "text_decorations" to "false"
-            if (kind == SearchKind.Places) {
-                query.location?.replace(",", " ")?.split(Regex("\\s+"))?.filter { it.isNotEmpty() }?.joinToString(" ")
-                    ?.takeIf { it.isNotEmpty() }?.let { out += "location" to it }
-            }
-            if (kind == SearchKind.Context) {
-                out += "maximum_number_of_tokens" to (query.maxTokens ?: CONTEXT_TOKENS).coerceIn(CONTEXT_TOKENS_MIN, CONTEXT_TOKENS_MAX).toString()
-                out += "maximum_number_of_urls" to (count ?: 5).toString()
-                out += "enable_source_metadata" to "true"
-            }
-            return out
+        /** New response fields can come at any time (Brave's versioning guide); an absent one is null. */
+        internal val JSON = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
         }
-
-        private val FRESH = setOf(SearchKind.Web, SearchKind.News, SearchKind.Videos, SearchKind.Context)
     }
-}
-
-/**
- * Reads Brave's responses. Every field is optional; an item without the fields a card needs (title and URL; a
- * thumbnail for images) is dropped, never the whole response. Unknown fields are ignored, as Brave's versioning
- * guide allows new ones at any time.
- */
-internal object BraveCodec {
-    private const val SNIPPETS = 5
-    private const val SNIPPET_CHARS = 1000
-    private const val CITATION_CHARS = 300
-    private val YOUTUBE_WATCH = Regex("""^https://www\.youtube\.com/watch\?""")
-    private val YOUTUBE_ID = Regex("""^[A-Za-z0-9_-]+$""")
-    private val CITATION = Regex("""<citation>(.*?)</citation>""", RegexOption.DOT_MATCHES_ALL)
-    private val USAGE = Regex("""<usage>.*?</usage>""", RegexOption.DOT_MATCHES_ALL)
-    private val ENTITY = Regex("""&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z]+);""")
-    private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ")
-
-    fun results(kind: SearchKind, q: String, data: JSONObject): SearchResults {
-        val query = obj(data.opt("query"))
-        val original = text(query.opt("original")) ?: q
-        val altered = text(query.opt("altered"))
-        if (kind == SearchKind.Context) {
-            val sources = obj(data.opt("sources"))
-            val items = list(obj(data.opt("grounding")).opt("generic")).mapNotNull { context(obj(it), sources) }
-            return SearchResults(kind, original, altered, items, null, null)
-        }
-        val listing = if (kind == SearchKind.Web) obj(data.opt("web")).opt("results") else data.opt("results")
-        val items = list(listing).mapNotNull { raw ->
-            val o = obj(raw)
-            when (kind) {
-                SearchKind.Web, SearchKind.News -> web(o)
-                SearchKind.Images -> image(o)
-                SearchKind.Videos -> video(o)
-                SearchKind.Places -> place(o)
-                SearchKind.Context, SearchKind.Answers -> null
-            }
-        }
-        val center = if (kind == SearchKind.Places) latLng(obj(data.opt("location")).opt("coordinates")) else null
-        return SearchResults(kind, original, altered, items, null, center)
-    }
-
-    /** The `delta.content` of each `data:` chunk of a server-sent event stream, up to `data: [DONE]`. */
-    fun stream(line: () -> String?): List<String> {
-        val parts = mutableListOf<String>()
-        while (true) {
-            val next = line() ?: break
-            if (!next.startsWith("data:")) continue
-            val payload = next.removePrefix("data:").trim()
-            if (payload == "[DONE]") break
-            val choices = list(JSONObject(payload).opt("choices"))
-            val content = if (choices.isEmpty()) null else obj(obj(choices[0]).opt("delta")).opt("content")
-            if (content is String) parts += content
-        }
-        return parts
-    }
-
-    /** The streamed answer with each `<citation>` tag swapped for its `[number]` and `<usage>` dropped. */
-    fun answer(parts: List<String>): Pair<String?, List<Citation>> {
-        val citations = linkedMapOf<Int, Citation>()
-        val swapped = CITATION.replace(USAGE.replace(parts.joinToString(""), "")) { match ->
-            val raw = runCatching { JSONObject(match.groupValues[1]) }.getOrNull() ?: return@replace ""
-            val number = count(raw.opt("number"))
-            val url = text(raw.opt("url"))
-            if (number == null || url == null) return@replace ""
-            val _ = citations.getOrPut(number) { Citation(number, url, text(raw.opt("snippet"))?.take(CITATION_CHARS)) }
-            "[$number]"
-        }
-        return text(swapped) to citations.values.sortedBy { it.number }
-    }
-
-    /** The first value of `X-RateLimit-Reset` (`"1, 224521"`: per-second window first). */
-    fun retryAfter(header: String?): Int? = header.orEmpty().split(",")[0].trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }?.toIntOrNull()
-
-    private fun web(raw: JSONObject): WebItem? {
-        val title = text(raw.opt("title")) ?: return null
-        val url = text(raw.opt("url")) ?: return null
-        val meta = obj(raw.opt("meta_url"))
-        return WebItem(
-            title = title,
-            url = url,
-            description = text(raw.opt("description")),
-            site = text(obj(raw.opt("profile")).opt("name")) ?: text(meta.opt("hostname")),
-            favicon = text(meta.opt("favicon")),
-            thumbnail = src(raw.opt("thumbnail")),
-            age = text(raw.opt("age")),
-            breaking = raw.opt("breaking") == true,
-        )
-    }
-
-    private fun image(raw: JSONObject): ImageItem? {
-        val title = text(raw.opt("title")) ?: return null
-        val url = text(raw.opt("url")) ?: return null
-        val thumbnail = src(raw.opt("thumbnail")) ?: return null
-        val properties = obj(raw.opt("properties"))
-        val full = text(properties.opt("url"))
-        val (width, height) = size(if (full != null) properties else obj(raw.opt("thumbnail")))
-        return ImageItem(title, url, full ?: thumbnail, thumbnail, width, height, text(raw.opt("source")))
-    }
-
-    /** Both dimensions of one image, or neither. */
-    private fun size(raw: JSONObject): Pair<Int?, Int?> {
-        val width = count(raw.opt("width"))
-        val height = count(raw.opt("height"))
-        return if (width != null && width != 0 && height != null && height != 0) width to height else null to null
-    }
-
-    private fun video(raw: JSONObject): VideoItem? {
-        val title = text(raw.opt("title")) ?: return null
-        val url = text(raw.opt("url")) ?: return null
-        val video = obj(raw.opt("video"))
-        return VideoItem(
-            title = title,
-            url = url,
-            description = text(raw.opt("description")),
-            thumbnail = src(raw.opt("thumbnail")),
-            duration = text(video.opt("duration")),
-            views = long(video.opt("views")),
-            creator = text(video.opt("creator")),
-            publisher = text(video.opt("publisher")),
-            age = text(raw.opt("age")),
-            youtubeId = youtubeId(url),
-        )
-    }
-
-    private fun youtubeId(url: String): String? {
-        if (!YOUTUBE_WATCH.containsMatchIn(url)) return null
-        val ids = url.toHttpUrlOrNull()?.queryParameterValues("v").orEmpty()
-        return ids.singleOrNull()?.takeIf { YOUTUBE_ID.matches(it) }
-    }
-
-    private fun place(raw: JSONObject): PlaceItem? {
-        val title = text(raw.opt("title")) ?: return null
-        val url = text(raw.opt("url")) ?: return null
-        val where = latLng(raw.opt("coordinates")) ?: return null
-        val rating = obj(raw.opt("rating"))
-        val distance = obj(raw.opt("distance"))
-        val categories = (list(raw.opt("categories")) + list(raw.opt("serves_cuisine"))).mapNotNull(::text).distinct()
-        val hours = list(obj(raw.opt("opening_hours")).opt("current_day")).mapNotNull { period ->
-            val opens = text(obj(period).opt("opens"))
-            val closes = text(obj(period).opt("closes"))
-            if (opens != null && closes != null) Hours(opens, closes) else null
-        }
-        val pictures = list(obj(raw.opt("pictures")).opt("results"))
-        val value = number(distance.opt("value"))
-        val units = text(distance.opt("units"))
-        return PlaceItem(
-            id = text(raw.opt("id")),
-            title = title,
-            url = url,
-            at = where,
-            address = text(obj(raw.opt("postal_address")).opt("displayAddress")),
-            phone = text(obj(raw.opt("contact")).opt("telephone")),
-            rating = number(rating.opt("ratingValue")),
-            ratingMax = number(rating.opt("bestRating")),
-            reviews = count(rating.opt("reviewCount")),
-            price = text(raw.opt("price_range")),
-            categories = categories,
-            thumbnail = src(raw.opt("thumbnail")) ?: pictures.firstOrNull()?.let(::src),
-            hoursToday = hours,
-            timezone = text(raw.opt("timezone")),
-            distance = if (value != null && units != null) Distance(value, units) else null,
-        )
-    }
-
-    private fun context(raw: JSONObject, sources: JSONObject): WebItem? {
-        val title = text(raw.opt("title")) ?: return null
-        val url = text(raw.opt("url")) ?: return null
-        val snippets = list(raw.opt("snippets")).mapNotNull(::text).map { it.take(SNIPPET_CHARS) }.take(SNIPPETS)
-        val source = obj(sources.opt(url))
-        // Brave's age is [full date, YYYY-MM-DD, relative, ISO-8601].
-        val age = list(source.opt("age"))
-        return WebItem(
-            title = title,
-            url = url,
-            description = null,
-            site = text(source.opt("site_name")) ?: text(source.opt("hostname")),
-            favicon = text(source.opt("favicon")),
-            thumbnail = src(source.opt("thumbnail")),
-            age = if (age.size == 4) text(age[2]) else null,
-            snippets = snippets,
-        )
-    }
-
-    /** Brave gives coordinates as `[lat, long]`. */
-    private fun latLng(value: Any?): LatLng? {
-        val pair = list(value)
-        if (pair.size != 2) return null
-        val lat = number(pair[0]) ?: return null
-        val lng = number(pair[1]) ?: return null
-        return if (lat in -90.0..90.0 && lng in -180.0..180.0) LatLng(lat, lng) else null
-    }
-
-    private fun obj(value: Any?): JSONObject = value as? JSONObject ?: JSONObject()
-
-    private fun list(value: Any?): List<Any?> = (value as? JSONArray)?.let { a -> (0 until a.length()).map { a.opt(it) } }.orEmpty()
-
-    private fun text(value: Any?): String? = (value as? String)?.let(::unescape)?.trim()?.takeIf { it.isNotEmpty() }
-
-    private fun src(value: Any?): String? = text(obj(value).opt("src"))
-
-    private fun number(value: Any?): Double? = (value as? Number)?.toDouble()?.takeIf { it.isFinite() }
-
-    /** A whole number as Brave sends counts; a fraction is not a count. */
-    private fun long(value: Any?): Long? = when (value) {
-        is Int -> value.toLong()
-        is Long -> value
-        is BigInteger -> value.toLong()
-        else -> null
-    }
-
-    private fun count(value: Any?): Int? = long(value)?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
-
-    /** HTML character references (`&amp;`, `&#39;`, `&#x27;`) as their characters, as Python's `html.unescape` does. */
-    private fun unescape(s: String): String = if ('&' !in s) s else ENTITY.replace(s) { m ->
-        val ref = m.groupValues[1]
-        val code = when {
-            ref.startsWith("#x") || ref.startsWith("#X") -> ref.drop(2).toIntOrNull(16)
-            ref.startsWith("#") -> ref.drop(1).toIntOrNull()
-            else -> null
-        }
-        (if (code != null) runCatching { String(Character.toChars(code)) }.getOrNull() else NAMED[ref]) ?: m.value
-    }
-}
-
-/** Runs the call on OkHttp's dispatcher; cancelling the coroutine cancels the call. */
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
-    continuation.invokeOnCancellation { cancel() }
-    enqueue(
-        object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                if (continuation.isActive) continuation.resumeWithException(e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                if (continuation.isActive) continuation.resume(response) else response.close()
-            }
-        },
-    )
 }

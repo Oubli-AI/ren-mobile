@@ -49,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 /**
  * The phone's link to the hub over a real WebSocket. The far end stands where Oubli's hub stands: it refuses a wrong
@@ -104,7 +105,7 @@ class HubLinkTest {
             search = if (searches) {
                 { name, input ->
                     calls += name to input.toString()
-                    if (input.has("q")) Result.success("""{"shown_on_screen":true}""") else Result.failure(IllegalArgumentException("Say what to search for."))
+                    if (input.has("q")) """{"type":"news"}""" else throw IOException("Brave answered 422: {}")
                 }
             } else {
                 null
@@ -187,9 +188,9 @@ class HubLinkTest {
         attach()
         val found = client().callTool("news_search", mapOf("q" to "rain"))
         val empty = client().callTool("web_search", emptyMap())
-        assertEquals(listOf("""{"shown_on_screen":true}"""), found.content.filterIsInstance<TextContent>().map { it.text })
+        assertEquals(listOf("""{"type":"news"}"""), found.content.filterIsInstance<TextContent>().map { it.text })
         assertEquals(true, empty.isError)
-        assertEquals(listOf("Say what to search for."), empty.content.filterIsInstance<TextContent>().map { it.text })
+        assertEquals(listOf("Error executing tool web_search: Brave answered 422: {}"), empty.content.filterIsInstance<TextContent>().map { it.text })
     }
 
     @Test

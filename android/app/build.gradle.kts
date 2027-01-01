@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // The workspace VM's host, where Caddy serves Oubli's backend, the hub and the agents (deploy/vm's REN_HOST):
@@ -233,6 +234,7 @@ dependencies {
     implementation(libs.compose.material.icons)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.sse)
     implementation(libs.elevenlabs.android)
     implementation(libs.mcp.server)
     implementation(libs.mcp.client)
