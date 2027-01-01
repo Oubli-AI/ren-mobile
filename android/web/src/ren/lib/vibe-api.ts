@@ -4,7 +4,7 @@
  * (node-testable).
  */
 
-export type VibeProvider = 'gemini' | 'elevenlabs'
+export type VibeProvider = 'gemini' | 'elevenlabs' | 'nim' | 'xai'
 export type VibeKind = 'music' | 'song' | 'sound' | 'speech' | 'voice' | 'image' | 'video' | 'dialogue' | 'stems' | 'isolated'
 /** What the library keeps: what the studio makes, and the Vibe agent's podcasts and round tables, which a Squad run holds. */
 export type VibeKept = VibeKind | 'podcast' | 'round_table'
@@ -28,8 +28,11 @@ export interface VibeItem {
 
 export interface VibeVoice { id: string; name: string; provider: VibeProvider; description: string; designed: boolean; preview_url: string | null }
 
-/** The models each provider makes pictures, clips and songs with (`GET /vibe/models`). */
-export type VibeModels = Record<VibeProvider, Partial<Record<'image' | 'video' | 'song', string[]>>>
+/** What a provider's model makes; `play` is the live conversation Play Oubli opens. */
+export type VibeModelKind = 'world' | 'image' | 'video' | 'song' | 'sound' | 'speech' | 'voice' | 'dialogue' | 'play'
+export interface VibeModel { provider: VibeProvider; id: string; name: string }
+/** Every provider's models for each kind, as the provider lists them, and why one's list couldn't be read (`GET /vibe/models`). */
+export type VibeModels = Record<VibeModelKind, { models: VibeModel[]; errors: Partial<Record<VibeProvider, string>> }>
 
 export interface VibeMake {
   kind: VibeKind
@@ -75,7 +78,7 @@ export function createVibeClient(baseUrl: string, userId: string, fetcher: typeo
     forget: (item: string) => call<null>(`/library/${encodeURIComponent(item)}?user_id=${user}`, { method: 'DELETE' }),
     models: () => call<VibeModels>('/models'),
     voices: (provider: VibeProvider) => call<VibeVoice[]>(`/voices?user_id=${user}&provider=${provider}`),
-    world: (prompt: string, picture = '') => call<VibeWorld>('/world', json({ user_id: userId, prompt, picture })),
+    world: (model: string, prompt: string, picture = '') => call<VibeWorld>('/world', json({ user_id: userId, model, prompt, picture })),
     /** Where an item's file is served (the page's cookie carries the pass). */
     fileUrl: (item: string) => `${root}/library/${encodeURIComponent(item)}?user_id=${user}`,
   }

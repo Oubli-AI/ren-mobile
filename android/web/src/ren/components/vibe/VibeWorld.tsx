@@ -1,5 +1,5 @@
 /**
- * Vibe's Worlds tab: a Genie 4 world (`models/genie-4`) to walk through, as Google's genie-4-live-world skill builds it.
+ * Vibe's Worlds tab: a Genie world (`genie-4`) to walk through, as Google's genie-4-live-world skill builds it.
  * The server makes the interaction and a short-lived token (`/vibe/world`), so the API key never reaches the page;
  * the page connects with `@google/genai` over WebRTC, plays the world's video and sound in a <video>, sends
  * `world_setup` first, then held keys as `user_action` and typed text as steering, and `complete()`s the session when
@@ -8,9 +8,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { GoogleGenAI, type InteractionWebRTCConnection } from '@google/genai'
 import { Globe2, Loader2, Play, Square } from 'lucide-react'
-import type { VibeClient, VibeItem } from '@/lib/vibe-api'
 import { cn } from '@/utils/cn'
 import { PaneBar, StudioEmpty, StudioNotice, barButton, primaryButton } from '@/components/build/studio/shared'
+import type { VibeMaker, VibeWorldAsk } from './useVibeMaker'
 
 /** The keys Genie 4 takes (`user_action.input`). */
 const KEYS: Record<string, string> = {
@@ -30,12 +30,16 @@ async function referencePicture(url: string): Promise<{ mime_type: string; data:
   return { mime_type: 'image/jpeg', data }
 }
 
-export function VibeWorld({ client, pictures }: { client: VibeClient; pictures: VibeItem[] }) {
+export function VibeWorld({ maker }: { maker: VibeMaker }) {
+  const { client, takeWorld, show } = maker
+  const pictures = maker.items.filter((item) => item.kind === 'image')
+  const model = maker.modelFor('world')
   const video = useRef<HTMLVideoElement>(null)
   const session = useRef<InteractionWebRTCConnection | null>(null)
   /** The press of Start that is still wanted: Stop, or leaving the tab, ends a world that is still opening too. */
   const wanted = useRef<symbol | null>(null)
   const held = useRef(new Set<string>())
+  const repeating = useRef<ReturnType<typeof setInterval>>(undefined)
   const [prompt, setPrompt] = useState('')
   const [picture, setPicture] = useState('')
   const [steer, setSteer] = useState('')
@@ -45,7 +49,18 @@ export function VibeWorld({ client, pictures }: { client: VibeClient; pictures: 
   const send = (event: Parameters<InteractionWebRTCConnection['send']>[0]) => {
     session.current?.send(event).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
   }
+  /** Typed text, sent 10 times 150 ms apart so the world's next step picks it up
+   * (https://aistudio.google.com/docs/genie#mid-session-input). */
+  const change = (text: string) => {
+    clearInterval(repeating.current)
+    let sent = 0
+    repeating.current = setInterval(() => {
+      send(text)
+      if (++sent >= 10) clearInterval(repeating.current)
+    }, 150)
+  }
   const stop = async () => {
+    clearInterval(repeating.current)
     const current = session.current
     session.current = null
     wanted.current = null
@@ -59,14 +74,15 @@ export function VibeWorld({ client, pictures }: { client: VibeClient; pictures: 
   }
   useEffect(() => () => { void stop() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const start = async () => {
-    if (!prompt.trim() || state !== 'idle') return
+  const start = async ({ prompt, model, picture }: VibeWorldAsk) => {
     const press = Symbol('start')
     wanted.current = press
+    setPrompt(prompt)
+    setPicture(picture)
     setState('starting')
     setError('')
     try {
-      const world = await client.world(prompt, picture)
+      const world = await client.world(model, prompt, picture)
       const ai = new GoogleGenAI({ apiKey: world.authToken, apiVersion: 'v1beta' })
       const connection = await ai.interactions.connect(world.interactionId, { transport: 'webrtc' })
       if (wanted.current !== press) {
@@ -100,6 +116,12 @@ export function VibeWorld({ client, pictures }: { client: VibeClient; pictures: 
     }
   }
 
+  // A world asked for in the prompt box starts here, ending the one being played.
+  useEffect(() => {
+    const asked = takeWorld()
+    if (asked) void stop().then(() => start(asked))
+  }, [show]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const key = (action: 'key_down' | 'key_up') => (event: React.KeyboardEvent) => {
     const input = KEYS[event.code]
     if (!input || event.repeat || state !== 'playing') return
@@ -117,7 +139,7 @@ export function VibeWorld({ client, pictures }: { client: VibeClient; pictures: 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PaneBar>
-        <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-ink-muted dark:text-ink-inverse-muted">Genie 4 · paid, about $0.10 a second · up to 2 minutes</span>
+        <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-ink-muted dark:text-ink-inverse-muted">{model?.name ?? 'Genie'} · paid, about $0.10 a second · up to 2 minutes</span>
         {state !== 'idle' && <button type="button" className={barButton} onClick={() => void stop()}><Square className="h-3.5 w-3.5" />Stop</button>}
       </PaneBar>
       {error && <StudioNotice onDismiss={() => setError('')}>{error}</StudioNotice>}
@@ -129,14 +151,15 @@ export function VibeWorld({ client, pictures }: { client: VibeClient; pictures: 
       {state === 'idle' && (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <StudioEmpty icon={Globe2} title="Walk through a world">
-            Describe a place, first person, with the sounds in it. Genie 4 builds it live and you move with the keyboard.
+            Describe a place, first person, with the sounds in it. {model?.name ?? 'Genie'} builds it live and you move with the keyboard.
           </StudioEmpty>
         </div>
       )}
       <form className="flex shrink-0 items-end gap-2 border-t border-surface-200/80 p-2.5 dark:border-surface-800"
         onSubmit={(event) => {
           event.preventDefault()
-          if (state === 'playing' && steer.trim()) { send(steer); setSteer('') } else void start()
+          if (state === 'playing' && steer.trim()) { change(steer); setSteer('') }
+          else if (state === 'idle' && prompt.trim()) void start({ prompt, model: model?.id ?? '', picture })
         }}>
         {state === 'playing' ? (
           <input value={steer} onChange={(event) => setSteer(event.target.value)} placeholder="Change the world: “It starts to snow”"
