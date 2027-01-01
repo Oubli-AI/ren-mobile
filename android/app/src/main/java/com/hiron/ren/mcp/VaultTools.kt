@@ -8,6 +8,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import io.modelcontextprotocol.kotlin.sdk.types.error
 import io.modelcontextprotocol.kotlin.sdk.types.success
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -63,9 +64,14 @@ internal class VaultTools(private val vault: Vault, http: OkHttpClient, private 
         ),
     )
 
-    suspend fun call(name: String, input: JSONObject): CallToolResult =
-        runCatching { if (name == "vault_list") CallToolResult.success(vault.listing().toString()) else request(input) }
-            .getOrElse { CallToolResult.error(it.message ?: "The vault couldn't do that.") }
+    /** Runs the vault tool [name]. A failure is an answer too, so its words are scrubbed: OkHttp quotes a header's value it refuses. */
+    suspend fun call(name: String, input: JSONObject): CallToolResult = try {
+        if (name == "vault_list") CallToolResult.success(vault.listing().toString()) else request(input)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        CallToolResult.error(e.message ?: "The vault couldn't do that.")
+    }
 
     private suspend fun request(input: JSONObject): CallToolResult {
         val url = input.getString("url").toHttpUrlOrNull() ?: error("That isn't an address.")
@@ -99,7 +105,7 @@ internal class VaultTools(private val vault: Vault, http: OkHttpClient, private 
             http.newCall(builder.build()).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 val answer = JSONObject().put("status", response.code).put("content_type", response.header("Content-Type"))
-                    .put("location", response.header("Location")).put("body", text).put("truncated", false)
+                    .put("location", response.header("Location")).put("body", text)
                 CallToolResult.success(answer.toString())
             }
         }

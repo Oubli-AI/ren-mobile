@@ -665,7 +665,10 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     Settings › Permissions (`core/Approvals.kt`, `core/Settings.kt`). How the agents use them is set in their prompts,
     which the owner manages.
 - **Client tools** (`AgentTools` in `voice/RenAgent.kt`, run by `device/DeviceTools.kt`): the phone tools listed in
-  `mcp/PhoneTools.kt`, with no gate on the phone. The SDK answers the agent itself when a tool throws.
+  `mcp/PhoneTools.kt`, with no gate on the phone. A tool answers a JSON object or throws with the reason as its message,
+  and each SDK hands that to the agent itself: ElevenLabs' `ClientToolRegistry` as a failed call, the Kotlin MCP SDK's
+  server (the hub) as an `isError` result. Only answers pass through `Vault.scrub`, so a reason never quotes what is on
+  the screen or in a message.
 - **Oubli's browser as client tools** (owner, 2026-12-04: the agents browsed on the server's computer instead of the
   phone's browser): the 12 `browser_*` tools of `mcp/BrowserTools.kt` (the same ones the phone serves on the hub, every
   answer through `Vault.scrub`) are client tools too (`AgentTools.browser`), defined in ElevenLabs with the same names,
@@ -1072,6 +1075,17 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   the front) and reminders.
 - **Device access**: SMS, contacts, calendar, call log, notification listener (reply in any app), call screening (logs
   incoming calls), and the accessibility "app operator" that reads the screen and taps, types or scrolls.
+  - Times are ISO-8601, as the tools' definitions say. Two numbers are the same by Android's dialing rules for the
+    country the phone is in (`PhoneNumberUtils.areSamePhoneNumber`), and a contact is whoever Android's own search finds
+    (`Contactables.CONTENT_FILTER_URI`). A new contact names no account, so Android saves it where the user keeps new
+    ones (`ContactsContract.RawContacts.DefaultAccount`). `calendar_list` searches with the calendar's own search
+    (`Instances.CONTENT_SEARCH_URI`); an all-day event's times are dates.
+  - An accessibility service can't ask Android whether a screen is done changing, so the operator reads and acts once the
+    screen has been still for 500 ms, waiting at most 3 s: the defaults of UI Automator's `waitForStable`. Every element
+    is listed, with its whole label. A tap or swipe counts once Android reports the gesture finished.
+  - `app_open` and `email_draft` start the app when Oubli is on screen or the app operator is on (Android's two
+    exemptions that fit), and otherwise leave a notification that starts it.
+  - An app's time on screen runs from `ACTIVITY_RESUMED` to `ACTIVITY_PAUSED`, whichever of its screens is in front.
 
 ## Remaining work
 

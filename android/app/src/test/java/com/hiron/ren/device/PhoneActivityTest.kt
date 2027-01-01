@@ -24,9 +24,7 @@ class PhoneActivityTest {
         ActivityLog.add(context, "screen", now - 900, JSONObject().put("app", "Hinge").put("text", "Sam\nHey there"))
         ActivityLog.add(context, "location", now - 800, JSONObject().put("latitude", 40.76).put("longitude", -111.89))
         ActivityLog.add(context, "notification_removed", now - 700, JSONObject().put("title", "Dana").put("reason", "dismissed"))
-        val result = PhoneActivity(context) { "f67117b6" }.since(now - 5_000)
-        assertTrue(result.ok)
-        val answer = result.data as JSONObject
+        val answer = PhoneActivity(context) { "f67117b6" }.since(now - 5_000)
         assertEquals("f67117b6", answer.getString("user_id"))
         assertEquals("Dana", answer.getJSONArray("notifications").getJSONObject(0).getString("title"))
         assertEquals("Reply", answer.getJSONArray("actions").getJSONObject(0).getString("text"))

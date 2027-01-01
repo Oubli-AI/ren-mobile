@@ -61,9 +61,7 @@ internal class BrowserTools(
     )
 
     /** Runs the browser tool [name]; every call touches the WebViews on the main thread. */
-    suspend fun call(name: String, input: JSONObject): CallToolResult = withContext(Dispatchers.Main) {
-        runCatching { run(name, input) }.getOrElse { CallToolResult.error(it.message ?: "The browser couldn't do that.") }
-    }
+    suspend fun call(name: String, input: JSONObject): CallToolResult = withContext(Dispatchers.Main) { run(name, input) }
 
     private suspend fun run(name: String, input: JSONObject): CallToolResult = when (name) {
         "browser_tabs" -> ok(tabs())

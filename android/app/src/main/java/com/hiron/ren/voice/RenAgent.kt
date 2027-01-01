@@ -14,7 +14,6 @@ import com.hiron.ren.core.RenStore
 import com.hiron.ren.core.PermAction
 import com.hiron.ren.core.Settings
 import com.hiron.ren.device.ScreenOperator
-import com.hiron.ren.device.ToolResult
 import com.hiron.ren.mcp.BrowserTools
 import com.hiron.ren.mcp.PhoneTools
 import io.elevenlabs.ClientTool
@@ -51,7 +50,7 @@ import java.util.UUID
 public class RenAgent(
     private val context: Context,
     private val settings: Settings,
-    private val run: suspend (String, JSONObject) -> ToolResult,
+    private val run: suspend (String, JSONObject) -> String,
     private val approve: suspend (ApprovalRequest) -> ApprovalAnswer,
     private val update: ((RenState) -> RenState) -> Unit,
     private val scope: CoroutineScope,
@@ -235,11 +234,12 @@ public class RenAgent(
         scope.launch(Dispatchers.Main) { if (gen == generation) block() }
     }
 
-    private suspend fun runOnPhone(name: String, input: JSONObject): ToolResult {
-        val result = withContext(Dispatchers.Default) { run(name, input) }
-        note("$name: ${if (result.ok) "done" else result.data}", kind = "device")
-        return result
-    }
+    /** Runs a phone tool for the agent and puts how it went in the activity log. */
+    private suspend fun runOnPhone(name: String, input: JSONObject): String =
+        runCatching { withContext(Dispatchers.Default) { run(name, input) } }
+            .onSuccess { note("$name: done", kind = "device") }
+            .onFailure { if (it !is CancellationException) note("$name: ${it.message}", kind = "device") }
+            .getOrThrow()
 
     override fun hasMicrophone(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -287,13 +287,9 @@ public object AgentTools {
 
     public const val REQUEST_APPROVAL: String = "request_approval"
 
-    public fun build(run: suspend (String, JSONObject) -> ToolResult): Map<String, ClientTool> = NAMES.associateWith { name ->
+    public fun build(run: suspend (String, JSONObject) -> String): Map<String, ClientTool> = NAMES.associateWith { name ->
         object : ClientTool {
-            override suspend fun execute(parameters: Map<String, Any>): ClientToolResult {
-                val result = run(name, json(parameters))
-                val text = result.data.toString()
-                return if (result.ok) ClientToolResult.success(text) else ClientToolResult.failure(text)
-            }
+            override suspend fun execute(parameters: Map<String, Any>): ClientToolResult = ClientToolResult.success(run(name, json(parameters)))
         }
     }
 
@@ -302,18 +298,15 @@ public object AgentTools {
      * `{"approved": …, "remember_decision": …}`.
      */
     public fun approval(approve: suspend (ApprovalRequest) -> ApprovalAnswer): ClientTool = object : ClientTool {
-        override suspend fun execute(parameters: Map<String, Any>): ClientToolResult = askApproval(parameters["action_type"] as? String, parameters["details"] as? String, approve).fold(
-            onSuccess = { ClientToolResult.success(it) },
-            onFailure = { ClientToolResult.failure(it.message.orEmpty()) },
-        )
+        override suspend fun execute(parameters: Map<String, Any>): ClientToolResult =
+            ClientToolResult.success(askApproval(parameters["action_type"] as? String, parameters["details"] as? String, approve))
     }
 
-    /** One `request_approval` call: the user's answer as the agent reads it, or why the request couldn't be shown. */
-    public suspend fun askApproval(type: String?, details: String?, approve: suspend (ApprovalRequest) -> ApprovalAnswer): Result<String> {
-        val action = PermAction.of(type)
-            ?: return Result.failure(IllegalArgumentException("Unknown action_type \"$type\". Use one of: ${PermAction.entries.joinToString { it.wire }}."))
+    /** One `request_approval` call: the user's answer as the agent reads it. */
+    public suspend fun askApproval(type: String?, details: String?, approve: suspend (ApprovalRequest) -> ApprovalAnswer): String {
+        val action = requireNotNull(PermAction.of(type)) { "Unknown action_type \"$type\". Use one of: ${PermAction.entries.joinToString { it.wire }}." }
         val answer = approve(ApprovalRequest(UUID.randomUUID().toString(), action, details.orEmpty()))
-        return Result.success(JSONObject().put("approved", answer.approved).put("remember_decision", answer.remember).toString())
+        return JSONObject().put("approved", answer.approved).put("remember_decision", answer.remember).toString()
     }
 
     /**

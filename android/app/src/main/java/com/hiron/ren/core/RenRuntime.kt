@@ -25,7 +25,6 @@ import com.hiron.ren.device.ReminderStore
 import com.hiron.ren.device.ReminderStoreFile
 import com.hiron.ren.device.Reminders
 import com.hiron.ren.device.ScreenCapture
-import com.hiron.ren.device.ToolResult
 import com.hiron.ren.mcp.BrowserTools
 import com.hiron.ren.mcp.HubLink
 import com.hiron.ren.mcp.PhoneMcpServer
@@ -158,13 +157,13 @@ public class RenRuntime(private val app: Context) {
         dns = browserDns,
     )
 
-    /** Applies updated DNS, Shields and WebView preferences to [browserDns] and open browser tabs. */
     /** Settings › Browser › Theme changed: Oubli's pages load again to take it. */
     internal fun themeChanged() {
         browser.reloadPages()
         contextWidget.reload()
     }
 
+    /** Applies updated DNS, Shields and WebView preferences to [browserDns] and open browser tabs. */
     internal fun applyBrowserPreferences() {
         browserDns.configure(settings.dnsMode, settings.customDohUrl, settings.shieldsEnabled)
         browser.applyWebPreferences()
@@ -290,8 +289,8 @@ public class RenRuntime(private val app: Context) {
                 state.value.log.filter { it.at in since until until && it.kind in PHONE_ACTIONS }.map { PhoneAction(Plain.log(it.kind, it.text), it.at) } +
                     ScreenOperator.taken(until).filter { it.at >= since }
                 ).sortedBy { it.at },
-            calls = messaging.calls(PHONE_ROWS, since),
-            sms = messaging.texts(null, PHONE_ROWS, since),
+            calls = messaging.calls(null, since),
+            sms = messaging.texts(null, null, since),
             chats = chats,
         )
     }
@@ -398,8 +397,7 @@ public class RenRuntime(private val app: Context) {
     }
 
     /** A phone tool's answer with every vault value taken out. */
-    private suspend fun runTool(name: String, input: JSONObject): ToolResult =
-        tools.run(name, input).let { it.copy(data = vault.scrub(it.data.toString())) }
+    private suspend fun runTool(name: String, input: JSONObject): String = vault.scrub(tools.run(name, input).toString())
 
     /** Whether a tool may use [item] for what [details] says: at once when the user lets it, else when they approve. */
     private suspend fun useVault(item: VaultItem, details: String): Boolean =
@@ -458,6 +456,3 @@ public class RenRuntime(private val app: Context) {
 
 /** The activity log's kinds that are things Oubli did on the phone (its phone tools, approvals and calls), not its own errors or notes. */
 private val PHONE_ACTIONS = setOf("device", "approval", "call")
-
-/** The most calls and the most texts one phone report carries, as many as `calls_recent` and `sms_list` return. */
-private const val PHONE_ROWS: Int = 100

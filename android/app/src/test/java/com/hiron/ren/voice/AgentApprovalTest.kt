@@ -4,6 +4,7 @@ import com.hiron.ren.core.ApprovalAnswer
 import com.hiron.ren.core.RenStore
 import com.hiron.ren.core.PermAction
 import com.hiron.ren.core.ren
+import io.elevenlabs.ClientToolRegistry
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
@@ -60,9 +61,10 @@ class AgentApprovalTest {
 
     @Test
     fun anUnknownActionTypeIsRefusedWithoutAsking() = runBlocking {
-        val result = requireNotNull(tool.execute(mapOf("action_type" to "launch_rockets", "details" to "x")))
+        val registry = ClientToolRegistry().apply { registerTool(AgentTools.REQUEST_APPROVAL, tool) }
+        val result = requireNotNull(registry.executeTool(AgentTools.REQUEST_APPROVAL, mapOf("action_type" to "launch_rockets", "details" to "x")))
         assertFalse(result.success)
-        assertTrue(result.error.orEmpty().startsWith("Unknown action_type \"launch_rockets\""))
+        assertTrue(result.error.orEmpty().startsWith("Tool execution failed: Unknown action_type \"launch_rockets\""))
         assertTrue(runtime.state.value.approvals.isEmpty())
     }
 

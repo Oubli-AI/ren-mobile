@@ -16,31 +16,39 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import com.hiron.ren.browser.PhoneAction
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.TextView
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.hiron.ren.R
+import com.hiron.ren.browser.PhoneAction
 import com.hiron.ren.core.ren
 import com.hiron.ren.mcp.HubService
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.coroutines.resume
 
 /**
  * Oubli's app operator: reads the screen as a numbered list of elements and taps, types or scrolls on them.
  *
  * Every action names both the element number from the last [read] and its visible label; the phone refuses
- * the action if the label no longer matches, so the brain's approval (which keys on the label, see
- * device_tools.py) always describes what is really tapped. Password fields are never read or typed into.
+ * the action if the label no longer matches, so what the user approved is what is really tapped. Password fields are
+ * never read or typed into.
  * While Oubli operates, a Stop button floats at the edge of every app; pressing it refuses all actions until the
  * user next speaks or types to Oubli ([resume]).
  */
@@ -58,7 +66,7 @@ public class ScreenOperator : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        lastEventAt = SystemClock.uptimeMillis()
+        lastChange.value = SystemClock.uptimeMillis()
         if (event != null) seen(event)
     }
 
@@ -74,25 +82,20 @@ public class ScreenOperator : AccessibilityService() {
     private fun seen(event: AccessibilityEvent) {
         val app = event.packageName?.toString() ?: return
         val now = System.currentTimeMillis()
-        val name = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString() }.getOrDefault(app)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             val root = rootInActiveWindow ?: return
             val shownApp = root.packageName?.toString() ?: app
             val lines = mutableListOf<String>()
             shownText(root, lines)
             val text = lines.joinToString("\n")
-            if (text.isNotEmpty() && shown.put(shownApp, text) != text) {
-                val shownName = if (shownApp == app) name else runCatching {
-                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(shownApp, 0)).toString()
-                }.getOrDefault(shownApp)
-                ActivityLog.add(
-                    this, "screen", now,
-                    JSONObject().put("app", shownName).put("package", shownApp).put("text", text).put("at", Times.format(now)),
-                )
-            }
+            if (text.isNotEmpty() && shown.put(shownApp, text) != text) ActivityLog.add(
+                this, "screen", now,
+                JSONObject().put("app", appLabel(shownApp)).put("package", shownApp).put("text", text).put("at", Times.format(now)),
+            )
             return
         }
         if (event.isPassword) return
+        val name = appLabel(app)
         val text = event.text.joinToString(" ").trim().ifEmpty { event.contentDescription?.toString().orEmpty().trim() }
         val kind = when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> "tap"
@@ -178,11 +181,16 @@ public class ScreenOperator : AccessibilityService() {
     }
 
     public companion object {
-        private const val MAX_NODES = 150
         private const val OVERLAY_MS = 120_000L
-        private const val READ_WAIT_MS = 4_000L
-        private const val QUIET_MS = 400L
-        private const val RETRY_MS = 350L
+
+        // An accessibility service can't ask Android whether a screen is done changing. How long it has to stay still, and
+        // how long to wait for that, are the defaults of Android's own UI Automator for it (waitForStable,
+        // https://developer.android.com/training/testing/other-components/ui-automator).
+        private const val STABLE_INTERVAL_MS = 500L
+        private const val STABLE_TIMEOUT_MS = 3_000L
+
+        // Android's own example of a swipe (https://developer.android.com/guide/topics/ui/accessibility/service).
+        private const val SWIPE_MS = 500L
 
         // The running service, cleared in onDestroy; the system owns its lifetime.
         @android.annotation.SuppressLint("StaticFieldLeak")
@@ -192,8 +200,12 @@ public class ScreenOperator : AccessibilityService() {
         @Volatile
         private var stopped = false
 
-        @Volatile
-        private var lastEventAt = 0L
+        /** When something on screen last changed, or Oubli last acted on it (uptime ms). */
+        private val lastChange = MutableStateFlow(0L)
+
+        /** Emits each time the screen has stayed still for [STABLE_INTERVAL_MS]. */
+        @OptIn(FlowPreview::class)
+        private val settled: Flow<Long> = lastChange.debounce { (it + STABLE_INTERVAL_MS - SystemClock.uptimeMillis()).coerceAtLeast(0L) }
 
         private var lastNodes: List<AccessibilityNodeInfo> = emptyList()
 
@@ -248,35 +260,25 @@ public class ScreenOperator : AccessibilityService() {
 
         /**
          * Reads the screen once it has settled. An app that was just opened is still drawing, and Chrome (web apps
-         * included) fills a page's elements in only after the first read, so a screen with at most one element is
-         * read again until it fills in or [READ_WAIT_MS] passes.
+         * included) fills a page's elements in only after the first read, so a screen with at most one element is read
+         * again each time it changes, until [STABLE_TIMEOUT_MS] has passed.
          */
-        public suspend fun read(): ToolResult = withContext(Dispatchers.Main) {
-            val service = instance ?: return@withContext notConnected()
-            stopped()?.let { return@withContext it }
-            val _ = service.showOverlay()
-            val deadline = SystemClock.uptimeMillis() + READ_WAIT_MS
-            var screen = snapshot(service, deadline)
-            while ((screen == null || screen.nodes.size <= 1) && SystemClock.uptimeMillis() < deadline) {
-                delay(RETRY_MS)
-                screen = snapshot(service, deadline) ?: screen
-            }
-            if (screen == null) return@withContext ToolResult.error("No app window is readable right now.")
+        public suspend fun read(): JSONObject = withContext(Dispatchers.Main) {
+            val service = operating()
+            val screen = withTimeoutOrNull(STABLE_TIMEOUT_MS) { settled.mapNotNull { snapshot(service) }.first { it.nodes.size > 1 } }
+                ?: snapshot(service)
+                ?: error("No app window is readable right now.")
             lastNodes = screen.nodes
-            ToolResult.ok(
-                JSONObject()
-                    .put("app", screen.app)
-                    .put("elements", screen.rows)
-                    .put("truncated", screen.nodes.size >= MAX_NODES)
-                    .put("note", "Act with screen_act using an element's number and its label exactly as shown."),
-            )
+            JSONObject()
+                .put("app", screen.app)
+                .put("elements", screen.rows)
+                .put("note", "Act with screen_act using an element's number and its label exactly as shown.")
         }
 
         private class Screen(val app: String, val nodes: List<AccessibilityNodeInfo>, val rows: JSONArray)
 
-        /** The app in front, read after [QUIET_MS] without window changes (or at [deadline]). */
-        private suspend fun snapshot(service: ScreenOperator, deadline: Long): Screen? {
-            while (SystemClock.uptimeMillis() - lastEventAt < QUIET_MS && SystemClock.uptimeMillis() < deadline) delay(50)
+        /** The app in front as it is now. */
+        private fun snapshot(service: ScreenOperator): Screen? {
             val root = service.rootInActiveWindow
                 ?: service.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }?.root
                 ?: return null
@@ -286,29 +288,34 @@ public class ScreenOperator : AccessibilityService() {
             return Screen(root.packageName?.toString().orEmpty(), nodes, rows)
         }
 
-        public suspend fun act(action: String, node: Int?, label: String?, text: String?): ToolResult = withContext(Dispatchers.Main) {
-            val service = instance ?: return@withContext notConnected()
-            stopped()?.let { return@withContext it }
-            val _ = service.showOverlay()
-            val result = when (action) {
+        /** Acts on the screen once it has settled. A scroll without a [node] moves the whole screen. */
+        public suspend fun act(action: String, node: Int?, label: String?, text: String?): JSONObject = withContext(Dispatchers.Main) {
+            val service = operating()
+            val _ = withTimeoutOrNull(STABLE_TIMEOUT_MS) { settled.first() }
+            val answer = when (action) {
                 "back" -> global(service, AccessibilityService.GLOBAL_ACTION_BACK)
                 "home" -> global(service, AccessibilityService.GLOBAL_ACTION_HOME)
                 "recents" -> global(service, AccessibilityService.GLOBAL_ACTION_RECENTS)
                 "notifications" -> global(service, AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
-                "tap", "type", "scroll_down", "scroll_up" -> {
-                    // Without an element, a scroll swipes the whole screen.
-                    val target = if (node == null && action.startsWith("scroll_")) null else target(node, label)
-                    when (target) {
-                        null -> swipe(service, null, action == "scroll_down")
-                        is ToolResult -> target
-                        else -> onNode(service, action, target as AccessibilityNodeInfo, text)
-                    }
-                }
-                else -> ToolResult.error("Unknown action \"$action\". Use tap, type, scroll_down, scroll_up, back, home, recents or notifications.")
+                "tap" -> tap(service, target(node, label))
+                "type" -> type(target(node, label), label, text)
+                "scroll_down", "scroll_up" -> scroll(service, node?.let { target(it, label) }, action == "scroll_down")
+                else -> error("Unknown action \"$action\". Use tap, type, scroll_down, scroll_up, back, home, recents or notifications.")
             }
-            // Let the app react before the model reads the screen again.
-            delay(600)
-            result
+            // What Android did may still be on its way to the app: the next read or action waits from here.
+            lastChange.value = SystemClock.uptimeMillis()
+            answer
+        }
+
+        /** The running service, its Stop button showing; throws when the operator is off or the user pressed Stop. */
+        private fun operating(): ScreenOperator {
+            val service = instance ?: error(
+                "Oubli can't operate apps yet. Ask the user to open Oubli › Settings › What Oubli can use › App operator and turn on " +
+                    "Oubli's accessibility service.",
+            )
+            check(!stopped) { "The user pressed Stop. Don't operate apps again until they ask you to." }
+            val _ = service.showOverlay()
+            return service
         }
 
         /**
@@ -317,82 +324,81 @@ public class ScreenOperator : AccessibilityService() {
          */
         internal fun sameLabel(shown: String, label: String?): Boolean = shown.equals(label.orEmpty().trim(), ignoreCase = true)
 
-        private fun target(node: Int?, label: String?): Any {
-            val i = node ?: return ToolResult.error("Say which element to act on (its number from screen_read).")
-            val n = lastNodes.getOrNull(i) ?: return ToolResult.error("Element $i is not on the last screen read. Read the screen again.")
-            if (!n.refresh()) return ToolResult.error("Element $i is gone. The screen changed; read it again.")
-            val shown = labelOf(n)
-            if (!sameLabel(shown, label)) {
-                return ToolResult.error("Element $i now reads \"$shown\", not \"${label.orEmpty()}\". The screen changed; read it again.")
-            }
+        /** Element [node] of the last read as it is now, if it still has its [label]. */
+        private fun target(node: Int?, label: String?): AccessibilityNodeInfo {
+            val n = lastNodes.getOrNull(requireNotNull(node) { "Say which element to act on (its number from screen_read)." })
+            checkNotNull(n) { "Element $node is not on the last screen read. Read the screen again." }
+            check(n.refresh()) { "Element $node is gone. The screen changed; read it again." }
+            check(sameLabel(labelOf(n), label)) { "Element $node no longer reads \"${label.orEmpty()}\". The screen changed; read it again." }
             return n
         }
 
-        private fun onNode(service: ScreenOperator, action: String, n: AccessibilityNodeInfo, text: String?): ToolResult = when (action) {
-            "tap" -> {
-                val clickable = generateSequence(n) { it.parent }.firstOrNull { it.isClickable }
-                if (clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
-                    ToolResult.ok(JSONObject().put("tapped", labelOf(n)))
-                } else {
-                    tapAt(service, n)
+        /**
+         * Clicks [n] or what it sits in. Many apps don't take that click; they get a tap where [n] is
+         * (https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#dispatchGesture).
+         */
+        private suspend fun tap(service: ScreenOperator, n: AccessibilityNodeInfo): JSONObject {
+            val label = labelOf(n)
+            val clickable = generateSequence(n) { it.parent }.firstOrNull { it.isClickable }
+            if (clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) {
+                val r = Rect().also { n.getBoundsInScreen(it) }
+                check(!r.isEmpty) { "That element has no position on screen." }
+                val spot = Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }
+                check(touch(service, spot, ViewConfiguration.getTapTimeout().toLong())) { "Android didn't carry out the tap." }
+            }
+            return JSONObject().put("tapped", label)
+        }
+
+        private fun type(n: AccessibilityNodeInfo, label: String?, text: String?): JSONObject {
+            check(!n.isPassword) { "Oubli never types into password fields. Ask the user to enter it." }
+            check(n.isEditable) { "Element \"${label.orEmpty()}\" is not a text field." }
+            requireNotNull(text) { "Say what text to type." }
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+            check(n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) { "The field didn't accept text." }
+            return JSONObject().put("typed", text.length)
+        }
+
+        /**
+         * Scrolls what holds [n]. Web pages and custom views often scroll without saying so: they, and the whole screen
+         * without an [n], get a swipe that moves the content by most of a page.
+         */
+        private suspend fun scroll(service: ScreenOperator, n: AccessibilityNodeInfo?, down: Boolean): JSONObject {
+            val scrollable = generateSequence(n) { it.parent }.firstOrNull { it.isScrollable }
+            val op = if (down) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            if (scrollable?.performAction(op) != true) {
+                val metrics = service.resources.displayMetrics
+                val r = Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+                n?.getBoundsInScreen(r)
+                if (r.height() < metrics.heightPixels / 4) r.set(0, 0, metrics.widthPixels, metrics.heightPixels)
+                val low = r.top + r.height() * 0.75f
+                val high = r.top + r.height() * 0.25f
+                val swipe = Path().apply {
+                    moveTo(r.exactCenterX(), if (down) low else high)
+                    lineTo(r.exactCenterX(), if (down) high else low)
                 }
+                check(touch(service, swipe, SWIPE_MS)) { "Android didn't carry out the swipe." }
             }
-            "type" -> when {
-                n.isPassword -> ToolResult.error("Oubli never types into password fields. Ask the user to enter it.")
-                !n.isEditable -> ToolResult.error("Element \"${labelOf(n)}\" is not a text field.")
-                text == null -> ToolResult.error("Say what text to type.")
-                else -> {
-                    val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-                    if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                        ToolResult.ok(JSONObject().put("typed", text.length))
-                    } else {
-                        ToolResult.error("The field didn't accept text.")
-                    }
-                }
-            }
-            else -> {
-                val forward = action == "scroll_down"
-                val scrollable = generateSequence(n) { it.parent }.firstOrNull { it.isScrollable }
-                val op = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                // Web pages and custom views often scroll without saying so: swipe over the element instead.
-                if (scrollable?.performAction(op) == true) ToolResult.ok(JSONObject().put("scrolled", if (forward) "down" else "up"))
-                else swipe(service, n, forward)
-            }
+            return JSONObject().put("scrolled", if (down) "down" else "up")
         }
 
-        /** Swipes over [n], or the middle of the screen without one, so the content moves by most of a page. */
-        private fun swipe(service: ScreenOperator, n: AccessibilityNodeInfo?, forward: Boolean): ToolResult {
-            val metrics = service.resources.displayMetrics
-            val r = Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
-            n?.getBoundsInScreen(r)
-            if (r.height() < metrics.heightPixels / 4) r.set(0, 0, metrics.widthPixels, metrics.heightPixels)
-            val x = r.exactCenterX()
-            val low = r.top + r.height() * 0.75f
-            val high = r.top + r.height() * 0.25f
-            val path = Path().apply {
-                moveTo(x, if (forward) low else high)
-                lineTo(x, if (forward) high else low)
+        /** Draws [path] on the screen over [ms]: true once Android has finished it, false when it refused it or broke it off. */
+        private suspend fun touch(service: ScreenOperator, path: Path, ms: Long): Boolean = suspendCancellableCoroutine { done ->
+            val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, ms)).build()
+            val result = object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription): Unit = done.resume(true)
+
+                override fun onCancelled(gestureDescription: GestureDescription): Unit = done.resume(false)
             }
-            val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 350)).build()
-            return if (service.dispatchGesture(gesture, null, null)) ToolResult.ok(JSONObject().put("scrolled", if (forward) "down" else "up"))
-            else ToolResult.error("Android refused the swipe.")
+            if (!service.dispatchGesture(gesture, result, null)) done.resume(false)
         }
 
-        private fun tapAt(service: ScreenOperator, n: AccessibilityNodeInfo): ToolResult {
-            val r = Rect().also { n.getBoundsInScreen(it) }
-            if (r.isEmpty) return ToolResult.error("That element has no position on screen.")
-            val path = Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }
-            val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build()
-            return if (service.dispatchGesture(gesture, null, null)) ToolResult.ok(JSONObject().put("tapped", labelOf(n)))
-            else ToolResult.error("Android refused the tap.")
+        private fun global(service: ScreenOperator, action: Int): JSONObject {
+            check(service.performGlobalAction(action)) { "Android refused that action." }
+            return JSONObject().put("done", true)
         }
-
-        private fun global(service: ScreenOperator, action: Int): ToolResult =
-            if (service.performGlobalAction(action)) ToolResult.ok(JSONObject().put("done", true))
-            else ToolResult.error("Android refused that action.")
 
         private fun collect(node: AccessibilityNodeInfo, nodes: MutableList<AccessibilityNodeInfo>, rows: JSONArray) {
-            if (nodes.size >= MAX_NODES || !node.isVisibleToUser) return
+            if (!node.isVisibleToUser) return
             val label = labelOf(node)
             val interesting = label.isNotBlank() || node.isClickable || node.isEditable || node.isScrollable
             if (interesting) {
@@ -420,15 +426,7 @@ public class ScreenOperator : AccessibilityService() {
             if (n.isPassword) return "(password field)"
             val text = n.text?.toString().orEmpty().ifBlank { n.contentDescription?.toString().orEmpty() }
                 .ifBlank { n.hintText?.toString().orEmpty() }
-            return text.replace(Regex("\\s+"), " ").trim().take(120)
+            return text.replace(Regex("\\s+"), " ").trim()
         }
-
-        private fun stopped(): ToolResult? =
-            if (stopped) ToolResult.error("The user pressed Stop. Don't operate apps again until they ask you to.") else null
-
-        private fun notConnected() = ToolResult.error(
-            "Oubli can't operate apps yet. Ask the user to open Oubli › Settings › What Oubli can use › App operator and turn on " +
-                "Oubli's accessibility service.",
-        )
     }
 }

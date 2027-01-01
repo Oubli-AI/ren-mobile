@@ -15,7 +15,7 @@ import kotlinx.serialization.json.putJsonArray
  * `request_approval` ([approval]) and the search tools ([searches]), the rest of what the agents call on the phone.
  */
 internal object PhoneTools {
-    private const val ISO = "ISO-8601 in the phone's time zone, like 2026-10-27T09:00, or epoch milliseconds"
+    private const val ISO = "ISO-8601 local time on the phone, like 2026-10-27T09:00 (or with an offset)"
 
     /** Tools that reach people outside the phone. */
     private val OPEN_WORLD = setOf("sms_send", "phone_call", "notification_reply", "screen_act")
@@ -24,7 +24,7 @@ internal object PhoneTools {
     private val DESTRUCTIVE = setOf("reminder_cancel", "screen_act")
 
     val all: List<Tool> = listOf(
-        tool("sms_send", "Send a text message.", false, required("to", "body"), "to" to str("Phone number or contact name"), "body" to str("The message")),
+        tool("sms_send", "Send a text message.", false, required("to", "body"), "to" to str("Phone number"), "body" to str("The message")),
         tool("sms_list", "Recent text messages, newest first.", true, none(), "contact" to str("Only messages with this contact"), "limit" to int("How many, default 20")),
         tool("contacts_search", "Find contacts by name or number.", true, required("query"), "query" to str("Name or number"), "limit" to int("How many, default 10")),
         tool(

@@ -1,9 +1,10 @@
 package com.hiron.ren.device
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.time.ZoneId
+import java.time.format.DateTimeParseException
 
 class TimesTest {
     private val denver = ZoneId.of("America/Denver")
@@ -14,10 +15,13 @@ class TimesTest {
         assertEquals(expected, Times.parse("2025-10-26T15:00:00-06:00", denver))
         assertEquals(expected, Times.parse("2025-10-26T21:00:00Z", denver))
         assertEquals(expected, Times.parse("2025-10-26T15:00", denver))
-        assertEquals(expected, Times.parse("1761512400", denver))
-        assertEquals(expected, Times.parse("1761512400000", denver))
         assertEquals(1_761_458_400_000L, Times.parse("2025-10-26", denver))
-        assertNull(Times.parse("next tuesday", denver))
+    }
+
+    @Test
+    fun saysWhatItCouldNotRead() {
+        val refused = assertThrows(DateTimeParseException::class.java) { val _ = Times.parse("next tuesday", denver) }
+        assertEquals("Text 'next tuesday' could not be parsed at index 0", refused.message)
     }
 
     @Test

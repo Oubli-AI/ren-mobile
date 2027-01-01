@@ -46,7 +46,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import org.json.JSONArray
-import org.json.JSONObject
 
 /** The trace's display heading. */
 private val TraceTitle = Type.heading
@@ -71,7 +70,7 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
     val gutter = gutter()
     var reminders by remember { mutableStateOf(JSONArray()) }
     LaunchedEffect(state.log.size) {
-        reminders = (runtime.reminders.list().data as? JSONObject)?.optJSONArray("reminders") ?: JSONArray()
+        reminders = runtime.reminders.list().getJSONArray("reminders")
     }
     val time = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
     val days = remember(state.log) { state.log.asReversed().groupBy { dayOf(it.at) } }
@@ -81,8 +80,8 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
         if (reminders.length() > 0) {
             item(key = "reminders") {
                 Reminders(reminders, Modifier.padding(start = gutter, end = gutter).enter(0)) { id ->
-                    val _ = runtime.reminders.cancel(id)
-                    reminders = (runtime.reminders.list().data as? JSONObject)?.optJSONArray("reminders") ?: JSONArray()
+                    val _ = runtime.reminders.remove(id)
+                    reminders = runtime.reminders.list().getJSONArray("reminders")
                 }
             }
         }
@@ -141,14 +140,14 @@ private fun Reminders(reminders: JSONArray, modifier: Modifier, onCancel: (Strin
             Rule(Modifier.padding(horizontal = 18.dp), color = p.line)
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val due = Times.parse(r.optString("at"))
+                    val due = Date(Times.parse(r.getString("at")))
                     Text(
-                        due?.let { android.text.format.DateFormat.format("EEE d MMM", Date(it)).toString() + " · " + time.format(Date(it)) } ?: r.optString("at"),
+                        android.text.format.DateFormat.format("EEE d MMM", due).toString() + " · " + time.format(due),
                         style = TraceTime, color = p.ink2,
                     )
-                    Text(r.optString("text"), style = Type.body, color = p.ink)
+                    Text(r.getString("text"), style = Type.body, color = p.ink)
                 }
-                Keycap("Cancel", { onCancel(r.optString("id")) })
+                Keycap("Cancel", { onCancel(r.getString("id")) })
             }
         }
     }

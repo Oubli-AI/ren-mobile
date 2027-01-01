@@ -8,8 +8,9 @@ import com.hiron.ren.service.Notifications
 import org.json.JSONObject
 
 /**
- * The phone tools the ElevenLabs agents call as client tools, by their tool names. Every tool answers a
- * [ToolResult]; a missing permission is an error that tells the agent what the user has to grant, never a crash.
+ * The phone tools the agents call, as ElevenLabs client tools and through Oubli's hub, by their tool names. A tool answers
+ * a JSON object, or throws with the reason as its message, which each SDK hands to the agent. Only answers pass through
+ * the vault's scrub, so no reason quotes what is on the screen or in a message.
  */
 public class DeviceTools(
     private val context: Context,
@@ -23,41 +24,39 @@ public class DeviceTools(
     private val activity = PhoneActivity(context, userId)
 
     private val tools: Map<String, Tool> = mapOf(
-        "sms_send" to Tool(listOf(Manifest.permission.SEND_SMS)) { messaging.send(it.req("to"), it.req("body")) },
+        "sms_send" to Tool(listOf(Manifest.permission.SEND_SMS)) { messaging.send(it.text("to"), it.text("body")) },
         "sms_list" to Tool(listOf(Manifest.permission.READ_SMS)) {
-            messaging.list(it.optString("contact").ifBlank { null }, it.optInt("limit", 20))
+            messaging.list(it.textOrNull("contact"), it.optInt("limit", 20))
         },
         "contacts_search" to Tool(listOf(Manifest.permission.READ_CONTACTS)) {
-            messaging.contacts(it.req("query"), it.optInt("limit", 10))
+            messaging.contacts(it.text("query"), it.optInt("limit", 10))
         },
         "contact_save" to Tool(listOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)) {
-            messaging.saveContact(it.req("name"), it.strings("phones"), it.strings("emails"))
+            messaging.saveContact(it.text("name"), it.strings("phones"), it.strings("emails"))
         },
         "calls_recent" to Tool(listOf(Manifest.permission.READ_CALL_LOG)) { messaging.recentCalls(it.optInt("limit", 20)) },
-        "phone_call" to Tool(listOf(Manifest.permission.CALL_PHONE)) { messaging.call(it.req("number")) },
+        "phone_call" to Tool(listOf(Manifest.permission.CALL_PHONE)) { messaging.call(it.text("number")) },
         "calendar_list" to Tool(listOf(Manifest.permission.READ_CALENDAR)) {
-            calendar.list(it.optInt("days", 7), it.optString("query").ifBlank { null })
+            calendar.list(it.optInt("days", 7), it.textOrNull("query"))
         },
         "calendar_create" to Tool(listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) {
             calendar.create(
-                it.req("title"), it.req("start"), it.optString("end").ifBlank { null },
-                it.optString("location").ifBlank { null }, it.optString("description").ifBlank { null },
+                it.text("title"), it.text("start"), it.textOrNull("end"),
+                it.textOrNull("location"), it.textOrNull("description"),
             )
         },
-        "notifications_list" to Tool { RenNotificationListener.list(context, it.optString("app").ifBlank { null }) },
-        "notification_reply" to Tool { RenNotificationListener.reply(context, it.req("key"), it.req("text")) },
-        "reminder_create" to Tool { reminders.create(it.req("text"), it.req("at")) },
+        "notifications_list" to Tool { RenNotificationListener.list(it.textOrNull("app")) },
+        "notification_reply" to Tool { RenNotificationListener.reply(it.text("key"), it.text("text")) },
+        "reminder_create" to Tool { reminders.create(it.text("text"), it.text("at")) },
         "reminders_list" to Tool { reminders.list() },
-        "reminder_cancel" to Tool { reminders.cancel(it.req("id")) },
+        "reminder_cancel" to Tool { reminders.cancel(it.text("id")) },
         "notify_user" to Tool {
-            Notifications.alert(context, it.req("title"), it.req("text"), it.optString("kind") == "crisis", it.optString("kind") == "call")
-            ToolResult.ok(JSONObject().put("notified", true))
+            Notifications.alert(context, it.text("title"), it.text("text"), it.optString("kind") == "crisis", it.optString("kind") == "call")
+            JSONObject().put("notified", true)
         },
-        "email_draft" to Tool {
-            apps.emailDraft(it.optString("to"), it.optString("subject"), it.optString("body"))
-        },
-        "apps_list" to Tool { apps.list(it.optString("query").ifBlank { null }) },
-        "app_open" to Tool { apps.open(it.req("app")) },
+        "email_draft" to Tool { apps.emailDraft(it.textOrNull("to"), it.textOrNull("subject"), it.textOrNull("body")) },
+        "apps_list" to Tool { apps.list(it.textOrNull("query")) },
+        "app_open" to Tool { apps.open(it.text("app")) },
         "device_status" to Tool { apps.status() },
         "screen_read" to Tool { ScreenOperator.read() },
         "activity_since" to Tool { activity.since(it.optLong("since", 0L)) },
@@ -66,43 +65,35 @@ public class DeviceTools(
         "steps_get" to Tool(listOf(Manifest.permission.ACTIVITY_RECOGNITION)) { activity.steps() },
         "screen_act" to Tool {
             ScreenOperator.act(
-                it.req("action"),
-                if (it.has("node")) it.optInt("node") else null,
-                it.optString("label").ifBlank { null },
-                it.optString("text").ifBlank { null },
+                it.text("action"),
+                if (it.isNull("node")) null else it.getInt("node"),
+                it.textOrNull("label"),
+                it.textOrNull("text"),
             )
         },
     )
 
     public val names: Set<String> get() = tools.keys
 
-    public suspend fun run(tool: String, input: JSONObject): ToolResult {
-        val entry = tools[tool] ?: return ToolResult.error("This phone has no tool named $tool. Update the Oubli app.")
+    /** Runs [tool], one of [names]. Without an Android permission it needs, the error says what the user has to allow. */
+    public suspend fun run(tool: String, input: JSONObject): JSONObject {
+        val entry = tools.getValue(tool)
         val missing = entry.permissions.filter {
             ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
         }
-        if (missing.isNotEmpty()) {
-            return ToolResult.error(
-                "Oubli doesn't have permission for this on the phone (${missing.joinToString { it.substringAfterLast('.') }}). " +
-                    "Ask the user to open Oubli › Settings › What Oubli can use and allow it.",
-            )
+        check(missing.isEmpty()) {
+            "Oubli doesn't have permission for this on the phone (${missing.joinToString { it.substringAfterLast('.') }}). " +
+                "Ask the user to open Oubli › Settings › What Oubli can use and allow it."
         }
-        return try {
-            entry.run(input)
-        } catch (e: MissingInput) {
-            ToolResult.error(e.message ?: "missing input")
-        } catch (e: SecurityException) {
-            ToolResult.error("Android refused this action: ${e.message}. A permission or role may be missing.")
-        }
+        return entry.run(input)
     }
 
-    private class Tool(val permissions: List<String> = emptyList(), val run: suspend (JSONObject) -> ToolResult)
+    private class Tool(val permissions: List<String> = emptyList(), val run: suspend (JSONObject) -> JSONObject)
 }
 
-public class MissingInput(field: String) : IllegalArgumentException("Missing required input \"$field\".")
+private fun JSONObject.textOrNull(key: String): String? = if (isNull(key)) null else getString(key).ifBlank { null }
 
-internal fun JSONObject.strings(key: String): List<String> =
-    optJSONArray(key)?.let { list -> (0 until list.length()).map { list.optString(it).trim() }.filter(String::isNotEmpty) }.orEmpty()
+private fun JSONObject.text(key: String): String = requireNotNull(textOrNull(key)) { "Missing required input \"$key\"." }
 
-internal fun JSONObject.req(key: String): String =
-    optString(key).takeIf { has(key) && !isNull(key) && it.isNotBlank() } ?: throw MissingInput(key)
+private fun JSONObject.strings(key: String): List<String> =
+    optJSONArray(key)?.let { list -> List(list.length(), list::getString) }.orEmpty().filter(String::isNotBlank)

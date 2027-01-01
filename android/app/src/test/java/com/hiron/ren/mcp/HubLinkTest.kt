@@ -7,7 +7,6 @@ import com.hiron.ren.browser.BrowserStore
 import com.hiron.ren.browser.Favorites
 import com.hiron.ren.browser.SearchLevel
 import com.hiron.ren.core.Crashes
-import com.hiron.ren.device.ToolResult
 import com.hiron.ren.testing.chase
 import com.hiron.ren.testing.vault
 import com.hiron.ren.voice.AgentTools
@@ -61,7 +60,7 @@ import java.io.IOException
 class HubLinkTest {
     private val token = "test-token"
     private val calls = mutableListOf<Pair<String, String>>()
-    private var answer = ToolResult.ok(JSONObject().put("battery", 80))
+    private var answer: () -> String = { """{"battery":80}""" }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var hubClient = CompletableDeferred<Client>()
     private val vault = vault().apply { save(chase) }
@@ -100,7 +99,7 @@ class HubLinkTest {
             level = { SearchLevel.Default },
             approve = { input ->
                 calls += "request_approval" to input.toString()
-                Result.success("""{"approved":true,"remember_decision":false}""")
+                """{"approved":true,"remember_decision":false}"""
             },
             search = if (searches) {
                 { name, input ->
@@ -119,7 +118,7 @@ class HubLinkTest {
             crashes = { Crashes.report(context) },
         ) { tool, input ->
             calls += tool to input.toString()
-            answer
+            answer()
         }
         val port = runBlocking { hub.engine.resolvedConnectors().first().port }
         link = HubLink(scope, { "ws://127.0.0.1:$port" }, { withToken }) { server.build() }
@@ -201,10 +200,10 @@ class HubLinkTest {
         assertNotEquals(true, result.isError)
         assertEquals(listOf("""{"battery":80}"""), result.content.filterIsInstance<TextContent>().map { it.text })
 
-        answer = ToolResult.error("This phone cannot send SMS.")
+        answer = { error("This phone cannot send SMS.") }
         val failed = client().callTool("device_status", emptyMap())
         assertEquals(true, failed.isError)
-        assertEquals(listOf("This phone cannot send SMS."), failed.content.filterIsInstance<TextContent>().map { it.text })
+        assertEquals(listOf("Error executing tool device_status: This phone cannot send SMS."), failed.content.filterIsInstance<TextContent>().map { it.text })
     }
 
     @Test
@@ -214,7 +213,7 @@ class HubLinkTest {
         assertEquals(listOf(vault.listing().toString()), listed.content.filterIsInstance<TextContent>().map { it.text })
 
         // A phone tool's answer that holds a value from the vault reaches the agent without it.
-        answer = ToolResult.ok(JSONObject().put("text", "your password is hunter2-secret"))
+        answer = { """{"text":"your password is hunter2-secret"}""" }
         val read = client().callTool("sms_list", emptyMap())
         assertEquals(listOf("""{"text":"your password is [vault: Chase › password]"}"""), read.content.filterIsInstance<TextContent>().map { it.text })
 
