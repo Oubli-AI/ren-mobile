@@ -103,6 +103,9 @@ public class StrandsAgent(
 
     private var conversation = UUID.randomUUID().toString()
     private var conversationConfig: String? = null
+
+    /** The chat after this one: a new one, or what the next message starts once the model or the work folder was changed. */
+    private var nextConversation = UUID.randomUUID().toString()
     private var lastEventId = 0L
     private var inFlight = false
 
@@ -141,12 +144,8 @@ public class StrandsAgent(
     override fun sendText(text: String): String {
         val id = said(text)
         if (mode == AgentMode.Voice) stop()
-        val configKey = currentConfigKey()
-        if (!inFlight && conversationConfig != null && conversationConfig != configKey) {
-            conversation = UUID.randomUUID().toString()
-            lastEventId = 0L
-        }
-        conversationConfig = configKey
+        if (!inFlight && changed()) newConversation()
+        conversationConfig = currentConfigKey()
         mode = AgentMode.Text
         val gen = generation
         if (inFlight) {
@@ -208,7 +207,8 @@ public class StrandsAgent(
 
     /** The next session starts a new chat on the VM instead of resuming this one. */
     public fun newConversation() {
-        conversation = UUID.randomUUID().toString()
+        conversation = nextConversation
+        nextConversation = UUID.randomUUID().toString()
         conversationConfig = null
         lastEventId = 0L
         inFlight = false
@@ -255,33 +255,59 @@ public class StrandsAgent(
         }
     }
 
+    /**
+     * Has the server build the next message's agent and connect its tools ahead of it, so the message goes straight to the
+     * model: Oubli's `POST /chat` with `action` `prepare`, as Oubli desktop's panel sends it when a chat opens or its model
+     * changes. Until a chat's first message the server follows what is chosen here. Nothing waits for the answer, and
+     * nothing is sent while Oubli is at work or talking.
+     */
+    public fun prepare() {
+        if (settings.provider.strands == null || inFlight || mode == AgentMode.Voice) return
+        val body = chat(if (changed()) nextConversation else conversation).put("action", "prepare")
+        val request = Request.Builder().url("$REN/chat")
+            .header(REN_TOKEN, settings.geminiToken)
+            .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        scope.launch(Dispatchers.IO) { val _ = runCatching { http.newCall(request).execute().close() } }
+    }
+
+    /** What `POST /chat` says of the chat [conv]: whose it is, and what its agent is built from. */
+    private fun chat(conv: String): JSONObject {
+        val provider = settings.provider
+        return JSONObject()
+            .put("session_id", conv)
+            .put("user_id", currentUserId())
+            .put("device", "phone")
+            .put("provider", requireNotNull(provider.strands) { "StrandsAgent requires a Strands provider, got $provider" })
+            .put("model", settings.textModel(provider).orEmpty())
+            .put("reasoning_effort", settings.effort(provider).takeUnless { it == Settings.AUTO } ?: JSONObject.NULL)
+            .put("work", settings.workFolder ?: JSONObject.NULL)
+    }
+
     private fun launchTextTurn(gen: Int, text: String) {
         val conv = conversation
         val uid = currentUserId()
-        val provider = settings.provider
         val answering = pendingInterrupts
         pendingInterrupts = emptyList()
-        val payload = JSONObject()
-            .put("session_id", conv)
-            .put("user_id", uid)
-            .put("device", "phone")
-            .put("provider", requireNotNull(provider.strands) { "StrandsAgent requires a Strands provider, got $provider" })
-            .apply { settings.effort(provider).takeUnless { it == Settings.AUTO }?.let { val _ = put("reasoning_effort", it) } }
-            .apply { settings.textModel(provider)?.let { val _ = put("model", it) } }
-            .apply { settings.workFolder?.let { val _ = put("work", it) } }
-            .apply {
-                if (answering.isEmpty()) {
-                    val _ = put("message", text)
-                } else {
-                    val responses = JSONArray(answering.map { JSONObject().put("interruptId", it).put("response", text) })
-                    val _ = put("action", "interrupt_response").put("interrupt_responses", responses)
-                }
+        val payload = chat(conv).apply {
+            if (answering.isEmpty()) {
+                val _ = put("message", text)
+            } else {
+                val responses = JSONArray(answering.map { JSONObject().put("interruptId", it).put("response", text) })
+                val _ = put("action", "interrupt_response").put("interrupt_responses", responses)
             }
+        }
 
         textJob?.cancel()
         textJob = scope.launch(Dispatchers.IO) {
             var finished = false
             var reachedServer = false
+            // The message isn't in the chat: the user reads why, and a question it answered still waits.
+            fun undelivered(error: String) = onMain(gen) {
+                inFlight = false
+                pendingInterrupts = answering
+                failed(error)
+            }
             try {
                 startSse.sse(
                     urlString = "$REN/chat",
@@ -305,10 +331,7 @@ public class StrandsAgent(
             } catch (e: SSEClientException) {
                 val status = e.response?.status?.value
                 if (status != null && status in 400..499 && status != 409) {
-                    onMain(gen) {
-                        inFlight = false
-                        failed(ENDED_BY_WORKSPACE + "HTTP $status")
-                    }
+                    undelivered(ENDED_BY_WORKSPACE + "HTTP $status")
                     return@launch
                 }
             } catch (_: Exception) {
@@ -318,13 +341,11 @@ public class StrandsAgent(
                 if (reachedServer) {
                     followOrHydrate(gen, conv, uid)
                 } else {
-                    val hydrated = runCatching { syncSnapshot(gen, conv, uid) }.getOrNull()
-                    if (hydrated == null) {
-                        onMain(gen) {
-                            inFlight = false
-                            failed(COULD_NOT_REACH)
-                        }
-                    } else if (hydrated) {
+                    // The server can have the chat, announced or from before, with nothing new in it.
+                    val saved = runCatching { snapshot(conv, uid) }.getOrNull()
+                    if (saved == null || (!saved.optBoolean("active") && saved.optLong("sequence") <= lastEventId)) {
+                        undelivered(COULD_NOT_REACH)
+                    } else if (hydrate(gen, saved)) {
                         followOrHydrate(gen, conv, uid)
                     }
                 }
@@ -374,20 +395,19 @@ public class StrandsAgent(
                 return
             }
             if (finished) return
-            val stillActive = runCatching { syncSnapshot(gen, conv, uid) }.getOrNull() ?: return
+            val stillActive = runCatching { hydrate(gen, snapshot(conv, uid)) }.getOrNull() ?: return
             if (!stillActive) return
             if (!replayOverflow && !scope.isActive) return
         }
     }
 
-    /** Hydrates the turn from `GET /sessions/{conversation}`; returns true if the server run is still active. */
-    private suspend fun syncSnapshot(gen: Int, conv: String, uid: String): Boolean {
-        val url = REN.toHttpUrl().newBuilder()
-            .addPathSegment("sessions")
-            .addPathSegment(conv)
-            .addQueryParameter("user_id", uid)
-            .build()
-        val snapshot = get(url)
+    /** The chat as the server has it (`GET /sessions/{conversation}`). */
+    private suspend fun snapshot(conv: String, uid: String): JSONObject = get(
+        REN.toHttpUrl().newBuilder().addPathSegment("sessions").addPathSegment(conv).addQueryParameter("user_id", uid).build(),
+    )
+
+    /** Hydrates the turn from the chat's [snapshot]; returns true if the server run is still active. */
+    private suspend fun hydrate(gen: Int, snapshot: JSONObject): Boolean {
         val seq = snapshot.optLong("sequence", 0L)
         if (seq > lastEventId) lastEventId = seq
         val active = snapshot.optBoolean("active", false)
@@ -476,6 +496,9 @@ public class StrandsAgent(
     }
 
     private fun currentUserId(): String = account().ifEmpty { settings.userId }
+
+    /** What was chosen since this chat's last message differs from what its agent runs on. */
+    private fun changed(): Boolean = conversationConfig?.let { it != currentConfigKey() } ?: false
 
     private fun currentConfigKey(): String {
         val provider = settings.provider

@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiron.ren.device.ScreenOperator
 import androidx.compose.runtime.setValue
@@ -156,6 +157,13 @@ public fun HomeScreen(
         var choosing by rememberSaveable { mutableStateOf(false) }
         var picking by rememberSaveable { mutableStateOf(false) }
         var picked by remember { mutableIntStateOf(0) }
+        // The server builds the chat's agent before the user has typed: as the panel opens or the app returns to it, on a new
+        // chat, and when what the agent runs on, or whose chat it is, changes.
+        val account by runtime.contextWidget.account.collectAsStateWithLifecycle()
+        LifecycleStartEffect(chatting, picked, work, account) {
+            runtime.strands.prepare()
+            onStopOrDispose { }
+        }
         if (picking) {
             ModelPickerSheet(runtime, onDismiss = {
                 picking = false
