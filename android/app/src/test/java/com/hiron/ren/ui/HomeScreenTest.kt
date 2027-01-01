@@ -31,6 +31,7 @@ import com.hiron.ren.core.RenState
 import com.hiron.ren.core.ren
 import com.hiron.ren.testing.textApproval
 import com.hiron.ren.testing.shot
+import com.hiron.ren.testing.withoutPass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +50,7 @@ class HomeScreenTest {
 
     private val approval = textApproval()
     private fun home(state: MutableState<RenState>, fontScale: Float = 1f, voice: Boolean = true) {
+        compose.activity.withoutPass()
         compose.activity.ren.settings.voiceModel = voice
         compose.setContent {
             RenTheme {

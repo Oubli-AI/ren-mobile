@@ -810,7 +810,11 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   seam: `RenRuntime.agent` is `RenAgent` (ElevenLabs) or `StrandsAgent` (Oubli), and the screens use only its six members.
   - Settings › Agents and the composer's pill pick the provider, the model from Oubli's live catalogue (`GET /models`,
     each provider's default in `defaults`) and its reasoning level (`GET /models/{id}/efforts?provider=`, Auto first).
-    A new model or reasoning level carries the conversation on; a new provider starts a new chat.
+    The message after a new provider, model, reasoning level or work folder starts a new chat on the server.
+  - Ready before the first message: the same `POST /chat` with `action` `prepare` has the server build the chat's agent and
+    connect its tools (`StrandsAgent.prepare`, as Oubli desktop's panel does). It goes out as the panel opens or the app
+    returns to it, on a new chat, and when the provider, model, reasoning level, work folder or account changes; nothing
+    waits for its answer. The long-press overlay starts with voice, so it announces nothing.
   - Text: Oubli's `POST /chat` with `device` `phone` (the phone's tools from the first message), `work` (work mode) and
     the conversation as `session_id`; events from `GET /sessions/{id}/events` (W3C SSE, `Last-Event-ID`), snapshots
     from `GET /sessions/{id}`, a message while Oubli works steers it (`POST /sessions/{id}/steer`), a reply to Oubli's

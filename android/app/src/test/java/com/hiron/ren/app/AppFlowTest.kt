@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import com.hiron.ren.testing.shot
 import com.hiron.ren.testing.windowRoots
+import com.hiron.ren.testing.withoutPass
 import com.hiron.ren.browser.Addresses
 import com.hiron.ren.browser.SearchLevel
 import com.hiron.ren.widget.RenWidgets
@@ -166,6 +167,7 @@ class AppFlowTest {
     }
 
     private fun askRen() {
+        compose.activity.withoutPass()
         compose.onNodeWithTag(ASK_REN_TAG).performClick()
         compose.waitForIdle()
     }
