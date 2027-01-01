@@ -8,9 +8,8 @@ forwards whatever that side serves at the moment and nothing is copied or cached
 FastMCP logs that its provider failed and skips it (``provider_error_strategy="warn"``, FastMCP's default).
 
 The phone's tools keep their own names (``sms_send``, ``browser_navigate``), the names the agents' prompts use; the
-desktop's are under ``desktop_``, and the user's computer's under ``local_``: Desktop Commander on the machine ren
-desktop runs on (Oubli's ``agent/local_computer.py``, started by Oubli desktop), the tools of work mode. ``hub_peers``
-says which sides are attached. Caddy puts the hub at
+desktop's are under ``desktop_``, and the user's computer's under ``local_``: Desktop Commander there
+(``deploy/local/computer.py``), the tools of work mode. ``hub_peers`` says which sides are attached. Caddy puts the hub at
 ``https://rivet.ron-ai.dev/hub/`` behind the bearer token; the agents on the VM reach it at ``http://hub:8300/mcp``.
 
 ``/texts`` is where Telnyx delivers each text sent to Oubli's number (its messaging profile's inbound webhook): the hub

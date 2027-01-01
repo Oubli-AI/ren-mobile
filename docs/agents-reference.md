@@ -532,17 +532,17 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
 - **Work mode** (2026-11-20, owner: a work mode like Claude Code's, where Desktop Commander works on the user's own
   machine; mobile only, owner 2026-11-20): the user's computer is the hub's third side, `local`. `deploy/local/computer.py`
   runs on the computer (`REN_HUB_URL=wss://<host>/hub REN_HUB_TOKEN=<the hub's token> uv run deploy/local/computer.py`,
-  needs uv and Node): Desktop Commander 0.3.1 over stdio with the user's environment, served through FastMCP's proxy on
-  `/hub/attach/local`, dialing again after every drop. The hub lists its tools under `local_` on `/hub/mcp` and
+  needs uv and Node): Desktop Commander 0.3.1 over stdio with the user's environment, served through FastMCP's proxy
+  (`create_proxy` over one connected client) on `/hub/attach/local`. websockets' `connect`, as an iterator, dials again
+  after every drop or refusal, with its own waits. The hub lists its tools under `local_` on `/hub/mcp` and
   `/hub/agents/mcp`, and `hub_peers` says `local`. Every Desktop Commander schema carries `$schema` and
-  `additionalProperties`, which Gemini Live refuses, so the connector serves them without those keys and voice gets the
-  same 25 tools as text (the VM's own Desktop Commander, `emrys-computer`, still has them, so voice doesn't get its
-  tools). The agent panel's Work pill (with a Strands provider; the ElevenLabs agents' tools are set in ElevenLabs)
-  takes a folder (`Settings.workFolder`); the session opens with `work=<folder>`, and ren (`ren_mcp.work_prompt`) ends
-  the agent's instructions with it: work there through `local_*` like a coding agent. Checked offline
-  (2026-11-20): the hub's test, and the connector with the real Desktop Commander against the hub on loopback (25
-  `local_` tools on both endpoints, `local_start_process` ran a command, every schema declarable on Gemini Live, and it
-  attached again after the hub restarted). Not run live.
+  `additionalProperties`, which Gemini Live refuses in a declared tool, so Oubli's voice agent reaches these 25 tools
+  through Strands' MCP router (`make_mcp_router`, Oubli's `agent/api/core/live_tools.py`). The agent panel's Work pill
+  (with a Strands provider; the ElevenLabs agents' tools are set in ElevenLabs) takes a folder (`Settings.workFolder`);
+  the session opens with `work=<folder>`, and ren (`ren_mcp.work_prompt`) ends the agent's instructions with it: work
+  there through `local_*` like a coding agent. Checked offline (2027-01-01): the hub's test, and the connector with the
+  real Desktop Commander against the hub on loopback (25 `local_` tools on both endpoints, `local_start_process` ran a
+  command, and it attached again after the hub restarted in the middle of a call). Not run live.
 - **The phone on the hub** (`mcp/HubLink.kt`, `mcp/HubService.kt`, `mcp/PhoneMcpServer.kt`, `mcp/BrowserTools.kt`;
   Settings › Remote tools shows the link): whenever the app opens, and after a reboot or an update, a foreground service
   keeps the phone attached, with no switch (owner, 2026-12-21: the phone joins on its own), with the Kotlin MCP SDK 0.16.0
