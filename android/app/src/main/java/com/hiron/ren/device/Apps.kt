@@ -77,8 +77,8 @@ public class Apps(private val context: Context, private val isVisible: () -> Boo
     }
 
     /**
-     * Starts [intent] when Android lets Oubli: with its screen in front, or with its accessibility service on, which
-     * Android binds with the right to start activities
+     * Starts [intent] with Oubli's screen in front, or with its accessibility service on, which Android binds with the
+     * right to start activities: two of the cases where Android lets an app
      * (https://developer.android.com/guide/components/activities/background-starts). Otherwise posts a notification that
      * starts it when the user taps it. Returns "opened" or "notification".
      */

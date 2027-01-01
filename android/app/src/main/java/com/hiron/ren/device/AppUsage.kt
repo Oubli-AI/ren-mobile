@@ -52,17 +52,27 @@ public class AppUsage(private val context: Context) {
     private class Span(val pkg: String, val start: Long, val end: Long)
 
     /**
-     * The stays from an activity moving to the foreground (ACTIVITY_RESUMED) until it moves to the background
-     * (ACTIVITY_PAUSED), one still there ending at [until]. What a shutdown cut short is left out: when it closed is
-     * unknown (https://developer.android.com/reference/android/app/usage/UsageEvents.Event#DEVICE_SHUTDOWN).
+     * The stays on screen, each from an app's first activity moving to the foreground (ACTIVITY_RESUMED) until none of its
+     * activities is there, as Android counts them (UsageStats.updateActivity); one still there ends at [until]. An
+     * activity stops after it was paused, and one whose app crashed in the foreground stops without
+     * (ActivityRecord.setState). What a shutdown cut short is left out: when it closed is unknown
+     * (https://developer.android.com/reference/android/app/usage/UsageEvents.Event#DEVICE_SHUTDOWN).
      */
     private fun onScreen(since: Long, until: Long): List<Span> {
         val opened = HashMap<String, Long>()
+        val resumed = mutableListOf<Pair<String, String?>>()
+        val paused = mutableListOf<Pair<String, String?>>()
         val spans = mutableListOf<Span>()
-        for (event in events(since, until)) when (event.eventType) {
-            UsageEvents.Event.ACTIVITY_RESUMED -> opened.putIfAbsent(event.packageName, event.timeStamp)
-            UsageEvents.Event.ACTIVITY_PAUSED -> opened.remove(event.packageName)?.let { spans += Span(event.packageName, it, event.timeStamp) }
-            UsageEvents.Event.DEVICE_SHUTDOWN -> opened.clear()
+        for (event in events(since, until)) {
+            val pkg = event.packageName
+            val activity = pkg to event.className
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> { val _ = opened.putIfAbsent(pkg, event.timeStamp); resumed += activity }
+                UsageEvents.Event.ACTIVITY_PAUSED -> { resumed -= activity; paused += activity }
+                UsageEvents.Event.ACTIVITY_STOPPED -> if (!paused.remove(activity)) resumed -= activity
+                UsageEvents.Event.DEVICE_SHUTDOWN -> { opened.clear(); resumed.clear(); paused.clear() }
+            }
+            if (resumed.none { it.first == pkg }) opened.remove(pkg)?.let { spans += Span(pkg, it, event.timeStamp) }
         }
         return spans + opened.map { (pkg, start) -> Span(pkg, start, until) }
     }

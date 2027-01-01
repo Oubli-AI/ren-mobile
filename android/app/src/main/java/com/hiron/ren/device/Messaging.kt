@@ -30,6 +30,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 import java.util.UUID
 
 /** SMS, contacts, the call log and placing calls. */
@@ -182,14 +183,18 @@ public class Messaging(private val context: Context) {
     /** Whether [text] is a number Android can text or call, and not a name: Android would send a name's letters as keypad digits. */
     private fun isNumber(text: String) = text.none(Char::isLetter) && PhoneNumberUtils.isWellFormedSmsAddress(text)
 
-    /** Whether [a] and [b] are the same number however each is written, by the dialing rules of the country the phone is in. */
+    /**
+     * Whether [a] and [b] are the same number however each is written, by the dialing rules of the country the phone is in:
+     * by its network, else its SIM, else its language, as Android finds it for its own contacts (ComprehensiveCountryDetector).
+     */
     private fun sameNumber(a: String, b: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             @Suppress("DEPRECATION")
             return PhoneNumberUtils.compare(context, a, b)
         }
         val telephony = context.getSystemService(TelephonyManager::class.java)
-        return PhoneNumberUtils.areSamePhoneNumber(a, b, telephony.networkCountryIso.ifEmpty { telephony.simCountryIso })
+        val country = telephony.networkCountryIso.ifEmpty { telephony.simCountryIso }.ifEmpty { Locale.getDefault().country }
+        return PhoneNumberUtils.areSamePhoneNumber(a, b, country)
     }
 
     public suspend fun recentCalls(limit: Int): JSONObject = withContext(Dispatchers.IO) { JSONObject().put("calls", calls(limit, 0L)) }

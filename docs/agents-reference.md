@@ -1076,16 +1076,20 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
 - **Device access**: SMS, contacts, calendar, call log, notification listener (reply in any app), call screening (logs
   incoming calls), and the accessibility "app operator" that reads the screen and taps, types or scrolls.
   - Times are ISO-8601, as the tools' definitions say. Two numbers are the same by Android's dialing rules for the
-    country the phone is in (`PhoneNumberUtils.areSamePhoneNumber`), and a contact is whoever Android's own search finds
+    country the phone is in (`PhoneNumberUtils.areSamePhoneNumber`; by its network, else its SIM, else its language, as
+    Android finds it for its own contacts), and a contact is whoever Android's own search finds
     (`Contactables.CONTENT_FILTER_URI`). A new contact names no account, so Android saves it where the user keeps new
     ones (`ContactsContract.RawContacts.DefaultAccount`). `calendar_list` searches with the calendar's own search
     (`Instances.CONTENT_SEARCH_URI`); an all-day event's times are dates.
   - An accessibility service can't ask Android whether a screen is done changing, so the operator reads and acts once the
     screen has been still for 500 ms, waiting at most 3 s: the defaults of UI Automator's `waitForStable`. Every element
     is listed, with its whole label. A tap or swipe counts once Android reports the gesture finished.
-  - `app_open` and `email_draft` start the app when Oubli is on screen or the app operator is on (Android's two
-    exemptions that fit), and otherwise leave a notification that starts it.
-  - An app's time on screen runs from `ACTIVITY_RESUMED` to `ACTIVITY_PAUSED`, whichever of its screens is in front.
+  - `app_open` and `email_draft` start the app when Oubli is on screen or the app operator is on, two of the cases where
+    Android lets an app start another, and otherwise leave a notification that starts it. Android also lets the phone's
+    assistant (`VoiceInteractionManagerServiceImpl` binds it with the right to); Oubli doesn't use that.
+  - An app is on screen from its first activity's `ACTIVITY_RESUMED` until none of its activities is in front, as Android
+    counts it (`UsageStats.updateActivity`). An activity leaves with `ACTIVITY_PAUSED`, or with `ACTIVITY_STOPPED` alone
+    when its app crashed.
 
 ## Remaining work
 

@@ -25,26 +25,65 @@ class AppUsageTest {
     fun allow() = shadowOf(context.getSystemService(AppOpsManager::class.java))
         .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
 
-    private fun happened(second: Long, type: Int, app: String = "com.shop") =
+    private fun happened(second: Long, type: Int, screen: String = "Item", app: String = "com.shop") =
         shadowOf(context.getSystemService(UsageStatsManager::class.java))
-            .addEvent(EventBuilder.buildEvent().setPackage(app).setTimeStamp(second * 1_000).setEventType(type).build())
+            .addEvent(EventBuilder.buildEvent().setPackage(app).setClass(screen).setTimeStamp(second * 1_000).setEventType(type).build())
+
+    private fun seconds(until: Long): List<Long> = usage.spans(0, until * 1_000).map { it.getLong("seconds") }
+
+    /** [first] opens [second] after a minute, and [second] is left nine minutes later. */
+    private fun aSecondScreen(first: String, second: String) {
+        happened(0, UsageEvents.Event.ACTIVITY_RESUMED, first)
+        happened(60, UsageEvents.Event.ACTIVITY_PAUSED, first)
+        happened(60, UsageEvents.Event.ACTIVITY_RESUMED, second)
+        happened(61, UsageEvents.Event.ACTIVITY_STOPPED, first)
+        happened(600, UsageEvents.Event.ACTIVITY_PAUSED, second)
+        happened(601, UsageEvents.Event.ACTIVITY_STOPPED, second)
+    }
 
     @Test
     fun anAppThatOpensASecondScreenIsStillOnScreen() {
+        aSecondScreen("Shop", "Item")
+        assertEquals(10, usage.between(0, 700_000).single().minutes)
+        assertEquals(listOf(60L, 540L), seconds(700))
+    }
+
+    @Test
+    fun aScreenOpenedOverItselfIsStillOnScreen() {
+        aSecondScreen("Item", "Item")
+        assertEquals(listOf(60L, 540L), seconds(700))
+    }
+
+    @Test
+    fun twoScreensSideBySideCountOnce() {
+        happened(0, UsageEvents.Event.ACTIVITY_RESUMED, "Shop")
+        happened(5, UsageEvents.Event.ACTIVITY_RESUMED, "Item")
+        happened(10, UsageEvents.Event.ACTIVITY_PAUSED, "Shop")
+        happened(20, UsageEvents.Event.ACTIVITY_PAUSED, "Item")
+        assertEquals(listOf(20L), seconds(700))
+    }
+
+    @Test
+    fun anAppThatCrashesIsGoneWithoutAPause() {
+        happened(10, UsageEvents.Event.ACTIVITY_RESUMED)
+        happened(20, UsageEvents.Event.ACTIVITY_STOPPED)
+        assertEquals(listOf(10L), seconds(1_000))
+    }
+
+    @Test
+    fun aSecondScreenThatCrashesIsGoneToo() {
         happened(0, UsageEvents.Event.ACTIVITY_RESUMED)
         happened(60, UsageEvents.Event.ACTIVITY_PAUSED)
         happened(60, UsageEvents.Event.ACTIVITY_RESUMED)
         happened(61, UsageEvents.Event.ACTIVITY_STOPPED)
-        happened(600, UsageEvents.Event.ACTIVITY_PAUSED)
-        happened(601, UsageEvents.Event.ACTIVITY_STOPPED)
-        assertEquals(10, usage.between(0, 700_000).single().minutes)
-        assertEquals(listOf(60L, 540L), usage.spans(0, 700_000).map { it.getLong("seconds") })
+        happened(100, UsageEvents.Event.ACTIVITY_STOPPED)
+        assertEquals(listOf(60L, 40L), seconds(1_000))
     }
 
     @Test
     fun anAppStillOpenCountsUntilNowAndAShutdownEndsTheCount() {
-        happened(0, UsageEvents.Event.ACTIVITY_RESUMED, "com.mail")
-        happened(300, UsageEvents.Event.DEVICE_SHUTDOWN, "android")
+        happened(0, UsageEvents.Event.ACTIVITY_RESUMED, app = "com.mail")
+        happened(300, UsageEvents.Event.DEVICE_SHUTDOWN, app = "android")
         happened(600, UsageEvents.Event.ACTIVITY_RESUMED)
         assertEquals(listOf("com.shop" to 300L), usage.spans(0, 900_000).map { it.getString("package") to it.getLong("seconds") })
     }

@@ -54,6 +54,12 @@ class MessagingTest {
     fun aNumberIsTheSameHoweverItIsWritten() = assertEquals(listOf("+18015550100", "(801) 555-0100"), numbers("801-555-0100"))
 
     @Test
+    fun withoutANetworkOrASimTheCountryIsTheLanguages() {
+        shadowOf(context.getSystemService(TelephonyManager::class.java)).setNetworkCountryIso("")
+        aNumberIsTheSameHoweverItIsWritten()
+    }
+
+    @Test
     fun aNameMeansTheNumbersAndroidFindsForIt() {
         people.rows = { uri ->
             if (uri.toString() != "${Contactables.CONTENT_FILTER_URI}/Dana%20Reed") emptyList() else listOf(
