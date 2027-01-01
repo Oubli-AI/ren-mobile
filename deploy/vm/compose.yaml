@@ -82,7 +82,7 @@ services:
 
   # The agents' webhooks at https://hooks.oubliai.com: Task agent jobs that outlive the conversation, then a callback.
   hooks:
-    image: emrys-computer:0.3.1
+    image: emrys-computer:0.3.1-2
     restart: unless-stopped
     command: ["/opt/bridge/bin/python", "/opt/bridge/hooks.py"]
     env_file:
@@ -95,7 +95,7 @@ services:
   # Oubli's hub: one MCP server joining the phone and Oubli desktop, at https://rivet.ron-ai.dev/hub/.
   hub:
     build: ./hub
-    image: ren-hub:3.4.0
+    image: ren-hub:3.4.0-2
     restart: unless-stopped
     # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
     logging:
@@ -110,7 +110,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: &ren-image ren-api:edfb138
+    image: &ren-image ren-api:ac179e0
     restart: unless-stopped
     # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
     logging:
@@ -225,7 +225,7 @@ services:
       context: ./python-sandbox
       args:
         REN_IMAGE: *ren-image
-    image: ren-python-sandbox:edfb138
+    image: ren-python-sandbox:ac179e0
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
@@ -286,7 +286,7 @@ services:
         # Oubli's publishable Supabase values, for the window's own sign-in (compose's .env).
         VITE_SUPABASE_URL: ${SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-    image: ren-browser:edfb138
+    image: ren-browser:ac179e0
     restart: unless-stopped
     network_mode: service:ren
     ipc: service:laptop

@@ -1,5 +1,5 @@
-# Builds Oubli's, its browser's and God's Eye View's images as this commit's compose.yaml names them, from its
-# Dockerfiles, beside the running ones (nothing that runs changes), skipping a tag the server already has, and pulls the
+# Builds Oubli's, its browser's, its hub's, the webhooks' and God's Eye View's images as this commit's compose.yaml
+# names them, from its Dockerfiles, beside the running ones (nothing that runs changes), skipping a tag the server already has, and pulls the
 # search engine's and Crawl4AI's pinned images. Oubli's and its browser's take Oubli's code, electron-playwright-mcp included, from
 # GitHub.
 for service in ren browser; do
@@ -15,6 +15,14 @@ echo "== python-sandbox"
 tag=$(grep -o "ren-python-sandbox:[0-9a-f]*" "$REPO/deploy/vm/compose.yaml")
 docker image inspect "$tag" > /dev/null 2>&1 && echo "already here" || docker build --progress=plain \
   --build-arg REN_IMAGE="$(grep -o 'ren-api:[0-9a-f]*' "$REPO/deploy/vm/compose.yaml")" -t "$tag" "$REPO/deploy/vm/python-sandbox"
+echo "== hub"
+tag=$(grep -o "ren-hub:[0-9.-]*" "$REPO/deploy/vm/compose.yaml")
+docker image inspect "$tag" > /dev/null 2>&1 && echo "already here" || docker build --progress=plain -t "$tag" "$REPO/deploy/vm/hub"
+# The webhooks' image is the computer's (compose.yaml).
+echo "== hooks"
+tag=$(grep -A 1 '^  hooks:' "$REPO/deploy/vm/compose.yaml" | grep -o "emrys-computer:[0-9.-]*")
+docker image inspect "$tag" > /dev/null 2>&1 && echo "already here" || docker build --progress=plain \
+  --build-context toolbox="$REPO/deploy/vm/toolbox" -t "$tag" "$REPO/deploy/vm/computer"
 echo "== globe"
 tag=$(grep -o "oubli-globe:[0-9a-f]*" "$REPO/deploy/vm/compose.yaml")
 docker image inspect "$tag" > /dev/null 2>&1 && echo "already here" || docker build --progress=plain -t "$tag" "$REPO/deploy/vm/globe"
@@ -24,7 +32,7 @@ echo "== crawl4ai"
 docker pull "$(sed -n 's/^ *image: \(unclecode\/crawl4ai:[^ ]*\)$/\1/p' "$REPO/deploy/vm/compose.yaml")"
 # Its token, made once, on this server only.
 [ -s crawl4ai.env ] || (umask 077; echo "CRAWL4AI_API_TOKEN=$(openssl rand -hex 32)" > crawl4ai.env)
-docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedSince}}' | grep -E '^(ren-(api|browser|python-sandbox)|oubli-globe):'
+docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedSince}}' | grep -E '^(ren-(api|browser|python-sandbox|hub)|emrys-computer|oubli-globe):'
 # God's Eye View's keys (compose.yaml's globe.env), as its .env.example names them: Oubli's own Gemini key for its Gemini
 # voice and typed chat (owner, 2026-12-26), kept in step with Oubli's. The owner's keys for its other sources are added
 # by their own jobs. Never printed.
