@@ -1,6 +1,6 @@
 # Read only: what an agent finds at each of the user's accounts with Strands' MCP router (agent/api/core/connections.py,
 # account_router; no model is asked), and what Oubli's log says about their sign-ins since it started, without any token.
-docker exec -i emrys-ren-1 python - 2> /dev/null <<'PY'
+docker exec -i emrys-ren-1 python - 2> /tmp/accounts-log.err <<'PY' || tail -n 6 /tmp/accounts-log.err
 from strands import Agent
 
 from agent.api.core.config import CONNECTIONS_DIR
