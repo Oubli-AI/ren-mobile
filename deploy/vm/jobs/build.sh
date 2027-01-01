@@ -22,7 +22,9 @@ echo "== quickwit"
 docker pull "$(sed -n 's/^ *image: \(quickwit\/quickwit@sha256:[0-9a-f]*\)$/\1/p' "$REPO/deploy/vm/compose.yaml")"
 echo "== crawl4ai"
 docker pull "$(sed -n 's/^ *image: \(unclecode\/crawl4ai:[^ ]*\)$/\1/p' "$REPO/deploy/vm/compose.yaml")"
-# Its token, made once, on this server only.
+echo "== network"
+docker pull "$(sed -n 's/^ *image: \(registry.k8s.io\/pause:[^ ]*\)$/\1/p' "$REPO/deploy/vm/compose.yaml")"
+# Crawl4AI's token, made once, on this server only.
 [ -s crawl4ai.env ] || (umask 077; echo "CRAWL4AI_API_TOKEN=$(openssl rand -hex 32)" > crawl4ai.env)
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.CreatedSince}}' | grep -E '^(ren-(api|browser|python-sandbox)|oubli-globe):'
 # God's Eye View's keys (compose.yaml's globe.env), as its .env.example names them: Oubli's own Gemini key for its Gemini
