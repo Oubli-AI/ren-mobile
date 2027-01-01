@@ -60,7 +60,7 @@ public class AppUsage(private val context: Context) {
      */
     private fun onScreen(since: Long, until: Long): List<Span> {
         val opened = HashMap<String, Long>()
-        val resumed = mutableListOf<Pair<String, String?>>()
+        val resumed = mutableSetOf<Pair<String, String?>>()
         val paused = mutableListOf<Pair<String, String?>>()
         val spans = mutableListOf<Span>()
         for (event in events(since, until)) {

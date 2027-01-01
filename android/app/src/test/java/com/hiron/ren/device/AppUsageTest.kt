@@ -80,6 +80,18 @@ class AppUsageTest {
         assertEquals(listOf(60L, 40L), seconds(1_000))
     }
 
+    /** Its crash can't be told from the stop the dialog's pause asks for, so the stay runs until the app is next left. */
+    @Test
+    fun anAppThatCrashesAfterADialogIsGoneOnceItIsNextLeft() {
+        happened(0, UsageEvents.Event.ACTIVITY_RESUMED)
+        happened(10, UsageEvents.Event.ACTIVITY_PAUSED)
+        happened(12, UsageEvents.Event.ACTIVITY_RESUMED)
+        happened(20, UsageEvents.Event.ACTIVITY_STOPPED)
+        happened(100, UsageEvents.Event.ACTIVITY_RESUMED)
+        happened(160, UsageEvents.Event.ACTIVITY_PAUSED)
+        assertEquals(listOf(10L, 148L), seconds(1_000))
+    }
+
     @Test
     fun anAppStillOpenCountsUntilNowAndAShutdownEndsTheCount() {
         happened(0, UsageEvents.Event.ACTIVITY_RESUMED, app = "com.mail")
