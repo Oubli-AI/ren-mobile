@@ -28,7 +28,6 @@ export function sessionVariables(userId: string): Record<string, string> {
 /** The Oubli browser tools defined on both agents as client tools, answered by the desktop's own tabs. */
 export const BROWSER_TOOLS = ['browser_tabs', 'browser_open', 'browser_navigate', 'browser_back', 'browser_forward', 'browser_reload',
   'browser_select', 'browser_close', 'browser_read', 'browser_click', 'browser_type', 'browser_scroll'] as const
-export type BrowserToolName = typeof BROWSER_TOOLS[number]
 
 /** `request_approval`'s answer, as Oubli mobile gives it. */
 export function approvalResult(approved: boolean): string {

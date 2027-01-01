@@ -33,6 +33,8 @@ async function referencePicture(url: string): Promise<{ mime_type: string; data:
 export function VibeWorld({ client, pictures }: { client: VibeClient; pictures: VibeItem[] }) {
   const video = useRef<HTMLVideoElement>(null)
   const session = useRef<InteractionWebRTCConnection | null>(null)
+  /** The press of Start that is still wanted: Stop, or leaving the tab, ends a world that is still opening too. */
+  const wanted = useRef<symbol | null>(null)
   const held = useRef(new Set<string>())
   const [prompt, setPrompt] = useState('')
   const [picture, setPicture] = useState('')
@@ -46,20 +48,30 @@ export function VibeWorld({ client, pictures }: { client: VibeClient; pictures: 
   const stop = async () => {
     const current = session.current
     session.current = null
+    wanted.current = null
     held.current.clear()
     setState('idle')
-    if (current) await current.complete().catch(() => undefined)
+    try {
+      await current?.complete()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason))
+    }
   }
   useEffect(() => () => { void stop() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = async () => {
     if (!prompt.trim() || state !== 'idle') return
+    const press = Symbol('start')
+    wanted.current = press
     setState('starting')
     setError('')
     try {
       const world = await client.world(prompt, picture)
       const ai = new GoogleGenAI({ apiKey: world.authToken, apiVersion: 'v1beta' })
       const connection = await ai.interactions.connect(world.interactionId, { transport: 'webrtc' })
+      if (wanted.current !== press) {
+        return await connection.cancel().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
+      }
       session.current = connection
       if (video.current) connection.transport.setVideoElement(video.current)
       void (async () => {
@@ -75,13 +87,14 @@ export function VibeWorld({ client, pictures }: { client: VibeClient; pictures: 
         }
       })()
       const item = pictures.find((candidate) => candidate.id === picture)
-      await connection.send({
-        event_type: 'world_setup', world_prompt: { text: prompt },
-        ...(item ? { reference_image: await referencePicture(client.fileUrl(item.id)) } : {}),
-      })
+      const reference = item ? { reference_image: await referencePicture(client.fileUrl(item.id)) } : {}
+      if (session.current !== connection) return
+      await connection.send({ event_type: 'world_setup', world_prompt: { text: prompt }, ...reference })
+      if (session.current !== connection) return
       setState('playing')
       video.current?.parentElement?.focus()
     } catch (reason) {
+      if (wanted.current !== press) return
       setError(reason instanceof Error ? reason.message : String(reason))
       await stop()
     }

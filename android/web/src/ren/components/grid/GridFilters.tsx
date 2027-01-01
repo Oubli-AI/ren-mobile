@@ -6,7 +6,7 @@
  * one tap (`GridAction`). A test names a column, a comparison its type allows and a value, which the form takes with the
  * input of the column's type.
  */
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type SubmitEvent, type ReactNode } from 'react'
 import { ArrowLeft, ListFilter, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { projectInputClass } from '@/components/projects/ProjectFieldInput'
 import { Button } from '@/components/ui/button'
@@ -305,7 +305,7 @@ function Tests({ columns, where, sets, onChange }: {
 function Form({ title, error, onSave, onCancel, children }: {
   title: string; error: string; onSave: () => void; onCancel?: (() => void) | undefined; children: ReactNode
 }) {
-  const save = (event: FormEvent) => {
+  const save = (event: SubmitEvent) => {
     event.preventDefault()
     onSave()
   }
@@ -336,7 +336,7 @@ export function SliceForm({ columns, slices, index, onSave, onCancel }: {
   const [all, setAll] = useState(!!editing?.all)
   const [error, setError] = useState('')
   const save = () => {
-    const named = name.trim().slice(0, 60).trim()
+    const named = name.trim()
     if (!named) return setError('Give the slice a name.')
     if (slices.some((each, i) => i !== index && each.name.toLowerCase() === named.toLowerCase())) return setError('Another slice has that name.')
     if (where.some(missing)) return setError('Give every test a value.')
@@ -346,7 +346,7 @@ export function SliceForm({ columns, slices, index, onSave, onCancel }: {
   return <Form title={editing ? 'Edit slice' : 'New slice'} error={error} onSave={save} onCancel={onCancel}>
     <div>
       <label htmlFor={id} className="mb-1 block text-[12px] font-medium text-muted-foreground">Name</label>
-      <input id={id} className={projectInputClass} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
+      <input id={id} className={projectInputClass} value={name} onChange={(event) => setName(event.target.value)} />
     </div>
     <Tests columns={columns} where={where} onChange={setWhere} />
     <label className="flex items-center justify-between gap-3 text-[14px]">A report: rows from every sheet with these columns<Switch checked={all} onCheckedChange={setAll} /></label>
@@ -423,18 +423,18 @@ export function BotForm({ slices, bots, index, onSave, onCancel }: {
   const [error, setError] = useState('')
   const patch = (next: Partial<AgentCadence>) => setCadence((current) => ({ ...current, ...next }))
   const save = () => {
-    const named = name.trim().slice(0, 60).trim()
+    const named = name.trim()
     if (!named) return setError('Give the bot a name.')
     if (bots.some((each, i) => i !== index && each.name.toLowerCase() === named.toLowerCase())) return setError('Another bot has that name.')
     if (!ask.trim()) return setError('Say what Oubli does with the rows.')
-    onSave({ name: named, ask: ask.trim().slice(0, 2000), ...(isEvent(when) ? { on: when } : { schedule: { ...cadence, every: when } }), ...(slice ? { slice } : {}) })
+    onSave({ name: named, ask: ask.trim(), ...(isEvent(when) ? { on: when } : { schedule: { ...cadence, every: when } }), ...(slice ? { slice } : {}) })
   }
   const label = 'mb-1 block text-[12px] font-medium text-muted-foreground'
 
   return <Form title={editing ? 'Edit bot' : 'New bot'} error={error} onSave={save} onCancel={onCancel}>
     <div>
       <label htmlFor={`${id}-name`} className={label}>Name</label>
-      <input id={`${id}-name`} className={projectInputClass} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
+      <input id={`${id}-name`} className={projectInputClass} value={name} onChange={(event) => setName(event.target.value)} />
     </div>
     <div className="space-y-2">
       <label htmlFor={`${id}-when`} className={label}>When it runs</label>
@@ -471,7 +471,7 @@ export function BotForm({ slices, bots, index, onSave, onCancel }: {
     </div>
     <div>
       <label htmlFor={`${id}-ask`} className={label}>What Oubli does with them</label>
-      <Textarea id={`${id}-ask`} rows={4} maxLength={2000} value={ask} placeholder="Find tickets for each new plan, with prices and links."
+      <Textarea id={`${id}-ask`} rows={4} value={ask} placeholder="Find tickets for each new plan, with prices and links."
         onChange={(event) => setAsk(event.target.value)} />
     </div>
   </Form>
@@ -524,12 +524,12 @@ export function ActionForm({ columns, sheets, actions, index, onSave, onCancel }
   const [ask, setAsk] = useState(editing?.ask ?? '')
   const [error, setError] = useState('')
   const save = () => {
-    const named = name.trim().slice(0, 60).trim()
+    const named = name.trim()
     if (!named) return setError('Give the button a name.')
     if (set.length === 0 && !to && !link.trim() && !ask.trim()) return setError('Say what the button does.')
     onSave({
       name: named, ...(set.length > 0 ? { set: Object.fromEntries(set.map((each) => [each.column, each.value ?? null])) } : {}),
-      ...(to ? { to, ...(move ? { move: true as const } : {}) } : {}), ...(link.trim() ? { link: link.trim() } : {}), ...(ask.trim() ? { ask: ask.trim().slice(0, 2000) } : {}),
+      ...(to ? { to, ...(move ? { move: true as const } : {}) } : {}), ...(link.trim() ? { link: link.trim() } : {}), ...(ask.trim() ? { ask: ask.trim() } : {}),
     })
   }
   const label = 'mb-1 block text-[12px] font-medium text-muted-foreground'
@@ -537,7 +537,7 @@ export function ActionForm({ columns, sheets, actions, index, onSave, onCancel }
   return <Form title={editing ? 'Edit button' : 'New button'} error={error} onSave={save} onCancel={onCancel}>
     <div>
       <label htmlFor={`${id}-name`} className={label}>Name</label>
-      <input id={`${id}-name`} className={projectInputClass} value={name} maxLength={60} placeholder="Mark done" onChange={(event) => setName(event.target.value)} />
+      <input id={`${id}-name`} className={projectInputClass} value={name} placeholder="Mark done" onChange={(event) => setName(event.target.value)} />
     </div>
     <Tests sets columns={columns} where={set} onChange={setSet} />
     {(sheets.length > 0 || to) && <div className="space-y-2">
@@ -556,7 +556,7 @@ export function ActionForm({ columns, sheets, actions, index, onSave, onCancel }
     </div>
     <div>
       <label htmlFor={`${id}-ask`} className={label}>Ask Oubli</label>
-      <Textarea id={`${id}-ask`} rows={3} maxLength={2000} value={ask} placeholder="Find the best price for {Name}." onChange={(event) => setAsk(event.target.value)} />
+      <Textarea id={`${id}-ask`} rows={3} value={ask} placeholder="Find the best price for {Name}." onChange={(event) => setAsk(event.target.value)} />
       <p className="mt-1 text-[12px] text-muted-foreground">Oubli gets this with the row, in the agent panel.</p>
     </div>
   </Form>

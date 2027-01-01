@@ -1,4 +1,4 @@
-export { DeepResearchHero, OUTCOME_METADATA } from './DeepResearchHero'
+export { DeepResearchHero } from './DeepResearchHero'
 export { DeepResearchFormationView, formatDurationMs } from './DeepResearchFormationView'
 export { DeepResearchFormationWorkbench, type FormationViewMode } from './DeepResearchFormationWorkbench'
 export { DeepResearchReportStudio, type ResearchStudioTab } from './DeepResearchReportStudio'
