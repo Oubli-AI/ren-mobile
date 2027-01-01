@@ -110,7 +110,7 @@ services:
   # https://rivet.ron-ai.dev/.
   ren:
     build: ./ren
-    image: &ren-image ren-api:edfb138
+    image: &ren-image ren-api:39c95e8
     restart: unless-stopped
     # Its log goes to the host's journal, so it outlives the container: a restart or a swap keeps what a failed call logged.
     logging:
@@ -225,7 +225,7 @@ services:
       context: ./python-sandbox
       args:
         REN_IMAGE: *ren-image
-    image: ren-python-sandbox:edfb138
+    image: ren-python-sandbox:39c95e8
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
