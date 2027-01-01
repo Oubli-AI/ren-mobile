@@ -371,7 +371,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
     and resources together and renames classes into one package; and the release leaves out kotlin-reflect, which only
     Ktor's server (the hub test) uses, and what the libraries carry for debuggers and build tools. Last, the build
     packs the whole APK again with `zipalign -z` (`PackApk` in `app/build.gradle.kts`). With all of it the release APK
-    is 19.9 MB (0.5.104, 2026-12-26).
+    is 19.8 MB (0.5.106, 2027-01-01). The shrinker can't see what the pages ask for by address (`/res/font/…`), so
+    Android's keep file, `res/raw/keep_com_hiron_ren.xml`, names the fonts.
   - **A file a page makes** (a spreadsheet as Excel or CSV, Print's PDF, HTML and Word, a chat, an attachment) is a
     link with a `download` name on a `blob:` or `data:` address. WebView's download listener gets the address without
     that name, and the app reads a blob when the user says Save, by when Oubli's pages have let go of it (a second after
