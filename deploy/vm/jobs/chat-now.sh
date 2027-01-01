@@ -3,7 +3,7 @@
 log=$(mktemp)
 docker logs --since 30m --timestamps emrys-ren-1 > "$log" 2>&1
 echo "== messages"
-grep -aE '"POST /+(chat|sessions|context|deep-research)|"GET /+sessions/' "$log" | sed -E 's/((token|key)=)[^&" ]+/\1<hidden>/Ig; s/^.{11}([0-9:.]{12})[0-9]*Z/\1/' | cut -c1-200 | head -n 60
+grep -aE '(POST|OPTIONS) /+(chat|sessions)|"GET /+(chat|sessions|models|connections|health|context/items|agents)' "$log" | grep -av 127.0.0.1 | sed -E 's/((token|key)=)[^&" ]+/\1<hidden>/Ig; s/^.{11}([0-9:.]{12})[0-9]*Z/\1/' | cut -c1-200 | grep -av "GET /sessions/context-" | head -n 80
 echo "== models asked"
 grep -aoE '^.{23}|HTTP Request: POST https://[^ ]*(mistral|nvidia|x\.ai|googleapis|telnyx|deepseek)[^"]*"[^"]*"' "$log" | awk '/^20/ { t = $0; next } { print substr(t, 12), $0 }' > "$log.models"
 head -n 12 "$log.models"; echo "..."; tail -n 3 "$log.models"
