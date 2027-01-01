@@ -13,17 +13,19 @@ import com.hiron.ren.testing.vault
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.SearchTools
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.header
+import io.ktor.server.response.respond
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
-import io.ktor.websocket.CloseReason
-import io.ktor.websocket.close
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.server.WebSocketMcpServerTransport
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
@@ -49,8 +51,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The phone's link to the hub over a real WebSocket. The far end stands where Oubli's hub stands: it checks the bearer
- * token and is an MCP client on the socket the phone dialed, with the SDK's own client and transport.
+ * The phone's link to the hub over a real WebSocket. The far end stands where Oubli's hub stands: it refuses a wrong
+ * bearer token with a 401, as Caddy does before the hub, and is an MCP client on the socket the phone dialed, with the
+ * SDK's own client and transport.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -69,12 +72,14 @@ class HubLinkTest {
     fun start() {
         hub = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
             install(WebSockets)
+            intercept(ApplicationCallPipeline.Plugins) {
+                if (call.request.header(HttpHeaders.Authorization) != "Bearer $token") {
+                    call.respond(HttpStatusCode.Unauthorized)
+                    finish()
+                }
+            }
             routing {
                 webSocket("/attach/phone", protocol = "mcp") {
-                    if (call.request.header(HttpHeaders.Authorization) != "Bearer $token") {
-                        close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "no token"))
-                        return@webSocket
-                    }
                     val client = Client(Implementation(name = "hub", version = "0"))
                     client.connect(WebSocketMcpServerTransport(this))
                     hubClient.complete(client)
@@ -116,7 +121,7 @@ class HubLinkTest {
             answer
         }
         val port = runBlocking { hub.engine.resolvedConnectors().first().port }
-        link = HubLink(scope, { "ws://127.0.0.1:$port" }, { withToken }, "test") { server.build() }
+        link = HubLink(scope, { "ws://127.0.0.1:$port" }, { withToken }) { server.build() }
         link.start()
     }
 
@@ -124,7 +129,6 @@ class HubLinkTest {
 
     @After
     fun stop() {
-        link.stop()
         scope.cancel()
         hub.stop(200, 1000)
     }
@@ -223,8 +227,19 @@ class HubLinkTest {
     fun aWrongTokenNeverAttachesAndTheLinkKeepsTrying() = runBlocking {
         attach(withToken = "wrong")
         val state = withTimeout(30_000) { link.state.first { it is HubState.Retrying } }
-        assertTrue(state is HubState.Retrying)
+        assertEquals(HubState.Retrying("401 Unauthorized"), state)
         assertTrue(!hubClient.isCompleted)
         assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun thePhoneAttachesAgainWhenTheSocketCloses() = runBlocking {
+        attach()
+        val first = client()
+        hubClient = CompletableDeferred()
+        first.close()
+        val tools = client().listTools().tools
+        assertTrue(tools.isNotEmpty())
+        assertEquals(HubState.Attached, link.state.value)
     }
 }

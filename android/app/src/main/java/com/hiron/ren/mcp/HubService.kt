@@ -50,7 +50,6 @@ public class HubService : LifecycleService() {
 
     override fun onDestroy() {
         running = false
-        ren.hub.stop()
         super.onDestroy()
     }
 

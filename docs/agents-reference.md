@@ -521,10 +521,13 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   container at `https://rivet.ron-ai.dev/hub/` behind `EMRYS_GEMINI_TOKEN`): the one place the phone, Oubli desktop and
   the agents meet. A phone and a desktop are behind home routers, so each dials out
   (`wss://…/hub/attach/phone`, `/attach/desktop`, WebSocket subprotocol `mcp`) and serves its own MCP server on that
-  socket; the hub is an MCP client there (`ProxyProvider` over the live session, `cache_ttl=0`) and an MCP server at
-  `/hub/mcp` (Streamable HTTP). The phone's tools keep their names, Oubli desktop's are under `desktop_`, and
+  socket; the hub is an MCP client there (`ProxyProvider` over the newest live session, `cache_ttl=0`) and an MCP server
+  at `/hub/mcp` (Streamable HTTP). The phone's tools keep their names, Oubli desktop's are under `desktop_`, and
   `hub_peers` says which side is attached. `/hub/agents/mcp` is the same hub for the ElevenLabs agents, which already
-  run the phone's tools as client tools: only the phone's `browser_*` tools, `desktop_*` and `hub_peers`.
+  run the phone's tools as client tools: only the phone's `browser_*` tools (the provider's own allowlist), `desktop_*`
+  and `hub_peers`. A side that is away has no session, so FastMCP logs it and leaves its tools out; one whose network
+  vanished leaves by uvicorn's own WebSocket pings (every 20 s, 20 s to answer). Telnyx's webhook on `/texts` is read
+  with Telnyx's own library.
   FastMCP 4.1.0 pulls mcp 2.3.0, which has no WebSocket transport, which is why the hub is on 3.4.0.
 - **Work mode** (2026-11-20, owner: a work mode like Claude Code's, where Desktop Commander works on the user's own
   machine; mobile only, owner 2026-11-20): the user's computer is the hub's third side, `local`. `deploy/local/computer.py`
@@ -543,11 +546,11 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
 - **The phone on the hub** (`mcp/HubLink.kt`, `mcp/HubService.kt`, `mcp/PhoneMcpServer.kt`, `mcp/BrowserTools.kt`;
   Settings › Remote tools shows the link): whenever the app opens, and after a reboot or an update, a foreground service
   keeps the phone attached, with no switch (owner, 2026-12-21: the phone joins on its own), with the Kotlin MCP SDK 0.16.0
-  (`Server.createSession(WebSocketClientTransport)`), proves the link with a ping every 20 s and retries from 2 s to
-  60 s. It serves the 20 phone tools, `request_approval`, the seven searches and 13 browser tools (`browser_tabs`,
+  (`Server.createSession` on `mcpWebSocketTransport`). Ktor does the rest: its WebSockets plugin pings every 20 s and its
+  request retry plugin dials again until the hub answers, on its own exponential delay. It serves the 20 phone tools, `request_approval`, the seven searches and 13 browser tools (`browser_tabs`,
   `browser_open`, `browser_navigate`, `browser_back`, `browser_forward`, `browser_reload`, `browser_select`,
   `browser_close`, `browser_read`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`) through the
-  same handlers as the client tools. `HubLink.tools()` and `call()` make the phone an MCP client of the hub too. The
+  same handlers as the client tools. `HubLink.desktopAttached()` asks the hub's `hub_peers` as an MCP client. The
   old listener on the phone's Tailscale address is gone (the owner's Mac has no Tailscale, so nothing could reach it).
   `browser_click` taps the element's place on screen (`Browser.tap`), so the page sees a real gesture; a tab that
   isn't on screen gets the element's own `click()`.
@@ -1000,8 +1003,8 @@ JAVA_HOME=<JDK 21> ./gradlew testDebugUnitTest lintDebug assembleRelease   # bui
 cd android/web && npm run build   # the pages alone: hash checks, tsc, Vite
 uvx --python 3.12 --with fastmcp==4.1.0 --with elevenlabs==2.75.0 mypy --config-file deploy/vm/computer/mypy.ini   # the VM's Python
 uvx --python 3.12 --with "strands-agents[bidi,bidi-google,gemini,mistral,openai,web-fetch]==1.64.0" --with strands-harness==0.4.0 --with mistralai==2.10.1 --with openai==2.50.0 --with fastapi==0.162.0 --with uvicorn==0.54.0 --with elevenlabs==2.75.0 --with claude-agent-sdk==0.2.187 mypy --config-file deploy/vm/gemini/mypy.ini
-uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 mypy --config-file deploy/vm/hub/mypy.ini
-cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 --with pytest --with anyio pytest test_hub.py
+uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 --with telnyx==4.195.0 mypy --config-file deploy/vm/hub/mypy.ini
+cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 --with telnyx==4.195.0 --with pytest --with anyio pytest test_hub.py
 ```
 
 ## Everything Emrys can do today
@@ -1095,7 +1098,7 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
    voice agents (the owner asked for both agents to be connected; it needs the token as a workspace secret).
 8. **Oubli mobile:** the agent panel's chat with a real conversation on a phone (built on Oubli desktop's components
    2026-11-13; with no agent calls allowed, only its page loading was checked); the Glass theme; the robot in Oubli desktop; an
-   "Open on desktop" action that uses `HubLink.call`; Gemini Live as a Telnyx assistant (Call Control media streaming; ask
+   "Open on desktop" action through the hub; Gemini Live as a Telnyx assistant (Call Control media streaming; ask
    before changing who answers +17608769757).
 9. **Telnyx** (PR #13): checked by mypy and offline (the model, its window from the catalogue, the catalogue's filter);
    not run live. It needs `TELNYX_API_KEY` in the VM's `gemini.env` and the `gemini` image rebuilt, then one typed

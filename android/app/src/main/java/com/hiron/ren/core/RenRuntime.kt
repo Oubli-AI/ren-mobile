@@ -379,7 +379,7 @@ public class RenRuntime(private val app: Context) {
     )
 
     /** The phone's link to Oubli's hub, where it serves [phoneServer] and reaches Oubli desktop. */
-    public val hub: HubLink = HubLink(scope, { settings.hubUrl }, { settings.geminiToken }, BuildConfig.VERSION_NAME) { phoneServer.build() }
+    public val hub: HubLink = HubLink(scope, { settings.hubUrl }, { settings.geminiToken }) { phoneServer.build() }
 
     init {
         RenCallScreening.onIncoming = { number -> note("call", "Incoming call from ${number.ifBlank { "unknown number" }}") }

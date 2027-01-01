@@ -50,7 +50,7 @@ async def attached(port: int, peer: str, side: FastMCP[None]) -> AsyncIterator[N
 
         tasks.start_soon(serve)
         with anyio.fail_after(5):
-            while peer not in hub_app.attached:
+            while not hub_app.attached[peer]:
                 await anyio.sleep(0.02)
         try:
             yield
@@ -107,8 +107,7 @@ async def names(port: int) -> set[str]:
 
 
 @pytest.mark.anyio
-async def test_attached_sides_are_listed_and_called_through_the_hub(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hub_app, "PING_SECONDS", 0.1)
+async def test_attached_sides_are_listed_and_called_through_the_hub() -> None:
     async with running_hub() as port:
         assert await names(port) == {"hub_peers", "number_texts"}
 
@@ -123,14 +122,13 @@ async def test_attached_sides_are_listed_and_called_through_the_hub(monkeypatch:
 
         # A side that goes away takes its tools with it.
         with anyio.fail_after(5):
-            while hub_app.attached:
+            while any(hub_app.attached.values()):
                 await anyio.sleep(0.05)
         assert await names(port) == {"hub_peers", "number_texts"}
 
 
 @pytest.mark.anyio
-async def test_the_users_computer_is_served_under_local_on_both_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hub_app, "PING_SECONDS", 0.1)
+async def test_the_users_computer_is_served_under_local_on_both_endpoints() -> None:
     async with running_hub() as port, attached(port, "local", local()):
         for path in ("/mcp", "/agents/mcp"):
             async with Client(f"http://127.0.0.1:{port}{path}") as client:
@@ -141,8 +139,7 @@ async def test_the_users_computer_is_served_under_local_on_both_endpoints(monkey
 
 
 @pytest.mark.anyio
-async def test_the_agents_endpoint_serves_the_phones_browser_and_vault_and_the_desktop_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hub_app, "PING_SECONDS", 0.1)
+async def test_the_agents_endpoint_serves_the_phones_browser_and_vault_and_the_desktop_only() -> None:
     async with running_hub() as port, attached(port, "phone", phone()), attached(port, "desktop", desktop()):
         async with Client(f"http://127.0.0.1:{port}/agents/mcp") as client:
             assert {tool.name for tool in await client.list_tools()} == {"hub_peers", "number_texts", "browser_tabs", "vault_list", "desktop_browser_open"}
@@ -155,8 +152,7 @@ async def test_the_agents_endpoint_serves_the_phones_browser_and_vault_and_the_d
 
 
 @pytest.mark.anyio
-async def test_the_desktop_endpoint_serves_ren_desktop_alone_under_its_own_names(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hub_app, "PING_SECONDS", 0.1)
+async def test_the_desktop_endpoint_serves_ren_desktop_alone_under_its_own_names() -> None:
     async with running_hub() as port, attached(port, "phone", phone()), attached(port, "desktop", desktop()):
         async with Client(f"http://127.0.0.1:{port}/desktop/mcp") as client:
             assert {tool.name for tool in await client.list_tools()} == {"browser_open"}
@@ -164,11 +160,10 @@ async def test_the_desktop_endpoint_serves_ren_desktop_alone_under_its_own_names
 
 
 @pytest.mark.anyio
-async def test_a_side_that_attaches_again_replaces_its_earlier_session_until_it_goes(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hub_app, "PING_SECONDS", 0.1)
+async def test_a_side_that_attaches_again_replaces_its_earlier_session_until_it_goes() -> None:
     async with running_hub() as port:
         async with attached(port, "phone", phone()):
-            first = hub_app.attached["phone"]
+            [first] = hub_app.attached["phone"]
             second_side: FastMCP[None] = FastMCP("ren-phone")
 
             @second_side.tool
@@ -184,13 +179,13 @@ async def test_a_side_that_attaches_again_replaces_its_earlier_session_until_it_
 
                 tasks.start_soon(serve)
                 with anyio.fail_after(5):
-                    while hub_app.attached.get("phone") is first:
+                    while hub_app.attached["phone"][-1] is first:
                         await anyio.sleep(0.02)
                 assert await names(port) == {"hub_peers", "number_texts", "sms_list"}
                 tasks.cancel_scope.cancel()
             # The newer session gone, the hub goes back to the one still open rather than to nothing.
             with anyio.fail_after(5):
-                while hub_app.attached.get("phone") is not first:
+                while hub_app.attached["phone"][-1] is not first:
                     await anyio.sleep(0.02)
             assert "sms_list" not in await names(port)
 
@@ -202,7 +197,7 @@ async def test_an_unknown_side_is_refused() -> None:
             async with websocket_client(f"ws://127.0.0.1:{port}/attach/laptop") as (read, _write):
                 async for _message in read:
                     pass
-        assert hub_app.attached == {}
+        assert hub_app.attached == {"phone": [], "desktop": [], "local": []}
 
 
 @pytest.fixture
@@ -215,10 +210,13 @@ def test_a_text_to_rens_number_is_kept_and_read_back(monkeypatch: pytest.MonkeyP
     received = {"data": {"event_type": "message.received", "payload": {
         "from": {"phone_number": "+12025550100", "carrier": "x"}, "to": [{"phone_number": "+17608769757"}],
         "received_at": "2026-12-09T02:50:00.000+00:00", "text": "Your code is 123456", "media": [],
+        "webhook_url": "https://hub.example/texts?token=secret",
     }}}
     sent = {"data": {"event_type": "message.sent", "payload": {"from": {"phone_number": "+17608769757"}}}}
     with TestClient(hub_app.app) as client:
         assert client.post("/texts", json=received).status_code == 200
         assert client.post("/texts", json=sent).status_code == 200
-    texts = hub_app.number_texts()
-    assert [(text["from"]["phone_number"], text.get("text")) for text in texts] == [("+12025550100", "Your code is 123456")]
+    assert hub_app.number_texts() == [{
+        "from": {"phone_number": "+12025550100", "carrier": "x"}, "to": [{"phone_number": "+17608769757"}],
+        "received_at": "2026-12-09T02:50:00Z", "text": "Your code is 123456", "media": [],
+    }]

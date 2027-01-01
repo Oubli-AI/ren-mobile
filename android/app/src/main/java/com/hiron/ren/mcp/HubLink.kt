@@ -2,41 +2,30 @@ package com.hiron.ren.mcp
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpRequestRetry
+import io.ktor.client.plugins.HttpRequestRetryEvent
+import io.ktor.client.plugins.retry
 import io.ktor.client.plugins.sse.SSE
 import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.client.request.header
-import io.ktor.http.HttpHeaders
-import io.modelcontextprotocol.kotlin.sdk.client.Client
-import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
-import io.modelcontextprotocol.kotlin.sdk.client.WebSocketClientTransport
+import io.ktor.client.request.bearerAuth
+import io.ktor.http.HttpStatusCode
+import io.modelcontextprotocol.kotlin.sdk.client.ReconnectionOptions
+import io.modelcontextprotocol.kotlin.sdk.client.mcpStreamableHttp
+import io.modelcontextprotocol.kotlin.sdk.client.mcpWebSocketTransport
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
-import io.modelcontextprotocol.kotlin.sdk.types.Implementation
-import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
-import io.modelcontextprotocol.kotlin.sdk.types.Tool
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.seconds
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Where the phone stands with Oubli's hub. */
 public sealed interface HubState {
-    /** The link is switched off. */
-    public data object Off : HubState
-
     public data object Connecting : HubState
 
     /** The phone's tools are served through the hub. */
@@ -48,111 +37,64 @@ public sealed interface HubState {
 
 /**
  * The phone's link to Oubli's hub. A phone can't be called from outside, so it dials the hub and serves its MCP server
- * over that WebSocket (the SDK's WebSocket transport carries either side of MCP; the hub is the client on it). The
- * link stays up while it is on: when the socket drops it dials again, waiting a little longer after each failure.
- *
- * It is also the phone's MCP client: [tools] and [call] reach whatever else is attached to the hub, Oubli desktop's
- * tools under `desktop_`.
+ * over that WebSocket (the SDK's WebSocket transport carries either side of MCP; the hub is the client on it). Ktor pings
+ * the socket (https://ktor.io/docs/client-websockets.html) and dials again, a little later each time, while the hub can't
+ * be reached (https://ktor.io/docs/client-request-retry.html). When the socket closes, the phone attaches again.
  */
 public class HubLink(
     private val scope: CoroutineScope,
     /** The hub's WebSocket base, like `wss://<workspace host>/hub`. */
     private val url: () -> String,
     private val token: () -> String,
-    private val version: String,
     private val server: () -> Server,
 ) {
-    private val _state = MutableStateFlow<HubState>(HubState.Off)
+    private val _state = MutableStateFlow<HubState>(HubState.Connecting)
     public val state: StateFlow<HubState> = _state.asStateFlow()
 
     private val http = HttpClient(CIO) {
-        install(WebSockets)
+        install(WebSockets) { pingIntervalMillis = 20_000 }
         install(SSE)
+        install(HttpRequestRetry) { noRetry() }
     }
     private var job: Job? = null
 
+    init {
+        val _ = http.monitor.subscribe(HttpRequestRetryEvent) { _state.value = HubState.Retrying((it.response?.status ?: it.cause).toString()) }
+    }
+
+    /** Attaches the phone and keeps it attached for as long as Oubli's process lives. */
     public fun start() {
         if (job?.isActive == true) return
-        job = scope.launch(Dispatchers.IO) { keepAttached() }
-    }
-
-    public fun stop() {
-        job?.cancel()
-        job = null
-        _state.value = HubState.Off
-    }
-
-    private suspend fun keepAttached() {
-        var wait = FIRST_RETRY
-        while (scope.isActive) {
-            _state.value = HubState.Connecting
-            val failure = try {
-                attachUntilClosed { wait = FIRST_RETRY }
-                "The hub closed the link."
-            } catch (cancelled: CancellationException) {
-                // A socket that closes cancels the calls waiting on it; only this link's own cancellation ends the loop.
-                currentCoroutineContext().ensureActive()
-                "The hub closed the link."
-            } catch (error: Exception) {
-                error.message ?: error.javaClass.simpleName
-            }
-            _state.value = HubState.Retrying(failure)
-            delay(wait)
-            wait = (wait * 2).coerceAtMost(LAST_RETRY)
-        }
-    }
-
-    /** One attachment: dial, serve the phone's MCP server on the socket, and return when the socket closes. */
-    private suspend fun attachUntilClosed(onAttached: () -> Unit) {
-        val transport = WebSocketClientTransport(http, "${url().trimEnd('/')}/attach/phone") { header(HttpHeaders.Authorization, "Bearer ${token()}") }
-        val closed = CompletableDeferred<Unit>()
-        val session = server().createSession(transport)
-        session.onClose { closed.complete(Unit) }
-        try {
-            // A socket the hub refused can close before the callback is in place, so the link is proven by a ping the
-            // hub answers, and watched with another every [PING_EVERY].
+        job = scope.launch(Dispatchers.IO) {
             while (true) {
-                session.ping()
-                if (_state.value != HubState.Attached) {
-                    _state.value = HubState.Attached
-                    onAttached()
-                }
-                if (withTimeoutOrNull(PING_EVERY) { closed.await() } != null) return
+                _state.value = HubState.Connecting
+                attachUntilClosed()
+                delay(ReconnectionOptions().initialReconnectionDelay)
             }
-        } finally {
-            withContext(kotlinx.coroutines.NonCancellable) { runCatching { session.close() } }
         }
     }
 
-    /** The hub's tools as the phone sees them: its own, Oubli desktop's under `desktop_`, and `hub_peers`. */
-    public suspend fun tools(): List<Tool> = withHub { it.listTools(ListToolsRequest()).tools }
-
-    /** Calls the hub's tool [name] and returns its text, or throws with what the tool said went wrong. */
-    public suspend fun call(name: String, arguments: Map<String, Any?> = emptyMap()): String = withHub { hub ->
-        val result: CallToolResult = hub.callTool(name, arguments)
-        val text = result.content.filterIsInstance<TextContent>().joinToString("\n") { it.text }
-        if (result.isError == true) error(text.ifBlank { "$name failed." })
-        text
-    }
-
-    /** One MCP client session with the hub over Streamable HTTP. */
-    private suspend fun <T> withHub(use: suspend (Client) -> T): T = withContext(Dispatchers.IO) {
-        val client = Client(Implementation(name = "ren-phone", version = version))
-        val base = url().trimEnd('/').replaceFirst("ws", "http")
-        client.connect(StreamableHttpClientTransport(http, "$base/mcp") { header(HttpHeaders.Authorization, "Bearer ${token()}") })
-        try {
-            use(client)
-        } finally {
-            val _ = runCatching { client.close() }
+    private suspend fun attachUntilClosed() {
+        val closed = Job()
+        val transport = http.mcpWebSocketTransport("${url().trimEnd('/')}/attach/phone") {
+            bearerAuth(token())
+            retry {
+                retryIf(maxRetries = Int.MAX_VALUE) { _, response -> response.status != HttpStatusCode.SwitchingProtocols }
+                retryOnException(retryOnTimeout = true)
+            }
         }
+        transport.onClose { val _ = closed.complete() }
+        server().createSession(transport).onInitialized { _state.value = HubState.Attached }
+        closed.join()
     }
 
-    public companion object {
-        private val FIRST_RETRY = 2.seconds
-        private val LAST_RETRY = 60.seconds
-        private val PING_EVERY = 20.seconds
-
-        /** The hub tool that says which sides are attached. */
-        public const val PEERS: String = "hub_peers"
+    /** Whether Oubli desktop is on the hub too, as the hub's own `hub_peers` tool says. */
+    public suspend fun desktopAttached(): Boolean {
+        val hub = http.mcpStreamableHttp("${url().trimEnd('/').replaceFirst("ws", "http")}/mcp") { bearerAuth(token()) }
+        return try {
+            hub.callTool("hub_peers", emptyMap()).structuredContent?.get("desktop")?.jsonPrimitive?.boolean == true
+        } finally {
+            hub.close()
+        }
     }
 }

@@ -105,12 +105,10 @@ import com.hiron.ren.device.AppUsage
 import com.hiron.ren.device.CallForwarding
 import com.hiron.ren.device.RenNotificationListener
 import com.hiron.ren.device.ScreenOperator
-import com.hiron.ren.mcp.HubLink
 import com.hiron.ren.mcp.HubState
 import com.hiron.ren.service.Notifications
 import kotlinx.coroutines.launch
 import mozilla.components.concept.engine.permission.SitePermissions
-import org.json.JSONObject
 
 /** The inset of a row inside a settings card, and of the hairlines between rows. */
 private val RowInset = 18.dp
@@ -440,7 +438,7 @@ private fun RemoteTools(runtime: RenRuntime) {
     var desktop by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state) {
         desktop = if (state != HubState.Attached) null else runCatching {
-            if (JSONObject(runtime.hub.call(HubLink.PEERS)).optBoolean("desktop")) "Connected" else "Not connected"
+            if (runtime.hub.desktopAttached()) "Connected" else "Not connected"
         }.getOrElse { it.message ?: "Couldn't ask the hub" }
     }
     RenCard(padding = PaddingValues(0.dp)) {

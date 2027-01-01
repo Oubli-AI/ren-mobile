@@ -71,7 +71,7 @@ public object Notifications {
                     description = "Drafts and apps Oubli has ready for you"
                 },
                 NotificationChannel(SERVER, "Remote tools", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shows while the agents can reach this phone over Tailscale"
+                    description = "Shows whether Oubli's agents can reach this phone"
                 },
                 NotificationChannel(ALERTS, "From Oubli", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "What Oubli noticed that needs you, and what you asked Oubli to watch for"
@@ -203,7 +203,7 @@ public object Notifications {
         context, code, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** The link to Oubli's hub, while Remote tools is on: attached, or what it is waiting for. */
+    /** The link to Oubli's hub: attached, or what it is waiting for. */
     public fun hub(context: Context, state: HubState): Notification = NotificationCompat.Builder(context, SERVER)
         .setSmallIcon(R.drawable.ic_oubli)
         .setColor(context.getColor(R.color.ren_mark))
@@ -274,7 +274,6 @@ public object Notifications {
 
     /** Where the hub link stands, in plain words. */
     public fun hubStatus(state: HubState): String = when (state) {
-        HubState.Off -> "Off"
         HubState.Connecting -> "Connecting to Oubli's hub"
         HubState.Attached -> "Connected: Oubli's agents and Oubli desktop can use this phone"
         is HubState.Retrying -> "Not connected, trying again: ${state.reason}"

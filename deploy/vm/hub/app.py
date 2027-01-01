@@ -2,9 +2,10 @@
 
 The phone, Oubli desktop and the user's computer are behind home routers, so none can be called from outside. Each dials
 out to the hub instead and serves its own MCP server over that WebSocket (``/attach/phone``, ``/attach/desktop``,
-``/attach/local``, the MCP ``mcp`` subprotocol). The hub is an MCP client on those sockets and an MCP server at ``/mcp`` (Streamable HTTP), built with
-FastMCP: each attached side is a ``ProxyProvider`` over its live session, so the hub lists and forwards whatever that
-side serves at the moment and nothing is copied or cached.
+``/attach/local``, the MCP ``mcp`` subprotocol). The hub is an MCP client on those sockets and an MCP server at ``/mcp``
+(Streamable HTTP), built with FastMCP: each side is a ``ProxyProvider`` over its live session, so the hub lists and
+forwards whatever that side serves at the moment and nothing is copied or cached. A side that is away has no session:
+FastMCP logs that its provider failed and skips it (``provider_error_strategy="warn"``, FastMCP's default).
 
 The phone's tools keep their own names (``sms_send``, ``browser_navigate``), the names the agents' prompts use; the
 desktop's are under ``desktop_``, and the user's computer's under ``local_``: Desktop Commander on the machine ren
@@ -23,37 +24,32 @@ names, for Oubli on the server (Oubli's ``RON_BROWSER_VIA_HUB``).
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
+from functools import partial
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict, Unpack, get_args
+from typing import Literal, Unpack
 
-import anyio
-import mcp.types
 import uvicorn
 from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
 from fastmcp import Client, FastMCP
-from fastmcp.client.transports import ClientTransport, FastMCPTransport
+from fastmcp.client.transports import ClientTransport
 from fastmcp.client.transports.base import SessionKwargs
 from fastmcp.server.providers.proxy import ProxyProvider
-from fastmcp.server.transforms import GetToolNext, Transform
-from fastmcp.tools.base import Tool
-from fastmcp.utilities.versions import VersionSpec
+from fastmcp.utilities.lifespan import combine_lifespans
 from mcp import ClientSession
 from mcp.server.websocket import websocket_server
 from mcp.shared.message import SessionMessage
-from pydantic import TypeAdapter
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.websockets import WebSocket
+from telnyx import Telnyx
+from telnyx.types import InboundMessageWebhookEvent
+from telnyx.types.messaging_inbound_message_payload import MessagingInboundMessagePayload
 
 Peer = Literal["phone", "desktop", "local"]
-PEERS: tuple[Peer, ...] = get_args(Peer)
-
-#: How often the hub pings an attached side; a ping that fails means it has gone.
-PING_SECONDS = 20.0
 
 
 class Attached(ClientTransport):
@@ -72,8 +68,39 @@ class Attached(ClientTransport):
         async with ClientSession(self.read, self.write, **session_kwargs) as session:
             yield session
 
-    def __repr__(self) -> str:
-        return "<Attached>"
+
+#: Each side's open sessions, the newest last. Two devices can attach as the same side (the owner's phone and a test
+#: emulator): the newest is used, and when it goes the hub is back on the one still open.
+attached: dict[Peer, list[Client[Attached]]] = {"phone": [], "desktop": [], "local": []}
+
+
+def hub_peers() -> dict[Peer, bool]:
+    """Which of Oubli's sides are attached to the hub right now: the phone, Oubli desktop and the user's computer (local)."""
+    return {peer: bool(sessions) for peer, sessions in attached.items()}
+
+
+#: The texts sent to Oubli's number, one JSON line each, in the laptop home the agents' file tools see.
+TEXTS = Path("/config/ren-texts/texts.jsonl")
+#: What is kept of a text: who sent it, to which number, when, what it says and any picture links.
+KEPT = {"from_", "to", "received_at", "text", "media"}
+telnyx = Telnyx()
+
+
+def number_texts() -> list[dict[str, object]]:
+    """The texts people have sent to Oubli's own phone number (such as sign-in codes), oldest first."""
+    if not TEXTS.exists():
+        return []
+    return [MessagingInboundMessagePayload.model_validate_json(line).to_dict(mode="json") for line in TEXTS.read_text().splitlines()]
+
+
+async def text(request: Request) -> Response:
+    """Telnyx's webhook for Oubli's number: keeps each received text in TEXTS."""
+    event = telnyx.webhooks.unsafe_unwrap((await request.body()).decode())
+    if isinstance(event, InboundMessageWebhookEvent) and event.data and event.data.payload:
+        TEXTS.parent.mkdir(parents=True, exist_ok=True)
+        with TEXTS.open("a") as texts:
+            texts.write(event.data.payload.model_dump_json(include=KEPT, by_alias=True, exclude_unset=True) + "\n")
+    return Response()
 
 
 hub: FastMCP[None] = FastMCP(
@@ -84,99 +111,10 @@ hub: FastMCP[None] = FastMCP(
         "Commander on the user's own computer (files, terminal, processes). Call hub_peers to see which are attached."
     ),
 )
-
-#: The live session of each attached side.
-attached: dict[Peer, Client[Attached]] = {}
-#: Every open session of each side, oldest first. Two devices can attach as the same side (the owner's phone and a test
-#: emulator); the newest is used, and when it goes the hub falls back to the one still open instead of to nothing.
-open_sessions: dict[Peer, list[Client[Attached]]] = {peer: [] for peer in PEERS}
-
-#: What a side that isn't attached serves: nothing.
-ABSENT: dict[Peer, FastMCP[None]] = {peer: FastMCP(f"ren-{peer} (not attached)") for peer in PEERS}
-
-
-def session(peer: Peer) -> Client[Attached] | Client[FastMCPTransport]:
-    """The client the proxy uses for [peer]: its live session, or an empty server while it is away."""
-    live = attached.get(peer)
-    return live if live is not None else Client(ABSENT[peer])
-
-
-class Only(Transform):
-    """Keeps the tools whose names start with one of the prefixes; the others are neither listed nor callable."""
-
-    def __init__(self, *prefixes: str) -> None:
-        self.prefixes = prefixes
-
-    async def list_tools(self, tools: Sequence[Tool]) -> Sequence[Tool]:
-        return [tool for tool in tools if tool.name.startswith(self.prefixes)]
-
-    async def get_tool(self, name: str, call_next: GetToolNext, *, version: VersionSpec | None = None) -> Tool | None:
-        return await call_next(name, version=version) if name.startswith(self.prefixes) else None
-
-
-def hub_peers() -> dict[Peer, bool]:
-    """Which of Oubli's sides are attached to the hub right now: the phone, Oubli desktop and the user's computer (local)."""
-    return {peer: peer in attached for peer in PEERS}
-
-
-hub.add_provider(ProxyProvider(lambda: session("phone"), cache_ttl=0))
-hub.add_provider(ProxyProvider(lambda: session("desktop"), cache_ttl=0), namespace="desktop")
-hub.add_provider(ProxyProvider(lambda: session("local"), cache_ttl=0), namespace="local")
+hub.add_provider(ProxyProvider(lambda: attached["phone"][-1], cache_ttl=0))
+hub.add_provider(ProxyProvider(lambda: attached["desktop"][-1], cache_ttl=0), namespace="desktop")
+hub.add_provider(ProxyProvider(lambda: attached["local"][-1], cache_ttl=0), namespace="local")
 hub.tool(hub_peers, annotations={"readOnlyHint": True})
-
-
-#: The texts sent to Oubli's number, one JSON line each, in the laptop home the agents' file tools see.
-TEXTS = Path("/config/ren-texts/texts.jsonl")
-
-
-class TelnyxNumber(TypedDict):
-    phone_number: str
-
-
-class TelnyxMedia(TypedDict):
-    url: str
-    content_type: str
-
-
-#: A text sent to Oubli's number as Telnyx delivers it: who sent it ("from"), to which number, when, what it says and any
-#: picture links.
-Text = TypedDict(
-    "Text",
-    {"from": TelnyxNumber, "to": list[TelnyxNumber], "received_at": str, "text": NotRequired[str],
-     "media": NotRequired[list[TelnyxMedia]]},
-)
-
-
-class TelnyxEvent(TypedDict):
-    event_type: str
-
-
-class TelnyxWebhook(TypedDict):
-    """Any event Telnyx sends for the number's messages (received, sent, finalized)."""
-
-    data: TelnyxEvent
-
-
-class TelnyxReceived(TypedDict):
-    payload: Text
-
-
-class TelnyxReceivedWebhook(TypedDict):
-    data: TelnyxReceived
-
-
-WEBHOOK = TypeAdapter(TelnyxWebhook)
-RECEIVED = TypeAdapter(TelnyxReceivedWebhook)
-TEXT = TypeAdapter(Text)
-
-
-def number_texts() -> list[Text]:
-    """The texts people have sent to Oubli's own phone number (such as sign-in codes), oldest first."""
-    if not TEXTS.exists():
-        return []
-    return [TEXT.validate_json(line) for line in TEXTS.read_text().splitlines() if line]
-
-
 hub.tool(number_texts, annotations={"readOnlyHint": True})
 
 #: The hub as the ElevenLabs agents see it: the phone's browser and vault, Oubli desktop and the user's computer.
@@ -189,77 +127,51 @@ agents: FastMCP[None] = FastMCP(
         "Commander on the user's own computer. Call hub_peers to see which are attached."
     ),
 )
-phone_browser = ProxyProvider(lambda: session("phone"), cache_ttl=0)
-phone_browser.add_transform(Only("browser_", "vault_"))
+phone_browser = ProxyProvider(lambda: attached["phone"][-1], cache_ttl=0)
+phone_browser.enable(
+    names={
+        "browser_tabs", "browser_open", "browser_navigate", "browser_back", "browser_forward", "browser_reload",
+        "browser_select", "browser_close", "browser_read", "browser_click", "browser_type", "browser_scroll",
+        "browser_screenshot", "vault_list", "vault_request",
+    },
+    only=True,
+)
 agents.add_provider(phone_browser)
-agents.add_provider(ProxyProvider(lambda: session("desktop"), cache_ttl=0), namespace="desktop")
-agents.add_provider(ProxyProvider(lambda: session("local"), cache_ttl=0), namespace="local")
+agents.add_provider(ProxyProvider(lambda: attached["desktop"][-1], cache_ttl=0), namespace="desktop")
+agents.add_provider(ProxyProvider(lambda: attached["local"][-1], cache_ttl=0), namespace="local")
 agents.tool(hub_peers, annotations={"readOnlyHint": True})
 agents.tool(number_texts, annotations={"readOnlyHint": True})
-
 
 #: Oubli desktop's own tools under their own names (its browser's `browser_*`, `ask_ren`), for Oubli on the server, which
 #: drives the user's desktop window with the same tool names as a desktop that runs its own browser server.
 desktop: FastMCP[None] = FastMCP("ren-desktop", instructions="Oubli desktop's browser tabs and Oubli's agent, on the user's computer.")
-desktop.add_provider(ProxyProvider(lambda: session("desktop"), cache_ttl=0))
+desktop.add_provider(ProxyProvider(lambda: attached["desktop"][-1], cache_ttl=0))
 
 
-async def attach(websocket: WebSocket) -> None:
+async def attach(peer: Peer, websocket: WebSocket) -> None:
     """One side attaching: its MCP server is on the other end of this socket until it closes."""
-    name = websocket.path_params["peer"]
-    peer = next((known for known in PEERS if known == name), None)
-    if peer is None:
-        await websocket.close(code=mcp.types.INVALID_PARAMS)
-        return
-    async with websocket_server(websocket.scope, websocket.receive, websocket.send) as (read, write):
-        client = Client(Attached(read, write))
-        async with client:
-            # A side that attaches again (the app restarted) replaces its earlier session.
-            open_sessions[peer].append(client)
-            attached[peer] = client
-            try:
-                while await client.ping():
-                    await anyio.sleep(PING_SECONDS)
-            finally:
-                open_sessions[peer].remove(client)
-                if attached.get(peer) is client:
-                    if open_sessions[peer]:
-                        attached[peer] = open_sessions[peer][-1]
-                    else:
-                        del attached[peer]
-
-
-async def text(request: Request) -> Response:
-    """Telnyx's webhook for Oubli's number: keeps each received text (``message.received``) in TEXTS."""
-    body = await request.body()
-    if WEBHOOK.validate_json(body)["data"]["event_type"] == "message.received":
-        received = RECEIVED.validate_json(body)["data"]["payload"]
-        TEXTS.parent.mkdir(parents=True, exist_ok=True)
-        with TEXTS.open("ab") as texts:
-            texts.write(TEXT.dump_json(received) + b"\n")
-    return Response(status_code=200)
+    async with AsyncExitStack() as stack:
+        # MCP's WebSocket server keeps this block open until the socket closes (uvicorn pings it every 20 s); the side's
+        # session goes after it.
+        async with websocket_server(websocket.scope, websocket.receive, websocket.send) as (read, write):
+            client = await stack.enter_async_context(Client(Attached(read, write)))
+            attached[peer].append(client)
+            stack.callback(attached[peer].remove, client)
 
 
 mcp_app = hub.http_app(path="/mcp")
 agents_app = agents.http_app(path="/mcp")
 desktop_app = desktop.http_app(path="/mcp")
 
-
-@asynccontextmanager
-async def lifespan(app: Starlette) -> AsyncIterator[None]:
-    async with mcp_app.lifespan(app), agents_app.lifespan(app), desktop_app.lifespan(app):
-        yield
-
-
 app = Starlette(
     routes=[
-        WebSocketRoute("/attach/{peer}", attach),
+        *(WebSocketRoute(f"/attach/{peer}", partial(attach, peer)) for peer in attached),
         Route("/texts", text, methods=["POST"]),
         Mount("/agents", app=agents_app),
         Mount("/desktop", app=desktop_app),
         Mount("/", app=mcp_app),
     ],
-    lifespan=lifespan,
+    lifespan=combine_lifespans(mcp_app.lifespan, agents_app.lifespan, desktop_app.lifespan),
 )
 
 if __name__ == "__main__":
