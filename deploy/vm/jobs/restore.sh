@@ -8,7 +8,7 @@ grep -q '^  globe:' compose.yaml || docker rm -f emrys-globe-1 2>/dev/null || tr
 for image in $(grep -o 'ren-\(api\|browser\):[0-9a-z-]*' compose.yaml); do
   docker image inspect "$image" > /dev/null 2>&1 || gunzip -c "$backup/$(echo "$image" | tr ':' '-').tar.gz" | docker load
 done
-docker compose up -d --no-build --no-deps ren browser
+docker compose up -d --no-build --no-deps hub hooks ren browser
 grep -q '^  globe:' compose.yaml && docker compose up -d --no-build --no-deps globe
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 docker stop emrys-quickwit-1 emrys-quickwit-load-1 2>/dev/null || true
