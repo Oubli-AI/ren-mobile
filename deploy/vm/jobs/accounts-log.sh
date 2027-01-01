@@ -7,7 +7,8 @@ from agent.api.core.config import CONNECTIONS_DIR
 from agent.api.core.connections import PROVIDERS, account_router
 
 for folder in sorted(CONNECTIONS_DIR.iterdir()):
-    route = Agent(tools=[account_router(folder.name)], callback_handler=None).tool.account_router
+    agent = Agent(tools=[account_router(folder.name)], callback_handler=None)
+    route = agent.tool.account_router
     for account in PROVIDERS:
         connected = route(command="connect", server_name=account, connection_id=account)
         listed = route(command="list_tools", connection_id=account)
