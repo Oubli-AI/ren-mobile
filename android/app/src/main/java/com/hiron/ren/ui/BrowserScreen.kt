@@ -90,6 +90,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -212,6 +216,15 @@ public fun BrowserScreen(
 
     LaunchedEffect(searchRequests) {
         if (searchRequests > 0) startEditing()
+    }
+    // An agent's new tab opens behind the user's; a bar invites them to look, and Look shows it (Watch Oubli).
+    val looks = remember { SnackbarHostState() }
+    val agentOpened by browser.agentOpened.collectAsStateWithLifecycle()
+    LaunchedEffect(agentOpened) {
+        if (agentOpened == null) return@LaunchedEffect
+        val result = looks.showSnackbar("Oubli opened a tab", actionLabel = "Look")
+        browser.lookedAt()
+        if (result == SnackbarResult.ActionPerformed) browser.watch(true)
     }
     Uploads(browser)
     Contacts(browser)
@@ -342,6 +355,9 @@ public fun BrowserScreen(
             },
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { bottomBarHeight = it.height },
         )
+        SnackbarHost(looks, Modifier.align(Alignment.BottomCenter).padding(bottom = with(LocalDensity.current) { bottomBarHeight.toDp() })) {
+            Snackbar(it, containerColor = p.ink, contentColor = p.bg, actionColor = p.bg)
+        }
     }
 
     if (tabs) TabsSheet(browser, state.tabs, state.active, state.watching, onDismiss = { tabs = false })
