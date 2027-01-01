@@ -8,6 +8,7 @@ import android.content.MutableContextWrapper
 import android.content.res.Configuration
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.text.format.Formatter
 import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -124,14 +125,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -1354,6 +1351,7 @@ private fun MenuToggleRow(
 @Composable
 private fun DownloadSheet(request: DownloadRequest, onSave: () -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
+    val context = LocalContext.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -1366,7 +1364,9 @@ private fun DownloadSheet(request: DownloadRequest, onSave: () -> Unit, onDismis
         ) {
             Eyebrow("Download")
             Text(request.name, style = Type.label, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull("From ${request.host}", size(request.bytes)).joinToString(" · "), style = Type.body, color = p.ink2)
+            // A page needn't say how big its file is.
+            val size = request.bytes.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
+            Text(listOfNotNull("From ${request.host}", size).joinToString(" · "), style = Type.body, color = p.ink2)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SecondaryKey("Cancel", onDismiss, Modifier.weight(1f))
                 PrimaryKey("Save", onSave, Modifier.weight(1f), trailingArrow = false)
@@ -1375,28 +1375,15 @@ private fun DownloadSheet(request: DownloadRequest, onSave: () -> Unit, onDismis
     }
 }
 
-/** A file size in plain units; null when the page didn't say. */
-internal fun size(bytes: Long): String? = when {
-    bytes <= 0 -> null
-    bytes < 1_000_000 -> "${(bytes + 500) / 1000} KB"
-    else -> "%.1f MB".format(bytes / 1_000_000.0)
-}
-
-/** Oubli's own tabs: a light iridescent edge that drifts, still when the system has animations off (Tim, 2026-12-22). */
+/** Oubli's own tabs: a light iridescent edge that drifts; Compose holds it still when the system has animations off (Tim, 2026-12-22). */
 @Composable
 private fun rememberIridescentBrush(): Brush {
-    val still = rememberReduceMotion()
-    val shift = if (still) {
-        0f
-    } else {
-        val drift by rememberInfiniteTransition(label = "iridescent").animateFloat(
-            initialValue = 0f,
-            targetValue = IRIDESCENT_SPAN,
-            animationSpec = infiniteRepeatable(tween(IRIDESCENT_MS, easing = LinearEasing)),
-            label = "drift",
-        )
-        drift
-    }
+    val shift by rememberInfiniteTransition(label = "iridescent").animateFloat(
+        initialValue = 0f,
+        targetValue = IRIDESCENT_SPAN,
+        animationSpec = infiniteRepeatable(tween(IRIDESCENT_MS, easing = LinearEasing)),
+        label = "drift",
+    )
     return Brush.linearGradient(IRIDESCENT, start = Offset(shift, 0f), end = Offset(shift + IRIDESCENT_SPAN, IRIDESCENT_SPAN / 3f), tileMode = TileMode.Mirror)
 }
 

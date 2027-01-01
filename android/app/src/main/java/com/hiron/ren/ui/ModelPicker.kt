@@ -64,7 +64,7 @@ internal fun AgentChoice(runtime: RenRuntime, refresh: Int, modifier: Modifier =
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Provider", style = Type.caption, color = p.ink2)
-            Choices(Provider.entries.map { it to it.label }, provider) {
+            PillGrid(Provider.entries.map { it to it.label }, provider) {
                 provider = it
                 runtime.choose(it)
                 onProvider(it)
@@ -158,10 +158,10 @@ internal fun TextModelSetting(runtime: RenRuntime, provider: Provider, refresh: 
     // Every model shows its reasoning: Auto, the model's own level, then whatever levels the provider documents for it.
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Reasoning", style = Type.caption, color = p.ink2)
-        PillGrid((listOf(Settings.AUTO) + efforts).map { it to effortLabel(it) }, effort, { level ->
+        PillGrid((listOf(Settings.AUTO) + efforts).map { it to effortLabel(it) }, effort, columns = 3) { level ->
             effort = level
             runtime.chooseEffort(provider, level)
-        }, columns = 3)
+        }
     }
 
     if (picking) {

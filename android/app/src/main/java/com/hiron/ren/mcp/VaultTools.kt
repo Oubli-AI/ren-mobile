@@ -17,6 +17,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import okhttp3.Credentials
+import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -85,9 +86,7 @@ internal class VaultTools(private val vault: Vault, http: OkHttpClient, private 
 
         val builder = Request.Builder()
         input.optJSONArray("headers")?.let { list ->
-            (0 until list.length()).map(list::getString).forEach { line ->
-                builder.header(line.substringBefore(':').trim(), line.substringAfter(':', "").trim())
-            }
+            builder.headers(Headers.Builder().apply { (0 until list.length()).forEach { add(list.getString(it)) } }.build())
         }
         val name = input.optString("name")
         val target = when (auth) {

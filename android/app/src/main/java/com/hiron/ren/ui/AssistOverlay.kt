@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardActions
@@ -77,7 +76,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import java.util.Locale
 
 /** What the assistant overlay is doing; it picks the status dot, the reply card's tone and the keys. */
 public enum class AssistPhase { Ready, Listening, Working, Replying, Done, Waiting, Failed, NeedsMic, Locked }
@@ -89,7 +87,7 @@ public data class AssistUi(
     val heard: String = "",
     /** Oubli's reply so far. */
     val reply: String = "",
-    /** The status in plain words, e.g. "Listening" or "Searching"; shown in sentence case whatever case it comes in. */
+    /** The status in plain words, e.g. "Listening" or "Searching". */
     val status: String = "",
     /** Why Oubli didn't finish, or what the user can do next. */
     val note: String? = null,
@@ -159,12 +157,6 @@ private fun led(phase: AssistPhase, p: Palette) = when (phase) {
     AssistPhase.NeedsMic, AssistPhase.Locked -> Led(p.amb, false)
 }
 
-/** [status] in sentence case when it comes all in capitals ("OFFLINE · QUEUED" reads "Offline · queued"). */
-internal fun sentenceCase(status: String): String {
-    if (status != status.uppercase(Locale.ROOT)) return status
-    return status.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
-}
-
 @Composable
 private fun Panel(
     ui: AssistUi,
@@ -231,7 +223,7 @@ private fun Header(status: String, led: Led) {
             Text("Assistant", style = Type.caption, color = p.ink2, maxLines = 1, modifier = Modifier.padding(start = 1.dp))
         }
         Spacer(Modifier.width(12.dp))
-        Capsule(sentenceCase(status), led.color)
+        Capsule(status, led.color)
     }
 }
 
@@ -249,20 +241,20 @@ private fun caret(): Map<String, InlineTextContent> {
     )
 }
 
-/** The user's words in the display face, with a orange caret while Oubli listens. */
+/** The user's words in the display face, the latest in view, with an orange caret while Oubli listens. */
 @Composable
 private fun Heard(ui: AssistUi) {
     val p = LocalPalette.current
     val listening = ui.phase == AssistPhase.Listening
-    val text = tail(ui.heard)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Eyebrow("You", tone = Tone.Neutral, dot = false)
         Text(
             buildAnnotatedString {
-                if (text.isBlank()) withStyle(SpanStyle(color = p.ink2)) { append(if (listening) "Listening…" else "Ask Oubli anything") } else append(text)
+                if (ui.heard.isBlank()) withStyle(SpanStyle(color = p.ink2)) { append(if (listening) "Listening…" else "Ask Oubli anything") } else append(ui.heard)
                 if (listening) appendInlineContent(CARET, " ▍")
             },
             style = Words, color = p.ink, inlineContent = if (listening) caret() else emptyMap(),
+            modifier = Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState(), reverseScrolling = true),
         )
     }
 }
@@ -293,8 +285,6 @@ private fun Reply(ui: AssistUi, onReview: () -> Unit) {
         AssistPhase.Failed -> p.danger.copy(alpha = 0.4f)
         else -> p.line
     }
-    val scroll = rememberScrollState()
-    LaunchedEffect(ui.reply) { scroll.animateScrollTo(scroll.maxValue) }
     Column(Modifier.fillMaxWidth().clip(shape).background(p.card).border(1.dp, edge, shape).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             when (ui.phase) {
@@ -325,7 +315,7 @@ private fun Reply(ui: AssistUi, onReview: () -> Unit) {
                     append(body)
                     if (ui.phase == AssistPhase.Replying && ui.reply.isNotBlank()) withStyle(SpanStyle(color = p.info)) { append(" ▍") }
                 },
-                style = Type.body, color = p.ink, modifier = Modifier.heightIn(max = 220.dp).verticalScroll(scroll),
+                style = Type.body, color = p.ink, modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState(), reverseScrolling = true),
             )
         }
         if (ui.phase == AssistPhase.Failed && ui.note != null) {
@@ -414,12 +404,4 @@ private fun Keys(ui: AssistUi, onMic: () -> Unit, onTyping: (Boolean) -> Unit, o
             }
         }
     }
-}
-
-/** The end of [text] when it runs long: speech grows at the end, so that is the part to keep in view. */
-internal fun tail(text: String, limit: Int = 140): String {
-    if (text.length <= limit) return text
-    val cut = text.takeLast(limit)
-    val space = cut.indexOf(' ')
-    return "…" + if (space in 0 until limit / 3) cut.substring(space + 1) else cut
 }

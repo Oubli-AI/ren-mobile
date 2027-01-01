@@ -40,19 +40,10 @@ public object Plain {
 
     private val TOOL_LINE = Regex("""^([a-z_]+)(?::\s*(.*))?$""", RegexOption.DOT_MATCHES_ALL)
     private val NUMBER = Regex("""\+\d{8,15}\b""")
-    private val BARE_NUMBER = Regex("""^\+?\d{7,15}$""")
-    private val NANP = Regex("""^\+1(\d{3})(\d{3})(\d{4})$""")
 
-    /** A phone number grouped the way people write it ("+1 801-555-0123"); anything else is returned as-is. */
-    public fun phone(value: String): String {
-        val v = value.trim()
-        if (!BARE_NUMBER.matches(v)) return value
-        NANP.matchEntire(v)?.let { val (area, office, line) = it.destructured; return "+1 $area-$office-$line" }
-        return runCatching { PhoneNumberUtils.formatNumber(v, Locale.getDefault().country) }.getOrNull() ?: value
-    }
-
-    /** [text] with every international number in it grouped by [phone]. */
-    public fun numbers(text: String): String = NUMBER.replace(text) { phone(it.value) }
+    /** [text] with every international number in it grouped the way people write it ("+1 801-555-0123"). */
+    public fun numbers(text: String): String =
+        NUMBER.replace(text) { PhoneNumberUtils.formatNumber(it.value, Locale.getDefault().country) ?: it.value }
 
     /** What Oubli tried with a tool: "Send a text". */
     public fun action(tool: String): String = TOOLS[tool]?.first ?: spoken(tool)

@@ -27,10 +27,10 @@ public object AssistModel {
     public const val LOCKED_NOTE: String = "Unlock your phone to talk to Oubli. It can read and send your messages, so it waits until the phone is yours."
 
     public fun ui(local: AssistLocal, state: RenState): AssistUi {
-        val base = AssistUi(AssistPhase.Ready, typing = local.typing, status = "READY")
+        val base = AssistUi(AssistPhase.Ready, typing = local.typing, status = "Ready")
         return when {
-            local.locked -> AssistUi(AssistPhase.Locked, status = "LOCKED", note = LOCKED_NOTE)
-            local.needsMic -> base.copy(phase = AssistPhase.NeedsMic, status = "MIC OFF", note = MIC_NOTE)
+            local.locked -> AssistUi(AssistPhase.Locked, status = "Locked", note = LOCKED_NOTE)
+            local.needsMic -> base.copy(phase = AssistPhase.NeedsMic, status = "Mic off", note = MIC_NOTE)
             local.messageId != null -> turn(local.messageId, local.asked, state, base)
             local.since != null -> live(local.since, state, base)
             else -> base
@@ -48,13 +48,13 @@ public object AssistModel {
         val listening = state.activity == Activity.Listening
         return when {
             !state.voice && state.activity == Activity.Failed ->
-                shown.copy(phase = AssistPhase.Failed, status = "DIDN'T FINISH", note = state.lastError ?: "I couldn't finish that.")
-            waiting > 0 -> shown.copy(phase = AssistPhase.Waiting, status = "NEEDS YOU")
-            !state.voice -> if (reply.isBlank()) shown else shown.copy(phase = AssistPhase.Done, status = "DONE")
-            reply.isBlank() && (listening || heard.isBlank()) -> shown.copy(phase = AssistPhase.Listening, status = if (listening) "LISTENING" else "CONNECTING")
+                shown.copy(phase = AssistPhase.Failed, status = "Didn't finish", note = state.lastError ?: "I couldn't finish that.")
+            waiting > 0 -> shown.copy(phase = AssistPhase.Waiting, status = "Needs you")
+            !state.voice -> if (reply.isBlank()) shown else shown.copy(phase = AssistPhase.Done, status = "Done")
+            reply.isBlank() && (listening || heard.isBlank()) -> shown.copy(phase = AssistPhase.Listening, status = if (listening) "Listening" else "Connecting")
             reply.isBlank() -> shown.copy(phase = AssistPhase.Working, status = working(state))
-            listening -> shown.copy(phase = AssistPhase.Done, status = "LISTENING")
-            else -> shown.copy(phase = AssistPhase.Replying, status = "SPEAKING")
+            listening -> shown.copy(phase = AssistPhase.Done, status = "Listening")
+            else -> shown.copy(phase = AssistPhase.Replying, status = "Speaking")
         }
     }
 
@@ -67,18 +67,18 @@ public object AssistModel {
         val shown = base.copy(heard = asked, reply = reply?.text.orEmpty(), waiting = waiting)
         return when {
             reply == null && state.activity == Activity.Failed ->
-                shown.copy(phase = AssistPhase.Failed, status = "DIDN'T FINISH", note = state.lastError ?: "I couldn't finish that.")
-            waiting > 0 -> shown.copy(phase = AssistPhase.Waiting, status = "NEEDS YOU")
-            reply != null && !streaming -> shown.copy(phase = AssistPhase.Done, status = "DONE")
+                shown.copy(phase = AssistPhase.Failed, status = "Didn't finish", note = state.lastError ?: "I couldn't finish that.")
+            waiting > 0 -> shown.copy(phase = AssistPhase.Waiting, status = "Needs you")
+            reply != null && !streaming -> shown.copy(phase = AssistPhase.Done, status = "Done")
             else -> shown.copy(phase = AssistPhase.Working, status = working(state))
         }
     }
 
     private fun working(state: RenState): String = when (state.activity) {
-        Activity.Searching -> "SEARCHING"
-        Activity.Working -> "WORKING"
-        Activity.Texting -> "TEXTING"
-        Activity.Emailing -> "EMAILING"
-        else -> "THINKING"
+        Activity.Searching -> "Searching"
+        Activity.Working -> "Working"
+        Activity.Texting -> "Texting"
+        Activity.Emailing -> "Emailing"
+        else -> "Thinking"
     }
 }

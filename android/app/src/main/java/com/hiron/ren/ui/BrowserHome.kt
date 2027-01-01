@@ -66,7 +66,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,13 +75,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -94,6 +91,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
 import com.hiron.ren.browser.Applications
 import com.hiron.ren.browser.Destination
 import com.hiron.ren.browser.Favorite
@@ -360,15 +359,13 @@ private fun AppLinks(list: List<RenApplication>, applications: Applications, onG
 /** [icon], else the site's icon from Google's favicon service, as Oubli desktop shows it; a globe while it loads or when it can't. */
 @Composable
 private fun SiteIcon(url: String, size: Dp, icon: String = "") {
-    val p = LocalPalette.current
-    val images = LocalImages.current
-    val px = with(LocalDensity.current) { size.roundToPx() }
-    val image = produceState<ImageBitmap?>(null, url, icon, images) {
-        value = icon.takeIf(String::isNotBlank)?.let { images?.bitmap(it, px * 2) }
-            ?: Favorites.icon(url)?.let { images?.bitmap(it, px * 2) }
-    }.value
-    if (image != null) Image(image, contentDescription = null, modifier = Modifier.size(size))
-    else Icon(Icons.Outlined.Public, contentDescription = null, tint = p.muted, modifier = Modifier.size(size))
+    val painter = rememberAsyncImagePainter(icon.ifBlank { Favorites.icon(url) })
+    val state by painter.state.collectAsState()
+    when {
+        state is AsyncImagePainter.State.Success -> Image(painter, contentDescription = null, modifier = Modifier.size(size))
+        state is AsyncImagePainter.State.Error && icon.isNotBlank() -> SiteIcon(url, size)
+        else -> Icon(Icons.Outlined.Public, contentDescription = null, tint = LocalPalette.current.muted, modifier = Modifier.size(size))
+    }
 }
 
 @Composable

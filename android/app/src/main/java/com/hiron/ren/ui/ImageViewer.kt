@@ -5,8 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
+import android.webkit.MimeTypeMap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -26,11 +26,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +49,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -57,11 +59,19 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import coil3.compose.SubcomposeAsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Size
 import com.hiron.ren.core.ImageResult
+import com.hiron.ren.core.ren
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Request
+import okio.sink
 import java.io.File
+import java.io.IOException
 
 /** Sharing results through the Android Sharesheet: an image as the picture itself, anything else as its link. */
 public object Share {
@@ -87,8 +97,10 @@ public object Share {
     }
 
     /** Downloads [item]'s full image and shares it; when it can't be had, shares the title and link instead. */
-    public suspend fun image(context: Context, images: Images?, item: ImageResult) {
-        val uri = images?.let { saved(context, it, item) }
+    public suspend fun image(context: Context, item: ImageResult) {
+        val uri = withContext(Dispatchers.IO) {
+            listOfNotNull(item.properties?.url, item.thumbnail?.src).firstNotNullOfOrNull { saved(context, it) }
+        }
         start(context, if (uri != null) image(uri, item.title.orEmpty()) else text(item.title.orEmpty(), item.url.orEmpty()))
     }
 
@@ -100,15 +112,22 @@ public object Share {
         }
     }
 
-    private suspend fun saved(context: Context, images: Images, item: ImageResult): Uri? = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, DIR).apply { deleteRecursively(); mkdirs() }
-        val file = File(dir, "image")
-        val ok = listOfNotNull(item.properties?.url, item.thumbnail?.src).any { images.download(it, file) }
-        val mime = if (ok) BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(file.path, it) }.outMimeType else null
-        if (mime == null) return@withContext null
-        val named = File(dir, "ren-image." + mime.substringAfter('/').substringBefore('+'))
-        if (!file.renameTo(named)) return@withContext null
-        FileProvider.getUriForFile(context, authority(context), named)
+    /** The picture at [url] as a file other apps can read, or null when it can't be had. */
+    private fun saved(context: Context, url: String): Uri? {
+        val address = url.toHttpUrlOrNull() ?: return null
+        try {
+            context.ren.http.newCall(Request.Builder().url(address).build()).execute().use { response ->
+                val body = response.body ?: return null
+                val extension = body.contentType()?.takeIf { it.type == "image" }
+                    ?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType("${it.type}/${it.subtype}") }
+                if (!response.isSuccessful || extension == null) return null
+                val file = File(File(context.cacheDir, DIR).apply { deleteRecursively(); mkdirs() }, "ren-image.$extension")
+                file.sink().use { out -> val _ = body.source().readAll(out) }
+                return FileProvider.getUriForFile(context, authority(context), file)
+            }
+        } catch (e: IOException) {
+            return null
+        }
     }
 }
 
@@ -121,7 +140,6 @@ public object Share {
 public fun ImageViewer(item: ImageResult, n: Int, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val context = LocalContext.current
-    val images = LocalImages.current
     val scope = rememberCoroutineScope()
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -133,13 +151,17 @@ public fun ImageViewer(item: ImageResult, n: Int, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { panel = true }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            RemoteImage(
-                item.properties?.url ?: item.thumbnail?.src, item.title,
+            SubcomposeAsyncImage(
+                // The picture's own pixels, so zooming in shows more of it.
+                ImageRequest.Builder(context).data(item.properties?.url ?: item.thumbnail?.src).size(Size.ORIGINAL).build(), item.title,
                 Modifier.fillMaxSize().transformable(zoom)
                     .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }
                     .clickable(remember { MutableInteractionSource() }, indication = null) { panel = !panel },
-                contentScale = ContentScale.Fit,
-                backdrop = Color.Black,
+                error = {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.BrokenImage, contentDescription = null, tint = p.ink2.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
+                    }
+                },
             )
             IconKey(Icons.Outlined.Close, "Close", onDismiss, Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopStart))
             Keycap(
@@ -169,7 +191,7 @@ public fun ImageViewer(item: ImageResult, n: Int, onDismiss: () -> Unit) {
                     if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = Type.caption, color = p.ink2)
                     Spacer(Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Keycap("Share", { scope.launch { Share.image(context, images, item) } }, tone = KeyTone.Accent, icon = Icons.Outlined.Share)
+                        Keycap("Share", { scope.launch { Share.image(context, item) } }, tone = KeyTone.Accent, icon = Icons.Outlined.Share)
                     }
                 }
             }

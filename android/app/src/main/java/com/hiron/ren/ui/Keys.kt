@@ -6,7 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -41,19 +40,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -72,23 +66,6 @@ private fun pressable(enabled: Boolean, role: Role, onClick: () -> Unit): Pair<M
         onClick()
     }
     return m to pressed
-}
-
-/** Key and link text, rendered exactly as written, in sentence case. Screen readers and tests get [text] as written. */
-@Composable
-public fun CapsText(
-    text: String,
-    style: TextStyle,
-    color: Color,
-    modifier: Modifier = Modifier,
-    textAlign: TextAlign? = null,
-    maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip,
-) {
-    Text(
-        text, style = style, color = color, textAlign = textAlign, maxLines = maxLines, overflow = overflow,
-        modifier = modifier.clearAndSetSemantics { this.text = AnnotatedString(text) },
-    )
 }
 
 /** The full-width primary call to action: solid ink. Pressed, it darkens and lands; disabled, it is a quiet fill with muted ink. */
@@ -155,7 +132,7 @@ public fun SecondaryKey(
             Icon(leading, contentDescription = null, tint = p.ink2, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        CapsText(text, Type.label, p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = Type.label, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -173,7 +150,7 @@ public fun TextKey(text: String, onClick: () -> Unit, modifier: Modifier = Modif
             Icon(leading, contentDescription = null, tint = p.ink2, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
         }
-        CapsText(text, Type.caption, p.ink, maxLines = 1)
+        Text(text, style = Type.caption, color = p.ink, maxLines = 1)
     }
 }
 
@@ -202,7 +179,7 @@ public fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modi
  * else [columns] to a row, so the options never wrap raggedly.
  */
 @Composable
-public fun <T> PillGrid(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, columns: Int = 2) {
+public fun <T> PillGrid(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, columns: Int = 2, onSelect: (T) -> Unit) {
     val across = if (options.size <= 3) options.size else columns
     Column(modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.chunked(across).forEach { row ->
@@ -261,16 +238,6 @@ private fun Toggle(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modi
 @Composable
 public fun RenToggle(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Toggle(checked, onCheckedChange, modifier, enabled, 36.dp, 20.dp, 16.dp)
-}
-
-/** A radio mark for radio cards: a faint ring, ink and filled when chosen. */
-@Composable
-public fun RadioDot(selected: Boolean, modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
-    val dot by animateDpAsState(if (selected) 8.dp else 0.dp, tween(Motion.BASE, easing = Motion.Emphasized), label = "radio")
-    Box(modifier.size(20.dp).clip(CircleShape).border(1.5.dp, if (selected) p.accent else p.dot, CircleShape), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(dot).clip(CircleShape).background(p.accent))
-    }
 }
 
 /** The round ink send key; pressed, it darkens. */

@@ -190,7 +190,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   36.0.0) are in the shared home (`deploy/vm/toolbox/android.sh`, run once), on the computer image's `PATH`, with
   `JAVA_HOME` and `ANDROID_HOME` passed to Desktop Commander; the computer has 8 GB for the Gradle daemons.
 - **Attachments in the agent panel** (2026-11-18, ren PR #30): as in Oubli desktop's composer, every paste in the
-  composer (the text toolbar's Paste or Ctrl+V; `PasteAsAttachment` hands the field's clipboard read to
+  composer (the text toolbar's Paste or Ctrl+V; Compose's `contentReceiver` on the field hands it to
   `RenRuntime.attachPaste`) becomes a card above the field, named from its text (`core/PromptAttachments.kt`, a port
   of Oubli's `prompt-attachments.ts`), and Ask Oubli in the Context widget (a saved item opened with its question, or a
   selection) puts its items in the composer as cards and opens the panel (`{"type":"ask"}` over `RenHost`,
@@ -386,7 +386,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
     keyboard over a sheet, the Context widget's orb over an open sheet, and a DataGrid run with a live model.
 - **Vault** (2026-11-20, owner: logins, cards, bank accounts and API tokens the agents use without seeing;
   `core/Vault.kt`, `mcp/VaultTools.kt`, `ui/VaultSettings.kt`): Settings › Vault keeps items on the phone, sealed in
-  `files/vault.bin` with AES-GCM under an Android Keystore key (`KeystoreCipher`); opening an item takes biometrics or
+  `files/vault.bin` (Android's `AtomicFile`) with AES-GCM under an Android Keystore key (`vaultKey`); opening an item takes biometrics or
   the screen lock. Each item has a kind (login, card, bank account, API token, other), fields, the domains it may go to
   (a domain covers its subdomains) and "Ask me before each use". It works the way strands_tools' `http_request` uses
   `auth_env_var` with `HTTP_REQUEST_TOKEN_CONFIG`: an agent names an item, and the phone resolves the value itself

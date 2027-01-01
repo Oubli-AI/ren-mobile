@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
@@ -25,7 +23,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +46,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import android.Manifest
+import android.app.NotificationManager
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
@@ -80,17 +78,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -268,7 +259,7 @@ private fun BrowserAndPrivacy(runtime: RenRuntime, refresh: Int) {
     RenCard(padding = PaddingValues(0.dp)) {
         Column(Modifier.padding(horizontal = RowInset, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Secure DNS (DoH)", style = Type.caption, color = p.ink2)
-            Choices(DnsMode.entries.map { it to it.label }, dnsMode) { mode ->
+            PillGrid(DnsMode.entries.map { it to it.label }, dnsMode) { mode ->
                 dnsMode = mode
                 s.dnsMode = mode
                 runtime.applyBrowserPreferences()
@@ -295,14 +286,14 @@ private fun BrowserAndPrivacy(runtime: RenRuntime, refresh: Int) {
         }
         Column(Modifier.padding(horizontal = RowInset, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Search engine", style = Type.caption, color = p.ink2)
-            Choices(SearchEngine.entries.map { it to it.label }, searchEngine) { engine ->
+            PillGrid(SearchEngine.entries.map { it to it.label }, searchEngine) { engine ->
                 searchEngine = engine
                 s.searchEngine = engine
             }
         }
         Column(Modifier.padding(horizontal = RowInset, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Theme", style = Type.caption, color = p.ink2)
-            Choices(ThemeChoice.entries.map { it to it.label }, s.theme) { theme ->
+            PillGrid(ThemeChoice.entries.map { it to it.label }, s.theme) { theme ->
                 s.theme = theme
                 runtime.themeChanged()
                 context.findActivity()?.recreate()
@@ -389,10 +380,6 @@ private fun permissionStatusLabel(name: String, status: SitePermissions.Status):
     SitePermissions.Status.BLOCKED -> "$name: Blocked"
     SitePermissions.Status.NO_DECISION -> null
 }
-
-/** Screen gutters: 20dp, and 16dp on phones under 360dp wide. */
-@Composable
-private fun gutter(): Dp = if (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 360.dp) 16.dp else 20.dp
 
 /** Who runs the agents, the text model and its reasoning, and the talk key. */
 @Composable
@@ -621,7 +608,9 @@ internal fun DefaultRoleRows(context: Context, refresh: Int, onChanged: () -> Un
  */
 @Composable
 internal fun ScreenAccessRows(context: Context, refresh: Int) {
-    val listener = remember(refresh) { notificationAccess(context) || RenNotificationListener.connected }
+    val listener = remember(refresh) {
+        context.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(context, RenNotificationListener::class.java))
+    }
     val connected by ScreenOperator.state.collectAsStateWithLifecycle()
     val operator = connected || remember(refresh) { accessibilityAccess(context) }
     val restrictedBlocked = remember(refresh, operator, listener) { restrictedSettingsBlocking(context, operator, listener) }
@@ -664,12 +653,6 @@ internal fun ScreenAccessSheet(onDismiss: () -> Unit) {
     }
 }
 
-private fun notificationAccess(context: Context): Boolean {
-    val flat = AndroidSettings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
-    val me = ComponentName(context, RenNotificationListener::class.java)
-    return flat.split(':').any { ComponentName.unflattenFromString(it) == me }
-}
-
 internal fun accessibilityAccess(context: Context): Boolean {
     val flat = AndroidSettings.Secure.getString(context.contentResolver, AndroidSettings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
     val me = ComponentName(context, ScreenOperator::class.java)
@@ -701,10 +684,6 @@ internal fun PermissionRow(access: Access, granted: Boolean, onGrant: () -> Unit
         if (granted) StatusTag("On", Tone.Green) else Keycap("Allow", onGrant)
     }
 }
-
-/** A choice of a few options as pills of one width in aligned rows. */
-@Composable
-internal fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) = PillGrid(options, selected, onSelect)
 
 /** A setting row: a Switzer label, an optional grey [detail] under it and a slim switch; the whole row toggles. */
 @Composable

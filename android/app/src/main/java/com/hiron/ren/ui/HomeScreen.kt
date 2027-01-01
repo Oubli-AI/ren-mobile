@@ -1,37 +1,23 @@
 package com.hiron.ren.ui
 
-import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,20 +28,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FormatQuote
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -63,16 +50,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiron.ren.device.ScreenOperator
@@ -81,54 +64,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.Clipboard
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.NativeClipboard
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hiron.ren.core.Activity
-import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.PromptAttachment
 import com.hiron.ren.core.PromptAttachments
 import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.core.RenState
 import kotlinx.coroutines.delay
 import java.util.Calendar
-import java.util.Date
 
 /** One-tap requests on the dock, the widget and the launcher shortcuts: the things people ask Oubli for most. */
 public enum class Quick(public val label: String, public val tag: String, public val detail: String, public val prompt: String) {
@@ -141,13 +104,6 @@ public enum class Quick(public val label: String, public val tag: String, public
     public companion object {
         public fun of(key: String?): Quick? = entries.firstOrNull { it.name.equals(key, ignoreCase = true) }
     }
-}
-
-/** The page's side margins: 20dp, and 16dp on phones under 360dp wide. */
-@Composable
-private fun gutter(): Dp {
-    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    return if (wide > 0.dp && wide < 360.dp) 16.dp else 20.dp
 }
 
 /**
@@ -399,34 +355,38 @@ private fun QuickCard(quick: Quick, onClick: () -> Unit, modifier: Modifier = Mo
 }
 
 /**
- * The composer: a flat pill field that takes an ink edge and an orange caret while focused.
- * [fieldModifier] goes on the text field itself.
+ * The composer: a flat pill field that takes an ink edge and an orange caret while focused. Text that is pasted or dropped
+ * on it goes to [onPaste] instead of into the field, so it becomes a card.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ComposerField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     placeholder: String,
     onSend: () -> Unit,
+    onPaste: (String) -> Unit,
     modifier: Modifier = Modifier,
-    fieldModifier: Modifier = Modifier,
 ) {
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val shape = RoundedCornerShape(26.dp)
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.then(fieldModifier),
-        singleLine = false,
-        maxLines = 5,
+        state = state,
+        modifier = modifier.contentReceiver { content ->
+            content.consume { item ->
+                val pasted = item.text?.toString().orEmpty()
+                if (pasted.isNotBlank()) onPaste(pasted)
+                pasted.isNotBlank()
+            }
+        },
         textStyle = Type.body.copy(color = p.ink),
-        cursorBrush = SolidColor(p.mark),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { onSend() }),
+        onKeyboardAction = { onSend() },
+        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
         interactionSource = source,
-        decorationBox = { inner ->
+        cursorBrush = SolidColor(p.mark),
+        decorator = { inner ->
             Box(
                 Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     .clip(shape).background(p.card)
@@ -434,37 +394,11 @@ private fun ComposerField(
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (value.isEmpty()) Text(placeholder, style = Type.body, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (state.text.isEmpty()) Text(placeholder, style = Type.body, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 inner()
             }
         },
     )
-}
-
-/**
- * Hands what the field would paste to [onPaste] instead, so a paste (the toolbar's Paste or Ctrl+V) becomes a card.
- * The field reads the clipboard through [LocalClipboard] only when it pastes, so an empty clip pastes as usual.
- */
-@Composable
-private fun PasteAsAttachment(onPaste: (String) -> Unit, content: @Composable () -> Unit) {
-    val clipboard = LocalClipboard.current
-    val latest by rememberUpdatedState(onPaste)
-    val pasting = remember(clipboard) {
-        object : Clipboard {
-            override suspend fun getClipEntry(): ClipEntry? {
-                val entry = clipboard.getClipEntry() ?: return null
-                val text = entry.clipData.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-                if (text.isNullOrBlank()) return entry
-                latest(text)
-                return null
-            }
-
-            override suspend fun setClipEntry(clipEntry: ClipEntry?) = clipboard.setClipEntry(clipEntry)
-
-            override val nativeClipboard: NativeClipboard get() = clipboard.nativeClipboard
-        }
-    }
-    CompositionLocalProvider(LocalClipboard provides pasting, content = content)
 }
 
 /** Oubli desktop's attachment card: a paste's ink tile or the kind's icon, the title, its meta line, and remove. */
@@ -528,7 +462,7 @@ private fun Dock(
 ) {
     val p = LocalPalette.current
     val gutter = gutter()
-    var text by rememberSaveable { mutableStateOf("") }
+    val text = rememberTextFieldState()
     val focus = remember { FocusRequester() }
     val ime = LocalSoftwareKeyboardController.current
     LaunchedEffect(focusRequests) {
@@ -537,11 +471,11 @@ private fun Dock(
             ime?.show()
         }
     }
-    val sendable = text.isNotBlank() || attachments.isNotEmpty()
+    val sendable = text.text.isNotBlank() || attachments.isNotEmpty()
     val send = {
         if (sendable) {
-            onSend(text.trim())
-            text = ""
+            onSend(text.text.trim().toString())
+            text.clearText()
         }
     }
     Column(Modifier.fillMaxWidth().background(p.bg)) {
@@ -567,13 +501,7 @@ private fun Dock(
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = gutter, end = gutter - 4.dp, top = 8.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom) {
-            PasteAsAttachment(onPaste) { ComposerField(
-                text, { text = it },
-                placeholder = "Ask Oubli anything",
-                onSend = { send() },
-                modifier = Modifier.weight(1f),
-                fieldModifier = Modifier.focusRequester(focus).testTag(COMPOSER_TAG),
-            ) }
+            ComposerField(text, placeholder = "Ask Oubli anything", onSend = send, onPaste = onPaste, Modifier.weight(1f).focusRequester(focus).testTag(COMPOSER_TAG))
             Spacer(Modifier.width(8.dp))
             // A field-high slot: the talk key's ring spills past it without changing the row's height.
             Box(Modifier.size(width = 56.dp, height = 52.dp), contentAlignment = Alignment.Center) {

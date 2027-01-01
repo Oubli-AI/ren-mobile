@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.MutableContextWrapper
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
@@ -46,6 +45,8 @@ import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.applyCanvas
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
 import androidx.webkit.Profile
 import androidx.webkit.ProfileStore
@@ -973,8 +974,11 @@ public class Browser internal constructor(
     /** The tab's page as it is drawn now, as a PNG; null when the tab has no page or it isn't laid out on screen. */
     public fun capture(id: String): ByteArray? {
         val view = shown(id)?.takeIf { it.width > 0 && it.height > 0 } ?: return null
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
+        // A view draws what is in sight at its scroll position, so the picture starts there (as androidx.core's drawToBitmap).
+        val bitmap = createBitmap(view.width, view.height).applyCanvas {
+            translate(-view.scrollX.toFloat(), -view.scrollY.toFloat())
+            view.draw(this)
+        }
         return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 

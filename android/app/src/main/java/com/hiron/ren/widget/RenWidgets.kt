@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.Html
 import android.widget.RemoteViews
 import com.hiron.ren.MainActivity
 import com.hiron.ren.R
@@ -14,13 +15,14 @@ import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.ren
 import com.hiron.ren.ui.Quick
-import com.hiron.ren.ui.Rich
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.commonmark.parser.Parser
+import org.commonmark.renderer.html.HtmlRenderer
 
 /** The 4x1 search bar: search with Oubli, or tap the voice key to talk. */
 public class SearchWidget : AppWidgetProvider() {
@@ -32,7 +34,7 @@ public class PanelWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray): Unit = RenWidgets.render(context, manager, ids, panel = true)
 }
 
-/** What the widgets show. */
+/** What the widgets show: Oubli's last reply as it wrote it, in Markdown, and how many requests wait for an OK. */
 public data class WidgetSnapshot(val lastReply: String, val waiting: Int)
 
 public object RenWidgets {
@@ -40,6 +42,9 @@ public object RenWidgets {
     public const val ACTION_TYPE: String = "com.hiron.ren.action.TYPE"
     public const val ACTION_QUICK: String = "com.hiron.ren.action.QUICK"
     public const val ACTION_SEARCH: String = "com.hiron.ren.action.SEARCH"
+
+    private val markdown = Parser.builder().build()
+    private val html = HtmlRenderer.builder().build()
 
     /** Keeps every placed widget in step with the runtime. */
     public fun follow(context: Context, runtime: RenRuntime) {
@@ -50,7 +55,7 @@ public object RenWidgets {
     }
 
     public fun snapshotOf(state: RenState): WidgetSnapshot = WidgetSnapshot(
-        lastReply = state.messages.lastOrNull { !it.fromUser && !it.system && it.text.isNotBlank() }?.text?.let(Rich::plain).orEmpty(),
+        lastReply = state.messages.lastOrNull { !it.fromUser && !it.system && it.text.isNotBlank() }?.text.orEmpty(),
         waiting = state.approvals.size,
     )
 
@@ -83,7 +88,7 @@ public object RenWidgets {
                 R.id.last,
                 when {
                     snap.waiting > 0 -> context.resources.getQuantityString(R.plurals.widget_needs_ok, snap.waiting, snap.waiting)
-                    snap.lastReply.isNotBlank() -> snap.lastReply
+                    snap.lastReply.isNotBlank() -> Html.fromHtml(html.render(markdown.parse(snap.lastReply)), Html.FROM_HTML_MODE_COMPACT).toString().trim()
                     else -> context.getString(R.string.widget_waiting)
                 },
             )

@@ -191,7 +191,7 @@ class AssistOverlayTest {
 
     @Test
     fun theIdleOverlayInvitesAQuestion() {
-        compose.setContent { RenTheme { AssistOverlay(AssistUi(com.hiron.ren.ui.AssistPhase.Ready, status = "READY")) } }
+        compose.setContent { RenTheme { AssistOverlay(AssistUi(com.hiron.ren.ui.AssistPhase.Ready, status = "Ready")) } }
         compose.onNodeWithText("Ask Oubli anything").assertIsDisplayed()
         compose.onNodeWithText("Ready").assertIsDisplayed()
     }

@@ -5,7 +5,6 @@ import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
 import com.hiron.ren.testing.textApproval
 import com.hiron.ren.ui.AssistPhase
-import com.hiron.ren.ui.tail
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -30,12 +29,12 @@ class AssistModelTest {
     fun theVoiceConversationListensThenShowsWhatWasSaidAndRensAnswer() {
         val connecting = AssistModel.ui(talking, sent().copy(voice = true, activity = Activity.Idle))
         assertEquals(AssistPhase.Listening, connecting.phase)
-        assertEquals("CONNECTING", connecting.status)
+        assertEquals("Connecting", connecting.status)
         assertEquals("", connecting.heard)
         assertTrue(connecting.live)
 
         val listening = sent().copy(voice = true, activity = Activity.Listening)
-        assertEquals("LISTENING", AssistModel.ui(talking, listening).status)
+        assertEquals("Listening", AssistModel.ui(talking, listening).status)
 
         val heard = listening.copy(messages = listening.messages + ChatMessage("v1", true, "Call mom"), activity = Activity.Thinking)
         val thinking = AssistModel.ui(talking, heard)
@@ -47,12 +46,12 @@ class AssistModelTest {
         val speaking = heard.copy(messages = heard.messages + ChatMessage("v2", false, "Calling her now."), activity = Activity.Idle)
         val replying = AssistModel.ui(talking, speaking)
         assertEquals(AssistPhase.Replying, replying.phase)
-        assertEquals("SPEAKING", replying.status)
+        assertEquals("Speaking", replying.status)
         assertEquals("Calling her now.", replying.reply)
 
         val after = AssistModel.ui(talking, speaking.copy(activity = Activity.Listening))
         assertEquals(AssistPhase.Done, after.phase)
-        assertEquals("LISTENING", after.status)
+        assertEquals("Listening", after.status)
 
         val ended = AssistModel.ui(talking, speaking.copy(voice = false, activity = Activity.Idle))
         assertEquals(AssistPhase.Done, ended.phase)
@@ -72,11 +71,11 @@ class AssistModelTest {
         val thinking = AssistModel.ui(mine, sent())
         assertEquals(AssistPhase.Working, thinking.phase)
         assertEquals(asked, thinking.heard)
-        assertEquals("THINKING", thinking.status)
+        assertEquals("Thinking", thinking.status)
         // The reply to the earlier turn is not this overlay's.
         assertEquals("", thinking.reply)
 
-        assertEquals("WORKING", AssistModel.ui(mine, sent().copy(activity = Activity.Working)).status)
+        assertEquals("Working", AssistModel.ui(mine, sent().copy(activity = Activity.Working)).status)
     }
 
     @Test
@@ -84,7 +83,7 @@ class AssistModelTest {
         val done = AssistModel.ui(mine, sent().replied("Tomorrow you have a dentist cleaning at 9 AM."))
         assertEquals(AssistPhase.Done, done.phase)
         assertEquals("Tomorrow you have a dentist cleaning at 9 AM.", done.reply)
-        assertEquals("DONE", done.status)
+        assertEquals("Done", done.status)
     }
 
     @Test
@@ -92,7 +91,7 @@ class AssistModelTest {
         val ui = AssistModel.ui(mine, sent().copy(activity = Activity.Waiting, approvals = listOf(textApproval())))
         assertEquals(AssistPhase.Waiting, ui.phase)
         assertEquals(1, ui.waiting)
-        assertEquals("NEEDS YOU", ui.status)
+        assertEquals("Needs you", ui.status)
     }
 
     @Test
@@ -101,7 +100,7 @@ class AssistModelTest {
         assertEquals(AssistPhase.Failed, failed.phase)
         assertEquals(RenAgent.COULD_NOT_START, failed.note)
         assertEquals("", failed.reply)
-        assertEquals("DIDN'T FINISH", failed.status)
+        assertEquals("Didn't finish", failed.status)
     }
 
     @Test
@@ -117,16 +116,5 @@ class AssistModelTest {
         val ui = AssistModel.ui(AssistLocal(messageId = "m5", asked = "hi"), RenState(activity = Activity.Thinking, messages = listOf(ChatMessage("x", false, "old"))))
         assertEquals(AssistPhase.Working, ui.phase)
         assertNull(ui.note)
-    }
-
-    @Test
-    fun tailStaysInBounds() {
-        assertEquals("short", tail("short"))
-        val long = (1..60).joinToString(" ") { "word$it" }
-        val shown = tail(long)
-        assertTrue(shown.startsWith("…"))
-        assertTrue(shown.endsWith("word60"))
-        assertTrue(shown.length <= 141)
-        assertTrue(shown.drop(1).startsWith("word"))
     }
 }

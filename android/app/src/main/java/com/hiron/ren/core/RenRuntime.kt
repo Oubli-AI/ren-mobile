@@ -15,6 +15,10 @@ import com.hiron.ren.browser.SitePermissionsManager
 import android.app.Application
 import android.content.Context
 import android.widget.Toast
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.hiron.ren.BuildConfig
 import com.hiron.ren.device.AppUsage
 import com.hiron.ren.device.DeviceTools
@@ -29,7 +33,6 @@ import com.hiron.ren.mcp.BrowserTools
 import com.hiron.ren.mcp.HubLink
 import com.hiron.ren.mcp.PhoneMcpServer
 import com.hiron.ren.service.Notifications
-import com.hiron.ren.ui.ImageLoader
 import com.hiron.ren.ui.Plain
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.Assistant
@@ -57,7 +60,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import mozilla.components.lib.publicsuffixlist.PublicSuffixList
 import okhttp3.OkHttpClient
 import org.json.JSONObject
@@ -65,7 +67,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-public class RenApp : Application() {
+public class RenApp : Application(), SingletonImageLoader.Factory {
     public lateinit var runtime: RenRuntime
         private set
 
@@ -76,6 +78,12 @@ public class RenApp : Application() {
         runtime = RenRuntime(this)
         RenWidgets.follow(this, runtime)
     }
+
+    /** Coil over the app's own client, so pictures use the browser's Secure DNS too; they are kept in memory only. */
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { runtime.http })) }
+        .diskCache { null }
+        .build()
 }
 
 public val Context.ren: RenRuntime get() = (applicationContext as RenApp).runtime
@@ -114,7 +122,7 @@ public class RenRuntime(private val app: Context) {
     public val tools: DeviceTools = DeviceTools(app, reminders, { settings.oubliUserId }) { visible }
 
     /** The user's logins, cards, bank accounts and API tokens, which the agents use without seeing. */
-    public val vault: Vault = Vault(File(app.filesDir, "vault.bin"), KeystoreCipher())
+    public val vault: Vault = Vault(File(app.filesDir, "vault.bin"), ::vaultKey)
 
     /** Approvals the agents are waiting on, by request id. */
     private val pending = ConcurrentHashMap<String, CompletableDeferred<ApprovalAnswer>>()
@@ -294,9 +302,6 @@ public class RenRuntime(private val app: Context) {
             chats = chats,
         )
     }
-
-    /** Result thumbnails and images, cached in memory only. */
-    public val images: ImageLoader = ImageLoader(http)
 
     /** Oubli's browser as the agents' tools: the ElevenLabs agents' client tools, in the app and in Oubli's pages. */
     internal val browserTools: BrowserTools = BrowserTools(browser, { settings.searchLevel }, vault, ::useVault)

@@ -103,11 +103,11 @@ private fun VaultEditor(start: VaultItem, isNew: Boolean, vault: Vault, onDone: 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (isNew) {
-                    PillGrid(VaultKind.entries.map { it to it.label }, kind, { k ->
+                    PillGrid(VaultKind.entries.map { it to it.label }, kind) { k ->
                         kind = k
                         fields.clear()
                         fields.addAll(k.fields.map { it to "" })
-                    })
+                    }
                 }
                 RecessedField(name, { name = it }, label = "Name", placeholder = "Chase checking")
                 RecessedField(sites, { sites = it }, label = "Sites", placeholder = "chase.com, api.github.com")

@@ -1,5 +1,7 @@
 package com.hiron.ren.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -9,15 +11,20 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
@@ -77,6 +84,19 @@ class HomeScreenTest {
         compose.onNodeWithTag(COMPOSER_TAG).performTextInput("Text Dana")
         compose.onAllNodes(hasContentDescription("Send")).assertCountEquals(1)
         shot("g2-home-typed")
+    }
+
+    @Test
+    fun aPasteBecomesACardAndTheFieldKeepsWhatWasTyped() {
+        home(mutableStateOf(RenState()), voice = false)
+        compose.activity.getSystemService(ClipboardManager::class.java)
+            .setPrimaryClip(ClipData.newPlainText("", "# Migration plan\n\nMove the worker off the laptop."))
+        compose.onNodeWithTag(COMPOSER_TAG).performTextInput("Check this")
+        val _ = compose.onNodeWithTag(COMPOSER_TAG).performSemanticsAction(SemanticsActions.PasteText)
+        compose.waitUntil { compose.activity.ren.attachments.value.isNotEmpty() }
+        compose.onNodeWithText("Migration plan").assertExists()
+        val _ = compose.onNodeWithTag(COMPOSER_TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Check this")))
+        shot("g2-home-pasted")
     }
 
     @Test
