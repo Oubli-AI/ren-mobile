@@ -1,20 +1,20 @@
-"""The agents' webhooks at https://hooks.oubliai.com: tasks that keep running after the owner hangs up or the phone dies.
+"""The agents' webhooks (`REN_HOOKS_HOST`): tasks that keep running after the owner hangs up or the phone dies.
 
 `/api/task` is the agents' async `start_background_task` tool. `/api/post-call` takes ElevenLabs' post-call webhook, which
 arrives however a conversation ended; from the voice and text agents it starts the task the `background_task` data
 collection item found when the agent didn't start one during the conversation. Each task is a text conversation with the
 Task agent, recorded in /config/workspace/jobs/<conversation>/<n>. The Task agent's own post-call webhook carries its
-report, and once the conversation the task came from has ended, the voice agent calls the owner with it.
+report, and once the conversation the task came from has ended, the voice agent calls the owner with it. What outlives a
+request is Starlette's background task on its response (https://starlette.dev/background/).
 """
 
 import asyncio
 import hmac
 import logging
 import os
-from collections.abc import Coroutine, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import httpx
 import uvicorn
@@ -27,11 +27,14 @@ from elevenlabs.types import (
     AgentConfigOverrideInput,
     ConversationConfigClientOverrideInput,
     ConversationInitiationClientDataRequestInput,
+    GetConversationResponseModel,
 )
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, BeforeValidator, TypeAdapter, ValidationError
+from pydantic_core import PydanticUseDefault
 from starlette.applications import Starlette
+from starlette.background import BackgroundTask
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosedError
@@ -42,16 +45,6 @@ TASK_AGENT = "agent_4901m6gdwby2fetbqddcpfkevvpp"
 CALLBACK_PROCEDURE = "agtprc_2801m6ge2jbzebp8126nvrbc7520"  # the voice agent's "Report background task results"
 PHONE_NUMBER = "phnum_5501m6ademjmf39b1646vkbwyg4k"  # +17608769757 on the Telnyx SIP trunk
 JOBS = Path("/config/workspace/jobs")
-PERMISSIONS = (
-    "perm_use_apps",
-    "perm_send_messages",
-    "perm_read_messages",
-    "perm_purchases",
-    "perm_install_apps",
-    "perm_cloud_coding",
-    "perm_deploy",
-    "perm_create_music",
-)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("hooks")
@@ -59,26 +52,41 @@ elevenlabs = AsyncElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"])
 # The SDK's lazy client properties have no annotations; these name what they return, so the calls through them are checked.
 conversations: AsyncConversationsClient = elevenlabs.conversational_ai.conversations
 sip_trunk: AsyncSipTrunkClient = elevenlabs.conversational_ai.sip_trunk
-running: set[asyncio.Task[None]] = set()
-# Set when the conversation of that id ends, for the tasks it started.
-endings: dict[str, asyncio.Event] = {}
 
-Value = str | int | float | bool | None
-Variables = TypeAdapter(dict[str, Value])
 Outcome = Literal["ready", "not_ready", "needs_owner"]
 Outcomes = TypeAdapter(Outcome)
 
 
-class TaskRequest(BaseModel):
+def text_or_default(value: object) -> str:
+    """A conversation's variables can hold any JSON value, so one that isn't text counts as missing."""
+    if isinstance(value, str):
+        return value
+    raise PydanticUseDefault
+
+
+Permission = Annotated[str, BeforeValidator(text_or_default)]
+
+
+class Permissions(BaseModel):
+    """The owner's permissions as the conversation had them. One that's missing asks first."""
+
+    perm_use_apps: Permission = "prompt"
+    perm_send_messages: Permission = "prompt"
+    perm_read_messages: Permission = "prompt"
+    perm_purchases: Permission = "prompt"
+    perm_install_apps: Permission = "prompt"
+    perm_cloud_coding: Permission = "prompt"
+    perm_deploy: Permission = "prompt"
+    perm_create_music: Permission = "prompt"
+
+
+class TaskRequest(Permissions):
+    """What `start_background_task` sends."""
+
     title: str = ""
     task: str
     done_when: str = ""
     conversation_id: str
-
-
-class Started(BaseModel):
-    status: Literal["started"] = "started"
-    job_id: str
 
 
 class Report(BaseModel):
@@ -106,71 +114,13 @@ class Job(BaseModel):
     title: str
     task: str
     done_when: str
-    permissions: dict[str, str]
+    permissions: Permissions
     session: str | None = None
     ended: str | None = None
     report: Report | None = None
     # What was said in the conversation the task came from, once that conversation has ended.
     source_summary: str | None = None
     calls: list[Call] = []
-
-
-class DataCollectionResult(BaseModel):
-    value: Value = None
-
-
-class Analysis(BaseModel):
-    data_collection_results: dict[str, DataCollectionResult] | None = None
-    transcript_summary: str | None = None
-
-
-class Metadata(BaseModel):
-    termination_reason: str | None = None
-
-
-class ClientData(BaseModel):
-    dynamic_variables: dict[str, Value] | None = None
-
-
-class Conversation(BaseModel):
-    agent_id: str
-    conversation_id: str
-    analysis: Analysis | None = None
-    metadata: Metadata | None = None
-    conversation_initiation_client_data: ClientData | None = None
-
-    def variables(self) -> dict[str, Value]:
-        client_data = self.conversation_initiation_client_data
-        return (client_data.dynamic_variables if client_data else None) or {}
-
-    def collected(self, name: str) -> str:
-        results = (self.analysis.data_collection_results if self.analysis else None) or {}
-        found = results.get(name)
-        return found.value.strip() if found and isinstance(found.value, str) else ""
-
-    def summary(self) -> str:
-        return (self.analysis.transcript_summary if self.analysis else None) or ""
-
-    def report(self) -> Report:
-        """The Task agent's report. A session that ended without one isn't ready, and says how it ended."""
-        try:
-            outcome, blocker = Outcomes.validate_python(self.collected("outcome")), self.collected("blocker")
-        except ValidationError:
-            reason = (self.metadata.termination_reason if self.metadata else None) or "no reason given"
-            outcome, blocker = "not_ready", f"The Task agent stopped without reporting back: {reason}"
-        return Report(
-            outcome=outcome,
-            result=self.collected("result") or self.summary(),
-            where=self.collected("where"),
-            checked=self.collected("checked"),
-            blocker=blocker,
-            opening=self.collected("opening"),
-        )
-
-
-class PostCallEvent(BaseModel):
-    type: str
-    data: Conversation
 
 
 class InitiationMetadata(BaseModel):
@@ -196,7 +146,7 @@ class ServerEvent(BaseModel):
 
 class Initiation(BaseModel):
     type: Literal["conversation_initiation_client_data"] = "conversation_initiation_client_data"
-    dynamic_variables: dict[str, str]
+    dynamic_variables: Permissions
 
 
 class UserMessage(BaseModel):
@@ -223,22 +173,35 @@ def by_session(conversation: str) -> Job | None:
     return next((job for job in jobs if job.session == conversation), None)
 
 
-def permissions(variables: Mapping[str, Value]) -> dict[str, str]:
-    """The owner's permissions as the conversation had them. One that's missing asks first."""
-    return {name: value if isinstance(value := variables.get(name), str) else "prompt" for name in PERMISSIONS}
+def collected(conversation: GetConversationResponseModel, name: str) -> str:
+    """What the conversation's data collection found for that item."""
+    results = (conversation.analysis.data_collection_results if conversation.analysis else None) or {}
+    value = results[name].value if name in results else None
+    return value.strip() if isinstance(value, str) else ""
 
 
-def start(work: Coroutine[None, None, None]) -> None:
-    started = asyncio.create_task(work)
-    running.add(started)
-    started.add_done_callback(running.discard)
+def summary_of(conversation: GetConversationResponseModel) -> str:
+    return (conversation.analysis.transcript_summary if conversation.analysis else None) or ""
 
 
-def ending(conversation: str) -> asyncio.Event:
-    return endings.setdefault(conversation, asyncio.Event())
+def report_of(conversation: GetConversationResponseModel) -> Report:
+    """The Task agent's report. A session that ended without one isn't ready, and says how it ended."""
+    try:
+        outcome, blocker = Outcomes.validate_python(collected(conversation, "outcome")), collected(conversation, "blocker")
+    except ValidationError:
+        reason = conversation.metadata.termination_reason or "no reason given"
+        outcome, blocker = "not_ready", f"The Task agent stopped without reporting back: {reason}"
+    return Report(
+        outcome=outcome,
+        result=collected(conversation, "result") or summary_of(conversation),
+        where=collected(conversation, "where"),
+        checked=collected(conversation, "checked"),
+        blocker=blocker,
+        opening=collected(conversation, "opening"),
+    )
 
 
-def begin(source: str, title: str, task: str, done_when: str, allowed: dict[str, str], summary: str | None) -> Job:
+def begin(source: str, title: str, task: str, done_when: str, permissions: Permissions, summary: str | None) -> Job:
     jobs = JOBS / source
     jobs.mkdir(parents=True, exist_ok=True)
     job = Job(
@@ -247,13 +210,12 @@ def begin(source: str, title: str, task: str, done_when: str, allowed: dict[str,
         title=title,
         task=task,
         done_when=done_when,
-        permissions=allowed,
+        permissions=permissions,
         source_summary=summary,
     )
     (JOBS / job.id).mkdir()
     save(job)
     log.info("job %s started: %s", job.id, title or task[:80])
-    start(work(job.id))
     return job
 
 
@@ -306,15 +268,15 @@ async def work(job_id: str) -> None:
 
 
 async def finish(job_id: str, report: Report) -> None:
+    """Keeps the report. The callback waits for the conversation the task came from: see conversation_ended."""
     job = load(job_id)
     if job.report:
         return  # a retried delivery
     job.report = report
     save(job)
     log.info("job %s finished: %s", job_id, report.outcome)
-    if job.source_summary is None:
-        await ending(job.source).wait()
-    await call_back(job_id)
+    if job.source_summary is not None:
+        await call_back(job_id)
 
 
 async def call_back(job_id: str) -> None:
@@ -324,7 +286,7 @@ async def call_back(job_id: str) -> None:
         return
     # The permissions the voice agent's tools require, then the names the callback procedure reads.
     variables = {
-        **job.permissions,
+        **job.permissions.model_dump(),
         "original_request": job.task,
         "source_summary": job.source_summary or "",
         "job_outcome": report.outcome,
@@ -362,56 +324,65 @@ async def call_back(job_id: str) -> None:
     log.info("job %s callback %s: %s %s", job_id, call.success, call.message, call.conversation_id)
 
 
-def conversation_ended(conversation: Conversation) -> None:
-    """A voice or text conversation is over: its tasks may call back, and one it didn't start begins now."""
+async def call_back_each(*job_ids: str) -> None:
+    """Each on its own: one that raises leaves the others running."""
+    await asyncio.gather(*map(call_back, job_ids))
+
+
+def conversation_ended(conversation: GetConversationResponseModel) -> BackgroundTask | None:
+    """A voice or text conversation is over: its finished tasks call back, and one it didn't start begins now."""
     jobs = JOBS / conversation.conversation_id
     if jobs.is_dir():
+        finished: list[str] = []
         for folder in jobs.iterdir():
             job = load(f"{conversation.conversation_id}/{folder.name}")
-            job.source_summary = conversation.summary()
-            save(job)
-        ending(conversation.conversation_id).set()
-        return
-    task = conversation.collected("background_task")
-    variables = conversation.variables()
+            if job.source_summary is None:  # not a retried delivery
+                job.source_summary = summary_of(conversation)
+                save(job)
+                if job.report:
+                    finished.append(job.id)
+        return BackgroundTask(call_back_each, *finished)
+    client_data = conversation.conversation_initiation_client_data
+    variables = (client_data.dynamic_variables if client_data else None) or {}
+    task = collected(conversation, "background_task")
     # A callback never starts a task by itself, so a misread report can't call the owner in a loop.
     if task and variables.get("job_outcome", "none") == "none":
-        begin(conversation.conversation_id, "", task, "", permissions(variables), conversation.summary())
+        permissions = Permissions.model_validate(variables)
+        job = begin(conversation.conversation_id, "", task, "", permissions, summary_of(conversation))
+        return BackgroundTask(work, job.id)
+    return None
 
 
 async def start_task(request: Request) -> Response:
     expected = f"Bearer {os.environ['EMRYS_HOOKS_TOKEN']}"
     if not hmac.compare_digest(request.headers.get("authorization", ""), expected):
         return Response(status_code=401)
-    body = await request.body()
     try:
-        task = TaskRequest.model_validate_json(body)
-        variables = Variables.validate_json(body)
+        task = TaskRequest.model_validate_json(await request.body())
     except ValidationError as error:
         return Response(error.json(include_url=False), status_code=422, media_type="application/json")
-    job = begin(task.conversation_id, task.title, task.task, task.done_when, permissions(variables), None)
-    return Response(Started(job_id=job.id).model_dump_json(), media_type="application/json")
+    job = begin(task.conversation_id, task.title, task.task, task.done_when, task, None)
+    return JSONResponse({"status": "started", "job_id": job.id}, background=BackgroundTask(work, job.id))
 
 
 async def post_call(request: Request) -> Response:
-    body = (await request.body()).decode()
     try:
-        elevenlabs.webhooks.construct_event(
-            rawBody=body,
+        event = elevenlabs.webhooks.construct_event(
+            rawBody=(await request.body()).decode(),
             sig_header=request.headers.get("elevenlabs-signature", ""),
             secret=os.environ["ELEVENLABS_WEBHOOK_SECRET"],
         )
     except BadRequestError:
         return Response(status_code=401)
-    event = PostCallEvent.model_validate_json(body)
-    conversation = event.data
-    if event.type != "post_call_transcription":
+    if event["type"] != "post_call_transcription":
         return Response()
-    if conversation.agent_id == TASK_AGENT:
-        if job := by_session(conversation.conversation_id):
-            start(finish(job.id, conversation.report()))
-    elif conversation.agent_id in (VOICE_AGENT, TEXT_AGENT):
-        conversation_ended(conversation)
+    # The webhook's data is ElevenLabs' conversation model. `model_construct` is how the SDK reads its own responses: fields
+    # and values it doesn't know are kept, as the webhook's page asks.
+    conversation = GetConversationResponseModel.model_construct(**event["data"])
+    if conversation.agent_id == TASK_AGENT and (job := by_session(conversation.conversation_id)):
+        return Response(background=BackgroundTask(finish, job.id, report_of(conversation)))
+    if conversation.agent_id in (VOICE_AGENT, TEXT_AGENT):
+        return Response(background=conversation_ended(conversation))
     return Response()
 
 

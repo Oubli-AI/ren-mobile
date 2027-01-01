@@ -156,16 +156,15 @@ public fun Onboarding(runtime: RenRuntime, onFinish: () -> Unit) {
     BackHandler(enabled = step > 1) { step-- }
     val density = LocalDensity.current
     val slide = with(density) { 24.dp.roundToPx() }
-    val reduce = rememberReduceMotion()
 
     Column(Modifier.fillMaxSize().background(p.bg).statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
             StepIndicator(step, STEPS)
         }
-        AnimatedContent(step, Modifier.fillMaxWidth(), transitionSpec = { stepMotion(slide, reduce) }, label = "heading") { shown ->
+        AnimatedContent(step, Modifier.fillMaxWidth(), transitionSpec = { stepMotion(slide) }, label = "heading") { shown ->
             StepHeading(shown)
         }
-        AnimatedContent(step, Modifier.weight(1f).fillMaxWidth(), transitionSpec = { stepMotion(slide, reduce) }, label = "step") { shown ->
+        AnimatedContent(step, Modifier.weight(1f).fillMaxWidth(), transitionSpec = { stepMotion(slide) }, label = "step") { shown ->
             when (shown) {
                 1 -> ScreenStep(next = { step = 2 }, later = onFinish)
                 2 -> MessagesStep(next = { step = 3 })
@@ -175,9 +174,8 @@ public fun Onboarding(runtime: RenRuntime, onFinish: () -> Unit) {
     }
 }
 
-/** A step arrives from the side it is travelling to while the last one fades; with motion reduced it changes in place. */
-private fun AnimatedContentTransitionScope<Int>.stepMotion(slide: Int, reduce: Boolean): ContentTransform {
-    if (reduce) return fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+/** A step arrives from the side it is travelling to while the last one fades. */
+private fun AnimatedContentTransitionScope<Int>.stepMotion(slide: Int): ContentTransform {
     val dir = if (targetState > initialState) 1 else -1
     val fade = tween<Float>(Motion.BASE, easing = Motion.Emphasized)
     val move = tween<IntOffset>(Motion.BASE, easing = Motion.Emphasized)
@@ -328,7 +326,7 @@ private fun FooterLink(text: String, onClick: () -> Unit) {
             .alpha(if (pressed) 0.55f else 1f).padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CapsText(text, Type.caption.copy(fontSize = 14.sp, lineHeight = 18.sp), ink, textAlign = TextAlign.Center)
+        Text(text, style = Type.caption.copy(fontSize = 14.sp, lineHeight = 18.sp), color = ink, textAlign = TextAlign.Center)
     }
 }
 

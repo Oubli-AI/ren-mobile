@@ -3,13 +3,13 @@
  * ElevenLabs (Oubli's core/studio.py on the server), and Oubli desktop's Vibe agent beside it. Everything made is
  * kept in the user's Vibe library, the agents' Vibe tools included, and a voice from the studio can become Oubli's voice.
  *
- * Live music is Lyria RealTime on Oubli's own session (`/vibe/music`), played by Oubli's music sink; the rest is one
- * request each (`/vibe/library`). The prompt is Oubli's PromptInput, as on Oubli's other pages; the music, voices and
- * library draw with ElevenLabs UI's components (src/elevenlabs).
+ * Live music is Lyria RealTime on Oubli's own session (`/vibe/music`), played by Oubli's music sink; the rest goes
+ * through Oubli's Vibe client, as on Oubli desktop. The prompt is Oubli's PromptInput, as on Oubli's other pages; the music,
+ * voices and library draw with ElevenLabs UI's components (src/elevenlabs).
  */
-import type { ElevenLabs } from "@elevenlabs/elevenlabs-js"
 import { Play, Trash2 } from "lucide-react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { z } from "zod"
 import { useMusicPlayback } from "@/components/agent-panel/useMusicPlayback"
 import {
   PromptInput,
@@ -34,17 +34,19 @@ import { Orb } from "@/components/ui/orb"
 import { VoicePicker } from "@/components/ui/voice-picker"
 import { Waveform } from "@/components/ui/waveform"
 import { API_BASE_URL } from "@/lib/api-base"
+import { createVibeClient, type VibeClient, type VibeItem, type VibeKind, type VibeVoice } from "@/lib/vibe-api"
 import { EMPTY_MUSIC_STATE, reduceMusicEvent, type MusicState } from "@/lib/voice-events"
 import { cn } from "@/utils/cn"
-import { setRenVoice, vibe, type RenVoice } from "../host"
+import { AppMessage, type RenVoice } from "../host"
 
-type Provider = "gemini" | "elevenlabs"
-type Kind = "music" | "song" | "sound" | "speech" | "voice"
+declare module "@/lib/vibe-api" {
+  // The server sends these too (`Voice` in core/studio.py); ElevenLabs UI's VoicePicker shows them.
+  interface VibeVoice { gender: string; accent: string }
+}
 
-/** One thing made in Vibe (studio.Item). */
-interface Item { id: string; kind: Kind; provider: Provider; title: string; prompt: string; mime: string; voice: string | null }
+type Provider = RenVoice["provider"]
 
-const MODES: { id: Kind | "agent"; label: string; providers: Provider[]; placeholder: string }[] = [
+const MODES: { id: VibeKind | "agent"; label: string; providers: Provider[]; placeholder: string }[] = [
   { id: "music", label: "Live music", providers: ["gemini"], placeholder: "Describe the music, then steer it as it plays…" },
   { id: "song", label: "Song", providers: ["gemini", "elevenlabs"], placeholder: "A song: genre, mood, instruments, lyrics…" },
   { id: "sound", label: "Sound", providers: ["elevenlabs"], placeholder: "A sound effect: rain on a tin roof, a door creaking…" },
@@ -54,112 +56,73 @@ const MODES: { id: Kind | "agent"; label: string; providers: Provider[]; placeho
 ]
 
 const PROVIDERS: Record<Provider, string> = { gemini: "Gemini", elevenlabs: "ElevenLabs" }
-const STUDIO = `${API_BASE_URL}/vibe`
 
-function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null
-}
-
-function field(value: Record<string, unknown>, key: string): string {
-  const it = value[key]
-  return typeof it === "string" ? it : ""
-}
-
-function itemOf(value: unknown): Item[] {
-  const it = record(value)
-  const kind = it?.["kind"]
-  const provider = it?.["provider"]
-  if (it === null || (kind !== "music" && kind !== "song" && kind !== "sound" && kind !== "speech" && kind !== "voice")) return []
-  if (provider !== "gemini" && provider !== "elevenlabs") return []
-  return [{ id: field(it, "id"), kind, provider, title: field(it, "title"), prompt: field(it, "prompt"), mime: field(it, "mime"), voice: field(it, "voice") || null }]
-}
-
-/** A studio voice as ElevenLabs UI's VoicePicker takes one. */
-function voiceOf(value: unknown): ElevenLabs.Voice[] {
-  const it = record(value)
-  if (it === null || !field(it, "id")) return []
-  const labels = Object.fromEntries(Object.entries({ accent: field(it, "accent"), gender: field(it, "gender"), description: field(it, "description") }).filter(([, label]) => label))
-  const preview = field(it, "preview_url")
-  return [{ voiceId: field(it, "id"), name: field(it, "name"), labels, description: field(it, "description"), ...(preview ? { previewUrl: preview } : {}) }]
-}
-
-async function studio(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(`${STUDIO}${path}`, { credentials: "include", ...init })
-  const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(field(record(body) ?? {}, "detail") || `The studio answered ${response.status}`)
-  return body
-}
+const said = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason))
 
 export function Vibe() {
-  const [mode, setMode] = useState<Kind | "agent">("music")
+  const [mode, setMode] = useState<VibeKind | "agent">("music")
   const [provider, setProvider] = useState<Provider>("gemini")
   const [user, setUser] = useState<string | null>(null)
-  const [renVoice, setRenVoiceState] = useState<RenVoice | null>(null)
-  const [items, setItems] = useState<Item[]>([])
+  const [renVoice, setRenVoice] = useState<RenVoice | null>(null)
+  const [items, setItems] = useState<VibeItem[]>([])
+  const [revision, setRevision] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [making, setMaking] = useState(false)
-  const [voices, setVoices] = useState<ElevenLabs.Voice[]>([])
+  const [voices, setVoices] = useState<VibeVoice[]>([])
   const [voice, setVoice] = useState("")
+  const client = useMemo(() => (user === null ? null : createVibeClient(API_BASE_URL, user)), [user])
+  const refresh = useCallback(() => setRevision((value) => value + 1), [])
   const shown = MODES.find((it) => it.id === mode) ?? MODES[0]
   const providers = shown?.providers ?? []
   const using = providers.includes(provider) ? provider : providers[0] ?? "gemini"
 
   useEffect(() => {
-    void vibe().then((answer) => {
-      if (answer === null) return
-      setUser(answer.user)
-      setRenVoiceState(answer.voice)
-    })
+    const listening = ({ data }: { data: string }) => {
+      const message = AppMessage.parse(JSON.parse(data))
+      if (message.type !== "vibe") return
+      setUser(message.user)
+      setRenVoice(message.voice)
+    }
+    window.RenHost?.addEventListener("message", listening)
+    window.RenHost?.postMessage(JSON.stringify({ type: "vibe" }))
+    return () => window.RenHost?.removeEventListener("message", listening)
   }, [])
 
   useEffect(() => {
-    if (user === null) return
-    studio(`/library?user_id=${encodeURIComponent(user)}`)
-      .then((body) => setItems(Array.isArray(body) ? body.flatMap(itemOf) : []))
-      .catch((failure: unknown) => setError(String(failure)))
-  }, [user])
+    client?.library().then(setItems).catch((reason: unknown) => setError(said(reason)))
+  }, [client, revision])
 
   // Speech and Voice pick from the provider's voices, the user's designed ones first.
   useEffect(() => {
-    if (user === null || (mode !== "speech" && mode !== "voice")) return
+    if (mode !== "speech" && mode !== "voice") return
     setVoice("")
-    studio(`/voices?user_id=${encodeURIComponent(user)}&provider=${using}`)
-      .then((body) => setVoices(Array.isArray(body) ? body.flatMap(voiceOf) : []))
-      .catch((failure: unknown) => setError(String(failure)))
-  }, [user, mode, using, items.length])
-
-  const kept = useCallback((item: Item) => setItems((list) => [item, ...list]), [])
+    client?.voices(using).then(setVoices).catch((reason: unknown) => setError(said(reason)))
+  }, [client, mode, using, revision])
 
   const make = async ({ text }: PromptInputMessage) => {
-    if (user === null || mode === "agent" || mode === "music" || !text.trim()) return
+    if (client === null || mode === "agent" || !text.trim()) return
     setMaking(true)
     setError(null)
     try {
-      const body = await studio("/library", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: user, kind: mode, provider: using, prompt: text, voice }),
-      })
-      itemOf(body).forEach(kept)
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
+      await client.make({ kind: mode, provider: using, prompt: text, voice })
+      refresh()
+    } catch (reason) {
+      setError(said(reason))
     } finally {
       setMaking(false)
     }
   }
 
   const choose = (chosen: RenVoice) => {
+    window.RenHost?.postMessage(JSON.stringify({ type: "ren-voice", voice: chosen }))
     setRenVoice(chosen)
-    setRenVoiceState(chosen)
   }
 
-  const forget = async (item: Item) => {
-    if (user === null) return
-    await studio(`/library/${item.id}?user_id=${encodeURIComponent(user)}`, { method: "DELETE" }).catch(() => null)
-    setItems((list) => list.filter((it) => it.id !== item.id))
+  const forget = (item: VibeItem) => {
+    client?.forget(item.id).then(refresh).catch((reason: unknown) => setError(said(reason)))
   }
 
-  const picked = voices.find((it) => it.voiceId === voice)
+  const picked = voices.find((it) => it.id === voice)
 
   return (
     <div className="h-full overflow-y-auto bg-surface-0 dark:bg-surface-900">
@@ -203,9 +166,14 @@ export function Vibe() {
             )}
             {(mode === "speech" || mode === "voice") && (
               <div className="flex flex-col gap-2">
-                <VoicePicker voices={voices} value={voice} onValueChange={setVoice} placeholder={mode === "speech" ? "Pick a voice to speak in" : "Pick a voice for Oubli"} />
+                <VoicePicker
+                  voices={voices.map(({ id, name, accent, gender, description, preview_url }) => ({ voiceId: id, name, labels: { accent, gender, description }, previewUrl: preview_url ?? "" }))}
+                  value={voice}
+                  onValueChange={setVoice}
+                  placeholder={mode === "speech" ? "Pick a voice to speak in" : "Pick a voice for Oubli"}
+                />
                 {picked !== undefined && (
-                  <Button size="sm" variant="outline" onClick={() => choose({ provider: using, id: picked.voiceId, name: picked.name ?? picked.voiceId })}>
+                  <Button size="sm" variant="outline" onClick={() => choose({ provider: using, id: picked.id, name: picked.name })}>
                     Make {picked.name} Oubli's voice
                   </Button>
                 )}
@@ -215,12 +183,12 @@ export function Vibe() {
               </div>
             )}
             {mode === "music" ? (
-              <LiveMusic user={user ?? ""} onKept={kept} />
+              <LiveMusic user={user ?? ""} onKept={refresh} />
             ) : (
-              <Prompt placeholder={shown?.placeholder ?? ""} busy={making} disabled={user === null || (mode === "speech" && !voice)} onSubmit={make} />
+              <Prompt placeholder={shown?.placeholder ?? ""} busy={making} disabled={client === null || (mode === "speech" && !voice)} onSubmit={make} />
             )}
             {error !== null && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-            {user !== null && <Library user={user} items={items} onForget={forget} onChoose={choose} />}
+            {client !== null && <Library client={client} items={items} onForget={forget} onChoose={choose} />}
           </div>
         </AudioPlayerProvider>
       )}
@@ -250,7 +218,7 @@ function Prompt({ placeholder, busy, disabled, onSubmit }: { placeholder: string
 }
 
 /** Lyria RealTime: each prompt steers the stream, and a take is kept in the library. */
-function LiveMusic({ user, onKept }: { user: string; onKept: (item: Item) => void }) {
+function LiveMusic({ user, onKept }: { user: string; onKept: () => void }) {
   const socket = useRef<WebSocket | null>(null)
   const [music, setMusic] = useState<MusicState>(EMPTY_MUSIC_STATE)
   const [bars, setBars] = useState<number[]>([])
@@ -280,12 +248,11 @@ function LiveMusic({ user, onKept }: { user: string; onKept: (item: Item) => voi
       return
     }
     // The app keeps the workspace token as a cookie on the backend, which a WebSocket carries.
-    const opened = new WebSocket(`${STUDIO.replace(/^http/, "ws")}/music?user_id=${encodeURIComponent(user)}`)
+    const opened = new WebSocket(`${API_BASE_URL.replace(/^http/, "ws")}/vibe/music?user_id=${encodeURIComponent(user)}`)
     opened.onmessage = (event: MessageEvent<string>) => {
-      const data = record(JSON.parse(event.data))
-      if (data === null) return
-      if (data["type"] === "music_audio_delta") play(data)
-      if (data["type"] === "vibe_saved") itemOf(data["item"]).forEach(onKept)
+      const data = z.looseObject({ type: z.string() }).parse(JSON.parse(event.data))
+      if (data.type === "music_audio_delta") play(data)
+      if (data.type === "vibe_saved") onKept()
       setMusic((state) => reduceMusicEvent(state, data))
     }
     opened.onclose = () => setMusic((state) => ({ ...state, connected: false, playback: "idle" }))
@@ -321,10 +288,11 @@ function LiveMusic({ user, onKept }: { user: string; onKept: (item: Item) => voi
   )
 }
 
-/** The user's Vibe library, newest first: played with ElevenLabs UI's audio player. */
-function Library({ user, items, onForget, onChoose }: { user: string; items: Item[]; onForget: (item: Item) => void; onChoose: (voice: RenVoice) => void }) {
+/** What the studio here makes, from the user's Vibe library, newest first: played with ElevenLabs UI's audio player. */
+function Library({ client, items, onForget, onChoose }: { client: VibeClient; items: VibeItem[]; onForget: (item: VibeItem) => void; onChoose: (voice: RenVoice) => void }) {
   const player = useAudioPlayer()
-  if (items.length === 0) return null
+  const made = items.filter((item) => MODES.some((it) => it.id === item.kind))
+  if (made.length === 0) return null
   return (
     <section aria-label="Library" className="flex flex-col gap-2">
       <h2 className="text-sm font-semibold text-ink dark:text-ink-inverse">Library</h2>
@@ -335,8 +303,8 @@ function Library({ user, items, onForget, onChoose }: { user: string; items: Ite
           <AudioPlayerDuration className="text-xs" />
         </div>
       )}
-      {items.map((item) => (
-        <Track key={item.id} user={user} item={item} onForget={onForget} onChoose={onChoose} />
+      {made.map((item) => (
+        <Track key={item.id} client={client} item={item} onForget={onForget} onChoose={onChoose} />
       ))}
     </section>
   )
@@ -346,13 +314,14 @@ function Library({ user, items, onForget, onChoose }: { user: string; items: Ite
  * One kept item. Its audio is behind the workspace token, which ElevenLabs UI's player (an anonymous-CORS audio
  * element) can't send, so it's fetched with the token and played from a blob the first time it's asked for.
  */
-function Track({ user, item, onForget, onChoose }: { user: string; item: Item; onForget: (item: Item) => void; onChoose: (voice: RenVoice) => void }) {
+function Track({ client, item, onForget, onChoose }: { client: VibeClient; item: VibeItem; onForget: (item: VibeItem) => void; onChoose: (voice: RenVoice) => void }) {
   const player = useAudioPlayer()
+  const { provider, voice } = item
   const [src, setSrc] = useState<string | null>(null)
   useEffect(() => () => { if (src !== null) URL.revokeObjectURL(src) }, [src])
 
   const load = async () => {
-    const response = await fetch(`${STUDIO}/library/${item.id}?user_id=${encodeURIComponent(user)}`, { credentials: "include" })
+    const response = await fetch(client.fileUrl(item.id), { credentials: "include" })
     if (!response.ok) return
     const url = URL.createObjectURL(await response.blob())
     setSrc(url)
@@ -371,11 +340,11 @@ function Track({ user, item, onForget, onChoose }: { user: string; item: Item; o
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink dark:text-ink-inverse">{item.title}</p>
         <p className="text-xs text-ink-muted dark:text-ink-inverse-muted">
-          {MODES.find((it) => it.id === item.kind)?.label} · {PROVIDERS[item.provider]}
+          {MODES.find((it) => it.id === item.kind)?.label} · {Object.entries(PROVIDERS).find(([id]) => id === provider)?.[1]}
         </p>
       </div>
-      {item.kind === "voice" && item.voice !== null && (
-        <Button size="sm" variant="ghost" onClick={() => onChoose({ provider: item.provider, id: item.voice ?? "", name: item.title })}>
+      {item.kind === "voice" && voice !== null && (provider === "gemini" || provider === "elevenlabs") && (
+        <Button size="sm" variant="ghost" onClick={() => onChoose({ provider, id: voice, name: item.title })}>
           Oubli's voice
         </Button>
       )}

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -81,7 +80,6 @@ class KitGalleryTest {
                         StatusTag("Best", Tone.Accent, outline = true)
                         Capsule("Listening", LocalPalette.current.danger)
                     }
-                    TrustFooter("Revocable any time in Android settings")
                     PrimaryKey("Get started", {})
                     SecondaryKey("Customize later in Settings", {})
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -100,8 +98,6 @@ class KitGalleryTest {
                         Keycap("Dismiss", {})
                         SysKey("Details", true, {})
                         SysKey("Type", false, {})
-                        RadioDot(true)
-                        RadioDot(false)
                     }
                 }
             }
@@ -116,9 +112,6 @@ class KitGalleryTest {
             Column(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Eyebrow("Listening", tone = Tone.Red)
-                    RenCard {
-                        LevelMeter(listOf(0.2f, 0.5f, 0.8f, 0.4f, 0.95f, 0.6f, 0.3f, 0.7f, 0.5f, 0.35f, 0.2f, 0.1f), Modifier.fillMaxWidth())
-                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         TalkKey(TalkState.Idle, {}, "Speak to Oubli")
                         TalkKey(TalkState.Listening, {}, "Stop listening")

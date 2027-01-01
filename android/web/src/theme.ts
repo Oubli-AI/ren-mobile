@@ -4,7 +4,7 @@
  * look away from macOS). System and Glass follow the phone's dark mode. Until the app answers, the last choice the
  * pages kept (ren keeps it in localStorage as `theme`) stands.
  */
-import { theme } from "./host"
+import { AppMessage } from "./host"
 import { THEME_OPTIONS, applyThemeClasses, type ThemeName } from "@/lib/theme"
 
 function kept(): ThemeName {
@@ -16,9 +16,11 @@ export function applyTheme() {
   let current = kept()
   applyThemeClasses(current)
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyThemeClasses(current))
-  void theme().then((chosen) => {
-    if (chosen === null) return
-    current = chosen
-    applyThemeClasses(chosen)
+  window.RenHost?.addEventListener("message", ({ data }) => {
+    const message = AppMessage.parse(JSON.parse(data))
+    if (message.type !== "theme") return
+    current = message.theme
+    applyThemeClasses(current)
   })
+  window.RenHost?.postMessage(JSON.stringify({ type: "theme" }))
 }

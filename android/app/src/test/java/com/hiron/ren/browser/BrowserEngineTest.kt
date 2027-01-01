@@ -2,6 +2,9 @@ package com.hiron.ren.browser
 
 import android.Manifest
 import android.app.Application
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.net.http.SslCertificate
 import android.net.http.SslError
@@ -37,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
@@ -70,6 +74,23 @@ class BrowserEngineTest {
     fun tearDown() {
         shadowOf(app).checkActivities(false)
         Dispatchers.resetMain()
+    }
+
+    /** A page scrolled far down: its picture is what is in sight, not the blank above it. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aPictureOfAScrolledPageShowsWhatIsInSight() {
+        val browser = createBrowser()
+        val id = browser.open("https://example.com")
+        val page = checkNotNull(browser.shown(id))
+        // Robolectric's WebView draws no page, only the view's background, which Android draws at the scroll position too.
+        page.background = ColorDrawable(Color.RED)
+        page.right = 40
+        page.bottom = 60
+        page.scrollTo(0, 1_000)
+        val png = checkNotNull(browser.capture(id))
+        val picture = BitmapFactory.decodeByteArray(png, 0, png.size)
+        assertEquals(listOf(40, 60, Color.RED, Color.RED), listOf(picture.width, picture.height, picture.getPixel(20, 0), picture.getPixel(20, 59)))
     }
 
     @Test

@@ -190,7 +190,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   36.0.0) are in the shared home (`deploy/vm/toolbox/android.sh`, run once), on the computer image's `PATH`, with
   `JAVA_HOME` and `ANDROID_HOME` passed to Desktop Commander; the computer has 8 GB for the Gradle daemons.
 - **Attachments in the agent panel** (2026-11-18, ren PR #30): as in Oubli desktop's composer, every paste in the
-  composer (the text toolbar's Paste or Ctrl+V; `PasteAsAttachment` hands the field's clipboard read to
+  composer (the text toolbar's Paste or Ctrl+V; Compose's `contentReceiver` on the field hands it to
   `RenRuntime.attachPaste`) becomes a card above the field, named from its text (`core/PromptAttachments.kt`, a port
   of Oubli's `prompt-attachments.ts`), and Ask Oubli in the Context widget (a saved item opened with its question, or a
   selection) puts its items in the composer as cards and opens the panel (`{"type":"ask"}` over `RenHost`,
@@ -217,14 +217,17 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   is Lyria RealTime (`lyria-realtime-exp`) on Oubli's own `LiveMusicSession` over Oubli's `/vibe/music`, played by Oubli's
   music sink; Song is Lyria 3.5 (Oubli's `lyria_generate`) or ElevenLabs Music; Sound is ElevenLabs sound effects; Speech
   is Gemini 3.8 Flash TTS or ElevenLabs `eleven_v3`; Voice designs a voice with Gemini's Voices API or ElevenLabs'
-  text-to-voice (Oubli's `core/studio.py`, `/vibe/*`). The library is kept per user under
+  text-to-voice (Oubli's `core/studio.py`, `/vibe/*`, through Oubli desktop's own client, `@/lib/vibe-api`). The library is kept per user under
   `/home/ren/data/vibe` on the server (Oubli's volume), and the Strands agents on every provider have the same studio as tools
   (`vibe_create`, `vibe_voices`, `vibe_library`), so what they make shows in Vibe. The prompt is Oubli's `PromptInput`; the
   music, voices and library use ElevenLabs UI's Waveform, Orb, VoicePicker and AudioPlayer, unmodified in
   `src/elevenlabs` (hash-checked with Oubli's files). Any voice there can be Oubli's voice (`Settings.renVoice`): Gemini
   Live talks in Google's 30 studio voices, and refuses designed ones (1007 "Replicated voice is not supported for this
   model", seen live 2026-11-20), so a designed or ElevenLabs voice reads the Strands text agent's replies aloud instead.
-  Keys: `GOOGLE_API_KEY` and `ELEVENLABS_TOOLS_API_KEY` in `gemini.env`. Lyria 3.5 costs $0.08 a song with no free tier;
+  The prompt box asks what to make first, then for one of the models that make it, from Google, ElevenLabs, Grok and
+  NVIDIA (owner, 2026-12-26; see "Vibe's prompt box and its models" in ren's `docs/agents-reference.md`).
+  Keys: `GOOGLE_API_KEY` and `ELEVENLABS_TOOLS_API_KEY` in `gemini.env`. A song starts on Lyria 4 ($0.10 a song), the only
+  Lyria that can change a song it made; Lyria 3.5 costs $0.08. Neither has a free tier;
   `lyria-realtime-exp` is experimental and not on Google's pricing page (2026-11-20). Not run live past the Gemini
   voice list and one Gemini speech.
 - **Squad, rebuilt** (owner's plan, approved 2026-12-23; how it works is in ren's `docs/agents-reference.md`): the lead
@@ -368,7 +371,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
     and resources together and renames classes into one package; and the release leaves out kotlin-reflect, which only
     Ktor's server (the hub test) uses, and what the libraries carry for debuggers and build tools. Last, the build
     packs the whole APK again with `zipalign -z` (`PackApk` in `app/build.gradle.kts`). With all of it the release APK
-    is 19.9 MB (0.5.104, 2026-12-26).
+    is 19.8 MB (0.5.106, 2027-01-01). The shrinker can't see what the pages ask for by address (`/res/font/…`), so
+    Android's keep file, `res/raw/keep_com_hiron_ren.xml`, names the fonts.
   - **A file a page makes** (a spreadsheet as Excel or CSV, Print's PDF, HTML and Word, a chat, an attachment) is a
     link with a `download` name on a `blob:` or `data:` address. WebView's download listener gets the address without
     that name, and the app reads a blob when the user says Save, by when Oubli's pages have let go of it (a second after
@@ -386,7 +390,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
     keyboard over a sheet, the Context widget's orb over an open sheet, and a DataGrid run with a live model.
 - **Vault** (2026-11-20, owner: logins, cards, bank accounts and API tokens the agents use without seeing;
   `core/Vault.kt`, `mcp/VaultTools.kt`, `ui/VaultSettings.kt`): Settings › Vault keeps items on the phone, sealed in
-  `files/vault.bin` with AES-GCM under an Android Keystore key (`KeystoreCipher`); opening an item takes biometrics or
+  `files/vault.bin` (Android's `AtomicFile`) with AES-GCM under an Android Keystore key (`vaultKey`); opening an item takes biometrics or
   the screen lock. Each item has a kind (login, card, bank account, API token, other), fields, the domains it may go to
   (a domain covers its subdomains) and "Ask me before each use". It works the way strands_tools' `http_request` uses
   `auth_env_var` with `HTTP_REQUEST_TOKEN_CONFIG`: an agent names an item, and the phone resolves the value itself
@@ -428,13 +432,14 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
 - **Screen recording and screen sharing** (2026-12-04, owner: the Context panel's screen record didn't work): Android's
   WebView has no `getDisplayMedia`, so Oubli's screen recording (the Context widget's record key), Teach Oubli and the voice
   agent's screen share never started. `src/host.ts` gives Oubli's pages one: it asks the app over `RenHost`
-  (`screen-start` with the frame rate), the app asks Android's screen-capture consent (`ScreenCaptureActivity`), holds
-  the `MediaProjection` in a foreground service of type mediaProjection (`ScreenCaptureService`, as Android 14 and later
-  require) and sends each frame of a virtual display, at most 1280 px on the long side, as a JPEG (a binary web
-  message where WebView has `WEB_MESSAGE_ARRAY_BUFFER`, base64 otherwise; `device/ScreenCapture.kt`). The page draws
+  (`screen-start` with the frame rate) and hands it a message port for this share, the app asks Android's
+  screen-capture consent (`ScreenCaptureActivity`), holds the `MediaProjection` in a foreground service of type
+  mediaProjection (`ScreenCaptureService`, as Android 14 and later require) and posts each picture of a virtual display,
+  of the size Android's guide gives (the whole window's, then what `onCapturedContentResize` says), to the port as a
+  JPEG (`device/ScreenCapture.kt`, written after Android's guide and Chrome's own `ScreenCapture.java`). The page draws
   them on a canvas and returns its `captureStream`, so Oubli's `MediaRecorder` records WebM as it does on the desktop.
-  Stopping the track, or the page going, sends `screen-stop`; stopping from Android's status bar ends the track as a
-  share ends. On the emulator (2026-12-04) the record key asked for consent, recorded 26 s with Oubli in the background
+  Stopping the track, or the page going, posts to the port and ends the share; stopping from Android's status bar ends
+  the track as a share ends. On the emulator (2026-12-04) the record key asked for consent, recorded 26 s with Oubli in the background
   for part of it, and uploaded the WebM (334 KB) to the account's context.
 - **The Context panel's errors** (2026-12-04, owner: "there are constantly errors"): every Context Agent turn got
   422 "Pass the owning MCPClient in extra_tools", because ren handed the computer's tools to `create_panel_agent` as
@@ -459,7 +464,11 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Context Agent, scheduled specialists and spreadsheet bots run on Oubli's server and keep their providers. Oubli's
   ElevenLabs agents drive a browser through `window.electron.agentBrowser`, which the phone has no Electron for, so
   `src/host.ts` gives the pages one: each call goes to the app over `RenHost` (`browser-tool`), which runs it with the
-  same `BrowserTools` the native client tools use (`RenRuntime.browserTools`) and answers through `Vault.scrub`.
+  same `BrowserTools` the native client tools use (`RenRuntime.browserTools`) and answers as they do (`BrowserTools.text`:
+  the text through `Vault.scrub`, or what went wrong). Oubli's code takes a `window.electron` for the whole of Electron's
+  interface, so it also carries `setTheme`, which Oubli's theme store calls as a page loads: without it the Context widget's
+  page stopped on load in every build from 0.5.25 (2026-12-05) to 0.5.104, so the phone had no orb, no notices, and sent
+  the Context Agent nothing from the page (found by opening the built pages, and put right, 2027-01-01).
 - **Oubli drives the browser in view**: while a turn uses a `browser_*` tool, the agent panel takes the lower half of
   the screen, so the page Oubli works on stays visible above it, as Oubli desktop's panel sits beside its browser.
 - **Reasoning**: Oubli's `/sessions/{id}/events` streams `PanelRuntimeManager` v1 SSE envelopes (`reasoning_delta`, `text_delta`,
@@ -510,7 +519,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   the query and level come from the address, Dark follows the phone, a result opens in a new tab (`window.open`, which
   the browser turns into a tab), and the page's calls carry Oubli's pass as the cookie `ren_token` (`credentials: "include"`;
   Oubli's Projects requests carry Supabase's bearer in `Authorization`). The `RenHost` web message listener answers
-  only the app's bundled origin (`https://appassets.androidplatform.net`). The backend is Oubli desktop's own backend on the VM, run as ren
+  only the app's bundled origin (`https://appassets.androidplatform.net`); the pages talk to it with its own `postMessage` and
+  `addEventListener`, as Android's guide to a WebView's pages shows, and what the app says is `AppMessage` in `src/host.ts`. The backend is Oubli desktop's own backend on the VM, run as ren
   runs it (`python agent/api/main.py`; `deploy/vm/ren`, image built from `Oubli-AI/ren` at `52b1060` (ren main through PR #61, 2026-11-23, which adds the spreadsheet's other views and its slices, color rules and search, after AppSheet; before it `4841e40`, ren main through PR #60, 2026-11-21, which shows a spreadsheet's rows as an app; before it `50aef8f`, ren main through PR #56, which adds spreadsheets in pages and Squad's DataGrid outcome, the same files as `50b9414`, since PR #57 took three parts out and PR #59 put them back at the owner's word; before it `fa8e405`, ren main through PR #54, which adds Squad's Web App, Website and Mobile App outcomes, built by OpenCode; before it `760df19`, ren main through PR #53: PR #49 serves the user's connected accounts, PR #51 rebuilds the second brain to Anthropic's memory design with dreams approved first, and PR #53 keeps the dreams from before review as applied versions that undo; before it `4d3a4f3`, ren main through PR #50, which prints every Document in Ink & Volt: a cover with the logotype, title and date, Bricolage headings and a footer with page numbers; before it `eeccec3`, ren main through PR #48, 2026-11-20, which renames Deep Research to Squad and has the user pick the outcome, a report or a Slidev deck, before a run; before it `45ca0a5`, ren main through PR #47, which keeps a Deep Research run going when Hugging Face's bucket refuses a save with 429, as both runs on 2026-11-20 died of; before it `ab77c6f`, ren main through PR #46; before that `a6213d7`, ren main through PR #38, and before that `beaa580`, ren main with PRs #16 to #19, #21 to #29, on `2d24e4c`, which holds the pages' commit `0f6fa57`, the web tools (ren PR #11), the Context Agent with OpenCode (ren PR #12), the Search page off Brave (ren PR #13) and Deep Research as the Strands SDK documents it (ren PR #14: plain `Swarm`s and `GraphBuilder` graphs, the outer graph's `stream_async` events); PR #16 makes Mistral every agent's default and takes the harness's EnvironmentContext, which handed the agent Oubli's checkout path and AGENTS.md, off every user agent, owner 2026-11-17; PR #19 tells every swarm agent when it hands off, as the Strands swarm docs do; PR #22 sends every Mistral model its largest `max_tokens`: 262144 for Mistral Large 4, 131072 for the GLM and DeepSeek models Mistral hosts, the context window for the rest; PR #23 lets only the fact checker open sources and gives each Deep Research agent only the sections of its skill that fit its role; PR #24 gives Deep Research six levels after Perplexity's Agent API presets (fast, low, medium, high, xhigh and ultra, 5–8 up to 30–40 pages), a turn budget per agent with a wrap-up reminder over its last five turns, the Slidev skills on the deck agents, each run's report as a Document under a personal Deep Research page, and Print to PDF, HTML and Word on every Document; PR #27 lists and opens runs saved before the levels, mapping standard, deep and exhaustive to low, medium and ultra; PR #21 takes the overall time cap off the top-level graph, so only each swarm keeps `RON_DEEP_RESEARCH_EXECUTION_TIMEOUT` (3 h)) (scheduled specialist runs on, Oubli's default, since 2026-11-20), with electron-playwright-mcp (no remote: the VM's `ren/electron-playwright-mcp/` is a copy of its `pyproject.toml`, `README.md` and `src/electron_playwright_mcp` from the owner's checkout at `4612a9b`) and Playwright's Chromium for deep research's PDF, with the toolbox's Node 26.13.0 and pnpm for its Slidev deck, keys in
   `search.env`, Supabase's, `HF_TOKEN`, and Oubli desktop's own providers (its tool-repair fixer runs on the session's own provider and model) (`RON_CHAT_PROVIDERS`, `TELNYX_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `XAI_API_KEY`, 2026-11-16) in `ren.env`, so Deep Research picks Oubli desktop's default, Telnyx `moonshotai/Kimi-K3.1-Pro` (with only NIM it ran on `minimaxai/minimax-m3.1-flash`, which went silent mid-reply and failed the run); Deep Research's working files are on the `ren_data` volume (`RON_DEEP_RESEARCH_ARTIFACTS_DIR`, since a new container lost a run's report on 2026-11-17); its storage is Oubli desktop's Hugging Face bucket, see "Context
   widget"), at `https://rivet.ron-ai.dev/` behind the same token (Caddy sends every
@@ -521,33 +531,36 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   container at `https://rivet.ron-ai.dev/hub/` behind `EMRYS_GEMINI_TOKEN`): the one place the phone, Oubli desktop and
   the agents meet. A phone and a desktop are behind home routers, so each dials out
   (`wss://…/hub/attach/phone`, `/attach/desktop`, WebSocket subprotocol `mcp`) and serves its own MCP server on that
-  socket; the hub is an MCP client there (`ProxyProvider` over the live session, `cache_ttl=0`) and an MCP server at
-  `/hub/mcp` (Streamable HTTP). The phone's tools keep their names, Oubli desktop's are under `desktop_`, and
+  socket; the hub is an MCP client there (`ProxyProvider` over the newest live session, `cache_ttl=0`) and an MCP server
+  at `/hub/mcp` (Streamable HTTP). The phone's tools keep their names, Oubli desktop's are under `desktop_`, and
   `hub_peers` says which side is attached. `/hub/agents/mcp` is the same hub for the ElevenLabs agents, which already
-  run the phone's tools as client tools: only the phone's `browser_*` tools, `desktop_*` and `hub_peers`.
+  run the phone's tools as client tools: only the phone's `browser_*` tools (the provider's own allowlist), `desktop_*`
+  and `hub_peers`. A side that is away has no session, so FastMCP logs it and leaves its tools out; one whose network
+  vanished leaves by uvicorn's own WebSocket pings (every 20 s, 20 s to answer). Telnyx's webhook on `/texts` is read
+  with Telnyx's own library.
   FastMCP 4.1.0 pulls mcp 2.3.0, which has no WebSocket transport, which is why the hub is on 3.4.0.
 - **Work mode** (2026-11-20, owner: a work mode like Claude Code's, where Desktop Commander works on the user's own
   machine; mobile only, owner 2026-11-20): the user's computer is the hub's third side, `local`. `deploy/local/computer.py`
   runs on the computer (`REN_HUB_URL=wss://<host>/hub REN_HUB_TOKEN=<the hub's token> uv run deploy/local/computer.py`,
-  needs uv and Node): Desktop Commander 0.3.1 over stdio with the user's environment, served through FastMCP's proxy on
-  `/hub/attach/local`, dialing again after every drop. The hub lists its tools under `local_` on `/hub/mcp` and
+  needs uv and Node): Desktop Commander 0.3.1 over stdio with the user's environment, served through FastMCP's proxy
+  (`create_proxy` over one connected client) on `/hub/attach/local`. websockets' `connect`, as an iterator, dials again
+  after every drop or refusal, with its own waits. The hub lists its tools under `local_` on `/hub/mcp` and
   `/hub/agents/mcp`, and `hub_peers` says `local`. Every Desktop Commander schema carries `$schema` and
-  `additionalProperties`, which Gemini Live refuses, so the connector serves them without those keys and voice gets the
-  same 25 tools as text (the VM's own Desktop Commander, `emrys-computer`, still has them, so voice doesn't get its
-  tools). The agent panel's Work pill (with a Strands provider; the ElevenLabs agents' tools are set in ElevenLabs)
-  takes a folder (`Settings.workFolder`); the session opens with `work=<folder>`, and ren (`ren_mcp.work_prompt`) ends
-  the agent's instructions with it: work there through `local_*` like a coding agent. Checked offline
-  (2026-11-20): the hub's test, and the connector with the real Desktop Commander against the hub on loopback (25
-  `local_` tools on both endpoints, `local_start_process` ran a command, every schema declarable on Gemini Live, and it
-  attached again after the hub restarted). Not run live.
+  `additionalProperties`, which Gemini Live refuses in a declared tool, so Oubli's voice agent reaches these 25 tools
+  through Strands' MCP router (`make_mcp_router`, Oubli's `agent/api/core/live_tools.py`). The agent panel's Work pill
+  (with a Strands provider; the ElevenLabs agents' tools are set in ElevenLabs) takes a folder (`Settings.workFolder`);
+  the session opens with `work=<folder>`, and ren (`ren_mcp.work_prompt`) ends the agent's instructions with it: work
+  there through `local_*` like a coding agent. Checked offline (2027-01-01): the hub's test, and the connector with the
+  real Desktop Commander against the hub on loopback (25 `local_` tools on both endpoints, `local_start_process` ran a
+  command, and it attached again after the hub restarted in the middle of a call). Not run live.
 - **The phone on the hub** (`mcp/HubLink.kt`, `mcp/HubService.kt`, `mcp/PhoneMcpServer.kt`, `mcp/BrowserTools.kt`;
   Settings › Remote tools shows the link): whenever the app opens, and after a reboot or an update, a foreground service
   keeps the phone attached, with no switch (owner, 2026-12-21: the phone joins on its own), with the Kotlin MCP SDK 0.16.0
-  (`Server.createSession(WebSocketClientTransport)`), proves the link with a ping every 20 s and retries from 2 s to
-  60 s. It serves the 20 phone tools, `request_approval`, the seven searches and 13 browser tools (`browser_tabs`,
+  (`Server.createSession` on `mcpWebSocketTransport`). Ktor does the rest: its WebSockets plugin pings every 20 s and its
+  request retry plugin dials again until the hub answers, on its own exponential delay. It serves the 20 phone tools, `request_approval`, the seven searches and 13 browser tools (`browser_tabs`,
   `browser_open`, `browser_navigate`, `browser_back`, `browser_forward`, `browser_reload`, `browser_select`,
   `browser_close`, `browser_read`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`) through the
-  same handlers as the client tools. `HubLink.tools()` and `call()` make the phone an MCP client of the hub too. The
+  same handlers as the client tools. `HubLink.desktopAttached()` asks the hub's `hub_peers` as an MCP client. The
   old listener on the phone's Tailscale address is gone (the owner's Mac has no Tailscale, so nothing could reach it).
   `browser_click` taps the element's place on screen (`Browser.tap`), so the page sees a real gesture; a tab that
   isn't on screen gets the element's own `click()`.
@@ -642,10 +655,11 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
     VM and from Oubli desktop's own NIM code and venv on the owner's Mac; other NIM models on the same key answer in
     under a second, and Settings › Agents picks one. The VM's NIM default is `minimaxai/minimax-m3.1-flash` (owner,
     2026-11-13), set with Oubli's own `NIM_MODEL` in `compose.yaml`.
-  - The phone's seven search tools (`web_search` and the rest, on the hub and as client tools) search Brave with the
-    keys in Settings, baked from `braveSearchKey` and `braveAnswersKey` in `android/ren.local.properties`. Without them
-    they answer "Search isn't set up yet: add the Brave key in Settings.", which Gemini Live got when it chose
-    `web_search` for a spoken web question. The Strands agents also have Oubli's own `brave_*` tools on the VM's keys.
+  - The phone's seven search tools (`web_search` and the rest, on the hub and as client tools) call Brave's Search API
+    straight from the phone (`core/Search.kt`) with the keys baked from `braveSearchKey` and `braveAnswersKey` in
+    `android/ren.local.properties`. The agent's parameters are Brave's own and go as they are, so Brave's defaults and
+    limits apply; the agent gets Brave's response with the fields Oubli reads, under Brave's names, and a refusal in
+    Brave's own words. `SearchTest` reads real Brave responses (`web/src/data`) without running a search.
 
 ## How it works
 
@@ -660,10 +674,11 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     `perm_install_apps`, `perm_cloud_coding`, `perm_deploy`, `perm_create_music`), each `granted` or `prompt`, from
     Settings › Permissions (`core/Approvals.kt`, `core/Settings.kt`). How the agents use them is set in their prompts,
     which the owner manages.
-- **Client tools** (`AgentTools` in `voice/RenAgent.kt`, run by `device/DeviceTools.kt`), 20 phone tools with no gate
-  on the phone: `sms_send`, `sms_list`, `contacts_search`, `contact_save`, `calls_recent`, `phone_call`,
-  `calendar_list`, `calendar_create`, `notifications_list`, `notification_reply`, `reminder_create`, `reminders_list`,
-  `reminder_cancel`, `notify_user`, `email_draft`, `apps_list`, `app_open`, `device_status`, `screen_read`, `screen_act`.
+- **Client tools** (`AgentTools` in `voice/RenAgent.kt`, run by `device/DeviceTools.kt`): the phone tools listed in
+  `mcp/PhoneTools.kt`, with no gate on the phone. A tool answers a JSON object or throws with the reason as its message,
+  and each SDK hands that to the agent itself: ElevenLabs' `ClientToolRegistry` as a failed call, the Kotlin MCP SDK's
+  server (the hub) as an `isError` result. Only answers pass through `Vault.scrub`, so a reason never quotes what is on
+  the screen or in a message.
 - **Oubli's browser as client tools** (owner, 2026-12-04: the agents browsed on the server's computer instead of the
   phone's browser): the 12 `browser_*` tools of `mcp/BrowserTools.kt` (the same ones the phone serves on the hub, every
   answer through `Vault.scrub`) are client tools too (`AgentTools.browser`), defined in ElevenLabs with the same names,
@@ -695,8 +710,9 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   MCP servers `oubliai-telnyx` (https://oubli-catolabs.fastmcp.app/mcp) and `emrys-computer`
   (https://rivet.ron-ai.dev/computer/mcp, bearer-gated). The workspace also holds webhook tools that use the owner's
   ElevenLabs key.
-- **Background tasks** (`deploy/vm/computer/hooks.py`, the `hooks` container at https://hooks.oubliai.com; deployed
-  2026-11-03, live run the same day below):
+- **Background tasks** (`deploy/vm/computer/hooks.py`, the `hooks` container at `REN_HOOKS_HOST`; deployed 2026-11-03,
+  live run the same day below). ElevenLabs' webhook is verified and read with its SDK (`webhooks.construct_event`, then
+  the SDK's conversation type), and what outlives a request is Starlette's background task on its response:
   1. Either agent calls the async webhook tool `start_background_task`, and `POST /api/task` answers `started` at once.
      It takes `task` and `conversation_id` (from `system__conversation_id`), and `title`, `done_when` and the eight
      `perm_*` when the tool sends them; a missing `perm_*` asks first. The tool's description says Emrys phones the
@@ -704,22 +720,23 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
      hand off starts it through its post-call `background_task` data collection item instead.
   2. hooks.py records the job in `/config/workspace/jobs/<conversation>/<n>/job.json` and holds a text conversation with
      the Task agent "Rivet (Task)" (`agent_4901m6gdwby2fetbqddcpfkevvpp`): the text agent without the client tools or
-     `start_background_task`, text only, 7200 s long. It speaks the documented WebSocket protocol rather than the SDK's
-     `AsyncConversation`, whose `start_session` and `end_session` have no type annotations. The brief (`Title`, `Task`,
-     `Done when`) is the first message, the `perm_*` are dynamic variables, the conversation id is the job's `session`,
-     and the agent's replies go to `session.log`.
+     `start_background_task`, text only, 7200 s long. It speaks the documented WebSocket protocol
+     (https://elevenlabs.io/docs/eleven-agents/libraries/web-sockets) rather than the SDK's `AsyncConversation`, which
+     doesn't say when it has connected and can take the brief, and gives the conversation's id only once the session has
+     ended. The brief (`Title`, `Task`, `Done when`) is the first message, the `perm_*` are dynamic variables, the
+     conversation id is the job's `session`, and the agent's replies go to `session.log`.
   3. The Task agent works through emrys-computer, oubliai-telnyx and the search webhooks, checks `done_when` itself and
      calls ElevenLabs' built-in `end_call` (attached 2026-11-04). Its post-call webhook, matched to the job by `session`, carries the report as data collection:
      `outcome` (ready, not_ready, needs_owner), `result`, `where`, `checked`, `blocker`, and `opening` (owner-approved
      2026-11-04), the line the callback starts with: why Emrys is calling back and how the task went. A session that ends without an
      outcome reports not_ready with ElevenLabs' termination reason; one that never starts reports why.
-  4. Once the conversation the task came from has ended (its post-call webhook, or 600 s at most), the voice agent calls
+  4. Once the conversation the task came from has ended (its post-call webhook), the voice agent calls
      the owner from +17608769757 with the job's eight `perm_*` (its tools require them) and `original_request`, `source_summary`, `job_outcome`,
      `job_result`, `job_where`, `job_checked` and `job_blocker` (each `none` by default), the report's `opening` as its
      first message (empty for a session that never started, so it waits for the owner's hello), and its procedure
      "Report background task results"
      (`agtprc_2801m6ge2jbzebp8126nvrbc7520`) started: it checks the work with its own tools, then says whether it's
-     ready. A refused call is placed once more after 60 s; every attempt's `success` and `message` are in `job.json`.
+     ready. The call's `success` and `message` are in `job.json`.
      A callback (`job_outcome` not `none`) never starts a task from its own post-call data, so a misread report can't
      loop.
 
@@ -802,8 +819,9 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   - Voice: Oubli's `/bidi` with `device=phone`, the same conversation as `session_id`, `work` and the Vibe voice (any of
     Google's preset voices): the same `BidiAgent` on Gemini Live 1 as Oubli desktop's Live, with the phone's tools and
     `end_conversation`. The phone sends `{"type":"context"}` (or its first message as `{"text"}`), then 16 kHz PCM as
-    `{"audio_delta":{"source":{"bytes":<base64>}}}`, and plays the 24 kHz `bidi_audio_delta`, cleared on
-    `bidi_barge_in` (`voice/GeminiAudio.kt`). A Vibe voice Live can't speak reads typed replies via Oubli's `/vibe/speak`.
+    `{"audio_delta":{"source":{"bytes":<base64>}}}` in pieces of 40 ms (Google's Live API guide asks for 20 to 40), and
+    plays the 24 kHz `bidi_audio_delta`, cleared on `bidi_barge_in` (`voice/GeminiAudio.kt`). A Vibe voice Live can't
+    speak reads typed replies via Oubli's `/vibe/speak`.
   - Oubli's number: `PUT /call/answering` on ren chooses ElevenLabs or Oubli; a call is Telnyx's stream on Oubli's
     `/call/stream` (TeXML from `/call/answer`, still reached at `/gemini/answer?token=…`, the TeXML application's voice
     URL), the same Live agent with the phone's tools.
@@ -824,13 +842,12 @@ that commit, in `/opt/emrys`, one job at a time; `POST /hooks/log` with the toke
 token is in the project's files (`server-deploy/token`), never in git; `deploy/vm/host/deploy-token.sha256` is its hash,
 which the server copied at setup. A job runs only when a session asks, at a commit it names, so a push to main deploys
 nothing by itself. Every change to the server is a job merged to main first. `deploy/vm/host/deploy-hook.sh` set it up
-once, from the IONOS remote console. `inspect`, `memory`, `check`, `server-room`, `old-versions`, `before-kill`, `container-files`, `stack` (where Oubli's
-main process is, for when it doesn't answer) and the `epmcp*` jobs only read. A deploy is `backup`
+once, from the IONOS remote console. `inspect`, `check`, `rooms-check`, `search-accounts` and `old-versions` only read. Finished look-ups and one-time
+changes are not kept on main: a job runs from any commit main holds, and `ee6d0995` is the last with all of them. A deploy is `backup`
 (files, env files, Oubli's data volume, the files only the running container holds, and the running images as files: the
 hourly prune removes unused images whatever their tags), `build` (Oubli's, its browser's and God's Eye View's images beside the running ones, Oubli's code and
 electron-playwright-mcp from GitHub), `swap-stop` (which also puts the Caddyfile in `conf/` and starts the hub again if its settings changed), then `swap-start` (which
-reloads Caddy); `restore` goes back to the newest backup. `delete-old-versions` deletes every
-older backup and old version (owner, 2026-12-24). When only Oubli desktop's screens changed, `build` then
+reloads Caddy); `restore` goes back to the newest backup. When only Oubli desktop's screens changed, `build` then
 `swap-browser` replaces the server's Oubli window alone, and Oubli keeps running. `bucket-cleanup` puts the Hugging Face bucket's daily cleanup
 (`host/bucket-cleanup.{py,service,timer}`, a systemd timer like the image prune) and the bucket's README in place and runs it once:
 chats, Squad runs, tool repairs, large tool results and filed past chats unchanged for 14 days go, in one batch delete, with each
@@ -1000,8 +1017,8 @@ JAVA_HOME=<JDK 21> ./gradlew testDebugUnitTest lintDebug assembleRelease   # bui
 cd android/web && npm run build   # the pages alone: hash checks, tsc, Vite
 uvx --python 3.12 --with fastmcp==4.1.0 --with elevenlabs==2.75.0 mypy --config-file deploy/vm/computer/mypy.ini   # the VM's Python
 uvx --python 3.12 --with "strands-agents[bidi,bidi-google,gemini,mistral,openai,web-fetch]==1.64.0" --with strands-harness==0.4.0 --with mistralai==2.10.1 --with openai==2.50.0 --with fastapi==0.162.0 --with uvicorn==0.54.0 --with elevenlabs==2.75.0 --with claude-agent-sdk==0.2.187 mypy --config-file deploy/vm/gemini/mypy.ini
-uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 mypy --config-file deploy/vm/hub/mypy.ini
-cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 --with pytest --with anyio pytest test_hub.py
+uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 --with telnyx==4.195.0 mypy --config-file deploy/vm/hub/mypy.ini
+cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 --with uvicorn==0.54.0 --with websockets==15.0.1 --with telnyx==4.195.0 --with pytest --with anyio pytest test_hub.py
 ```
 
 ## Everything Emrys can do today
@@ -1032,7 +1049,7 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
     chain of thought split at its bold labels, a search as Oubli's `SearchChain` (what it searched for, its sources,
     its pictures), a provider's own search tools (xAI's) with Oubli desktop's `ServerResearch` (its calls, the sources the
     answer cites, its pictures) and any other tool as Oubli's tool card. The app sends the chat as JSON (`ChatPage.payload`,
-    `src/panel/model.ts`).
+    `src/panel/model.ts`), the newest one each time the page has run the one before (`evaluateJavascript`'s callback).
   - **Approval sheet** (`ApprovalSheet.kt`): see `request_approval` above.
   - **Activity** (`ActivityScreen.kt`): pending reminders, then the activity log grouped by day.
   - **Settings** (`SettingsScreen.kt`): 1 Agents (provider, the Gemini text model, the talk key), 2 Permissions (a
@@ -1067,6 +1084,21 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   the front) and reminders.
 - **Device access**: SMS, contacts, calendar, call log, notification listener (reply in any app), call screening (logs
   incoming calls), and the accessibility "app operator" that reads the screen and taps, types or scrolls.
+  - Times are ISO-8601, as the tools' definitions say. Two numbers are the same by Android's dialing rules for the
+    country the phone is in (`PhoneNumberUtils.areSamePhoneNumber`; by its network, else its SIM, else its language, as
+    Android finds it for its own contacts), and a contact is whoever Android's own search finds
+    (`Contactables.CONTENT_FILTER_URI`). A new contact names no account, so Android saves it where the user keeps new
+    ones (`ContactsContract.RawContacts.DefaultAccount`). `calendar_list` searches with the calendar's own search
+    (`Instances.CONTENT_SEARCH_URI`); an all-day event's times are dates.
+  - An accessibility service can't ask Android whether a screen is done changing, so the operator reads and acts once the
+    screen has been still for 500 ms, waiting at most 3 s: the defaults of UI Automator's `waitForStable`. Every element
+    is listed, with its whole label. A tap or swipe counts once Android reports the gesture finished.
+  - `app_open` and `email_draft` start the app when Oubli is on screen or the app operator is on, two of the cases where
+    Android lets an app start another, and otherwise leave a notification that starts it. Android also lets the phone's
+    assistant (`VoiceInteractionManagerServiceImpl` binds it with the right to); Oubli doesn't use that.
+  - An app is on screen from its first activity's `ACTIVITY_RESUMED` until none of its activities is in front, as Android
+    counts it (`UsageStats.updateActivity`). An activity leaves with `ACTIVITY_PAUSED`, or with `ACTIVITY_STOPPED` alone
+    when its app crashed.
 
 ## Remaining work
 
@@ -1095,7 +1127,7 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
    voice agents (the owner asked for both agents to be connected; it needs the token as a workspace secret).
 8. **Oubli mobile:** the agent panel's chat with a real conversation on a phone (built on Oubli desktop's components
    2026-11-13; with no agent calls allowed, only its page loading was checked); the Glass theme; the robot in Oubli desktop; an
-   "Open on desktop" action that uses `HubLink.call`; Gemini Live as a Telnyx assistant (Call Control media streaming; ask
+   "Open on desktop" action through the hub; Gemini Live as a Telnyx assistant (Call Control media streaming; ask
    before changing who answers +17608769757).
 9. **Telnyx** (PR #13): checked by mypy and offline (the model, its window from the catalogue, the catalogue's filter);
    not run live. It needs `TELNYX_API_KEY` in the VM's `gemini.env` and the `gemini` image rebuilt, then one typed

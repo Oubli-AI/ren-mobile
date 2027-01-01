@@ -518,7 +518,7 @@ public class StrandsAgent(
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             onMain(gen) {
                 stop()
-                if (code != NORMAL_CLOSE) failed(ENDED_BY_WORKSPACE + reason.ifBlank { "code $code" })
+                if (code != NORMAL_CLOSURE) failed(ENDED_BY_WORKSPACE + reason.ifBlank { "code $code" })
             }
         }
 
@@ -642,7 +642,6 @@ public class StrandsAgent(
         public val REN: String = "https://${BuildConfig.WORKSPACE_HOST}"
         private const val REN_TOKEN = "X-Ren-Token"
 
-        /** The opening frame `/bidi` waits for: no browser context from the phone. */
         private const val DUPLEX = "gemini-live-duplex-1"
 
         /** Strands names the globe's MCP tools `globe_*` (Oubli desktop's src/lib/globe.ts). */
@@ -652,7 +651,6 @@ public class StrandsAgent(
         internal fun audioFrame(pcm: ByteArray): String =
             JSONObject().put("audio_delta", JSONObject().put("source", JSONObject().put("bytes", Base64.encodeToString(pcm, Base64.NO_WRAP)))).toString()
         public const val ENDED_BY_WORKSPACE: String = "The agents on the workspace ended the conversation: "
-        private const val NORMAL_CLOSE = 1000
         public const val COULD_NOT_REACH: String = "Couldn't reach the agents on the workspace. Check your connection and try again."
         private const val NORMAL_CLOSURE = 1000
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()

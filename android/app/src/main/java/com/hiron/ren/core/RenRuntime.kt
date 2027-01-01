@@ -15,6 +15,10 @@ import com.hiron.ren.browser.SitePermissionsManager
 import android.app.Application
 import android.content.Context
 import android.widget.Toast
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.hiron.ren.BuildConfig
 import com.hiron.ren.device.AppUsage
 import com.hiron.ren.device.DeviceTools
@@ -25,12 +29,10 @@ import com.hiron.ren.device.ReminderStore
 import com.hiron.ren.device.ReminderStoreFile
 import com.hiron.ren.device.Reminders
 import com.hiron.ren.device.ScreenCapture
-import com.hiron.ren.device.ToolResult
 import com.hiron.ren.mcp.BrowserTools
 import com.hiron.ren.mcp.HubLink
 import com.hiron.ren.mcp.PhoneMcpServer
 import com.hiron.ren.service.Notifications
-import com.hiron.ren.ui.ImageLoader
 import com.hiron.ren.ui.Plain
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.Assistant
@@ -58,7 +60,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import mozilla.components.lib.publicsuffixlist.PublicSuffixList
 import okhttp3.OkHttpClient
 import org.json.JSONObject
@@ -66,7 +67,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-public class RenApp : Application() {
+public class RenApp : Application(), SingletonImageLoader.Factory {
     public lateinit var runtime: RenRuntime
         private set
 
@@ -77,6 +78,12 @@ public class RenApp : Application() {
         runtime = RenRuntime(this)
         RenWidgets.follow(this, runtime)
     }
+
+    /** Coil over the app's own client, so pictures use the browser's Secure DNS too; they are kept in memory only. */
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { runtime.http })) }
+        .diskCache { null }
+        .build()
 }
 
 public val Context.ren: RenRuntime get() = (applicationContext as RenApp).runtime
@@ -115,7 +122,7 @@ public class RenRuntime(private val app: Context) {
     public val tools: DeviceTools = DeviceTools(app, reminders, { settings.oubliUserId }) { visible }
 
     /** The user's logins, cards, bank accounts and API tokens, which the agents use without seeing. */
-    public val vault: Vault = Vault(File(app.filesDir, "vault.bin"), KeystoreCipher())
+    public val vault: Vault = Vault(File(app.filesDir, "vault.bin"), ::vaultKey)
 
     /** Approvals the agents are waiting on, by request id. */
     private val pending = ConcurrentHashMap<String, CompletableDeferred<ApprovalAnswer>>()
@@ -138,11 +145,9 @@ public class RenRuntime(private val app: Context) {
             .stateIn(scope, SharingStarted.Eagerly, false)
     }
 
-    /** Brave Search for the agents' search tools, with the keys in Settings. */
-    public val search: BraveSearch = BraveSearch(http, settings::braveSearchKey, settings::braveAnswersKey)
-
-    /** [search] for the agents' search tools, which they get only while `braveSearchTools` is on ([BuildConfig.BRAVE_SEARCH_TOOLS]). */
-    private val braveSearch: (suspend (SearchQuery) -> Result<SearchResults>)? = if (BuildConfig.BRAVE_SEARCH_TOOLS) search::search else null
+    /** Brave Search for the agents' search tools, which they get only while `braveSearchTools` is on ([BuildConfig.BRAVE_SEARCH_TOOLS]). */
+    private val braveSearch: BraveSearch? =
+        if (BuildConfig.BRAVE_SEARCH_TOOLS) BraveSearch(http, settings::braveSearchKey, settings::braveAnswersKey) else null
 
     /** The browser's tabs. */
     public val favorites: Favorites = Favorites({ settings.favorites }, { settings.favorites = it })
@@ -160,13 +165,13 @@ public class RenRuntime(private val app: Context) {
         dns = browserDns,
     )
 
-    /** Applies updated DNS, Shields and WebView preferences to [browserDns] and open browser tabs. */
     /** Settings › Browser › Theme changed: Oubli's pages load again to take it. */
     internal fun themeChanged() {
         browser.reloadPages()
         contextWidget.reload()
     }
 
+    /** Applies updated DNS, Shields and WebView preferences to [browserDns] and open browser tabs. */
     internal fun applyBrowserPreferences() {
         browserDns.configure(settings.dnsMode, settings.customDohUrl, settings.shieldsEnabled)
         browser.applyWebPreferences()
@@ -292,21 +297,18 @@ public class RenRuntime(private val app: Context) {
                 state.value.log.filter { it.at in since until until && it.kind in PHONE_ACTIONS }.map { PhoneAction(Plain.log(it.kind, it.text), it.at) } +
                     ScreenOperator.taken(until).filter { it.at >= since }
                 ).sortedBy { it.at },
-            calls = messaging.calls(PHONE_ROWS, since),
-            sms = messaging.texts(null, PHONE_ROWS, since),
+            calls = messaging.calls(null, since),
+            sms = messaging.texts(null, null, since),
             chats = chats,
         )
     }
-
-    /** Result thumbnails and images, cached in memory only. */
-    public val images: ImageLoader = ImageLoader(http)
 
     /** Oubli's browser as the agents' tools: the ElevenLabs agents' client tools, in the app and in Oubli's pages. */
     internal val browserTools: BrowserTools = BrowserTools(browser, { settings.searchLevel }, vault, ::useVault)
 
     private val elevenLabs = RenAgent(
         app, settings, ::runTool, ::approve, ::update, scope, braveSearch,
-        browse = AgentTools.browser(browserTools, vault::scrub),
+        browse = AgentTools.browser(browserTools),
     )
     /** Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx and xAI in Strands on the workspace VM. */
     public val strands: StrandsAgent = StrandsAgent(app, settings, http, ::update, scope) {
@@ -379,7 +381,7 @@ public class RenRuntime(private val app: Context) {
     )
 
     /** The phone's link to Oubli's hub, where it serves [phoneServer] and reaches Oubli desktop. */
-    public val hub: HubLink = HubLink(scope, { settings.hubUrl }, { settings.geminiToken }, BuildConfig.VERSION_NAME) { phoneServer.build() }
+    public val hub: HubLink = HubLink(scope, { settings.hubUrl }, { settings.geminiToken }) { phoneServer.build() }
 
     init {
         RenCallScreening.onIncoming = { number -> note("call", "Incoming call from ${number.ifBlank { "unknown number" }}") }
@@ -400,9 +402,7 @@ public class RenRuntime(private val app: Context) {
     }
 
     /** A phone tool's answer with every vault value taken out. */
-    private suspend fun runTool(name: String, input: JSONObject): ToolResult = tools.run(name, input).let { result ->
-        if (result.data == null || result.data == JSONObject.NULL) result else result.copy(data = vault.scrub(result.data.toString()))
-    }
+    private suspend fun runTool(name: String, input: JSONObject): String = vault.scrub(tools.run(name, input).toString())
 
     /** Whether a tool may use [item] for what [details] says: at once when the user lets it, else when they approve. */
     private suspend fun useVault(item: VaultItem, details: String): Boolean =
@@ -461,6 +461,3 @@ public class RenRuntime(private val app: Context) {
 
 /** The activity log's kinds that are things Oubli did on the phone (its phone tools, approvals and calls), not its own errors or notes. */
 private val PHONE_ACTIONS = setOf("device", "approval", "call")
-
-/** The most calls and the most texts one phone report carries, as many as `calls_recent` and `sms_list` return. */
-private const val PHONE_ROWS: Int = 100

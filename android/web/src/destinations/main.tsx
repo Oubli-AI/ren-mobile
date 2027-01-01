@@ -20,7 +20,7 @@
  * Oubli's own (a project, a document, a story, another destination) opens here, as Oubli desktop's openInternalUrl does
  * without Electron.
  */
-import { favorites, reportAccount, saveFavorites, setTheme, tell } from "../host"
+import { AppMessage, reportAccount } from "../host"
 import { phoneOAuth } from "../oauth"
 import { Shell, followTabs } from "../shell"
 import { applyTheme } from "../theme"
@@ -104,13 +104,15 @@ useTabStore.subscribe((state, previous) => {
 })
 
 // The favorites are the app's, the same list its home page shows under the search box.
-void favorites().then((list) => {
-  if (list === null) return
-  useFavoritesStore.setState({ favorites: list })
+window.RenHost?.addEventListener("message", ({ data }) => {
+  const message = AppMessage.parse(JSON.parse(data))
+  if (message.type !== "favorites") return
+  useFavoritesStore.setState({ favorites: message.favorites })
   useFavoritesStore.subscribe((state, previous) => {
-    if (state.favorites !== previous.favorites) saveFavorites(state.favorites)
+    if (state.favorites !== previous.favorites) window.RenHost?.postMessage(JSON.stringify({ type: "favorites", favorites: state.favorites }))
   })
 })
+window.RenHost?.postMessage(JSON.stringify({ type: "favorites" }))
 
 /**
  * The page's scroll area takes focus when it first mounts, so a page that focuses its own field when nothing else holds
@@ -189,11 +191,11 @@ function Welcome() {
   const profileReady = useAccountProfileReady()
   const done = !opening && (guest || (isAuthenticated && profileReady && surveyComplete))
   useEffect(() => { if (isAuthenticated) markLaunched() }, [isAuthenticated])
-  useEffect(() => { if (done) tell("welcome-done", { guest }) }, [done, guest])
+  useEffect(() => { if (done) window.RenHost?.postMessage(JSON.stringify({ type: "welcome-done" })) }, [done])
   const choose = (look: Finish) => {
     setFinish(look)
     applyThemeClasses(THEME[look])
-    setTheme(THEME[look])
+    window.RenHost?.postMessage(JSON.stringify({ type: "set-theme", theme: THEME[look] }))
   }
   // The show goes over the sign-in page and fades into it, as the desktop's gate puts it.
   const show = opening && createPortal(<FirstRunOpening finish={finish} onFinish={choose} onDone={() => { markIntroSeen(); setOpening(false) }} />, document.body)

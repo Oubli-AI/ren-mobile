@@ -5,6 +5,7 @@ FROM quickwit/quickwit@sha256:b51ce0fcea2c5c207d094ba06e0247769c0c3409c785dd9eb5
 RUN apt-get update && apt-get install -y --no-install-recommends bzip2 curl && rm -rf /var/lib/apt/lists/*
 COPY --from=duckdb /duckdb /usr/local/bin/duckdb
 RUN duckdb -c "INSTALL httpfs" && mkdir -p /load/state
+COPY files /load/files
 COPY indexes /load/indexes
 COPY sources /load/sources
 COPY load.sh /load/load.sh

@@ -1,19 +1,12 @@
 package com.hiron.ren.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,9 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -49,16 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -142,7 +126,7 @@ public fun SysKey(
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CapsText(text, Type.caption, if (on) p.accentInk else p.ink, maxLines = 1)
+        Text(text, style = Type.caption, color = if (on) p.accentInk else p.ink, maxLines = 1)
     }
 }
 
@@ -192,20 +176,15 @@ public fun Rule(modifier: Modifier = Modifier, color: Color = LocalPalette.curre
 
 /**
  * Text that settles softly when it changes: the old value fades up and away while the new one fades in from just
- * below. With motion reduced it changes in place.
+ * below.
  */
 @Composable
 public fun Odometer(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, overflow: TextOverflow = TextOverflow.Clip) {
-    val reduce = rememberReduceMotion()
     AnimatedContent(
         targetState = text,
         transitionSpec = {
-            if (reduce) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                (slideInVertically(tween(Motion.BASE, easing = Motion.Emphasized)) { it / 3 } + fadeIn(tween(Motion.BASE))) togetherWith
-                    (slideOutVertically(tween(Motion.QUICK)) { -it / 3 } + fadeOut(tween(Motion.QUICK)))
-            }
+            (slideInVertically(tween(Motion.BASE, easing = Motion.Emphasized)) { it / 3 } + fadeIn(tween(Motion.BASE))) togetherWith
+                (slideOutVertically(tween(Motion.QUICK)) { -it / 3 } + fadeOut(tween(Motion.QUICK)))
         },
         modifier = modifier,
         label = "odometer",

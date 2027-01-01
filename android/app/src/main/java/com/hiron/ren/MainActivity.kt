@@ -22,7 +22,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -57,7 +56,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -84,7 +82,6 @@ import com.hiron.ren.ui.IconKey
 import com.hiron.ren.ui.KeyTone
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EditNote
-import com.hiron.ren.ui.LocalImages
 import com.hiron.ren.ui.LocalPalette
 import com.hiron.ren.ui.FirstRun
 import com.hiron.ren.ui.RenTheme
@@ -150,7 +147,7 @@ public class MainActivity : FragmentActivity() {
                 themeWindow(dark, glass = theme == ThemeChoice.Glass)
             }
             RenTheme(dark = dark, glass = blurred) {
-                CompositionLocalProvider(LocalImages provides ren.images) { RenAppUi(ren, listenRequests, focusRequests, homeRequests, linkRequests, searchRequests) }
+                RenAppUi(ren, listenRequests, focusRequests, homeRequests, linkRequests, searchRequests)
             }
         }
     }
@@ -445,9 +442,6 @@ private fun ContextOverlay(runtime: RenRuntime) {
         }
     }
 }
-
-/** The browser's bottom bar: its 56 dp row. */
-private val BOTTOM_BAR = 56.dp
 
 /** A run's or a dream's notice: 300 px wide, over the orb in the bottom bar; taller when the page's notices stack. */
 private val NOTICE_WIDTH = 330.dp

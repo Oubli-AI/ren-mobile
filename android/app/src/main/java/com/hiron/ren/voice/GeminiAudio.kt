@@ -29,7 +29,7 @@ public class GeminiAudio(private val scope: CoroutineScope) {
     private val unplayed = AtomicInteger()
 
     /**
-     * Starts the microphone, each [send] about 100 ms of audio, and the speaker; [played] gets each piece of Oubli's
+     * Starts the microphone, each [send] 40 ms of audio, and the speaker; [played] gets each piece of Oubli's
      * audio as the speaker takes it, and whether more is waiting to play.
      */
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
@@ -92,6 +92,8 @@ public class GeminiAudio(private val scope: CoroutineScope) {
     public companion object {
         public const val IN_RATE: Int = 16_000
         public const val OUT_RATE: Int = 24_000
-        private const val CHUNK = IN_RATE / 10 * 2
+
+        /** 40 ms: Google asks for pieces of 20 to 40 ms (ai.google.dev/gemini-api/docs/live-api/best-practices). */
+        private const val CHUNK = IN_RATE / 25 * 2
     }
 }

@@ -27,7 +27,7 @@ import kotlin.coroutines.resume
  * Context Agent reads it. Each part needs its own Android permission, and the answer names the ones not granted.
  */
 public class PhoneActivity(private val context: Context, private val userId: () -> String) {
-    public suspend fun since(since: Long): ToolResult = withContext(Dispatchers.IO) {
+    public suspend fun since(since: Long): JSONObject = withContext(Dispatchers.IO) {
         val until = System.currentTimeMillis()
         RenNotificationListener.locate()
         val logged = ActivityLog.since(context, since).filter { it.optLong("t") <= until }
@@ -39,47 +39,43 @@ public class PhoneActivity(private val context: Context, private val userId: () 
         if (!ScreenOperator.connected) missing.put("App operator (taps and typing)")
         if (!usage.allowed()) missing.put("App usage")
         PERMISSIONS.forEach { (name, permission) -> if (!granted(permission)) missing.put(name) }
-        ToolResult.ok(
-            JSONObject()
-                .put("user_id", userId())
-                .put("since", since).put("until", until)
-                .put("notifications", of("notification"))
-                .put("notifications_removed", of("notification_removed"))
-                .put("actions", of("tap", "typing"))
-                .put("screens", of("screen"))
-                .put("locations", of("location"))
-                .put("apps", JSONArray(usage.spans(since, until)))
-                .put("device", JSONArray(usage.device(since, until)))
-                .put("calls", messaging.calls(null, since))
-                .put("sms", messaging.texts(null, null, since))
-                .put("mms", messaging.mms(since))
-                .put("photos", photoRows(since))
-                .put("videos", videoRows(since))
-                .put("location", whereabouts() ?: JSONObject.NULL)
-                .put("steps", stepCount() ?: JSONObject.NULL)
-                .put("not_allowed", missing),
-        )
+        JSONObject()
+            .put("user_id", userId())
+            .put("since", since).put("until", until)
+            .put("notifications", of("notification"))
+            .put("notifications_removed", of("notification_removed"))
+            .put("actions", of("tap", "typing"))
+            .put("screens", of("screen"))
+            .put("locations", of("location"))
+            .put("apps", JSONArray(usage.spans(since, until)))
+            .put("device", JSONArray(usage.device(since, until)))
+            .put("calls", messaging.calls(null, since))
+            .put("sms", messaging.texts(null, null, since))
+            .put("mms", messaging.mms(since))
+            .put("photos", photoRows(since))
+            .put("videos", videoRows(since))
+            .put("location", whereabouts() ?: JSONObject.NULL)
+            .put("steps", stepCount() ?: JSONObject.NULL)
+            .put("not_allowed", missing)
     }
 
     /** The phone's last known location from each of Android's location providers, the newest one. */
-    public fun location(): ToolResult = whereabouts()?.let { ToolResult.ok(it) }
-        ?: ToolResult.error("The phone has no location to give: Location may be off, or Oubli isn't allowed it all the time (Settings › What Oubli can use).")
+    public fun location(): JSONObject = whereabouts()
+        ?: error("The phone has no location to give: Location may be off, or Oubli isn't allowed it all the time (Settings › What Oubli can use).")
 
     /** Photos added to the phone since [since] (epoch ms), newest first. */
-    public suspend fun photos(since: Long): ToolResult = withContext(Dispatchers.IO) { ToolResult.ok(JSONObject().put("photos", photoRows(since))) }
+    public suspend fun photos(since: Long): JSONObject = withContext(Dispatchers.IO) { JSONObject().put("photos", photoRows(since)) }
 
     /** Steps since the phone last restarted. */
-    public suspend fun steps(): ToolResult = stepCount()?.let { ToolResult.ok(it) }
-        ?: ToolResult.error("This phone has no step counter, or Oubli isn't allowed Physical activity (Settings › What Oubli can use).")
+    public suspend fun steps(): JSONObject = stepCount()
+        ?: error("This phone has no step counter, or Oubli isn't allowed Physical activity (Settings › What Oubli can use).")
 
     private fun whereabouts(): JSONObject? {
-        if (!granted(Manifest.permission.ACCESS_COARSE_LOCATION) && !granted(Manifest.permission.ACCESS_FINE_LOCATION)) return null
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+        ) return null
         val manager = context.getSystemService(LocationManager::class.java) ?: return null
-        val newest = try {
-            manager.allProviders.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
-        } catch (_: SecurityException) {
-            null
-        } ?: return null
+        val newest = manager.allProviders.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time } ?: return null
         return JSONObject()
             .put("latitude", newest.latitude).put("longitude", newest.longitude)
             .put("accuracy_m", if (newest.hasAccuracy()) newest.accuracy.toDouble() else JSONObject.NULL)

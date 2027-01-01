@@ -11,7 +11,7 @@
  * orb, the orb with its notices (and their stack's `height`), or the open panel, which the dream's review takes too:
  * Oubli desktop's DreamReview over the whole screen, each page as it reads now and as the dream would write it.
  */
-import { askRen, onApp, reportAccount, tell } from "../host"
+import { AppMessage, reportAccount } from "../host"
 import { applyTheme } from "../theme"
 import "../page.css"
 import "@/index.css"
@@ -34,32 +34,33 @@ applyTheme()
 
 reportAccount()
 
-onApp((event) => {
+window.RenHost?.addEventListener("message", ({ data }) => {
+  const message = AppMessage.parse(JSON.parse(data))
   const store = useContextAgentStore.getState()
-  if (event.type === "visit") store.observeVisit(event.url, event.title)
-  else if (event.type === "search") store.observeSearch(event.query)
-  else if (event.type === "chat") store.observeChat(event.channel, event.user, event.assistant)
-  else if (event.type === "notification") void store.alertNotification(event.notification)
-  else if (event.type === "phone") void store.reportPhone(event.activity)
-  else if (event.type === "context-add") {
+  if (message.type === "visit") store.observeVisit(message.url, message.title)
+  else if (message.type === "search") store.observeSearch(message.query)
+  else if (message.type === "chat") store.observeChat(message.channel, message.user, message.assistant)
+  else if (message.type === "notification") void store.alertNotification(message.notification)
+  else if (message.type === "phone") void store.reportPhone(message.activity)
+  else if (message.type === "context-add") {
     // As ContextBridge's onContextAdd: the widget opens on its Context tab, where the item lands.
-    const { payload } = event
+    const { payload } = message
     useInterestsStore.getState().setExpanded(true)
     store.setTab("context")
     if (payload.kind === "screenshot") {
-      void fetch(payload.text ?? "").then((response) => response.blob()).then((blob) => store.uploadContext({
+      void fetch(payload.text).then((response) => response.blob()).then((blob) => store.uploadContext({
         kind: "screenshot", blob, name: `screenshot-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.png`,
         title: payload.title ? `Screenshot: ${payload.title}` : "Screenshot", source: payload.url,
       }))
     } else {
-      void store.addContext({ kind: payload.kind, title: payload.title, url: payload.url, text: payload.text ?? "" })
+      void store.addContext({ kind: payload.kind, title: payload.title, url: payload.url, text: payload.text })
     }
   }
-  else if (event.type === "close") {
+  else if (message.type === "close") {
     useInterestsStore.getState().setExpanded(false)
     store.setReviewingDream(false)
   }
-  else void useAuthStore.getState().logout()
+  else if (message.type === "sign-out") void useAuthStore.getState().logout()
 })
 
 /**
@@ -70,7 +71,7 @@ function AskRenBridge() {
   const { agentPanelQueuedPrompts, agentPanelQueuedAttachments, consumeAgentPanelPrompt, consumeAgentPanelAttachments } = useAgentUi()
   useEffect(() => {
     if (!agentPanelQueuedPrompts.length && !agentPanelQueuedAttachments.length) return
-    askRen(consumeAgentPanelPrompt() ?? "", consumeAgentPanelAttachments())
+    window.RenHost?.postMessage(JSON.stringify({ type: "ask", text: consumeAgentPanelPrompt() ?? "", attachments: consumeAgentPanelAttachments() }))
   }, [agentPanelQueuedPrompts, agentPanelQueuedAttachments, consumeAgentPanelPrompt, consumeAgentPanelAttachments])
   return null
 }
@@ -95,7 +96,7 @@ function Widget() {
     observer.observe(stack)
     return () => observer.disconnect()
   }, [layout])
-  useEffect(() => tell("layout", { layout, height }), [layout, height])
+  useEffect(() => window.RenHost?.postMessage(JSON.stringify({ type: "layout", layout, height })), [layout, height])
   if (!ready) return null
   // Oubli desktop's BrowserLayout gives the widget the agent UI's context: a finished run's Review opens the panel.
   return (

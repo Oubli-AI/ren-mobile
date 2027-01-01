@@ -1,7 +1,7 @@
 package com.hiron.ren.core
 
-import com.hiron.ren.testing.MemoryCipher
 import com.hiron.ren.testing.chase
+import com.hiron.ren.testing.memoryKey
 import com.hiron.ren.testing.vault
 import com.hiron.ren.testing.visa
 import org.junit.Assert.assertEquals
@@ -9,8 +9,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.nio.file.Files
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class VaultTest {
     @Test
     fun anItemGoesOnlyToHttpsAddressesOnItsSites() {
@@ -33,17 +38,17 @@ class VaultTest {
 
     @Test
     fun itemsAreSealedAndOpenAgain() {
-        val cipher = MemoryCipher()
+        val key = memoryKey()
         val file = Files.createTempDirectory("vault").resolve("vault.bin").toFile()
-        vault(cipher, file).apply { save(chase); save(visa) }
+        vault(key, file).apply { save(chase); save(visa) }
         assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains("hunter2"))
-        val again = vault(cipher, file)
+        val again = vault(key, file)
         assertEquals(listOf(chase, visa), again.all())
         assertEquals(chase, again.find("chase"))
         again.allow(chase.id)
-        assertFalse(vault(cipher, file).find("Chase")!!.ask)
+        assertFalse(vault(key, file).find("Chase")!!.ask)
         again.delete(visa.id)
-        assertEquals(listOf("Chase"), vault(cipher, file).all().map { it.name })
+        assertEquals(listOf("Chase"), vault(key, file).all().map { it.name })
     }
 
     @Test
@@ -67,11 +72,7 @@ class VaultTest {
     }
 
     @Test
-    fun anEmptyVaultNeverOpensTheCipher() {
-        val never = object : VaultCipher {
-            override fun seal(plain: ByteArray): ByteArray = error("sealed")
-            override fun open(sealed: ByteArray): ByteArray = error("opened")
-        }
-        assertEquals("text", Vault(Files.createTempDirectory("vault").resolve("vault.bin").toFile(), never).scrub("text"))
+    fun anEmptyVaultNeverAsksForItsKey() {
+        assertEquals("text", Vault(Files.createTempDirectory("vault").resolve("vault.bin").toFile()) { error("asked") }.scrub("text"))
     }
 }

@@ -1,24 +1,15 @@
 package com.hiron.ren.voice
 
+import com.hiron.ren.core.BraveSearch
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.RenStore
-import com.hiron.ren.core.Freshness
-import com.hiron.ren.core.ImageItem
-import com.hiron.ren.core.PlaceItem
 import com.hiron.ren.core.SearchKind
-import com.hiron.ren.core.SearchQuery
+import com.hiron.ren.core.SearchResponse
 import com.hiron.ren.core.SearchResults
-import com.hiron.ren.core.VideoItem
-import com.hiron.ren.core.WebItem
 import io.elevenlabs.ClientTool
 import io.elevenlabs.ClientToolResult
-import org.json.JSONArray
-import org.json.JSONObject
 
-/**
- * The agents' seven search tools as client tools: each searches Brave from the phone ([search]), puts its results on
- * the tool's step in the chat, and tells the agent what is shown.
- */
+/** The agents' seven search tools, as client tools and on the phone's MCP server: each is one of Brave's endpoints. */
 public object SearchTools {
     public val NAMES: Map<String, SearchKind> = mapOf(
         "web_search" to SearchKind.Web, "news_search" to SearchKind.News, "image_search" to SearchKind.Images,
@@ -26,99 +17,17 @@ public object SearchTools {
         "llm_context" to SearchKind.Context,
     )
 
-    /** The tool definitions say "1-20, default 10". */
-    public const val DEFAULT_COUNT: Int = 10
-    public const val MAX_COUNT: Int = 20
-
-    public fun build(
-        search: suspend (SearchQuery) -> Result<SearchResults>,
-        update: ((RenState) -> RenState) -> Unit,
-    ): Map<String, ClientTool> = NAMES.keys.associateWith { name ->
+    public fun build(search: BraveSearch, update: ((RenState) -> RenState) -> Unit): Map<String, ClientTool> = NAMES.keys.associateWith { name ->
         object : ClientTool {
-            override suspend fun execute(parameters: Map<String, Any>): ClientToolResult = call(name, parameters, search, update).fold(
-                onSuccess = { ClientToolResult.success(it) },
-                onFailure = { ClientToolResult.failure(it.message ?: FAILED) },
-            )
+            override suspend fun execute(parameters: Map<String, Any>): ClientToolResult = ClientToolResult.success(call(name, parameters, search, update))
         }
     }
 
-    /**
-     * One call of the search tool [name]: searches, puts the results on the tool's step in the chat, and answers what
-     * the agent is told about them; a failure carries what to tell the agent.
-     */
-    public suspend fun call(
-        name: String,
-        parameters: Map<String, Any>,
-        search: suspend (SearchQuery) -> Result<SearchResults>,
-        update: ((RenState) -> RenState) -> Unit,
-    ): Result<String> {
-        val kind = NAMES[name] ?: return Result.failure(IllegalArgumentException("Unknown search tool $name."))
-        val query = query(kind, parameters) ?: return Result.failure(IllegalArgumentException("Say what to search for."))
-        return search(query).map { results ->
-            update { RenStore.searched(it, name, results) }
-            SearchSummary.forAgent(results)
-        }
+    /** Runs the search tool [name], puts what it found on the tool's step in the chat and answers the agent with Brave's response. */
+    public suspend fun call(name: String, parameters: Map<String, Any>, search: BraveSearch, update: ((RenState) -> RenState) -> Unit): String {
+        val response = search.search(NAMES.getValue(name), parameters)
+        val query = response.query?.ran ?: parameters["q"]?.toString().orEmpty()
+        update { RenStore.searched(it, name, SearchResults(query, response)) }
+        return BraveSearch.JSON.encodeToString(SearchResponse.serializer(), response)
     }
-
-    private const val FAILED = "Search failed. Try again."
-
-    /**
-     * The agent's parameters (Gson numbers and strings) as a query; null when there is nothing to search for. A
-     * freshness other than Brave's four codes is ignored. For [SearchKind.Context] the count is the number of pages.
-     */
-    internal fun query(kind: SearchKind, parameters: Map<String, Any>): SearchQuery? {
-        fun text(key: String) = (parameters[key] as? String)?.trim()?.takeIf { it.isNotEmpty() }
-        fun number(key: String) = (parameters[key] as? Number)?.toInt()
-        val q = text("q")
-        val location = if (kind == SearchKind.Places) text("location") else null
-        if (q == null && location == null) return null
-        return SearchQuery(
-            kind = kind,
-            q = q.orEmpty(),
-            count = if (kind in COUNTED) (number("count") ?: DEFAULT_COUNT).coerceIn(1, MAX_COUNT) else null,
-            freshness = if (kind in FRESH) Freshness.of(text("freshness")) else null,
-            location = location,
-            maxTokens = if (kind == SearchKind.Context) number("maximum_number_of_tokens") else null,
-        )
-    }
-
-    private val COUNTED = setOf(SearchKind.Web, SearchKind.News, SearchKind.Images, SearchKind.Videos, SearchKind.Places, SearchKind.Context)
-    private val FRESH = setOf(SearchKind.Web, SearchKind.News, SearchKind.Videos, SearchKind.Context)
-}
-
-/** What a search tool tells the agent about the results on screen, numbered in order. */
-public object SearchSummary {
-    private const val NOTE = "The user sees these results in the chat. Refer to them by name; don't read links aloud."
-
-    public fun forAgent(results: SearchResults): String {
-        if (results.kind == SearchKind.Answers) {
-            val citations = results.citations.map { JSONObject().put("n", it.number).put("url", it.url).maybe("snippet", it.snippet) }
-            return JSONObject().put("shown_on_screen", false).put("answer", results.answer.orEmpty()).put("citations", JSONArray(citations))
-                .put("note", "Only the sources are shown in the chat; give the answer yourself in a sentence or two.").toString()
-        }
-        val items = results.items.mapIndexed { i, item ->
-            val o = JSONObject().put("n", i + 1)
-            when (item) {
-                is WebItem -> if (results.kind == SearchKind.Context) {
-                    o.put("title", item.title).put("url", item.url).maybe("text", item.snippets.joinToString("\n").ifBlank { null })
-                } else {
-                    o.put("title", item.title).maybe("site", item.site).maybe("age", item.age).put("url", item.url)
-                        .maybe("snippet", item.description)
-                }
-                is ImageItem -> o.put("title", item.title).maybe("source", item.source).put("page_url", item.url)
-                    .put("image_url", item.image).put("thumbnail", item.thumbnail).maybe("width", item.width).maybe("height", item.height)
-                is VideoItem -> o.put("title", item.title).maybe("creator", item.creator).maybe("duration", item.duration)
-                    .maybe("views", item.views).maybe("age", item.age).put("url", item.url).put("plays_in_app", item.youtubeId != null)
-                is PlaceItem -> o.put("name", item.title).maybe("address", item.address).maybe("lat", item.at?.lat).maybe("long", item.at?.lng)
-                    .maybe("phone", item.phone).maybe("rating", item.rating).maybe("rating_max", item.ratingMax)
-                    .maybe("reviews", item.reviews).maybe("price", item.price)
-                    .maybe("hours_today", item.hoursToday.joinToString(", ") { "${it.opens}–${it.closes}" }.ifBlank { null })
-                    .maybe("distance", item.distance?.let { "${it.value} ${it.units}".trim() })
-            }
-        }
-        return JSONObject().put("shown_on_screen", true).put("note", NOTE).put("query", results.query)
-            .put("corrected_query", results.altered ?: JSONObject.NULL).put("results", JSONArray(items)).toString()
-    }
-
-    private fun JSONObject.maybe(key: String, value: Any?): JSONObject = if (value == null) this else put(key, value)
 }

@@ -24,7 +24,6 @@ public class Settings(context: Context) {
         get() = prefs.getString("answering_number", null) ?: BuildConfig.DEFAULT_ANSWERING_NUMBER
         set(value) = prefs.edit().putString("answering_number", value.trim()).apply()
 
-    /** The Brave Search plan's key, for the agents' search tools (web, news, images, videos, places, page text). */
     /** The open tabs, as [com.hiron.ren.browser.BrowserStore] writes them. */
     public var browserTabs: String?
         get() = prefs.getString("browser_tabs", null)
@@ -135,21 +134,20 @@ public class Settings(context: Context) {
         get() = prefs.getString("browser_history", null)
         set(value) = prefs.edit().putString("browser_history", value).apply()
 
-    public var braveSearchKey: String
+    /** The Brave Search plan's key, for the agents' search tools (web, news, images, videos, places, page text). */
+    public val braveSearchKey: String
         get() = prefs.getString("brave_search_key", null) ?: BuildConfig.DEFAULT_BRAVE_SEARCH_KEY
-        set(value) = prefs.edit().putString("brave_search_key", value.trim()).apply()
 
     /** The Brave Answers plan's key, for the `answers` tool. */
-    public var braveAnswersKey: String
+    public val braveAnswersKey: String
         get() = prefs.getString("brave_answers_key", null) ?: BuildConfig.DEFAULT_BRAVE_ANSWERS_KEY
-        set(value) = prefs.edit().putString("brave_answers_key", value.trim()).apply()
 
-    /** Whether the one-time permission request has been shown. */
     /** The first run's page (ren://welcome) is through; the phone's own setup comes next. */
     public var welcomed: Boolean
         get() = prefs.getBoolean("welcomed", false)
         set(value) = prefs.edit().putBoolean("welcomed", value).apply()
 
+    /** Whether the phone's own setup has been shown. */
     public var onboarded: Boolean
         get() = prefs.getBoolean("onboarded", false)
         set(value) = prefs.edit().putBoolean("onboarded", value).apply()
@@ -193,14 +191,12 @@ public class Settings(context: Context) {
         set(value) = prefs.edit().putString("ren_voice", value?.json()?.toString()).apply()
 
     /** The bearer token for the workspace VM: the Strands agents, Oubli's hub and Oubli's search. */
-    public var geminiToken: String
+    public val geminiToken: String
         get() = prefs.getString("gemini_token", null) ?: BuildConfig.DEFAULT_GEMINI_TOKEN
-        set(value) = prefs.edit().putString("gemini_token", value.trim()).apply()
 
     /** Oubli's hub on the workspace VM, as a WebSocket base. */
-    public var hubUrl: String
+    public val hubUrl: String
         get() = prefs.getString("hub_url", null) ?: DEFAULT_HUB_URL
-        set(value) = prefs.edit().putString("hub_url", value.trim()).apply()
 
     public fun granted(action: PermAction): Boolean = prefs.getString(action.variable, PROMPT) == GRANTED
 

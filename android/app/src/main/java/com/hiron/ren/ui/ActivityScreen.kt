@@ -1,6 +1,5 @@
 package com.hiron.ren.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,9 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -42,11 +39,12 @@ import com.hiron.ren.core.RenState
 import com.hiron.ren.core.LogEntry
 import com.hiron.ren.device.Times
 import java.text.DateFormat
-import java.util.Calendar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
-import java.util.Locale
 import org.json.JSONArray
-import org.json.JSONObject
 
 /** The trace's display heading. */
 private val TraceTitle = Type.heading
@@ -64,14 +62,13 @@ private val TraceText = Type.body.copy(fontSize = 14.sp, lineHeight = 20.sp)
  * What Oubli did and what it has scheduled: pending reminders, then the activity log as a trace grouped by day
  * (newest first), each day under an eyebrow.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
     val p = LocalPalette.current
     val gutter = gutter()
     var reminders by remember { mutableStateOf(JSONArray()) }
     LaunchedEffect(state.log.size) {
-        reminders = (runtime.reminders.list().data as? JSONObject)?.optJSONArray("reminders") ?: JSONArray()
+        reminders = runtime.reminders.list().getJSONArray("reminders")
     }
     val time = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
     val days = remember(state.log) { state.log.asReversed().groupBy { dayOf(it.at) } }
@@ -81,8 +78,8 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
         if (reminders.length() > 0) {
             item(key = "reminders") {
                 Reminders(reminders, Modifier.padding(start = gutter, end = gutter).enter(0)) { id ->
-                    val _ = runtime.reminders.cancel(id)
-                    reminders = (runtime.reminders.list().data as? JSONObject)?.optJSONArray("reminders") ?: JSONArray()
+                    val _ = runtime.reminders.remove(id)
+                    reminders = runtime.reminders.list().getJSONArray("reminders")
                 }
             }
         }
@@ -122,10 +119,6 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
 /** What Oubli is doing while an agent works on a request. */
 private val WORKING = setOf(Activity.Thinking, Activity.Working, Activity.Waiting)
 
-/** Screen gutters: 20dp, and 16dp on phones under 360dp wide. */
-@Composable
-private fun gutter(): Dp = if (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 360.dp) 16.dp else 20.dp
-
 /** Reminders Oubli has set, soonest first, each with a cancel key. */
 @Composable
 private fun Reminders(reminders: JSONArray, modifier: Modifier, onCancel: (String) -> Unit) {
@@ -141,50 +134,40 @@ private fun Reminders(reminders: JSONArray, modifier: Modifier, onCancel: (Strin
             Rule(Modifier.padding(horizontal = 18.dp), color = p.line)
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val due = Times.parse(r.optString("at"))
+                    val due = Date(Times.parse(r.getString("at")))
                     Text(
-                        due?.let { android.text.format.DateFormat.format("EEE d MMM", Date(it)).toString() + " · " + time.format(Date(it)) } ?: r.optString("at"),
+                        android.text.format.DateFormat.format("EEE d MMM", due).toString() + " · " + time.format(due),
                         style = TraceTime, color = p.ink2,
                     )
-                    Text(r.optString("text"), style = Type.body, color = p.ink)
+                    Text(r.getString("text"), style = Type.body, color = p.ink)
                 }
-                Keycap("Cancel", { onCancel(r.optString("id")) })
+                Keycap("Cancel", { onCancel(r.getString("id")) })
             }
         }
     }
 }
 
-private fun dayOf(at: Long): Long = Calendar.getInstance().apply {
-    timeInMillis = at
-    set(Calendar.HOUR_OF_DAY, 0)
-    set(Calendar.MINUTE, 0)
-    set(Calendar.SECOND, 0)
-    set(Calendar.MILLISECOND, 0)
-}.timeInMillis
+private fun dayOf(at: Long): LocalDate = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
 
 /** A day of the trace: its name and date as an eyebrow, then a hairline to the edge. It sticks while its day scrolls. */
 @Composable
-private fun DayHeader(day: Long, gutter: Dp) {
+private fun DayHeader(day: LocalDate, gutter: Dp) {
     val p = LocalPalette.current
-    val today = dayOf(System.currentTimeMillis())
+    val today = LocalDate.now()
     val name = when (day) {
         today -> "Today"
-        dayOf(today - 12 * 3_600_000L) -> "Yesterday"
-        else -> android.text.format.DateFormat.format("EEEE", Date(day)).toString()
+        today.minusDays(1) -> "Yesterday"
+        else -> DateTimeFormatter.ofPattern("EEEE").format(day)
     }
-    val date = android.text.format.DateFormat.format("d MMM", Date(day)).toString()
     Row(
         Modifier.fillMaxWidth().background(p.bg).padding(start = gutter, end = gutter, top = 18.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Eyebrow("$name · $date", tone = Tone.Neutral, dot = false)
+        Eyebrow("$name · ${DateTimeFormatter.ofPattern("d MMM").format(day)}", tone = Tone.Neutral, dot = false)
         Spacer(Modifier.width(14.dp))
         Rule(Modifier.weight(1f), color = p.line)
     }
 }
-
-/** A log kind's label in sentence case. */
-private fun kindLabel(word: String, locale: Locale): String = word.lowercase(locale).replaceFirstChar { it.titlecase(locale) }
 
 /**
  * One step of the trace: the time in small mono figures, a dot in the kind's tone on a hairline spine (breathing
@@ -194,7 +177,6 @@ private fun kindLabel(word: String, locale: Locale): String = word.lowercase(loc
 private fun TraceRow(e: LogEntry, at: String, first: Boolean, last: Boolean, live: Boolean, gutter: Dp) {
     val p = LocalPalette.current
     val density = LocalDensity.current
-    val locale = LocalConfiguration.current.locales[0]
     val (word, tone) = Plain.kind(e.kind)
     val color = tone.color()
     // The node sits on the middle of the first line, and the time column grows with the text size.
@@ -213,7 +195,7 @@ private fun TraceRow(e: LogEntry, at: String, first: Boolean, last: Boolean, liv
             Box(Modifier.align(Alignment.TopCenter).padding(top = nodeY - 3.5.dp)) { SignalDot(color, live = live, size = 7.dp) }
         }
         Column(Modifier.weight(1f).padding(start = 10.dp, top = TraceTop, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(kindLabel(word, locale), style = Type.caption.copy(lineHeight = TraceTime.lineHeight), color = if (live) color else p.ink2, maxLines = 1)
+            Text(word, style = Type.caption.copy(lineHeight = TraceTime.lineHeight), color = if (live) color else p.ink2, maxLines = 1)
             Text(Plain.log(e.kind, e.text), style = TraceText, color = p.ink)
         }
     }

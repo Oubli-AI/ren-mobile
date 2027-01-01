@@ -61,8 +61,14 @@ internal class BrowserTools(
     )
 
     /** Runs the browser tool [name]; every call touches the WebViews on the main thread. */
-    suspend fun call(name: String, input: JSONObject): CallToolResult = withContext(Dispatchers.Main) {
-        runCatching { run(name, input) }.getOrElse { CallToolResult.error(it.message ?: "The browser couldn't do that.") }
+    suspend fun call(name: String, input: JSONObject): CallToolResult = withContext(Dispatchers.Main) { run(name, input) }
+
+    /** [call] for the ElevenLabs agents, in the app and in Oubli's pages, whose client tools answer with text or throw. */
+    suspend fun text(name: String, input: JSONObject): String {
+        val answer = call(name, input)
+        val text = vault.scrub(answer.content.filterIsInstance<TextContent>().joinToString("\n") { it.text })
+        check(answer.isError != true) { text }
+        return text
     }
 
     private suspend fun run(name: String, input: JSONObject): CallToolResult = when (name) {

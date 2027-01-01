@@ -1,8 +1,8 @@
 package com.hiron.ren.device
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -12,49 +12,51 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.ZoneId
 
+/** The name the phone shows for the app [pkg], or [pkg] itself once the app is gone. */
+internal fun Context.appLabel(pkg: String): String = try {
+    packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+} catch (_: PackageManager.NameNotFoundException) {
+    pkg
+}
+
 /** Launching apps, handing drafts to the mail app, and the phone's own status. */
 public class Apps(private val context: Context, private val isVisible: () -> Boolean) {
 
     private data class App(val label: String, val pkg: String)
 
-    public fun list(query: String?): ToolResult {
-        val needle = query?.lowercase()
-        val apps = launcherApps().filter { needle == null || it.label.lowercase().contains(needle) || it.pkg.contains(needle) }
-        return ToolResult.ok(
-            JSONObject().put("apps", JSONArray(apps.map { JSONObject().put("name", it.label).put("package", it.pkg) })),
-        )
+    public fun list(query: String?): JSONObject {
+        val apps = launcherApps().filter { query == null || it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true) }
+        return JSONObject().put("apps", JSONArray(apps.map { JSONObject().put("name", it.label).put("package", it.pkg) }))
     }
 
-    public fun open(app: String): ToolResult {
+    public fun open(app: String): JSONObject {
         val all = launcherApps()
-        val needle = app.trim().lowercase()
-        val match = all.firstOrNull { it.pkg == app.trim() }
-            ?: all.firstOrNull { it.label.lowercase() == needle }
-            ?: all.firstOrNull { it.label.lowercase().startsWith(needle) }
-            ?: all.firstOrNull { it.label.lowercase().contains(needle) }
-            ?: return ToolResult.error("No installed app matches \"$app\". Use apps_list to see what's installed.")
+        val name = app.trim()
+        val match = all.firstOrNull { it.pkg == name }
+            ?: all.firstOrNull { it.label.equals(name, ignoreCase = true) }
+            ?: all.firstOrNull { it.label.startsWith(name, ignoreCase = true) }
+            ?: all.firstOrNull { it.label.contains(name, ignoreCase = true) }
+            ?: error("No installed app matches \"$app\". Use apps_list to see what's installed.")
         val intent = context.packageManager.getLaunchIntentForPackage(match.pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            ?: return ToolResult.error("${match.label} can't be launched.")
-        return launch(intent, "Open ${match.label}", "Oubli is ready to open ${match.label}.")
-            .let { how -> ToolResult.ok(JSONObject().put("app", match.label).put("package", match.pkg).put("opened", how)) }
+            ?: error("${match.label} can't be launched.")
+        val how = launch(intent, "Open ${match.label}", "Oubli is ready to open ${match.label}.")
+        return JSONObject().put("app", match.label).put("package", match.pkg).put("opened", how)
     }
 
-    public fun emailDraft(to: String, subject: String, body: String): ToolResult {
-        val uri = Uri.parse("mailto:" + Uri.encode(to.trim()).replace("%40", "@").replace("%2C", ","))
-        val intent = Intent(Intent.ACTION_SENDTO, uri)
-            .putExtra(Intent.EXTRA_EMAIL, to.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toTypedArray())
+    /** Writes a draft in the mail app, as https://developer.android.com/guide/components/intents-common#Email has it. */
+    public fun emailDraft(to: String?, subject: String?, body: String?): JSONObject {
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+            .putExtra(Intent.EXTRA_EMAIL, to?.split(',')?.map(String::trim)?.toTypedArray())
             .putExtra(Intent.EXTRA_SUBJECT, subject)
             .putExtra(Intent.EXTRA_TEXT, body)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (intent.resolveActivity(context.packageManager) == null) return ToolResult.error("No email app is installed.")
-        val how = launch(intent, "Email draft: ${subject.ifBlank { "(no subject)" }}", "To ${to.ifBlank { "(no recipient)" }}. Tap to review and send.")
-        return ToolResult.ok(
-            JSONObject().put("draft", true).put("delivered", how)
-                .put("note", "The draft is in the user's mail app; it is sent only when they press Send there."),
-        )
+        check(intent.resolveActivity(context.packageManager) != null) { "No email app is installed." }
+        val how = launch(intent, "Email draft: ${subject ?: "(no subject)"}", "To ${to ?: "(no recipient)"}. Tap to review and send.")
+        return JSONObject().put("draft", true).put("delivered", how)
+            .put("note", "The draft is in the user's mail app; it is sent only when they press Send there.")
     }
 
-    public fun status(): ToolResult {
+    public fun status(): JSONObject {
         val battery = context.getSystemService(BatteryManager::class.java)
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
@@ -64,32 +66,26 @@ public class Apps(private val context: Context, private val isVisible: () -> Boo
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
             else -> "other"
         }
-        return ToolResult.ok(
-            JSONObject()
-                .put("time", Times.format(System.currentTimeMillis()))
-                .put("timezone", ZoneId.systemDefault().id)
-                .put("battery_percent", battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: JSONObject.NULL)
-                .put("charging", battery?.isCharging ?: JSONObject.NULL)
-                .put("network", network)
-                .put("notification_access", RenNotificationListener.connected)
-                .put("app_operator", ScreenOperator.connected),
-        )
+        return JSONObject()
+            .put("time", Times.format(System.currentTimeMillis()))
+            .put("timezone", ZoneId.systemDefault().id)
+            .put("battery_percent", battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: JSONObject.NULL)
+            .put("charging", battery?.isCharging ?: JSONObject.NULL)
+            .put("network", network)
+            .put("notification_access", RenNotificationListener.connected)
+            .put("app_operator", ScreenOperator.connected)
     }
 
     /**
-     * Starts [intent] directly when Android allows it (Oubli on screen, or its accessibility service bound),
-     * otherwise posts a notification the user taps. Returns "opened" or "notification".
+     * Starts [intent] with Oubli's screen in front, or with its accessibility service on, which Android binds with the
+     * right to start activities: two of the cases where Android lets an app
+     * (https://developer.android.com/guide/components/activities/background-starts). Otherwise posts a notification that
+     * starts it when the user taps it. Returns "opened" or "notification".
      */
     private fun launch(intent: Intent, title: String, text: String): String {
         if (isVisible() || ScreenOperator.connected) {
-            try {
-                context.startActivity(intent)
-                return "opened"
-            } catch (e: ActivityNotFoundException) {
-                throw SecurityException("no app can handle this")
-            } catch (e: RuntimeException) {
-                // Background launch refused; fall back to a notification.
-            }
+            context.startActivity(intent)
+            return "opened"
         }
         Notifications.action(context, title, text, intent)
         return "notification"

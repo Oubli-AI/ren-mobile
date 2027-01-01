@@ -26,6 +26,8 @@ import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.voice.AgentMode
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -39,6 +41,7 @@ import androidx.webkit.WebViewFeature
 import com.hiron.ren.core.Activity
 import com.hiron.ren.core.RenState
 import com.hiron.ren.voice.Presence
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -142,10 +145,14 @@ public sealed interface VoiceTap {
 public fun VoiceScreenView(shown: VoiceShown, level: Flow<Float>, onTap: (VoiceTap) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val tap by rememberUpdatedState(onTap)
-    val host = remember { VoiceHost(context) { tap(it) } }
-    AndroidView(factory = { host.webView }, onRelease = { it.destroy() }, modifier = modifier.testTag(VOICE_TAG))
-    LaunchedEffect(host, shown) { host.show(shown.payload()) }
-    LaunchedEffect(host, level) { level.collect(host::level) }
+    // A page whose renderer died comes back as a new one.
+    var life by remember { mutableIntStateOf(0) }
+    key(life) {
+        val host = remember { VoiceHost(context, onTap = { tap(it) }, onGone = { life++ }) }
+        AndroidView(factory = { host.webView }, onRelease = { it.destroy() }, modifier = modifier.testTag(VOICE_TAG))
+        LaunchedEffect(host, shown) { host.show(shown.payload()) }
+        LaunchedEffect(host, level) { level.collect(host::level) }
+    }
 }
 
 /**
@@ -199,9 +206,8 @@ public fun VoiceHome(runtime: RenRuntime, state: RenState, listen: () -> Unit, m
 private const val SCREEN = "screen"
 
 /** The voice page's WebView: it loads only the app's assets and talks back only through the `RenVoice` listener. */
-private class VoiceHost(context: Context, private val onTap: (VoiceTap) -> Unit) {
-    private var ready = false
-    private var pending: String? = null
+private class VoiceHost(context: Context, private val onTap: (VoiceTap) -> Unit, onGone: () -> Unit) {
+    private val ready = CompletableDeferred<Unit>()
 
     @SuppressLint("SetJavaScriptEnabled")
     val webView: WebView = WebView(context).apply {
@@ -223,20 +229,14 @@ private class VoiceHost(context: Context, private val onTap: (VoiceTap) -> Unit)
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
 
-            // The page's renderer died: the screen stays empty until it shows again.
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                ready = false
-                view.visibility = android.view.View.GONE
+                onGone()
                 return true
-            }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) onMessage("""{"type":"ready"}""")
             }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(this, "RenVoice", setOf(VoicePage.ORIGIN)) { _, message, _, isMainFrame, _ ->
-                if (isMainFrame) onMessage(message.data.orEmpty())
+                if (isMainFrame) onMessage(JSONObject(checkNotNull(message.data)))
             }
         }
         // The globe's page and data come from the server's Oubli, whose pass is the cookie the browser keeps (Browser.kt).
@@ -244,28 +244,24 @@ private class VoiceHost(context: Context, private val onTap: (VoiceTap) -> Unit)
         loadUrl(VoicePage.PAGE)
     }
 
-    fun show(payload: String) {
-        pending = payload
-        if (ready) webView.evaluateJavascript("window.renVoice.show($payload)", null)
+    suspend fun show(payload: String) {
+        ready.await()
+        webView.evaluateJavascript("window.renVoice.show($payload)", null)
     }
 
     fun level(level: Float) {
-        if (ready) webView.evaluateJavascript("window.renVoice.level($level)", null)
+        if (ready.isCompleted) webView.evaluateJavascript("window.renVoice.level($level)", null)
     }
 
-    private fun onMessage(data: String) {
-        val message = runCatching { JSONObject(data) }.getOrNull() ?: return
-        when (message.optString("type")) {
-            "ready" -> {
-                ready = true
-                pending?.let(::show)
-            }
+    private fun onMessage(message: JSONObject) {
+        when (message.getString("type")) {
+            "ready" -> { val _ = ready.complete(Unit) }
             "mic" -> onTap(VoiceTap.Mic)
             "end" -> onTap(VoiceTap.End)
             "offer" -> onTap(VoiceTap.Offer)
-            "answer" -> onTap(VoiceTap.Answer(message.optString("id"), message.optBoolean("yes"), message.optBoolean("always")))
-            "send" -> message.optString("text").takeIf { it.isNotBlank() }?.let { onTap(VoiceTap.Send(it)) }
-            "more" -> onTap(VoiceTap.More(message.optString("id")))
+            "answer" -> onTap(VoiceTap.Answer(message.getString("id"), message.getBoolean("yes"), message.getBoolean("always")))
+            "send" -> message.getString("text").takeIf { it.isNotBlank() }?.let { onTap(VoiceTap.Send(it)) }
+            "more" -> onTap(VoiceTap.More(message.getString("id")))
         }
     }
 

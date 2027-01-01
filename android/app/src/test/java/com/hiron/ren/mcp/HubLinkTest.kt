@@ -7,23 +7,24 @@ import com.hiron.ren.browser.BrowserStore
 import com.hiron.ren.browser.Favorites
 import com.hiron.ren.browser.SearchLevel
 import com.hiron.ren.core.Crashes
-import com.hiron.ren.device.ToolResult
 import com.hiron.ren.testing.chase
 import com.hiron.ren.testing.vault
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.SearchTools
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.header
+import io.ktor.server.response.respond
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
-import io.ktor.websocket.CloseReason
-import io.ktor.websocket.close
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.server.WebSocketMcpServerTransport
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
@@ -47,17 +48,19 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 /**
- * The phone's link to the hub over a real WebSocket. The far end stands where Oubli's hub stands: it checks the bearer
- * token and is an MCP client on the socket the phone dialed, with the SDK's own client and transport.
+ * The phone's link to the hub over a real WebSocket. The far end stands where Oubli's hub stands: it refuses a wrong
+ * bearer token with a 401, as Caddy does before the hub, and is an MCP client on the socket the phone dialed, with the
+ * SDK's own client and transport.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HubLinkTest {
     private val token = "test-token"
     private val calls = mutableListOf<Pair<String, String>>()
-    private var answer = ToolResult.ok(JSONObject().put("battery", 80))
+    private var answer: () -> String = { """{"battery":80}""" }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var hubClient = CompletableDeferred<Client>()
     private val vault = vault().apply { save(chase) }
@@ -69,12 +72,14 @@ class HubLinkTest {
     fun start() {
         hub = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
             install(WebSockets)
+            intercept(ApplicationCallPipeline.Plugins) {
+                if (call.request.header(HttpHeaders.Authorization) != "Bearer $token") {
+                    call.respond(HttpStatusCode.Unauthorized)
+                    finish()
+                }
+            }
             routing {
                 webSocket("/attach/phone", protocol = "mcp") {
-                    if (call.request.header(HttpHeaders.Authorization) != "Bearer $token") {
-                        close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "no token"))
-                        return@webSocket
-                    }
                     val client = Client(Implementation(name = "hub", version = "0"))
                     client.connect(WebSocketMcpServerTransport(this))
                     hubClient.complete(client)
@@ -94,12 +99,12 @@ class HubLinkTest {
             level = { SearchLevel.Default },
             approve = { input ->
                 calls += "request_approval" to input.toString()
-                Result.success("""{"approved":true,"remember_decision":false}""")
+                """{"approved":true,"remember_decision":false}"""
             },
             search = if (searches) {
                 { name, input ->
                     calls += name to input.toString()
-                    if (input.has("q")) Result.success("""{"shown_on_screen":true}""") else Result.failure(IllegalArgumentException("Say what to search for."))
+                    if (input.has("q")) """{"type":"news"}""" else throw IOException("Brave answered 422: {}")
                 }
             } else {
                 null
@@ -113,10 +118,10 @@ class HubLinkTest {
             crashes = { Crashes.report(context) },
         ) { tool, input ->
             calls += tool to input.toString()
-            answer
+            answer()
         }
         val port = runBlocking { hub.engine.resolvedConnectors().first().port }
-        link = HubLink(scope, { "ws://127.0.0.1:$port" }, { withToken }, "test") { server.build() }
+        link = HubLink(scope, { "ws://127.0.0.1:$port" }, { withToken }) { server.build() }
         link.start()
     }
 
@@ -124,7 +129,6 @@ class HubLinkTest {
 
     @After
     fun stop() {
-        link.stop()
         scope.cancel()
         hub.stop(200, 1000)
     }
@@ -183,9 +187,9 @@ class HubLinkTest {
         attach()
         val found = client().callTool("news_search", mapOf("q" to "rain"))
         val empty = client().callTool("web_search", emptyMap())
-        assertEquals(listOf("""{"shown_on_screen":true}"""), found.content.filterIsInstance<TextContent>().map { it.text })
+        assertEquals(listOf("""{"type":"news"}"""), found.content.filterIsInstance<TextContent>().map { it.text })
         assertEquals(true, empty.isError)
-        assertEquals(listOf("Say what to search for."), empty.content.filterIsInstance<TextContent>().map { it.text })
+        assertEquals(listOf("Error executing tool web_search: Brave answered 422: {}"), empty.content.filterIsInstance<TextContent>().map { it.text })
     }
 
     @Test
@@ -196,10 +200,10 @@ class HubLinkTest {
         assertNotEquals(true, result.isError)
         assertEquals(listOf("""{"battery":80}"""), result.content.filterIsInstance<TextContent>().map { it.text })
 
-        answer = ToolResult(false, null)
+        answer = { error("This phone cannot send SMS.") }
         val failed = client().callTool("device_status", emptyMap())
         assertEquals(true, failed.isError)
-        assertEquals(listOf("The action failed on the phone."), failed.content.filterIsInstance<TextContent>().map { it.text })
+        assertEquals(listOf("Error executing tool device_status: This phone cannot send SMS."), failed.content.filterIsInstance<TextContent>().map { it.text })
     }
 
     @Test
@@ -209,7 +213,7 @@ class HubLinkTest {
         assertEquals(listOf(vault.listing().toString()), listed.content.filterIsInstance<TextContent>().map { it.text })
 
         // A phone tool's answer that holds a value from the vault reaches the agent without it.
-        answer = ToolResult.ok(JSONObject().put("text", "your password is hunter2-secret"))
+        answer = { """{"text":"your password is hunter2-secret"}""" }
         val read = client().callTool("sms_list", emptyMap())
         assertEquals(listOf("""{"text":"your password is [vault: Chase › password]"}"""), read.content.filterIsInstance<TextContent>().map { it.text })
 
@@ -223,8 +227,19 @@ class HubLinkTest {
     fun aWrongTokenNeverAttachesAndTheLinkKeepsTrying() = runBlocking {
         attach(withToken = "wrong")
         val state = withTimeout(30_000) { link.state.first { it is HubState.Retrying } }
-        assertTrue(state is HubState.Retrying)
+        assertEquals(HubState.Retrying("401 Unauthorized"), state)
         assertTrue(!hubClient.isCompleted)
         assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun thePhoneAttachesAgainWhenTheSocketCloses() = runBlocking {
+        attach()
+        val first = client()
+        hubClient = CompletableDeferred()
+        first.close()
+        val tools = client().listTools().tools
+        assertTrue(tools.isNotEmpty())
+        assertEquals(HubState.Attached, link.state.value)
     }
 }

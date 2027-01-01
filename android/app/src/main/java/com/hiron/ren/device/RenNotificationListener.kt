@@ -43,14 +43,10 @@ public class RenNotificationListener : NotificationListenerService() {
 
     /** Starts the passive location log once Location is allowed; asking again changes nothing. */
     private fun locate() {
-        val located = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-            .any { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        if (located) {
-            try {
-                getSystemService(LocationManager::class.java)?.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 0L, 0f, fixes, mainLooper)
-            } catch (_: SecurityException) {
-            }
-        }
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
+        ) return
+        getSystemService(LocationManager::class.java)?.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 0L, 0f, fixes, mainLooper)
     }
 
     /** What each notification last said, so an ongoing one (a call, music, navigation) is logged only when it changes. */
@@ -58,17 +54,17 @@ public class RenNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName) return
-        val whole = record(this, sbn, whole = true) ?: return
-        val text = whole.optString("title") + "\n" + whole.optString("text") + "\n" + whole.optJSONArray("messages")
-        if (said.put(sbn.key, text) != text) ActivityLog.add(this, "notification", sbn.postTime, whole)
-        record(this, sbn)?.let(posted)
+        val record = record(this, sbn) ?: return
+        val text = record.getString("title") + "\n" + record.getString("text") + "\n" + record.getJSONArray("messages")
+        if (said.put(sbn.key, text) != text) ActivityLog.add(this, "notification", sbn.postTime, record)
+        if (!sbn.isOngoing) posted(record)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
         if (sbn.packageName == packageName) return
         said.remove(sbn.key)
-        val r = record(this, sbn, whole = true) ?: return
-        ActivityLog.add(this, "notification_removed", System.currentTimeMillis(), r.put("reason", REMOVED[reason] ?: reason.toString()))
+        val record = record(this, sbn) ?: return
+        ActivityLog.add(this, "notification_removed", System.currentTimeMillis(), record.put("reason", REMOVED[reason] ?: reason.toString()))
     }
 
     override fun onListenerDisconnected() {
@@ -104,85 +100,60 @@ public class RenNotificationListener : NotificationListenerService() {
         @Volatile
         public var posted: (JSONObject) -> Unit = {}
 
-        public fun list(context: Context, app: String?): ToolResult {
-            val listener = instance ?: return notConnected()
-            val needle = app?.lowercase()
-            val rows = JSONArray()
-            listener.activeNotifications.orEmpty()
-                .filter { it.packageName != context.packageName }
+        /** The notifications showing now, newest first, ongoing ones left out; with an [app], that app's. */
+        public fun list(app: String?): JSONObject {
+            val listener = instance ?: notConnected()
+            val rows = listener.activeNotifications.filter { it.packageName != listener.packageName && !it.isOngoing }
                 .sortedByDescending { it.postTime }
-                .forEach { sbn ->
-                    val r = record(listener, sbn) ?: return@forEach
-                    if (needle != null && !r.optString("app").lowercase().contains(needle) && !sbn.packageName.contains(needle)) {
-                        return@forEach
-                    }
-                    if (rows.length() < 40) rows.put(r)
-                }
-            return ToolResult.ok(JSONObject().put("notifications", rows))
+                .mapNotNull { record(listener, it) }
+                .filter { app == null || it.getString("app").contains(app, ignoreCase = true) || it.getString("package").contains(app, ignoreCase = true) }
+            return JSONObject().put("notifications", JSONArray(rows))
         }
 
-        public fun reply(context: Context, key: String, text: String): ToolResult {
-            val listener = instance ?: return notConnected()
-            val sbn = listener.activeNotifications.orEmpty().firstOrNull { it.key == key }
-                ?: return ToolResult.error("That notification is gone (read or dismissed). List notifications again.")
-            val action = replyAction(sbn.notification)
-                ?: return ToolResult.error("${appLabel(context, sbn.packageName)} doesn't offer a reply on this notification.")
-            val inputs = action.remoteInputs
-            val results = Bundle().apply { inputs.filter { it.allowFreeFormInput }.forEach { putCharSequence(it.resultKey, text) } }
+        public fun reply(key: String, text: String): JSONObject {
+            val listener = instance ?: notConnected()
+            val sbn = listener.getActiveNotifications(arrayOf(key)).firstOrNull()
+                ?: error("That notification is gone (read or dismissed). List notifications again.")
+            val app = listener.appLabel(sbn.packageName)
+            val action = replyAction(sbn.notification) ?: error("$app doesn't offer a reply on this notification.")
+            val results = Bundle().apply { action.remoteInputs.filter { it.allowFreeFormInput }.forEach { putCharSequence(it.resultKey, text) } }
             val fill = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            RemoteInput.addResultsToIntent(inputs, fill, results)
-            action.actionIntent.send(context, 0, fill)
-            return ToolResult.ok(
-                JSONObject().put("replied", true).put("app", appLabel(context, sbn.packageName))
-                    .put("to", sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()),
-            )
+            RemoteInput.addResultsToIntent(action.remoteInputs, fill, results)
+            action.actionIntent.send(listener, 0, fill)
+            return JSONObject().put("replied", true).put("app", app)
+                .put("to", sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty())
         }
 
-        /**
-         * One notification as the tools show it: ongoing ones left out, the text cut at 1,000 characters and the last 6
-         * messages. [whole] is how [ActivityLog] keeps it: ongoing ones too (`ongoing`), all the text and every message.
-         */
-        private fun record(context: Context, sbn: StatusBarNotification, whole: Boolean = false): JSONObject? {
+        /** One notification as the tools, the Context Agent and [ActivityLog] have it; null for a group's summary or one without words. */
+        private fun record(context: Context, sbn: StatusBarNotification): JSONObject? {
             val n = sbn.notification
-            val ongoing = n.flags and Notification.FLAG_ONGOING_EVENT != 0
-            if (ongoing && !whole) return null
-            if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+            if (NotificationCompat.isGroupSummary(n)) return null
             val extras = n.extras
             val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
                 ?.toString().orEmpty()
             if (title.isBlank() && text.isBlank()) return null
-            val messages = JSONArray()
-            NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)?.messages?.let { if (whole) it else it.takeLast(6) }?.forEach { m ->
-                messages.put(
-                    JSONObject().put("from", m.person?.name?.toString() ?: "me").put("text", m.text?.toString().orEmpty())
-                        .put("at", Times.format(m.timestamp)),
-                )
+            val messages = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)?.messages.orEmpty().map { m ->
+                JSONObject().put("from", m.person?.name?.toString() ?: "me").put("text", m.text?.toString().orEmpty())
+                    .put("at", Times.format(m.timestamp))
             }
             return JSONObject()
                 .put("key", sbn.key)
-                .put("app", appLabel(context, sbn.packageName))
+                .put("app", context.appLabel(sbn.packageName))
                 .put("package", sbn.packageName)
                 .put("title", title)
-                .put("text", if (whole) text else text.take(1000))
-                .put("messages", messages)
+                .put("text", text)
+                .put("messages", JSONArray(messages))
                 .put("category", n.category ?: JSONObject.NULL)
                 .put("at", Times.format(sbn.postTime))
                 .put("can_reply", replyAction(n) != null)
-                .apply { if (ongoing) put("ongoing", true) }
+                .apply { if (sbn.isOngoing) put("ongoing", true) }
         }
 
         private fun replyAction(n: Notification): Notification.Action? =
             n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
 
-        private fun appLabel(context: Context, pkg: String): String = try {
-            val pm = context.packageManager
-            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-        } catch (e: Exception) {
-            pkg
-        }
-
-        private fun notConnected() = ToolResult.error(
+        private fun notConnected(): Nothing = error(
             "Oubli can't see notifications yet. Ask the user to open Oubli › Settings › What Oubli can use › Notification access " +
                 "and turn Oubli on.",
         )

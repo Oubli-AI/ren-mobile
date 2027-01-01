@@ -6,6 +6,7 @@ activityCompose = "1.12.4"
 lifecycle = "2.10.0"
 coreKtx = "1.18.0"
 webkit = "1.17.1"
+window = "1.5.0"
 biometric = "1.1.0"
 # biometric 1.1.0 pulls fragment 1.2.5, whose FragmentActivity rejects Activity Result request codes
 # (crash on every permission request); 1.3+ removed that check.
@@ -13,6 +14,9 @@ fragment = "1.8.9"
 work = "2.11.2"
 coroutines = "1.11.0"
 okhttp = "4.12.0"
+# 3.5.0 is the newest Coil built for Compose 1.11, which the BOM gives; 3.6 brings Compose 1.12 with it.
+coil = "3.5.0"
+commonmark = "0.33.0"
 junit = "4.13.2"
 orgJson = "20260814"
 robolectric = "4.16"
@@ -30,6 +34,7 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
+androidx-window = { module = "androidx.window:window", version.ref = "window" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 androidx-fragment = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
@@ -41,6 +46,9 @@ compose-material-icons = { module = "androidx.compose.material:material-icons-ex
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 junit = { module = "junit:junit", version.ref = "junit" }
 org-json = { module = "org.json:json", version.ref = "orgJson" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
@@ -54,6 +62,7 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
+okhttp-sse = { module = "com.squareup.okhttp3:okhttp-sse", version.ref = "okhttp" }
 okhttp-dnsoverhttps = { module = "com.squareup.okhttp3:okhttp-dnsoverhttps", version.ref = "okhttp" }
 mozilla-publicsuffixlist = { module = "org.mozilla.components:lib-publicsuffixlist", version.ref = "mozillaComponents" }
 mozilla-sitepermissions = { module = "org.mozilla.components:feature-sitepermissions", version.ref = "mozillaComponents" }
@@ -63,3 +72,4 @@ mozilla-concept-engine = { module = "org.mozilla.components:concept-engine", ver
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

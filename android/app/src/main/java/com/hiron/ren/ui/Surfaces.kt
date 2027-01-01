@@ -1,5 +1,6 @@
 package com.hiron.ren.ui
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -8,7 +9,6 @@ import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -29,20 +29,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -66,6 +59,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -73,13 +67,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import kotlin.math.pow
 
 /** The status colours a component can take. */
 public enum class Tone { Accent, Info, Green, Amber, Red, Neutral }
@@ -106,13 +97,13 @@ internal fun Modifier.ring(color: Color, shape: Shape, show: Boolean, gap: Dp = 
 }
 
 /**
- * Text with a band of light sweeping across it: how Oubli shows it is working. With motion reduced the text holds
- * still in secondary ink.
+ * Text with a band of light sweeping across it: how Oubli shows it is working. With the system's animations off the text
+ * holds still in secondary ink.
  */
 @Composable
 public fun ShimmerText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    if (rememberReduceMotion()) {
+    if (!ValueAnimator.areAnimatorsEnabled()) {
         Text(text, modifier, style = style, color = p.ink2, maxLines = 1)
         return
     }
@@ -291,29 +282,18 @@ public fun InfoStrip(text: String, modifier: Modifier = Modifier, icon: ImageVec
     }
 }
 
-/** The trust line at the foot of a screen: a small icon and a quiet line of text, centred together as one group. */
+/** The page's side margins: 20dp, and 16dp on phones under 360dp wide. */
 @Composable
-public fun TrustFooter(lines: String, modifier: Modifier = Modifier, icon: ImageVector = Icons.Outlined.VerifiedUser, tone: Tone = Tone.Neutral) {
-    val p = LocalPalette.current
-    Row(
-        modifier.fillMaxWidth().padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = tone.color().copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(lines, style = Type.caption, color = p.ink2, modifier = Modifier.widthIn(max = 290.dp))
-    }
-}
+internal fun gutter(): Dp = if (LocalWindowInfo.current.containerDpSize.width < 360.dp) 16.dp else 20.dp
 
 /** Entrance: fade in and rise 8dp, delayed by [index] steps; runs once for the composable's lifetime. */
-public fun Modifier.enter(index: Int): Modifier = composed {
-    val reduce = rememberReduceMotion()
-    val t = remember { Animatable(if (reduce) 1f else 0f) }
+@Composable
+public fun Modifier.enter(index: Int): Modifier {
+    val t = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         t.animateTo(1f, tween(Motion.SLOW, delayMillis = index * Motion.STAGGER, easing = Motion.Emphasized))
     }
-    graphicsLayer {
+    return graphicsLayer {
         alpha = t.value
         translationY = (1f - t.value) * 8.dp.toPx()
     }

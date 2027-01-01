@@ -2,12 +2,16 @@ package com.hiron.ren.core
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.util.AtomicFile
+import androidx.core.util.readBytes
+import androidx.core.util.writeBytes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.net.URI
 import java.security.KeyStore
 import java.util.UUID
@@ -65,56 +69,33 @@ public data class VaultItem(
     }
 }
 
-/** Seals and opens the vault's file. */
-public interface VaultCipher {
-    public fun seal(plain: ByteArray): ByteArray
-    public fun open(sealed: ByteArray): ByteArray
-}
-
 /**
- * AES-GCM under a key the Android Keystore makes and keeps: its material never enters the app's process and can't be
- * taken off the phone (https://developer.android.com/privacy-and-security/keystore). The sealed bytes are the IV, then
- * the ciphertext.
+ * The vault's AES key, which the Android Keystore makes and keeps: its material never enters the app's process and can't
+ * be taken off the phone (https://developer.android.com/privacy-and-security/keystore).
  */
-public class KeystoreCipher(private val alias: String = "ren_vault") : VaultCipher {
-    private fun key(): SecretKey {
-        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        (store.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).run {
-            init(
-                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .build(),
-            )
-            generateKey()
-        }
-    }
-
-    override fun seal(plain: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        return cipher.iv + cipher.doFinal(plain)
-    }
-
-    override fun open(sealed: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, IV)) }
-        return cipher.doFinal(sealed, IV, sealed.size - IV)
-    }
-
-    private companion object {
-        const val KEYSTORE = "AndroidKeyStore"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val IV = 12
+public fun vaultKey(): SecretKey {
+    val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    (store.getEntry("ren_vault", null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+    return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+        init(
+            KeyGenParameterSpec.Builder("ren_vault", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        generateKey()
     }
 }
 
 /**
- * The user's vault: logins, cards, bank accounts, API tokens and anything else, sealed in [file] by [cipher]. Agents
- * see items by name with their kind, sites and field names ([listing]), never a value: a tool resolves a value
- * itself and uses it only on the item's sites, and [scrub] takes every value out of what a tool answers.
+ * The user's vault: logins, cards, bank accounts, API tokens and anything else, sealed in [file] with AES-GCM under
+ * [key]: the IV, then the ciphertext. Agents see items by name with their kind, sites and field names ([listing]), never
+ * a value: a tool resolves a value itself and uses it only on the item's sites, and [scrub] takes every value out of what
+ * a tool answers.
  */
-public class Vault(private val file: File, private val cipher: VaultCipher) {
+public class Vault(file: File, private val key: () -> SecretKey) {
+    private val file = AtomicFile(file)
     private val _items = MutableStateFlow<List<VaultItem>?>(null)
 
     public val items: StateFlow<List<VaultItem>?> = _items.asStateFlow()
@@ -153,24 +134,26 @@ public class Vault(private val file: File, private val cipher: VaultCipher) {
      * [text] with every vault value of [MIN_SCRUB] characters or more replaced by `[vault: item › field]`. A value of
      * digits (a card or account number) is found with spaces or dashes between its digits too, as pages write them.
      */
-    public fun scrub(text: String): String {
-        if (_items.value == null && !file.exists()) return text
-        return all().fold(text) { out, item ->
-            item.fields.fold(out) { acc, (field, value) ->
-                val bare = value.filterNot { it == ' ' || it == '-' }
-                when {
-                    value.length < MIN_SCRUB -> acc
-                    bare.length >= MIN_SCRUB && bare.all(Char::isDigit) ->
-                        Regex(bare.toList().joinToString("[ -]?")).replace(acc, "[vault: ${item.name} › $field]")
-                    else -> acc.replace(value, "[vault: ${item.name} › $field]")
-                }
+    public fun scrub(text: String): String = all().fold(text) { out, item ->
+        item.fields.fold(out) { acc, (field, value) ->
+            val bare = value.filterNot { it == ' ' || it == '-' }
+            when {
+                value.length < MIN_SCRUB -> acc
+                bare.length >= MIN_SCRUB && bare.all(Char::isDigit) ->
+                    Regex(bare.toList().joinToString("[ -]?")).replace(acc, "[vault: ${item.name} › $field]")
+                else -> acc.replace(value, "[vault: ${item.name} › $field]")
             }
         }
     }
 
     private fun load(): List<VaultItem> {
-        if (!file.exists()) return emptyList()
-        val rows = JSONArray(String(cipher.open(file.readBytes())))
+        val sealed = try {
+            file.readBytes()
+        } catch (_: FileNotFoundException) {
+            return emptyList()
+        }
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, IV)) }
+        val rows = JSONArray(String(cipher.doFinal(sealed, IV, sealed.size - IV)))
         return (0 until rows.length()).map { i ->
             val row = rows.getJSONObject(i)
             val sites = row.getJSONArray("sites")
@@ -191,13 +174,14 @@ public class Vault(private val file: File, private val cipher: VaultCipher) {
                     .put("fields", JSONArray(item.fields.map { JSONArray(listOf(it.first, it.second)) })).put("ask", item.ask)
             },
         )
-        val next = File(file.path + ".new")
-        next.writeBytes(cipher.seal(rows.toString().toByteArray()))
-        check(next.renameTo(file)) { "Couldn't save the vault." }
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        file.writeBytes(cipher.iv + cipher.doFinal(rows.toString().toByteArray()))
         _items.value = items
     }
 
     public companion object {
         public const val MIN_SCRUB: Int = 5
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val IV = 12
     }
 }

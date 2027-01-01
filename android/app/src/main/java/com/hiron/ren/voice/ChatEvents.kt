@@ -1,7 +1,7 @@
 package com.hiron.ren.voice
 
 import com.hiron.ren.core.Activity
-import com.hiron.ren.core.BraveCodec
+import com.hiron.ren.core.BraveSearch
 import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.ChatPart
 import com.hiron.ren.core.RenState
@@ -166,11 +166,8 @@ public object ChatEvents {
     }
 
     /** Brave's JSON as results; null when it isn't one (cut short, or an error text). */
-    internal fun results(kind: SearchKind, full: String): SearchResults? {
-        if (kind == SearchKind.Answers) return null
-        val data = runCatching { JSONObject(full) }.getOrNull() ?: return null
-        return BraveCodec.results(kind, "", data).takeIf { it.items.isNotEmpty() || it.query.isNotEmpty() }
-    }
+    private fun results(kind: SearchKind, full: String): SearchResults? = runCatching { BraveSearch.JSON.decodeFromString(kind.response, full) }.getOrNull()
+        ?.let { SearchResults(it.query?.ran.orEmpty(), it) }
 
     private fun changeStep(state: RenState, id: String, name: String, type: String, change: (ToolStep) -> ToolStep): RenState {
         if (id.isEmpty()) return state

@@ -15,7 +15,7 @@ import kotlinx.serialization.json.putJsonArray
  * `request_approval` ([approval]) and the search tools ([searches]), the rest of what the agents call on the phone.
  */
 internal object PhoneTools {
-    private const val ISO = "ISO-8601 in the phone's time zone, like 2026-10-27T09:00, or epoch milliseconds"
+    private const val ISO = "ISO-8601 local time on the phone, like 2026-10-27T09:00 (or with an offset)"
 
     /** Tools that reach people outside the phone. */
     private val OPEN_WORLD = setOf("sms_send", "phone_call", "notification_reply", "screen_act")
@@ -24,7 +24,7 @@ internal object PhoneTools {
     private val DESTRUCTIVE = setOf("reminder_cancel", "screen_act")
 
     val all: List<Tool> = listOf(
-        tool("sms_send", "Send a text message.", false, required("to", "body"), "to" to str("Phone number or contact name"), "body" to str("The message")),
+        tool("sms_send", "Send a text message.", false, required("to", "body"), "to" to str("Phone number"), "body" to str("The message")),
         tool("sms_list", "Recent text messages, newest first.", true, none(), "contact" to str("Only messages with this contact"), "limit" to int("How many, default 20")),
         tool("contacts_search", "Find contacts by name or number.", true, required("query"), "query" to str("Name or number"), "limit" to int("How many, default 10")),
         tool(
@@ -90,26 +90,25 @@ internal object PhoneTools {
     )
 
     private const val FRESHNESS = "Filter results by discovery time: pd (past day), pw (past week), pm (past month), py (past year)."
-    private const val COUNT = "Number of results to return (1-20, default 10)."
 
-    /** The seven search tools, with the inputs [com.hiron.ren.voice.SearchTools] reads. The results show in the chat. */
+    /** The seven search tools ([com.hiron.ren.voice.SearchTools]), whose inputs are Brave's own parameters, with its ranges and defaults. */
     val searches: List<Tool> = listOf(
         tool("web_search", "Search the web with Brave: titles, URLs and snippets, shown to the user in the chat.", true, required("q"),
-            "q" to str("The search query string."), "count" to int(COUNT), "freshness" to fresh()),
+            "q" to str("The search query string."), "count" to count(20, 20), "freshness" to fresh()),
         tool("news_search", "Search news articles with Brave, shown to the user in the chat.", true, required("q"),
-            "q" to str("The news search query string."), "count" to int(COUNT), "freshness" to fresh()),
+            "q" to str("The news search query string."), "count" to count(20, 50), "freshness" to fresh()),
         tool("image_search", "Search images with Brave, shown to the user in the chat.", true, required("q"),
-            "q" to str("The image search query string."), "count" to int(COUNT)),
+            "q" to str("The image search query string."), "count" to count(50, 200)),
         tool("video_search", "Search videos with Brave, shown to the user in the chat.", true, required("q"),
-            "q" to str("The video search query string."), "count" to int(COUNT), "freshness" to fresh()),
+            "q" to str("The video search query string."), "count" to count(20, 50), "freshness" to fresh()),
         tool("place_search", "Search local businesses, places and points of interest with Brave, shown to the user in the chat. Give q, location or both.", true, none(),
             "q" to str("The place or local query string (e.g. coffee shop, restaurant)."), "location" to str("Location string (e.g. \"austin tx united states\")."),
-            "count" to int(COUNT)),
+            "count" to count(20, 100)),
         tool("answers", "Ask Brave Answers for a synthesized answer with citations; the sources are shown to the user in the chat.", true, required("q"),
             "q" to str("The question to answer.")),
         tool("llm_context", "Get clean LLM context from web pages. Best for retrieving detailed page content or background info for grounding.", true, required("q"),
-            "q" to str("The search query string."), "count" to int("Number of pages to read (1-20, default 10)."), "freshness" to fresh(),
-            "maximum_number_of_tokens" to int("Maximum number of tokens to return (1024-8192, default 2048).")),
+            "q" to str("The search query string."), "count" to count(20, 50), "freshness" to fresh(),
+            "maximum_number_of_tokens" to int("Maximum number of tokens to return (1024-32768, default 8192).")),
     )
 
     private fun tool(name: String, description: String, readOnly: Boolean, required: List<String>, vararg properties: Pair<String, JsonObject>): Tool = Tool(
@@ -131,6 +130,7 @@ internal object PhoneTools {
         put("description", description)
     }
     private fun int(description: String): JsonObject = buildJsonObject { put("type", "integer"); put("description", description) }
+    private fun count(default: Int, maximum: Int): JsonObject = int("Number of results to return (1-$maximum, default $default).")
     private fun enum(vararg values: String): JsonObject = buildJsonObject { put("type", "string"); putJsonArray("enum") { values.forEach { add(it) } } }
     private fun fresh(): JsonObject = buildJsonObject { put("type", "string"); put("description", FRESHNESS); putJsonArray("enum") { listOf("pd", "pw", "pm", "py").forEach { add(it) } } }
 }

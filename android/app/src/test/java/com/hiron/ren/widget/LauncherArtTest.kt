@@ -18,6 +18,8 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.hiron.ren.MainActivity
 import com.hiron.ren.R
+import com.hiron.ren.core.ChatMessage
+import com.hiron.ren.core.RenState
 import com.hiron.ren.service.Notifications
 import com.hiron.ren.testing.textApproval
 import com.hiron.ren.ui.Quick
@@ -230,6 +232,14 @@ class LauncherArtTest {
         val waiting = render(RenWidgets.views(context, snap.copy(waiting = 2, lastReply = ""), panel = true), 360f, 200f, "widget-panel-waiting")
         assertEquals("2 waiting", waiting.findViewById<TextView>(R.id.status_text).text.toString())
         assertEquals("Oubli is waiting on your OK for 2 actions. Tap to review them.", waiting.findViewById<TextView>(R.id.last).text.toString())
+    }
+
+    @Test
+    fun theLastReplyShowsWithoutItsMarkup() {
+        val reply = "**Two** things on [your calendar](https://calendar.google.com):\n\n- Dentist at `9 AM`\n- Lunch with *Dana* & Sam"
+        val snap = RenWidgets.snapshotOf(RenState(messages = listOf(ChatMessage("m1", false, reply), ChatMessage("m2", true, "Thanks"))))
+        val root = render(RenWidgets.views(context, snap, panel = true), 360f, 200f, "widget-panel-markdown")
+        assertEquals("Two things on your calendar:\nDentist at 9 AM\nLunch with Dana & Sam", root.findViewById<TextView>(R.id.last).text.toString())
     }
 
     @Test

@@ -2,7 +2,12 @@ package com.hiron.ren.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class PlainTest {
     @Test
     fun toolIdsBecomeSentences() {
@@ -21,9 +26,9 @@ class PlainTest {
 
     @Test
     fun numbersAreGrouped() {
-        assertEquals("+1 801-555-0123", Plain.phone("+18015550123"))
-        assertEquals("Dana", Plain.phone("Dana"))
         assertEquals("Text +1 801-555-0123 about Friday", Plain.numbers("Text +18015550123 about Friday"))
+        assertEquals("Call +44 20 7946 0958", Plain.numbers("Call +442079460958"))
+        assertEquals("Dana", Plain.numbers("Dana"))
     }
 
     @Test

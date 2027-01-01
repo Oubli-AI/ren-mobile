@@ -1,7 +1,8 @@
 #!/bin/bash
 # Fills Quickwit's indexes from their open datasets: load.sh <index>... An index that doesn't exist yet is made from its
-# config and gets every file of its dataset's latest release, through DuckDB (sources/<index>.sql) into `quickwit index
-# ingest`. An index that exists is left as it is: to load a newer release, delete it first (`quickwit index delete`).
+# config and gets every file of its dataset's latest release (files/<index>.sql), through DuckDB (sources/<index>.sql)
+# into `quickwit index ingest`. An index that exists is left as it is: to load a newer release, delete it first (`quickwit
+# index delete`).
 # Every index loads at the same time as the others, one file after another: Quickwit builds an index in one pipeline, so
 # several indexes are what puts all of the server's processors to work (quickwit.io/docs/deployment/cluster-sizing). The
 # web pages are three for that: web, web-2 and web-3, searched together as web*.
@@ -12,56 +13,20 @@ set -euo pipefail
 todo=/load/state/todo
 failed=/load/state/failed
 
+# files <index>: the addresses of its dataset's files. DuckDB lists them; Wikimedia has no list of its dumps but the pages of
+# their folders, and the newest one that finished holds _SUCCESS.
 files() {
-  local base release crawls crawl
-  case $1 in
-    sites)
-      # QLever's copy of Wikidata, asked sources/sites.rq.
-      duckdb -noheader -list -c "SELECT 'https://qlever.dev/api/wikidata?action=csv_export&query='
-        || url_encode(replace(content, '@part', part)) FROM read_text('/load/sources/sites.rq'), (VALUES
-          ('FILTER(LANG(?title) = \"en\") FILTER(?sitelinks > 3)'),
-          ('FILTER(LANG(?title) = \"en\") FILTER(?sitelinks > 0 && ?sitelinks < 4)'),
-          ('FILTER(LANG(?title) = \"en\") FILTER(?sitelinks = 0 && BOUND(?summary))'),
-          ('FILTER(LANG(?title) = \"en\") FILTER(?sitelinks = 0 && !BOUND(?summary))'),
-          ('FILTER(LANG(?title) = \"mul\") FILTER NOT EXISTS { ?item rdfs:label ?en . FILTER(LANG(?en) = \"en\") }')
-        ) AS parts(part)"
-      ;;
-    web*)
-      # The newest year of news and the three newest crawls: what the server's disk has room for. The news and the newest
-      # crawl are web's, the two crawls before it web-2's and web-3's.
-      base=https://huggingface.co/api/datasets/commoncrawl/atlantic-cc-v1.0/tree/main/data-parquet
-      release=$(curl -fsSL "$base?limit=1000" | grep -o 'crawl=CC-[MN][^"]*' | sort -r)
-      if [ "$1" = web ]; then
-        crawls=$(grep -F "$(grep -m 1 -o 'crawl=CC-NEWS-[0-9]*' <<< "$release")" <<< "$release"; grep -m 1 CC-MAIN <<< "$release")
-      else
-        crawls=$(grep CC-MAIN <<< "$release" | sed -n "${1#web-}p")
-      fi
-      for crawl in $crawls; do
-        curl -fsSL "$base/$crawl?limit=1000" | grep -o 'data-parquet/[^"]*/part-[^"]*' \
-          | sed 's#^#https://huggingface.co/datasets/commoncrawl/atlantic-cc-v1.0/resolve/main/#; s/=/%3D/g'
-      done
-      ;;
-    scholarly)
-      base=https://openalex.s3.amazonaws.com
-      curl -fsSL "$base/data/parquet/works/manifest.json" | grep -o 's3://openalex/[^"]*' | sed "s#s3://openalex#$base#; s/=/%3D/g"
-      ;;
-    places)
-      base=https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com
-      release=$(curl -fsSL "$base/?list-type=2&prefix=release/&delimiter=/" | grep -o 'release/2[^/]*/' | sort | tail -n 1)
-      curl -fsSL "$base/?list-type=2&prefix=${release}theme%3Dplaces/type%3Dplace/" | grep -o '<Key>[^<]*' \
-        | sed "s#<Key>#$base/#; s/=/%3D/g"
-      ;;
-    entertainment)
-      base=https://dumps.wikimedia.org/other/cirrus_search_index
-      # The newest dump that finished (Wikimedia writes _SUCCESS last).
-      for release in $(curl -fsSL "$base/" | grep -o 'href="2[0-9]*/' | cut -d '"' -f 2 | sort -r); do
-        base=$base/${release}index_name=enwiki_content
-        curl -fsSL "$base/" | grep _SUCCESS > /dev/null && break
-        base=${base%/2*}
-      done
-      curl -fsSL "$base/" | grep -o 'href="[^"]*\.json\.bz2' | cut -d '"' -f 2 | sed "s#^#$base/#"
-      ;;
-  esac
+  local base=https://dumps.wikimedia.org/other/cirrus_search_index release
+  if [ "$1" != entertainment ]; then
+    duckdb -bail -noheader -list -c "LOAD httpfs" -c "SET VARIABLE index = '$1'" -f "/load/files/${1%-*}.sql"
+    return
+  fi
+  for release in $(curl -fsSL "$base/" | grep -o 'href="2[0-9]*/' | cut -d '"' -f 2 | sort -r); do
+    base=$base/${release}index_name=enwiki_content
+    curl -fsSL "$base/" | grep _SUCCESS > /dev/null && break
+    base=${base%/2*}
+  done
+  curl -fsSL "$base/" | grep -o 'href="[^"]*\.json\.bz2' | cut -d '"' -f 2 | sed "s#^#$base/#"
 }
 
 # load <index> <url>. One DuckDB runs at a time, with half of its default share of the memory (80%), which Quickwit needs.

@@ -319,7 +319,7 @@ services:
     # Its built app (its docs/CURRENT-STATE.md "Local build preview"), not its dev server's 1,900 files a view. It builds as
     # it starts, because the build takes its browser keys from globe.env; the panel's build goes into the first one's folder.
     command: sh -c "npm run build && npm run build:panel && exec npm run preview"
-    # Its keys, in the settings its .env.example names: Oubli's own Gemini key (jobs/globe-keys.sh) and the owner's.
+    # Its keys, in the settings its .env.example names: Oubli's own Gemini key (jobs/globe-key.sh) and the owner's.
     env_file:
       - path: globe.env
         required: false

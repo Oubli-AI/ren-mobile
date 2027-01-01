@@ -13,7 +13,7 @@
  * No canvas, no WebGL: transforms, opacity and a short blur on a few dozen words. Reduced motion shows the last
  * frame at once. Escape or Skip leaves immediately.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type SubmitEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUp } from 'lucide-react'
 import { FORGETTING_HASH } from '@/lib/intro'
@@ -197,7 +197,7 @@ export function OpeningSequence({ onDone }: { onDone: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [leave])
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault()
     leave(prompt)
   }

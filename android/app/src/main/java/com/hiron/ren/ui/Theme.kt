@@ -1,6 +1,5 @@
 package com.hiron.ren.ui
 
-import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -10,10 +9,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -122,10 +119,6 @@ public val LocalPalette: ProvidableCompositionLocal<Palette> = staticComposition
 
 /** Clash Display: headings, light and tight. Never bold. */
 public val Display: FontFamily = FontFamily(Font(R.font.clash_display_400, FontWeight.Normal), Font(R.font.clash_display_500, FontWeight.Medium))
-/** The hero cut of the display face (`.oubli-display`). */
-public val Poster: FontFamily = Display
-/** Panchang 300: the O U B L I wordmark and nothing else (Oubli desktop's docs/brand.md § Logo). */
-public val Logo: FontFamily = FontFamily(Font(R.font.panchang_300, FontWeight.Light))
 /** Switzer: every piece of interface text. */
 public val Sans: FontFamily = FontFamily(Font(R.font.switzer_400, FontWeight.Normal), Font(R.font.switzer_500, FontWeight.Medium), Font(R.font.switzer_600, FontWeight.SemiBold))
 /** Fragment Mono: code, numbers in data and tag labels. */
@@ -141,7 +134,7 @@ private fun sans(weight: FontWeight, size: Float, line: Float, tracking: Float =
  */
 public object Type {
     /** The one hero line of a view. */
-    public val display: TextStyle = TextStyle(fontFamily = Poster, fontWeight = FontWeight.Normal, fontSize = 42.sp, lineHeight = 41.sp, letterSpacing = (-0.04).em)
+    public val display: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 42.sp, lineHeight = 41.sp, letterSpacing = (-0.04).em)
     /** Section and sheet titles. */
     public val heading: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 27.sp, letterSpacing = (-0.025).em)
     /** Text to read. */
@@ -173,15 +166,6 @@ public object Motion {
     public val Emphasized: CubicBezierEasing = CubicBezierEasing(0.19f, 1f, 0.22f, 1f)
     /** `ease-smooth`. */
     public val Standard: CubicBezierEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
-}
-
-/** True when the system has animations off; entrances then land at once. */
-@Composable
-public fun rememberReduceMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        AndroidSettings.Global.getFloat(context.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
 }
 
 /**
