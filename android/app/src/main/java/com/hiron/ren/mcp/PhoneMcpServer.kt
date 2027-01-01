@@ -65,11 +65,8 @@ public class PhoneMcpServer(
 
         /** A [ToolResult] as the SDK's result: the data as text on success, the message as an error otherwise. */
         internal fun answer(result: ToolResult): CallToolResult {
-            val text = when (val data = result.data) {
-                null, JSONObject.NULL -> ""
-                else -> data.toString()
-            }
-            return if (result.ok) CallToolResult.success(text) else CallToolResult.error(text.ifBlank { "The action failed on the phone." })
+            val text = result.data.toString()
+            return if (result.ok) CallToolResult.success(text) else CallToolResult.error(text)
         }
 
         /** What the agent is told as a success, or the failure's message as an error. */

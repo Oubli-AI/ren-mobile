@@ -400,9 +400,8 @@ public class RenRuntime(private val app: Context) {
     }
 
     /** A phone tool's answer with every vault value taken out. */
-    private suspend fun runTool(name: String, input: JSONObject): ToolResult = tools.run(name, input).let { result ->
-        if (result.data == null || result.data == JSONObject.NULL) result else result.copy(data = vault.scrub(result.data.toString()))
-    }
+    private suspend fun runTool(name: String, input: JSONObject): ToolResult =
+        tools.run(name, input).let { it.copy(data = vault.scrub(it.data.toString())) }
 
     /** Whether a tool may use [item] for what [details] says: at once when the user lets it, else when they approve. */
     private suspend fun useVault(item: VaultItem, details: String): Boolean =

@@ -1,7 +1,6 @@
 package com.hiron.ren.mcp
 
 import com.hiron.ren.core.PermAction
-import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.SearchTools
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -43,11 +42,6 @@ class PhoneToolsTest {
         "sms_list", "contacts_search", "calls_recent", "calendar_list", "notifications_list",
         "reminders_list", "apps_list", "device_status", "screen_read", "activity_since", "location_get", "photos_since", "steps_get",
     )
-
-    @Test
-    fun namesMatchTheClientTools() {
-        assertEquals(AgentTools.NAMES, PhoneTools.all.map { it.name })
-    }
 
     @Test
     fun everyParameterIsDeclared() {

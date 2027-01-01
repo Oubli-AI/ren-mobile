@@ -663,10 +663,8 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     `perm_install_apps`, `perm_cloud_coding`, `perm_deploy`, `perm_create_music`), each `granted` or `prompt`, from
     Settings › Permissions (`core/Approvals.kt`, `core/Settings.kt`). How the agents use them is set in their prompts,
     which the owner manages.
-- **Client tools** (`AgentTools` in `voice/RenAgent.kt`, run by `device/DeviceTools.kt`), 20 phone tools with no gate
-  on the phone: `sms_send`, `sms_list`, `contacts_search`, `contact_save`, `calls_recent`, `phone_call`,
-  `calendar_list`, `calendar_create`, `notifications_list`, `notification_reply`, `reminder_create`, `reminders_list`,
-  `reminder_cancel`, `notify_user`, `email_draft`, `apps_list`, `app_open`, `device_status`, `screen_read`, `screen_act`.
+- **Client tools** (`AgentTools` in `voice/RenAgent.kt`, run by `device/DeviceTools.kt`): the phone tools listed in
+  `mcp/PhoneTools.kt`, with no gate on the phone. The SDK answers the agent itself when a tool throws.
 - **Oubli's browser as client tools** (owner, 2026-12-04: the agents browsed on the server's computer instead of the
   phone's browser): the 12 `browser_*` tools of `mcp/BrowserTools.kt` (the same ones the phone serves on the hub, every
   answer through `Vault.scrub`) are client tools too (`AgentTools.browser`), defined in ElevenLabs with the same names,
@@ -807,8 +805,9 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   - Voice: Oubli's `/bidi` with `device=phone`, the same conversation as `session_id`, `work` and the Vibe voice (any of
     Google's preset voices): the same `BidiAgent` on Gemini Live 1 as Oubli desktop's Live, with the phone's tools and
     `end_conversation`. The phone sends `{"type":"context"}` (or its first message as `{"text"}`), then 16 kHz PCM as
-    `{"audio_delta":{"source":{"bytes":<base64>}}}`, and plays the 24 kHz `bidi_audio_delta`, cleared on
-    `bidi_barge_in` (`voice/GeminiAudio.kt`). A Vibe voice Live can't speak reads typed replies via Oubli's `/vibe/speak`.
+    `{"audio_delta":{"source":{"bytes":<base64>}}}` in pieces of 40 ms (Google's Live API guide asks for 20 to 40), and
+    plays the 24 kHz `bidi_audio_delta`, cleared on `bidi_barge_in` (`voice/GeminiAudio.kt`). A Vibe voice Live can't
+    speak reads typed replies via Oubli's `/vibe/speak`.
   - Oubli's number: `PUT /call/answering` on ren chooses ElevenLabs or Oubli; a call is Telnyx's stream on Oubli's
     `/call/stream` (TeXML from `/call/answer`, still reached at `/gemini/answer?token=…`, the TeXML application's voice
     URL), the same Live agent with the phone's tools.

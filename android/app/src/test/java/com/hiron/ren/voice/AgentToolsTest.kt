@@ -4,7 +4,10 @@ import android.app.ApplicationExitInfo
 import com.hiron.ren.core.ren
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.device.ToolResult
+import io.elevenlabs.ClientToolRegistry
 import io.elevenlabs.ClientToolResult
+import io.elevenlabs.models.ConversationEvent
+import io.elevenlabs.network.ConversationEventParser
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,7 +35,7 @@ class AgentToolsTest {
     fun everyToolRunsWithoutAGateAndMapsResultsAndParameters() = runBlocking {
         val ran = mutableListOf<Pair<String, JSONObject>>()
         val built = AgentTools.build { name, input -> ran += name to input; ToolResult.ok(JSONObject().put("count", 2)) }
-        val ok = built.getValue("sms_list").execute(mapOf("contact" to "Ada", "limit" to java.math.BigDecimal("5")))
+        val ok = built.getValue("sms_list").execute(parameters("""{"contact":"Ada","limit":5}"""))
         assertEquals(ClientToolResult.success("""{"count":2}"""), ok)
         assertEquals("Ada", ran.single().second.getString("contact"))
         assertEquals(5, ran.single().second.getInt("limit"))
@@ -46,12 +49,20 @@ class AgentToolsTest {
         assertFalse(failed.success)
         assertEquals("Oubli doesn't have permission for this on the phone (READ_SMS).", failed.error)
 
+        // A tool that throws is the SDK's to answer.
         val broken = AgentTools.build { _, _ -> throw IllegalStateException("no SIM") }
-        assertEquals(ClientToolResult.failure("This action failed on the phone: no SIM"), broken.getValue("phone_call").execute(emptyMap()))
+        val registry = ClientToolRegistry().apply { registerTool("phone_call", broken.getValue("phone_call")) }
+        assertEquals(ClientToolResult.failure("Tool execution failed: no SIM"), registry.executeTool("phone_call", emptyMap()))
 
-        val nested = AgentTools.json(mapOf("a" to listOf(1.5, "x"), "b" to mapOf("c" to true)))
+        val nested = AgentTools.json(parameters("""{"a":[1.5,"x"],"b":{"c":true}}"""))
         assertEquals(JSONArray().put(1.5).put("x").toString(), nested.getJSONArray("a").toString())
         assertTrue(nested.getJSONObject("b").getBoolean("c"))
+    }
+
+    /** What the SDK hands a client tool when the agent calls it with [json]. */
+    private fun parameters(json: String): Map<String, Any> {
+        val event = ConversationEventParser.parseIncomingEvent("""{"type":"client_tool_call","client_tool_call":{"parameters":$json}}""")
+        return (event as ConversationEvent.ClientToolCall).parameters
     }
 
     @Test

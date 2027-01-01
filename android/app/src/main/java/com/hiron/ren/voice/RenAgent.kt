@@ -17,6 +17,7 @@ import com.hiron.ren.core.Settings
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.device.ToolResult
 import com.hiron.ren.mcp.BrowserTools
+import com.hiron.ren.mcp.PhoneTools
 import io.elevenlabs.ClientTool
 import io.elevenlabs.ClientToolResult
 import io.elevenlabs.ConversationClient
@@ -31,7 +32,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +39,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
@@ -93,8 +92,7 @@ public class RenAgent(
                     return@launch
                 }
                 val connected = CompletableDeferred<Unit>()
-                // Not cancellable, so a session that did start is always handed over or ended below.
-                started = withContext(NonCancellable) { connect(config(mode, gen, connected), context) }
+                started = connect(config(mode, gen, connected), context)
                 ensureActive()
                 if (messages.isNotEmpty()) {
                     connected.await()
@@ -152,7 +150,7 @@ public class RenAgent(
         val live = session ?: return
         scope.launch(Dispatchers.Main) {
             live.setMicMuted(on)
-            _muted.value = on
+            _muted.value = live.isMuted.value
         }
     }
 
@@ -178,15 +176,11 @@ public class RenAgent(
                 if (voice) onMain(gen) { presence.connected() }
             },
             onDisconnect = { details ->
-                connected.completeExceptionally(IllegalStateException("the agent ended the session"))
                 onMain(gen) {
+                    stop()
                     // A session ElevenLabs closes with anything but a normal close says why (no credits left, for one).
-                    if (details is DisconnectionDetails.Error) {
-                        stop()
-                        failed(ENDED_BY_ELEVENLABS + (details.exception.message ?: details.reason))
-                    } else if (session != null) {
-                        stop()
-                    }
+                    if (details is DisconnectionDetails.Error) failed(ENDED_BY_ELEVENLABS + (details.exception.message ?: details.reason))
+                    else if (!connected.isCompleted) failed(COULD_NOT_START)
                 }
             },
             // The SDK reports a mode with every data packet; only changes matter.
@@ -244,7 +238,7 @@ public class RenAgent(
 
     private suspend fun runOnPhone(name: String, input: JSONObject): ToolResult {
         val result = withContext(Dispatchers.Default) { run(name, input) }
-        note("$name: ${if (result.ok) "done" else result.data.toString().take(120)}", kind = "device")
+        note("$name: ${if (result.ok) "done" else result.data}", kind = "device")
         return result
     }
 
@@ -290,22 +284,16 @@ public class RenAgent(
 /** The phone tools, `request_approval` and Oubli's browser as ElevenLabs client tools. */
 public object AgentTools {
     /** Every phone tool the agents call, by its client tool name. */
-    public val NAMES: List<String> = listOf(
-        "sms_send", "sms_list", "contacts_search", "contact_save", "calls_recent", "phone_call", "calendar_list", "calendar_create",
-        "notifications_list", "notification_reply", "reminder_create", "reminders_list", "reminder_cancel", "notify_user", "email_draft",
-        "apps_list", "app_open", "device_status", "screen_read", "screen_act", "activity_since", "location_get", "photos_since", "steps_get",
-    )
+    public val NAMES: List<String> = PhoneTools.all.map { it.name }
 
     public const val REQUEST_APPROVAL: String = "request_approval"
 
     public fun build(run: suspend (String, JSONObject) -> ToolResult): Map<String, ClientTool> = NAMES.associateWith { name ->
         object : ClientTool {
-            override suspend fun execute(parameters: Map<String, Any>): ClientToolResult = try {
-                result(run(name, json(parameters)))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                ClientToolResult.failure("This action failed on the phone: ${e.message ?: e.javaClass.simpleName}")
+            override suspend fun execute(parameters: Map<String, Any>): ClientToolResult {
+                val result = run(name, json(parameters))
+                val text = result.data.toString()
+                return if (result.ok) ClientToolResult.success(text) else ClientToolResult.failure(text)
             }
         }
     }
@@ -346,25 +334,12 @@ public object AgentTools {
 
     private const val SCREENSHOT = "browser_screenshot"
 
-    public fun result(result: ToolResult): ClientToolResult {
-        val text = when (val data = result.data) {
-            null, JSONObject.NULL -> ""
-            else -> data.toString()
-        }
-        return if (result.ok) ClientToolResult.success(text) else ClientToolResult.failure(text.ifBlank { "The action failed on the phone." })
-    }
-
-    /** The SDK's parsed parameters (Gson numbers, lists and maps) as the JSON input [com.hiron.ren.device.DeviceTools] reads. */
-    public fun json(parameters: Map<String, Any>): JSONObject = JSONObject().apply { parameters.forEach { (k, v) -> put(k, value(v)) } }
-
-    private fun value(v: Any?): Any = when (v) {
-        null -> JSONObject.NULL
-        is Number -> v.toDouble().let { d -> if (d % 1.0 == 0.0 && kotlin.math.abs(d) < 1e15) d.toLong() else d }
-        is Boolean, is String -> v
-        is Map<*, *> -> JSONObject().apply { v.forEach { (k, x) -> put(k.toString(), value(x)) } }
-        is Iterable<*> -> JSONArray().apply { v.forEach { put(value(it)) } }
-        else -> v.toString()
-    }
+    /**
+     * The SDK's parsed parameters as the JSON input [com.hiron.ren.device.DeviceTools] reads. `JSONObject.wrap` doesn't
+     * know the class Gson keeps a number in; `put` takes it as it is.
+     */
+    public fun json(parameters: Map<String, Any>): JSONObject =
+        JSONObject().apply { parameters.forEach { (name, value) -> put(name, JSONObject.wrap(value) ?: value) } }
 
     /**
      * The agent's text without the expressive audio tags (`[warmly]`, `[clears throat]`) its voice performs, as the

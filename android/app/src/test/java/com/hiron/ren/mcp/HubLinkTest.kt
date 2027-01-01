@@ -200,10 +200,10 @@ class HubLinkTest {
         assertNotEquals(true, result.isError)
         assertEquals(listOf("""{"battery":80}"""), result.content.filterIsInstance<TextContent>().map { it.text })
 
-        answer = ToolResult(false, null)
+        answer = ToolResult.error("This phone cannot send SMS.")
         val failed = client().callTool("device_status", emptyMap())
         assertEquals(true, failed.isError)
-        assertEquals(listOf("The action failed on the phone."), failed.content.filterIsInstance<TextContent>().map { it.text })
+        assertEquals(listOf("This phone cannot send SMS."), failed.content.filterIsInstance<TextContent>().map { it.text })
     }
 
     @Test
