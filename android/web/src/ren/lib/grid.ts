@@ -100,7 +100,7 @@ function cell(value: unknown): GridCell {
   return typeof value === 'string' || typeof value === 'boolean' ? value : null
 }
 
-const titled = (title: string): string => title.trim().slice(0, 120) || 'Spreadsheet'
+const titled = (title: string): string => title.trim() || 'Spreadsheet'
 
 const OPS: readonly ConditionOp[] = ['=', '!=', '>', '>=', '<', '<=', 'contains', 'empty', 'filled']
 export const RULE_COLORS: readonly RuleColor[] = ['red', 'yellow', 'green', 'blue', 'purple', 'gray']
@@ -139,8 +139,8 @@ function bots(value: unknown): GridBot[] {
   const taken = new Set<string>()
   return (Array.isArray(value) ? value : []).flatMap((bot): GridBot[] => {
     if (!isRecord(bot)) return []
-    const name = (names([bot["name"]])[0] ?? '').slice(0, 60).trim()
-    const ask = text(bot["ask"]).trim().slice(0, 2000)
+    const name = names([bot["name"]])[0] ?? ''
+    const ask = text(bot["ask"]).trim()
     const when = schedule(bot["schedule"])
     const on = bot["on"]
     const [slice] = names([bot["slice"]])
@@ -154,11 +154,11 @@ function bots(value: unknown): GridBot[] {
 function actions(value: unknown): GridAction[] {
   return (Array.isArray(value) ? value : []).flatMap((action): GridAction[] => {
     if (!isRecord(action)) return []
-    const name = text(action["name"]).trim().slice(0, 60).trim()
+    const name = text(action["name"]).trim()
     const set = Object.entries(isRecord(action["set"]) ? action["set"] : {}).map(([column, value]): [string, GridCell] => [column, cell(value)])
     const [to] = names([action["to"]])
     const link = text(action["link"]).trim()
-    const ask = text(action["ask"]).trim().slice(0, 2000)
+    const ask = text(action["ask"]).trim()
     const does = {
       ...(set.length > 0 ? { set: Object.fromEntries(set) } : {}), ...(to ? { to, ...(action["move"] === true ? { move: true as const } : {}) } : {}),
       ...(link ? { link } : {}), ...(ask ? { ask } : {}),
@@ -179,7 +179,7 @@ function sheetParts(sheet: Record<string, unknown>): Omit<GridSheet, 'name' | 'r
   }))
   const taken = new Set<string>()
   const slices = (Array.isArray(sheet["slices"]) ? sheet["slices"] : []).flatMap((slice): GridSlice[] => {
-    const name = isRecord(slice) ? (names([slice["name"]])[0] ?? '').slice(0, 60).trim() : ''
+    const name = isRecord(slice) ? names([slice["name"]])[0] ?? '' : ''
     if (!isRecord(slice) || !name || taken.has(name.toLowerCase())) return []
     taken.add(name.toLowerCase())
     return [{ name, where: conditions(slice["where"]), ...(slice["all"] === true ? { all: true } : {}) }]
@@ -381,7 +381,7 @@ export function gridWorkbook(grid: Grid, display?: readonly GridDisplaySheet[] |
       cellData,
       freeze: { xSplit: 0, ySplit: 1, startRow: 1, startColumn: -1 },
       defaultRowHeight: 30,
-      defaultStyle: { ff: 'Inter Variable', fs: 10, vt: 2 },
+      defaultStyle: { ff: 'Switzer', fs: 10, vt: 2 },
       gridlinesColor: '#E6E7ED',
       columnData: Object.fromEntries(widths.map((length, c) => [c, { w: Math.min(MAX_COLUMN_WIDTH, Math.max(88, length * 8 + 32)) }])),
     }

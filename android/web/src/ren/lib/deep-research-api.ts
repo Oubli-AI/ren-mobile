@@ -348,10 +348,10 @@ function inputPreview(input: unknown): string {
   const obj = asRecord(input)
   for (const key of ['query', 'url', 'task', 'path', 'command', 'message']) {
     const value = asString(obj[key]).trim()
-    if (value) return `${key}: ${value.slice(0, 200)}`
+    if (value) return `${key}: ${value}`
   }
   try {
-    return JSON.stringify(input ?? {}).slice(0, 220)
+    return JSON.stringify(input ?? {})
   } catch {
     return ''
   }
@@ -703,7 +703,7 @@ function settledTools(tools: DeepResearchSkillToolCall[], results: Json[]): Deep
   return tools.map((tool) => {
     const answer = answers.get(tool.id)
     return answer
-      ? { ...tool, status: answer.failed ? 'failed' : 'completed', output: answer.output, output_preview: answer.output.slice(0, 300) }
+      ? { ...tool, status: answer.failed ? 'failed' : 'completed', output: answer.output, output_preview: answer.output }
       : tool
   })
 }
@@ -765,7 +765,7 @@ function foldAgentMessage(snapshot: DeepResearchSnapshot, path: string[], messag
       next = { ...next, trace: trace(next, { sequence: seq, kind: 'skill', title: name, detail: task, node_path: path, status: 'running', skill_id: id }) }
     }
     const text = blocksText(message["content"])
-    if (text) next = withNode(next, path, () => ({ output_preview: text.slice(0, 600) }))
+    if (text) next = withNode(next, path, () => ({ output_preview: text }))
   }
   if (message["role"] === 'user' && results.length > 0) {
     next = withNode(next, path, (node) => ({ tools: settledTools(node.tools, results) }))
@@ -790,7 +790,7 @@ function foldAgentMessage(snapshot: DeepResearchSnapshot, path: string[], messag
       const summary = blocksText(result["content"])
       next = withSkill(next, path, id, (skill) => ({
         status: result["status"] === 'error' ? 'failed' : 'completed',
-        summary: summary.slice(0, 600),
+        summary,
         output_text: skill.output_text || summary,
       }))
     }
@@ -1247,6 +1247,10 @@ export async function request(path: string, options: RequestOptions, init: Reque
 
 export const runPath = (sessionId: string, userId: string, suffix = '') =>
   `/runs/${encodeURIComponent(sessionId)}${suffix}?${new URLSearchParams({ user_id: userId || 'default' })}`
+
+/** Where the run's events after `after` stream from (server-sent events, for the browser's `EventSource`). */
+export const deepResearchEventsUrl = (sessionId: string, userId: string, after: number) =>
+  `${API_BASE_URL}/deep-research${runPath(sessionId, userId, '/events')}&after=${after}`
 
 export async function fetchDeepResearchStatus(options: RequestOptions = {}): Promise<DeepResearchStatusResponse> {
   const raw = asRecord(await request('/status', options))

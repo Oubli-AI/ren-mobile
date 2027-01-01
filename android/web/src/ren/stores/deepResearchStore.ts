@@ -13,6 +13,7 @@ import {
   researchDepth,
   SQUAD_OUTCOMES,
   cancelDeepResearchRun,
+  deepResearchEventsUrl,
   deleteDeepResearchRun,
   fetchDeepResearchStatus,
   fetchReportDocument,
@@ -25,7 +26,6 @@ import {
   runDocuments,
   saveReportDocument,
   startDeepResearchRun,
-  streamDeepResearchEvents,
   type DeepResearchEvent,
   type DeepResearchSelection,
   type DeepResearchSnapshot,
@@ -172,21 +172,23 @@ export const useDeepResearchStore = create<DeepResearchState>()(
         }
 
         const pump = async () => {
-          let cursor = initialAfter ?? get().snapshotsBySession[sessionId]?.sequence ?? 0
+          const after = initialAfter ?? get().snapshotsBySession[sessionId]?.sequence ?? 0
           try {
-            for (let attempt = 0; attempt < 3 && !controller.signal.aborted; attempt++) {
-              const { finished, lastSequence } = await streamDeepResearchEvents(sessionId, userId, {
-                after: cursor,
-                signal: controller.signal,
-                onEvent: (event) => applyEvent(sessionId, event),
+            // The browser reconnects a dropped stream by itself and asks for what follows the last event it got.
+            await new Promise<void>((resolve, reject) => {
+              const source = new EventSource(deepResearchEventsUrl(sessionId, userId, after), { withCredentials: true })
+              const close = () => {
+                source.close()
+                resolve()
+              }
+              controller.signal.addEventListener('abort', close)
+              source.addEventListener('run', close)
+              source.addEventListener('message', (frame) =>
+                applyEvent(sessionId, { sequence: Number(frame.lastEventId), event: JSON.parse(frame.data) }))
+              source.addEventListener('error', () => {
+                if (source.readyState === EventSource.CLOSED) reject(new Error("Squad's live updates stopped. Open the run again to go on."))
               })
-              cursor = Math.max(cursor, lastSequence)
-              if (finished || controller.signal.aborted) break
-              // The stream closed before the run ended: reload the run and stream on from it.
-              const fresh = await refresh(controller.signal)
-              if (!fresh.active) break
-              cursor = fresh.sequence
-            }
+            })
           } catch (err) {
             if (!controller.signal.aborted) set({ error: err instanceof Error ? err.message : String(err) })
           } finally {

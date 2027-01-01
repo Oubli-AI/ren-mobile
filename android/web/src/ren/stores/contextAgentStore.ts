@@ -143,12 +143,12 @@ export const useContextAgentStore = create<ContextAgentState>()(persist((set, ge
     if (results.recommendations.length) {
       const known = new Set([...get().recommendations.map((item) => item.id), ...get().handled])
       const fresh = results.recommendations.filter((item) => !known.has(item.id))
-      if (fresh.length) set({ recommendations: [...fresh, ...get().recommendations].slice(0, 12), unseen: true })
+      if (fresh.length) set({ recommendations: [...fresh, ...get().recommendations], unseen: true })
     }
     if (results.replyDrafts.length) {
       const known = new Set([...get().replyDrafts.map((item) => item.id), ...get().handled])
       const fresh = results.replyDrafts.filter((item) => !known.has(item.id))
-      if (fresh.length) set({ replyDrafts: [...fresh, ...get().replyDrafts].slice(0, 8), unseen: true })
+      if (fresh.length) set({ replyDrafts: [...fresh, ...get().replyDrafts], unseen: true })
     }
     return results
   }

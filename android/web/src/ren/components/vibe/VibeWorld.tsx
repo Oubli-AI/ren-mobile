@@ -36,7 +36,10 @@ export function VibeWorld({ maker }: { maker: VibeMaker }) {
   const model = maker.modelFor('world')
   const video = useRef<HTMLVideoElement>(null)
   const session = useRef<InteractionWebRTCConnection | null>(null)
+  /** The press of Start that is still wanted: Stop, or leaving the tab, ends a world that is still opening too. */
+  const wanted = useRef<symbol | null>(null)
   const held = useRef(new Set<string>())
+  const repeating = useRef<ReturnType<typeof setInterval>>(undefined)
   const [prompt, setPrompt] = useState('')
   const [picture, setPicture] = useState('')
   const [steer, setSteer] = useState('')
@@ -46,16 +49,34 @@ export function VibeWorld({ maker }: { maker: VibeMaker }) {
   const send = (event: Parameters<InteractionWebRTCConnection['send']>[0]) => {
     session.current?.send(event).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
   }
+  /** Typed text, sent 10 times 150 ms apart so the world's next step picks it up
+   * (https://aistudio.google.com/docs/genie#mid-session-input). */
+  const change = (text: string) => {
+    clearInterval(repeating.current)
+    let sent = 0
+    repeating.current = setInterval(() => {
+      send(text)
+      if (++sent >= 10) clearInterval(repeating.current)
+    }, 150)
+  }
   const stop = async () => {
+    clearInterval(repeating.current)
     const current = session.current
     session.current = null
+    wanted.current = null
     held.current.clear()
     setState('idle')
-    if (current) await current.complete().catch(() => undefined)
+    try {
+      await current?.complete()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason))
+    }
   }
   useEffect(() => () => { void stop() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = async ({ prompt, model, picture }: VibeWorldAsk) => {
+    const press = Symbol('start')
+    wanted.current = press
     setPrompt(prompt)
     setPicture(picture)
     setState('starting')
@@ -64,6 +85,9 @@ export function VibeWorld({ maker }: { maker: VibeMaker }) {
       const world = await client.world(model, prompt, picture)
       const ai = new GoogleGenAI({ apiKey: world.authToken, apiVersion: 'v1beta' })
       const connection = await ai.interactions.connect(world.interactionId, { transport: 'webrtc' })
+      if (wanted.current !== press) {
+        return await connection.cancel().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
+      }
       session.current = connection
       if (video.current) connection.transport.setVideoElement(video.current)
       void (async () => {
@@ -79,13 +103,14 @@ export function VibeWorld({ maker }: { maker: VibeMaker }) {
         }
       })()
       const item = pictures.find((candidate) => candidate.id === picture)
-      await connection.send({
-        event_type: 'world_setup', world_prompt: { text: prompt },
-        ...(item ? { reference_image: await referencePicture(client.fileUrl(item.id)) } : {}),
-      })
+      const reference = item ? { reference_image: await referencePicture(client.fileUrl(item.id)) } : {}
+      if (session.current !== connection) return
+      await connection.send({ event_type: 'world_setup', world_prompt: { text: prompt }, ...reference })
+      if (session.current !== connection) return
       setState('playing')
       video.current?.parentElement?.focus()
     } catch (reason) {
+      if (wanted.current !== press) return
       setError(reason instanceof Error ? reason.message : String(reason))
       await stop()
     }
@@ -133,7 +158,7 @@ export function VibeWorld({ maker }: { maker: VibeMaker }) {
       <form className="flex shrink-0 items-end gap-2 border-t border-surface-200/80 p-2.5 dark:border-surface-800"
         onSubmit={(event) => {
           event.preventDefault()
-          if (state === 'playing' && steer.trim()) { send(steer); setSteer('') }
+          if (state === 'playing' && steer.trim()) { change(steer); setSteer('') }
           else if (state === 'idle' && prompt.trim()) void start({ prompt, model: model?.id ?? '', picture })
         }}>
         {state === 'playing' ? (

@@ -7,7 +7,7 @@
  * buttons (`GridAction`), Ask Oubli, which opens Oubli with the row attached, and Make an issue; the same buttons work on
  * every row picked at once.
  */
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent, type ReactNode, type RefObject } from 'react'
 import type { IWorkbookData } from '@univerjs/core'
 import {
   ArrowLeft, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Contact, Copy, ExternalLink, FileText, ListChecks, Loader2, LocateFixed, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Search,
@@ -772,7 +772,7 @@ function RowForm({ columns, chosen, who, written, results, shown, row, from, onC
     }, (c) => String(fields[c] ?? ''))
   }
 
-  const save = (event: FormEvent) => {
+  const save = (event: SubmitEvent) => {
     event.preventDefault()
     setBusy(true)
     setError('')

@@ -71,18 +71,22 @@ export function useVibeMaker(userId: string, chat: WorkspaceChat | null) {
   }
 
   const google = (kind: VibeModelKind) => modelFor(kind)?.provider === 'gemini'
-  /** The picked library item, when the model making [kind] changes it: Google changes its own pictures, clips and songs, the
-   * others work from a picture or, for a clip, a clip, and ElevenLabs re-speaks a recording. */
+  /** Of Google's song models, the one that changes a song and follows a recording
+   * (https://aistudio.google.com/docs/music-generation#limitations). */
+  const lyria4 = modelFor('song')?.id === 'lyria-4'
+  /** The picked library item, when the model making [kind] changes it: Google changes its own pictures and clips, and its songs
+   * with Lyria 4, the others work from a picture or, for a clip, a clip, and ElevenLabs re-speaks a recording. */
   const changing = (kind: VibeModelKind): VibeItem | undefined => {
     const shows = kind === 'image' || kind === 'video'
-    return items.find((item) => item.id === source && (google(kind) ? item.kind === kind && (shows || kind === 'song')
+    return items.find((item) => item.id === source && (google(kind) ? item.kind === kind && (shows || (kind === 'song' && lyria4))
       : shows ? item.mime.startsWith('image/') || item.mime.startsWith(`${kind}/`) : kind === 'speech' && item.mime.startsWith('audio/')))
   }
-  /** The marked library items that go along to the model making [kind]: pictures to a picture or a world, recordings to one of
-   * Google's songs, all of them to a clip. */
+  /** The marked library items that go along to the model making [kind], which are what it takes: pictures for a picture or a
+   * world, a recording for a song, pictures and clips for a clip, and for ElevenLabs' clips recordings too. */
   const given = (kind: VibeModelKind): VibeItem[] => {
-    const takes = kind === 'image' || kind === 'world' ? 'image/' : kind === 'video' ? '' : kind === 'song' && google(kind) ? 'audio/' : null
-    return takes === null ? [] : references.flatMap((id) => items.filter((item) => item.id === id && item.mime.startsWith(takes)))
+    const takes = kind === 'image' || kind === 'world' ? ['image/'] : kind === 'song' && lyria4 ? ['audio/'] : kind !== 'video' ? []
+      : modelFor(kind)?.provider === 'elevenlabs' ? ['image/', 'video/', 'audio/'] : ['image/', 'video/']
+    return references.flatMap((id) => items.filter((item) => item.id === id && takes.some((type) => item.mime.startsWith(type))))
   }
 
   /** One request; what it makes lands in the library. False, with why in `error`, when it couldn't. */
