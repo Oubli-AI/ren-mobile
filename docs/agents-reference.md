@@ -698,8 +698,9 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   MCP servers `oubliai-telnyx` (https://oubli-catolabs.fastmcp.app/mcp) and `emrys-computer`
   (https://rivet.ron-ai.dev/computer/mcp, bearer-gated). The workspace also holds webhook tools that use the owner's
   ElevenLabs key.
-- **Background tasks** (`deploy/vm/computer/hooks.py`, the `hooks` container at https://hooks.oubliai.com; deployed
-  2026-11-03, live run the same day below):
+- **Background tasks** (`deploy/vm/computer/hooks.py`, the `hooks` container at `REN_HOOKS_HOST`; deployed 2026-11-03,
+  live run the same day below). ElevenLabs' webhook is verified and read with its SDK (`webhooks.construct_event`, then
+  the SDK's conversation type), and what outlives a request is Starlette's background task on its response:
   1. Either agent calls the async webhook tool `start_background_task`, and `POST /api/task` answers `started` at once.
      It takes `task` and `conversation_id` (from `system__conversation_id`), and `title`, `done_when` and the eight
      `perm_*` when the tool sends them; a missing `perm_*` asks first. The tool's description says Emrys phones the
@@ -707,22 +708,23 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
      hand off starts it through its post-call `background_task` data collection item instead.
   2. hooks.py records the job in `/config/workspace/jobs/<conversation>/<n>/job.json` and holds a text conversation with
      the Task agent "Rivet (Task)" (`agent_4901m6gdwby2fetbqddcpfkevvpp`): the text agent without the client tools or
-     `start_background_task`, text only, 7200 s long. It speaks the documented WebSocket protocol rather than the SDK's
-     `AsyncConversation`, whose `start_session` and `end_session` have no type annotations. The brief (`Title`, `Task`,
-     `Done when`) is the first message, the `perm_*` are dynamic variables, the conversation id is the job's `session`,
-     and the agent's replies go to `session.log`.
+     `start_background_task`, text only, 7200 s long. It speaks the documented WebSocket protocol
+     (https://elevenlabs.io/docs/eleven-agents/libraries/web-sockets) rather than the SDK's `AsyncConversation`, which
+     doesn't say when it has connected and can take the brief, and gives the conversation's id only once the session has
+     ended. The brief (`Title`, `Task`, `Done when`) is the first message, the `perm_*` are dynamic variables, the
+     conversation id is the job's `session`, and the agent's replies go to `session.log`.
   3. The Task agent works through emrys-computer, oubliai-telnyx and the search webhooks, checks `done_when` itself and
      calls ElevenLabs' built-in `end_call` (attached 2026-11-04). Its post-call webhook, matched to the job by `session`, carries the report as data collection:
      `outcome` (ready, not_ready, needs_owner), `result`, `where`, `checked`, `blocker`, and `opening` (owner-approved
      2026-11-04), the line the callback starts with: why Emrys is calling back and how the task went. A session that ends without an
      outcome reports not_ready with ElevenLabs' termination reason; one that never starts reports why.
-  4. Once the conversation the task came from has ended (its post-call webhook, or 600 s at most), the voice agent calls
+  4. Once the conversation the task came from has ended (its post-call webhook), the voice agent calls
      the owner from +17608769757 with the job's eight `perm_*` (its tools require them) and `original_request`, `source_summary`, `job_outcome`,
      `job_result`, `job_where`, `job_checked` and `job_blocker` (each `none` by default), the report's `opening` as its
      first message (empty for a session that never started, so it waits for the owner's hello), and its procedure
      "Report background task results"
      (`agtprc_2801m6ge2jbzebp8126nvrbc7520`) started: it checks the work with its own tools, then says whether it's
-     ready. A refused call is placed once more after 60 s; every attempt's `success` and `message` are in `job.json`.
+     ready. The call's `success` and `message` are in `job.json`.
      A callback (`job_outcome` not `none`) never starts a task from its own post-call data, so a misread report can't
      loop.
 
