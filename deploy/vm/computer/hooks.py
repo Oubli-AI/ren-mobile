@@ -8,12 +8,13 @@ report, and once the conversation the task came from has ended, the voice agent 
 request is Starlette's background task on its response (https://starlette.dev/background/).
 """
 
+import asyncio
 import hmac
 import logging
 import os
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import httpx
 import uvicorn
@@ -28,9 +29,10 @@ from elevenlabs.types import (
     ConversationInitiationClientDataRequestInput,
     GetConversationResponseModel,
 )
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, BeforeValidator, TypeAdapter, ValidationError
+from pydantic_core import PydanticUseDefault
 from starlette.applications import Starlette
-from starlette.background import BackgroundTask, BackgroundTasks
+from starlette.background import BackgroundTask
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
@@ -55,17 +57,27 @@ Outcome = Literal["ready", "not_ready", "needs_owner"]
 Outcomes = TypeAdapter(Outcome)
 
 
+def text_or_default(value: object) -> str:
+    """A conversation's variables can hold any JSON value, so one that isn't text counts as missing."""
+    if isinstance(value, str):
+        return value
+    raise PydanticUseDefault
+
+
+Permission = Annotated[str, BeforeValidator(text_or_default)]
+
+
 class Permissions(BaseModel):
     """The owner's permissions as the conversation had them. One that's missing asks first."""
 
-    perm_use_apps: str = "prompt"
-    perm_send_messages: str = "prompt"
-    perm_read_messages: str = "prompt"
-    perm_purchases: str = "prompt"
-    perm_install_apps: str = "prompt"
-    perm_cloud_coding: str = "prompt"
-    perm_deploy: str = "prompt"
-    perm_create_music: str = "prompt"
+    perm_use_apps: Permission = "prompt"
+    perm_send_messages: Permission = "prompt"
+    perm_read_messages: Permission = "prompt"
+    perm_purchases: Permission = "prompt"
+    perm_install_apps: Permission = "prompt"
+    perm_cloud_coding: Permission = "prompt"
+    perm_deploy: Permission = "prompt"
+    perm_create_music: Permission = "prompt"
 
 
 class TaskRequest(Permissions):
@@ -312,19 +324,24 @@ async def call_back(job_id: str) -> None:
     log.info("job %s callback %s: %s %s", job_id, call.success, call.message, call.conversation_id)
 
 
-def conversation_ended(conversation: GetConversationResponseModel) -> BackgroundTasks:
+async def call_back_each(*job_ids: str) -> None:
+    """Each on its own: one that raises leaves the others running."""
+    await asyncio.gather(*map(call_back, job_ids))
+
+
+def conversation_ended(conversation: GetConversationResponseModel) -> BackgroundTask | None:
     """A voice or text conversation is over: its finished tasks call back, and one it didn't start begins now."""
-    tasks = BackgroundTasks()
     jobs = JOBS / conversation.conversation_id
     if jobs.is_dir():
+        finished: list[str] = []
         for folder in jobs.iterdir():
             job = load(f"{conversation.conversation_id}/{folder.name}")
             if job.source_summary is None:  # not a retried delivery
                 job.source_summary = summary_of(conversation)
                 save(job)
                 if job.report:
-                    tasks.add_task(call_back, job.id)
-        return tasks
+                    finished.append(job.id)
+        return BackgroundTask(call_back_each, *finished)
     client_data = conversation.conversation_initiation_client_data
     variables = (client_data.dynamic_variables if client_data else None) or {}
     task = collected(conversation, "background_task")
@@ -332,8 +349,8 @@ def conversation_ended(conversation: GetConversationResponseModel) -> Background
     if task and variables.get("job_outcome", "none") == "none":
         permissions = Permissions.model_validate(variables)
         job = begin(conversation.conversation_id, "", task, "", permissions, summary_of(conversation))
-        tasks.add_task(work, job.id)
-    return tasks
+        return BackgroundTask(work, job.id)
+    return None
 
 
 async def start_task(request: Request) -> Response:
