@@ -24,7 +24,6 @@ import io.elevenlabs.ConversationSession
 import io.elevenlabs.models.ConversationMode
 import io.elevenlabs.models.ConversationStatus
 import io.elevenlabs.models.DisconnectionDetails
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -310,17 +309,13 @@ public object AgentTools {
     }
 
     /**
-     * Oubli's browser tools ([BrowserTools], the same ones the phone serves on the hub) as client tools, each answer's
-     * text passed through [scrub]. `browser_screenshot` is left out: a client tool answers with text only.
+     * Oubli's browser tools ([BrowserTools], the same ones the phone serves on the hub) as client tools.
+     * `browser_screenshot` is left out: a client tool answers with text only.
      */
-    internal fun browser(pages: BrowserTools, scrub: (String) -> String): Map<String, ClientTool> =
+    internal fun browser(pages: BrowserTools): Map<String, ClientTool> =
         pages.tools.map { it.name }.filter { it != SCREENSHOT }.associateWith { name ->
             object : ClientTool {
-                override suspend fun execute(parameters: Map<String, Any>): ClientToolResult {
-                    val answer = pages.call(name, json(parameters))
-                    val text = scrub(answer.content.filterIsInstance<TextContent>().joinToString("\n") { it.text })
-                    return if (answer.isError == true) ClientToolResult.failure(text.ifBlank { "The browser couldn't do that." }) else ClientToolResult.success(text)
-                }
+                override suspend fun execute(parameters: Map<String, Any>): ClientToolResult = ClientToolResult.success(pages.text(name, json(parameters)))
             }
         }
 

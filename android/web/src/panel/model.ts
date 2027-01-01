@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { parseAttachmentBlock, type PromptAttachment } from "@/lib/prompt-attachments"
 
-/* The chat as the app sends it (ui/ChatView.kt, `ChatPage.payload`), and what the page tells the app back. */
+/* The chat as the app sends it (ui/ChatView.kt, `ChatPage.payload`). */
 export type ToolState = "running" | "done" | "failed"
 
 /** A search tool's kind (core/Search.kt `SearchKind.wire`), or "tool" for every other tool. */
@@ -57,13 +57,10 @@ export type ChatModel = {
   error: string | null
 }
 
-/** What the page asks of the app. Links open through the WebView's own navigation. */
-export type Intent = { type: "ready" } | { type: "image"; step: string; n: number }
-
 declare global {
   interface Window {
     renChat?: { show: (model: ChatModel) => void }
-    /** The app's web message listener (WebViewCompat.addWebMessageListener). */
+    /** The app's web message listener (WebViewCompat.addWebMessageListener): `ready`, and `image` for a picture to open full size. */
     RenChat?: { postMessage: (message: string) => void }
   }
 }
@@ -87,10 +84,6 @@ export function useChat(): ChatModel {
     },
     () => current
   )
-}
-
-export function tell(intent: Intent) {
-  window.RenChat?.postMessage(JSON.stringify(intent))
 }
 
 /** Every attachment block Oubli's `attachmentBlock` writes, wherever it sits in a message (a closing tag inside one is escaped). */

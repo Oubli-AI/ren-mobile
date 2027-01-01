@@ -65,7 +65,6 @@ import com.hiron.ren.core.RenVoice
 import com.hiron.ren.core.ren
 import com.hiron.ren.core.Settings
 import com.hiron.ren.ui.ThemeChoice
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -1216,52 +1215,49 @@ public class Browser internal constructor(
             handleLongPress(webView)
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            // Oubli's pages ask for the theme and the favorites, give back the
-            // favorites Discover changed, say which Oubli account they are signed in to and hand over a file they made,
-            // as a data URL with its name, say when they show a full-screen dialog, ask for a contact (`navigator.contacts`), ask for the screen (`getDisplayMedia`) and run the ElevenLabs agents' browser tools; Vibe asks whose library it shows and sets Oubli's voice. No other origin
+            // What Oubli's pages ask and tell (android/web/src/host.ts), as Android's guide has an app and its pages talk
+            // (https://developer.android.com/develop/ui/views/layout/webapps/native-api-access-jsbridge). No other origin
             // reaches this listener.
             WebViewCompat.addWebMessageListener(webView, "RenHost", setOf("https://$ORIGIN_HOST")) { _, message, _, isMainFrame, reply ->
-                val asked = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
-                if (isMainFrame && asked != null) {
-                    when (asked.optString("type")) {
-                        "theme" -> reply.postMessage(JSONObject().put("type", "theme").put("theme", theme()).toString())
-                        "oauth-redirect" -> {
-                            val redirect = OAuthLoopback(context.packageName) { url ->
-                                reply.postMessage(JSONObject().put("type", "oauth-callback").put("url", url).toString())
-                            }.start()
-                            reply.postMessage(JSONObject().put("type", "oauth-redirect").put("url", redirect).toString())
-                        }
-                        "oauth" -> signInPage(asked.optString("url"), incognito = isIncognito(id))
-                        "favorites" -> asked.optJSONArray("favorites")?.let { favorites.replace(Favorites.parse(it)) }
-                            ?: reply.postMessage(JSONObject().put("type", "favorites").put("favorites", JSONArray(Favorites.json(favorites.list.value))).toString())
-                        // A spreadsheet pinned in a page goes on the phone's home screen too.
-                        "pin" -> Addresses.page(asked.optString("location")).takeIf { it.startsWith("${Destination.Documents.address}#") }?.let {
-                            val _ = pinShortcut(asked.optString("name"), it)
-                        }
-                        "account" -> accountReported(RenAccount.parse(asked))
-                        "welcome-done" -> welcomed()
-                        "set-theme" -> themeChosen(ThemeChoice.of(asked.optString("theme")))
-                        "vibe" -> reply.postMessage(
-                            JSONObject().put("type", "vibe").put("user", browserSettings?.userId.orEmpty())
-                                .put("voice", browserSettings?.renVoice?.json() ?: JSONObject.NULL).toString(),
+                if (!isMainFrame) return@addWebMessageListener
+                val asked = JSONObject(checkNotNull(message.data))
+                when (asked.getString("type")) {
+                    "theme" -> reply.postMessage(JSONObject().put("type", "theme").put("theme", theme()).toString())
+                    "oauth-redirect" -> {
+                        val redirect = OAuthLoopback(context.packageName) { url ->
+                            reply.postMessage(JSONObject().put("type", "oauth-callback").put("url", url).toString())
+                        }.start()
+                        reply.postMessage(JSONObject().put("type", "oauth-redirect").put("url", redirect).toString())
+                    }
+                    "oauth" -> signInPage(asked.getString("url"), incognito = isIncognito(id))
+                    "favorites" -> asked.optJSONArray("favorites")?.let { favorites.replace(Favorites.parse(it)) }
+                        ?: reply.postMessage(JSONObject().put("type", "favorites").put("favorites", JSONArray(Favorites.json(favorites.list.value))).toString())
+                    // A spreadsheet pinned in a page goes on the phone's home screen too.
+                    "pin" -> Addresses.page(asked.getString("location")).takeIf { it.startsWith("${Destination.Documents.address}#") }?.let {
+                        val _ = pinShortcut(asked.getString("name"), it)
+                    }
+                    "account" -> accountReported(RenAccount.parse(asked))
+                    "welcome-done" -> welcomed()
+                    "set-theme" -> themeChosen(ThemeChoice.of(asked.getString("theme")))
+                    "vibe" -> reply.postMessage(
+                        JSONObject().put("type", "vibe").put("user", browserSettings?.userId.orEmpty())
+                            .put("voice", browserSettings?.renVoice?.json() ?: JSONObject.NULL).toString(),
+                    )
+                    "ren-voice" -> RenVoice.of(asked.getJSONObject("voice"))?.let { browserSettings?.renVoice = it }
+                    "download" -> savePageFile(asked.getString("name"), asked.getString("url"))
+                    "modal" -> _modal.update { if (asked.getBoolean("open")) it + id else it - id }
+                    "contact" -> (contactPicker ?: { it("", "") }).invoke { name, number ->
+                        reply.postMessage(JSONObject().put("type", "contact").put("name", name).put("tel", number).toString())
+                    }
+                    "voice-awake" -> _voice.update { if (asked.getBoolean("on")) it + id else it - id }
+                    "screen-start" -> context.ren.screen.start(asked, checkNotNull(message.ports).single())
+                    // Oubli's pages' ElevenLabs agents use the phone's browser, as the app's own do.
+                    "browser-tool" -> mainScope.launch {
+                        val answer = runCatching { context.ren.browserTools.text(asked.getString("name"), asked.getJSONObject("parameters")) }
+                        reply.postMessage(
+                            JSONObject().put("type", "browser-tool").put("id", asked.getString("id"))
+                                .put("text", answer.getOrNull()).put("error", answer.exceptionOrNull()?.message).toString(),
                         )
-                        "ren-voice" -> asked.optJSONObject("voice")?.let(RenVoice::of)?.let { browserSettings?.renVoice = it }
-                        "download" -> savePageFile(asked.optString("name"), asked.optString("url"))
-                        "modal" -> _modal.update { if (asked.optBoolean("open")) it + id else it - id }
-                        "contact" -> (contactPicker ?: { it("", "") }).invoke { name, number ->
-                            reply.postMessage(JSONObject().put("type", "contact").put("name", name).put("tel", number).toString())
-                        }
-                        "voice-awake" -> _voice.update { if (asked.optBoolean("on")) it + id else it - id }
-                        "screen-start", "screen-stop" -> context.ren.screen.asked(asked, reply)
-                        // Oubli's pages' ElevenLabs agents use the phone's browser, as the app's own do.
-                        "browser-tool" -> mainScope.launch {
-                            val answer = context.ren.browserTools.call(asked.optString("name"), asked.optJSONObject("parameters") ?: JSONObject())
-                            val text = context.ren.vault.scrub(answer.content.filterIsInstance<TextContent>().joinToString("\n") { it.text })
-                            val result = JSONObject().put("type", "browser-tool").put("id", asked.optString("id"))
-                            reply.postMessage(
-                                (if (answer.isError == true) result.put("error", text.ifBlank { "The browser couldn't do that." }) else result.put("text", text)).toString(),
-                            )
-                        }
                     }
                 }
             }

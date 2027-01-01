@@ -6,7 +6,7 @@
  * through a Custom Tab, since Google refuses sign-in inside an app's WebView. The code comes back to this page, which
  * holds the PKCE verifier, and Oubli's `handleDeepLinkCallback` exchanges it for the session.
  */
-import { oauthRedirect, onOAuthCallback, openOAuth } from "./host"
+import { AppMessage } from "./host"
 import { isSupabaseConfigured, supabase } from "@/api/supabase"
 import type { OAuthProvider } from "@/pages/types/user"
 import { handleDeepLinkCallback, useAuthStore } from "@/stores/authStore"
@@ -17,9 +17,18 @@ async function loginWithOAuth(provider: OAuthProvider) {
     useAuthStore.setState({ isLoading: false, error: { code: "CONFIG_ERROR", message: "Supabase is not configured in this build." } })
     return
   }
+  const host = window.RenHost
   try {
-    const redirectTo = await oauthRedirect()
-    if (redirectTo === null) throw new Error("Social sign-in runs in the Oubli app.")
+    if (host === undefined) throw new Error("Social sign-in runs in the Oubli app.")
+    const redirectTo = await new Promise<string>((resolve) => {
+      host.addEventListener("message", function listening({ data }) {
+        const message = AppMessage.parse(JSON.parse(data))
+        if (message.type !== "oauth-redirect") return
+        host.removeEventListener("message", listening)
+        resolve(message.url)
+      })
+      host.postMessage(JSON.stringify({ type: "oauth-redirect" }))
+    })
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: provider === "microsoft" ? "azure" : provider,
       // Supabase's Azure guide: request the email scope so the account has an email.
@@ -27,7 +36,7 @@ async function loginWithOAuth(provider: OAuthProvider) {
     })
     if (error) throw error
     if (!data.url || new URL(data.url).protocol !== "https:") throw new Error("Sign-in pages must use https")
-    openOAuth(data.url)
+    host.postMessage(JSON.stringify({ type: "oauth", url: data.url }))
     useAuthStore.setState({ isLoading: false })
   } catch (error) {
     useAuthStore.setState({ isLoading: false, error: { code: "OAUTH_ERROR", message: error instanceof Error ? error.message : String(error) } })
@@ -38,7 +47,8 @@ async function loginWithOAuth(provider: OAuthProvider) {
 export function phoneOAuth() {
   useAuthStore.setState({ loginWithOAuth })
   // A failure lands in the store's error, which the sign-in page shows; a success signs in, which closes it.
-  onOAuthCallback((url) => {
-    void handleDeepLinkCallback(url).catch(() => undefined)
+  window.RenHost?.addEventListener("message", ({ data }) => {
+    const message = AppMessage.parse(JSON.parse(data))
+    if (message.type === "oauth-callback") void handleDeepLinkCallback(message.url).catch(() => undefined)
   })
 }

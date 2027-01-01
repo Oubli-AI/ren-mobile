@@ -14,7 +14,7 @@ import { SentAttachments } from "@/components/agent-panel/PromptAttachments"
 import { ServerResearch } from "@/components/shared/SearchSteps"
 import { globeViewFromToolPart } from "@/lib/globe"
 import { citationLabel, reasoningSteps, splitServerToolCalls } from "@/lib/search-view"
-import { type Message as ChatMessage, type Part, type Reasoning, type Step, splitAttachments, tell, useChat } from "./model"
+import { type Message as ChatMessage, type Part, type Reasoning, type Step, splitAttachments, useChat } from "./model"
 import { isSearchStep, parseSearchStep } from "./search"
 
 export function PanelChat() {
@@ -222,7 +222,7 @@ function SearchCard({ step }: { step: Step }) {
               {search.pictures.map((pic, idx) => (
                 <ChainOfThoughtImage key={`${pic.imageUrl}-${idx}`} caption={pic.title}>
                   {pic.localIndex !== undefined ? (
-                    <button type="button" aria-label={pic.title ?? "Image result"} onClick={() => tell({ type: "image", step: step.id, n: pic.localIndex ?? 1 })}>
+                    <button type="button" aria-label={pic.title ?? "Image result"} onClick={() => window.RenChat?.postMessage(JSON.stringify({ type: "image", step: step.id, n: pic.localIndex ?? 1 }))}>
                       <Image src={pic.imageUrl} alt={pic.title ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-h-56 border" />
                     </button>
                   ) : (

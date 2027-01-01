@@ -217,7 +217,7 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   is Lyria RealTime (`lyria-realtime-exp`) on Oubli's own `LiveMusicSession` over Oubli's `/vibe/music`, played by Oubli's
   music sink; Song is Lyria 3.5 (Oubli's `lyria_generate`) or ElevenLabs Music; Sound is ElevenLabs sound effects; Speech
   is Gemini 3.8 Flash TTS or ElevenLabs `eleven_v3`; Voice designs a voice with Gemini's Voices API or ElevenLabs'
-  text-to-voice (Oubli's `core/studio.py`, `/vibe/*`). The library is kept per user under
+  text-to-voice (Oubli's `core/studio.py`, `/vibe/*`, through Oubli desktop's own client, `@/lib/vibe-api`). The library is kept per user under
   `/home/ren/data/vibe` on the server (Oubli's volume), and the Strands agents on every provider have the same studio as tools
   (`vibe_create`, `vibe_voices`, `vibe_library`), so what they make shows in Vibe. The prompt is Oubli's `PromptInput`; the
   music, voices and library use ElevenLabs UI's Waveform, Orb, VoicePicker and AudioPlayer, unmodified in
@@ -428,13 +428,14 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
 - **Screen recording and screen sharing** (2026-12-04, owner: the Context panel's screen record didn't work): Android's
   WebView has no `getDisplayMedia`, so Oubli's screen recording (the Context widget's record key), Teach Oubli and the voice
   agent's screen share never started. `src/host.ts` gives Oubli's pages one: it asks the app over `RenHost`
-  (`screen-start` with the frame rate), the app asks Android's screen-capture consent (`ScreenCaptureActivity`), holds
-  the `MediaProjection` in a foreground service of type mediaProjection (`ScreenCaptureService`, as Android 14 and later
-  require) and sends each frame of a virtual display, at most 1280 px on the long side, as a JPEG (a binary web
-  message where WebView has `WEB_MESSAGE_ARRAY_BUFFER`, base64 otherwise; `device/ScreenCapture.kt`). The page draws
+  (`screen-start` with the frame rate) and hands it a message port for this share, the app asks Android's
+  screen-capture consent (`ScreenCaptureActivity`), holds the `MediaProjection` in a foreground service of type
+  mediaProjection (`ScreenCaptureService`, as Android 14 and later require) and posts each picture of a virtual display,
+  of the size Android's guide gives (the whole window's, then what `onCapturedContentResize` says), to the port as a
+  JPEG (`device/ScreenCapture.kt`, written after Android's guide and Chrome's own `ScreenCapture.java`). The page draws
   them on a canvas and returns its `captureStream`, so Oubli's `MediaRecorder` records WebM as it does on the desktop.
-  Stopping the track, or the page going, sends `screen-stop`; stopping from Android's status bar ends the track as a
-  share ends. On the emulator (2026-12-04) the record key asked for consent, recorded 26 s with Oubli in the background
+  Stopping the track, or the page going, posts to the port and ends the share; stopping from Android's status bar ends
+  the track as a share ends. On the emulator (2026-12-04) the record key asked for consent, recorded 26 s with Oubli in the background
   for part of it, and uploaded the WebM (334 KB) to the account's context.
 - **The Context panel's errors** (2026-12-04, owner: "there are constantly errors"): every Context Agent turn got
   422 "Pass the owning MCPClient in extra_tools", because ren handed the computer's tools to `create_panel_agent` as
@@ -459,7 +460,11 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   Context Agent, scheduled specialists and spreadsheet bots run on Oubli's server and keep their providers. Oubli's
   ElevenLabs agents drive a browser through `window.electron.agentBrowser`, which the phone has no Electron for, so
   `src/host.ts` gives the pages one: each call goes to the app over `RenHost` (`browser-tool`), which runs it with the
-  same `BrowserTools` the native client tools use (`RenRuntime.browserTools`) and answers through `Vault.scrub`.
+  same `BrowserTools` the native client tools use (`RenRuntime.browserTools`) and answers as they do (`BrowserTools.text`:
+  the text through `Vault.scrub`, or what went wrong). Oubli's code takes a `window.electron` for the whole of Electron's
+  interface, so it also carries `setTheme`, which Oubli's theme store calls as a page loads: without it the Context widget's
+  page stopped on load in every build from 0.5.25 (2026-12-05) to 0.5.104, so the phone had no orb, no notices, and sent
+  the Context Agent nothing from the page (found by opening the built pages, and put right, 2027-01-01).
 - **Oubli drives the browser in view**: while a turn uses a `browser_*` tool, the agent panel takes the lower half of
   the screen, so the page Oubli works on stays visible above it, as Oubli desktop's panel sits beside its browser.
 - **Reasoning**: Oubli's `/sessions/{id}/events` streams `PanelRuntimeManager` v1 SSE envelopes (`reasoning_delta`, `text_delta`,
@@ -510,7 +515,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   the query and level come from the address, Dark follows the phone, a result opens in a new tab (`window.open`, which
   the browser turns into a tab), and the page's calls carry Oubli's pass as the cookie `ren_token` (`credentials: "include"`;
   Oubli's Projects requests carry Supabase's bearer in `Authorization`). The `RenHost` web message listener answers
-  only the app's bundled origin (`https://appassets.androidplatform.net`). The backend is Oubli desktop's own backend on the VM, run as ren
+  only the app's bundled origin (`https://appassets.androidplatform.net`); the pages talk to it with its own `postMessage` and
+  `addEventListener`, as Android's guide to a WebView's pages shows, and what the app says is `AppMessage` in `src/host.ts`. The backend is Oubli desktop's own backend on the VM, run as ren
   runs it (`python agent/api/main.py`; `deploy/vm/ren`, image built from `Oubli-AI/ren` at `52b1060` (ren main through PR #61, 2026-11-23, which adds the spreadsheet's other views and its slices, color rules and search, after AppSheet; before it `4841e40`, ren main through PR #60, 2026-11-21, which shows a spreadsheet's rows as an app; before it `50aef8f`, ren main through PR #56, which adds spreadsheets in pages and Squad's DataGrid outcome, the same files as `50b9414`, since PR #57 took three parts out and PR #59 put them back at the owner's word; before it `fa8e405`, ren main through PR #54, which adds Squad's Web App, Website and Mobile App outcomes, built by OpenCode; before it `760df19`, ren main through PR #53: PR #49 serves the user's connected accounts, PR #51 rebuilds the second brain to Anthropic's memory design with dreams approved first, and PR #53 keeps the dreams from before review as applied versions that undo; before it `4d3a4f3`, ren main through PR #50, which prints every Document in Ink & Volt: a cover with the logotype, title and date, Bricolage headings and a footer with page numbers; before it `eeccec3`, ren main through PR #48, 2026-11-20, which renames Deep Research to Squad and has the user pick the outcome, a report or a Slidev deck, before a run; before it `45ca0a5`, ren main through PR #47, which keeps a Deep Research run going when Hugging Face's bucket refuses a save with 429, as both runs on 2026-11-20 died of; before it `ab77c6f`, ren main through PR #46; before that `a6213d7`, ren main through PR #38, and before that `beaa580`, ren main with PRs #16 to #19, #21 to #29, on `2d24e4c`, which holds the pages' commit `0f6fa57`, the web tools (ren PR #11), the Context Agent with OpenCode (ren PR #12), the Search page off Brave (ren PR #13) and Deep Research as the Strands SDK documents it (ren PR #14: plain `Swarm`s and `GraphBuilder` graphs, the outer graph's `stream_async` events); PR #16 makes Mistral every agent's default and takes the harness's EnvironmentContext, which handed the agent Oubli's checkout path and AGENTS.md, off every user agent, owner 2026-11-17; PR #19 tells every swarm agent when it hands off, as the Strands swarm docs do; PR #22 sends every Mistral model its largest `max_tokens`: 262144 for Mistral Large 4, 131072 for the GLM and DeepSeek models Mistral hosts, the context window for the rest; PR #23 lets only the fact checker open sources and gives each Deep Research agent only the sections of its skill that fit its role; PR #24 gives Deep Research six levels after Perplexity's Agent API presets (fast, low, medium, high, xhigh and ultra, 5–8 up to 30–40 pages), a turn budget per agent with a wrap-up reminder over its last five turns, the Slidev skills on the deck agents, each run's report as a Document under a personal Deep Research page, and Print to PDF, HTML and Word on every Document; PR #27 lists and opens runs saved before the levels, mapping standard, deep and exhaustive to low, medium and ultra; PR #21 takes the overall time cap off the top-level graph, so only each swarm keeps `RON_DEEP_RESEARCH_EXECUTION_TIMEOUT` (3 h)) (scheduled specialist runs on, Oubli's default, since 2026-11-20), with electron-playwright-mcp (no remote: the VM's `ren/electron-playwright-mcp/` is a copy of its `pyproject.toml`, `README.md` and `src/electron_playwright_mcp` from the owner's checkout at `4612a9b`) and Playwright's Chromium for deep research's PDF, with the toolbox's Node 26.13.0 and pnpm for its Slidev deck, keys in
   `search.env`, Supabase's, `HF_TOKEN`, and Oubli desktop's own providers (its tool-repair fixer runs on the session's own provider and model) (`RON_CHAT_PROVIDERS`, `TELNYX_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `XAI_API_KEY`, 2026-11-16) in `ren.env`, so Deep Research picks Oubli desktop's default, Telnyx `moonshotai/Kimi-K3.1-Pro` (with only NIM it ran on `minimaxai/minimax-m3.1-flash`, which went silent mid-reply and failed the run); Deep Research's working files are on the `ren_data` volume (`RON_DEEP_RESEARCH_ARTIFACTS_DIR`, since a new container lost a run's report on 2026-11-17); its storage is Oubli desktop's Hugging Face bucket, see "Context
   widget"), at `https://rivet.ron-ai.dev/` behind the same token (Caddy sends every
@@ -1040,7 +1046,7 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
     chain of thought split at its bold labels, a search as Oubli's `SearchChain` (what it searched for, its sources,
     its pictures), a provider's own search tools (xAI's) with Oubli desktop's `ServerResearch` (its calls, the sources the
     answer cites, its pictures) and any other tool as Oubli's tool card. The app sends the chat as JSON (`ChatPage.payload`,
-    `src/panel/model.ts`).
+    `src/panel/model.ts`), the newest one each time the page has run the one before (`evaluateJavascript`'s callback).
   - **Approval sheet** (`ApprovalSheet.kt`): see `request_approval` above.
   - **Activity** (`ActivityScreen.kt`): pending reminders, then the activity log grouped by day.
   - **Settings** (`SettingsScreen.kt`): 1 Agents (provider, the Gemini text model, the talk key), 2 Permissions (a

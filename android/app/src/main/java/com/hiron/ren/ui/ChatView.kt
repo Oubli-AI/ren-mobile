@@ -48,15 +48,17 @@ import com.hiron.ren.core.ToolStep
 import com.hiron.ren.core.VideoSearchApiResponse
 import com.hiron.ren.core.WebSearchApiResponse
 import com.hiron.ren.voice.SearchTools
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 public const val CHAT_TAG: String = "chat"
@@ -212,30 +214,24 @@ public fun ChatView(state: RenState, modifier: Modifier = Modifier) {
             modifier = modifier.testTag(CHAT_TAG),
         )
         LaunchedEffect(host) {
-            // The newest chat, as often as the page can take it: built off the main thread, at most one a frame.
+            // The newest chat, as often as the page can take it, built off the main thread.
             snapshotFlow { latest }
                 .map(ChatPage::payload)
                 .distinctUntilChanged()
                 .flowOn(Dispatchers.Default)
                 .conflate()
-                .collect { payload ->
-                    host.show(payload)
-                    delay(FRAME_MS)
-                }
+                .collect(host::show)
         }
     }
     viewing?.let { (item, n) -> ImageViewer(item, n) { viewing = null } }
 }
-
-private const val FRAME_MS = 32L
 
 /**
  * The chat page's WebView: the page and its chunks load from the app's assets, result pictures from the web, and it
  * talks back through the `RenChat` web message listener.
  */
 private class ChatHost(context: Context, background: Int, private val onImage: (String, Int) -> Unit, onGone: () -> Unit) {
-    private var ready = false
-    private var pending: String? = null
+    private val ready = CompletableDeferred<Unit>()
 
     @SuppressLint("SetJavaScriptEnabled")
     val webView: WebView = WebView(context).apply {
@@ -262,18 +258,13 @@ private class ChatHost(context: Context, background: Int, private val onImage: (
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                ready = false
                 onGone()
                 return true
-            }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) onMessage("""{"type":"ready"}""")
             }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(this, "RenChat", setOf(ChatPage.ORIGIN)) { _, message, _, isMainFrame, _ ->
-                if (isMainFrame) onMessage(message.data.orEmpty())
+                if (isMainFrame) onMessage(JSONObject(checkNotNull(message.data)))
             }
         }
         // The globe's page and data come from the server's Oubli, whose pass is the cookie the browser keeps (Browser.kt).
@@ -281,19 +272,16 @@ private class ChatHost(context: Context, background: Int, private val onImage: (
         loadUrl(ChatPage.PAGE)
     }
 
-    fun show(payload: String) {
-        pending = payload
-        if (ready) webView.evaluateJavascript("window.renChat.show($payload)", null)
+    /** Shows the chat [payload] once the page is ready, and returns when the page has run it. */
+    suspend fun show(payload: String) {
+        ready.await()
+        suspendCancellableCoroutine { shown -> webView.evaluateJavascript("window.renChat.show($payload)") { shown.resume(Unit) } }
     }
 
-    private fun onMessage(data: String) {
-        val message = runCatching { JSONObject(data) }.getOrNull() ?: return
-        when (message.optString("type")) {
-            "ready" -> {
-                ready = true
-                pending?.let(::show)
-            }
-            "image" -> onImage(message.optString("step"), message.optInt("n"))
+    private fun onMessage(message: JSONObject) {
+        when (message.getString("type")) {
+            "ready" -> { val _ = ready.complete(Unit) }
+            "image" -> onImage(message.getString("step"), message.getInt("n"))
         }
     }
 }

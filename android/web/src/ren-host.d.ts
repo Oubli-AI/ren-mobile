@@ -1,7 +1,11 @@
-/** The app's web message listener for its bundled pages (WebViewCompat.addWebMessageListener); a screen frame comes as an ArrayBuffer. */
+/**
+ * What Android's WebView gives the app's bundled pages to talk with the app, with the methods its reference lists
+ * (https://developer.android.com/reference/androidx/webkit/WebViewCompat#addWebMessageListener).
+ */
 interface Window {
   RenHost?: {
-    postMessage(message: string): void
-    onmessage: ((event: MessageEvent<string | ArrayBuffer>) => void) | null
+    postMessage(message: string, ports?: MessagePort[]): void
+    addEventListener(type: "message", listener: (event: { data: string }) => void): void
+    removeEventListener(type: "message", listener: (event: { data: string }) => void): void
   }
 }

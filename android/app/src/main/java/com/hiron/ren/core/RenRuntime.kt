@@ -303,7 +303,7 @@ public class RenRuntime(private val app: Context) {
 
     private val elevenLabs = RenAgent(
         app, settings, ::runTool, ::approve, ::update, scope, braveSearch,
-        browse = AgentTools.browser(browserTools, vault::scrub),
+        browse = AgentTools.browser(browserTools),
     )
     /** Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx and xAI in Strands on the workspace VM. */
     public val strands: StrandsAgent = StrandsAgent(app, settings, http, ::update, scope) {

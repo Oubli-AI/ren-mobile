@@ -60,10 +60,6 @@ function subscribe(changed: () => void) {
   }
 }
 
-function tell(type: string, fields: Record<string, string | boolean> = {}) {
-  window.RenVoice?.postMessage(JSON.stringify({ ...fields, type }))
-}
-
 const none = { label: "", disabled: true, onClick: () => {} }
 
 function RenVoice() {
@@ -82,8 +78,8 @@ function RenVoice() {
       look={shown.look}
       word={shown.word}
       mic={shown.mic}
-      onMic={() => tell("mic")}
-      end={{ ...shown.end, onClick: () => tell("end") }}
+      onMic={() => window.RenVoice?.postMessage(JSON.stringify({ type: "mic" }))}
+      end={{ ...shown.end, onClick: () => window.RenVoice?.postMessage(JSON.stringify({ type: "end" })) }}
       said={shown.said}
       lines={shown.lines}
       level={() => loudness}
@@ -92,19 +88,19 @@ function RenVoice() {
         action: card.action,
         details: card.details,
         done: { yes: "Approved", no: "Not approved" },
-        decide: (yes) => tell("answer", { id: card.id, yes, always: false }),
-        always: card.always ? () => tell("answer", { id: card.id, yes: true, always: true }) : undefined,
+        decide: (yes) => window.RenVoice?.postMessage(JSON.stringify({ type: "answer", id: card.id, yes, always: false })),
+        always: card.always ? () => window.RenVoice?.postMessage(JSON.stringify({ type: "answer", id: card.id, yes: true, always: true })) : undefined,
       }}
       aside={shown.aside ?? undefined}
-      offer={shown.offer === null ? null : { label: shown.offer, onClick: () => tell("offer") }}
+      offer={shown.offer === null ? null : { label: shown.offer, onClick: () => window.RenVoice?.postMessage(JSON.stringify({ type: "offer" })) }}
       tools={{ screen: none, camera: none, page: none, voice: none }}
       onSend={shown.typing ? (text) => {
-        tell("send", { text })
+        window.RenVoice?.postMessage(JSON.stringify({ type: "send", text }))
         return true
       } : undefined}
       more={shown.more.length > 0 && (
         <div className="ren-voice-more">
-          {shown.more.map((it) => <button key={it.id} type="button" onClick={() => tell("more", { id: it.id })}>{it.label}</button>)}
+          {shown.more.map((it) => <button key={it.id} type="button" onClick={() => window.RenVoice?.postMessage(JSON.stringify({ type: "more", id: it.id }))}>{it.label}</button>)}
         </div>
       )}
     />
@@ -115,7 +111,7 @@ const root = document.getElementById("root")
 if (root === null) throw new Error("The voice page has no root element.")
 
 // Where the globe's MCP App runs, as the other pages have it from the app (host.ts).
-Object.assign(window, { electron: { ...window.electron, mcpApps: { sandboxOrigin: () => Promise.resolve("https://sandbox.androidplatform.net") } } })
+Object.assign(window, { electron: { mcpApps: { sandboxOrigin: () => Promise.resolve("https://sandbox.androidplatform.net") } } })
 
 createRoot(root).render(
   <StrictMode>
@@ -123,4 +119,4 @@ createRoot(root).render(
     <GlobeDrawer placement="bottom" />
   </StrictMode>,
 )
-tell("ready")
+window.RenVoice?.postMessage(JSON.stringify({ type: "ready" }))

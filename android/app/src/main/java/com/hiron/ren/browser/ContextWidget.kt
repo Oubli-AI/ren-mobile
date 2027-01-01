@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.graphics.Color
+import android.util.LruCache
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -11,6 +12,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessagePortCompat
 import com.hiron.ren.BuildConfig
 import com.hiron.ren.core.PromptAttachment
 import com.hiron.ren.core.PromptAttachments
@@ -32,7 +34,7 @@ public data class RenAccount(val signedIn: Boolean = false, val email: String = 
     val contextReady: Boolean get() = signedIn && surveyComplete
 
     public companion object {
-        public fun parse(json: JSONObject): RenAccount = RenAccount(json.optBoolean("signedIn"), json.optString("email"), json.optBoolean("surveyComplete"), json.optString("userId"))
+        public fun parse(json: JSONObject): RenAccount = RenAccount(json.getBoolean("signedIn"), json.getString("email"), json.getBoolean("surveyComplete"), json.getString("userId"))
     }
 }
 
@@ -106,7 +108,7 @@ public class ContextWidget(
     private val waiting = ArrayDeque<JSONObject>()
 
     /** The text each notification last had, so an app's repost of the same one isn't heard twice. */
-    private val heard = LinkedHashMap<String, String>()
+    private val heard = LruCache<String, String>(NOTIFICATIONS_HEARD)
     private val loader = WebViewAssetLoader.Builder()
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
         .addPathHandler("/res/", WebViewAssetLoader.ResourcesPathHandler(context))
@@ -138,7 +140,6 @@ public class ContextWidget(
         val key = json.getString("key")
         val text = json.optString("title") + json.optString("text")
         if (heard.put(key, text) == text) return
-        while (heard.size > NOTIFICATIONS_HEARD) heard.remove(heard.keys.first())
         tell(JSONObject().put("type", "notification").put("notification", json))
     }
 
@@ -189,8 +190,8 @@ public class ContextWidget(
         view?.reload()
     }
 
-    private fun onMessage(message: JSONObject, reply: JavaScriptReplyProxy) {
-        when (message.optString("type")) {
+    private fun onMessage(message: JSONObject, ports: Array<WebMessagePortCompat>?, reply: JavaScriptReplyProxy) {
+        when (message.getString("type")) {
             "theme" -> reply.postMessage(JSONObject().put("type", "theme").put("theme", theme().wire).toString())
             "account" -> {
                 page = reply
@@ -205,16 +206,13 @@ public class ContextWidget(
                 }
             }
             "layout" -> {
-                _layout.value = ContextLayout.of(message.optString("layout"))
-                _noticeHeight.value = message.optInt("height")
+                _layout.value = ContextLayout.of(message.getString("layout"))
+                _noticeHeight.value = message.getInt("height")
             }
-            "screen-start", "screen-stop" -> context.ren.screen.asked(message, reply)
+            "screen-start" -> context.ren.screen.start(message, checkNotNull(ports).single())
             "ask" -> {
-                val items = message.optJSONArray("attachments")
-                val attachments = if (items == null) emptyList() else (0 until items.length()).mapNotNull { index ->
-                    items.optJSONObject(index)?.let(PromptAttachments::parse)
-                }
-                asked(message.optString("text"), attachments)
+                val items = message.getJSONArray("attachments")
+                asked(message.getString("text"), (0 until items.length()).mapNotNull { PromptAttachments.parse(items.getJSONObject(it)) })
             }
         }
     }
@@ -272,8 +270,7 @@ public class ContextWidget(
             }
         }
         WebViewCompat.addWebMessageListener(this, "RenHost", setOf("https://$ORIGIN_HOST")) { _, message, _, isMainFrame, reply ->
-            val json = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
-            if (isMainFrame && json != null) onMessage(json, reply)
+            if (isMainFrame) onMessage(JSONObject(checkNotNull(message.data)), message.ports, reply)
         }
         // Oubli's pass as the cookie `ren_token` on the server, which the page's calls carry (`credentials: "include"`).
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
