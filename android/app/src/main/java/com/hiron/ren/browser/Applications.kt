@@ -65,7 +65,7 @@ public class Applications(private val context: Context, private val http: OkHttp
         try {
             http.newCall(request("/${app.id}/apk")).execute().use { response ->
                 val body = response.body
-                if (!response.isSuccessful || body == null) throw IOException("ren answered ${response.code} for ${app.name}")
+                if (!response.isSuccessful || body == null) throw IOException("Oubli answered ${response.code} for ${app.name}")
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                     setAppLabel(app.name)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
