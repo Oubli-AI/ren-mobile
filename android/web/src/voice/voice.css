@@ -7,10 +7,14 @@ body,
   background: #0c0d11;
 }
 
-/* A reason stands in the words' place: the design has room for one line of them above its grey line. Muted keeps both. */
+/* A reason stands in the words' place: the design has room for one line of them above its grey line. Its Muted look keeps both. */
 .panel:not([data-look="asleep"]) .panel-say,
 [data-offer] .panel-say {
   opacity: calc(1 - 1.6 * (var(--o) + var(--b)));
+}
+.panel:not([data-look="asleep"]) .panel-note,
+[data-offer] .panel-note {
+  top: calc(var(--foot) + 32px);
 }
 
 /* What else the session offers, at the foot of the open drawer, in the card's own quiet button. */

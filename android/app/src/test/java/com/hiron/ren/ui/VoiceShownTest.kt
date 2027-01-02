@@ -37,6 +37,8 @@ class VoiceShownTest {
         val why = "The agent couldn't answer: Payment required"
         val refused = VoiceShown.of(RenState(talk.take(1), Activity.Thinking, forceStopReason = why), null, false, true)
         assertEquals(listOf("thinking", "Thinking", why, null), listOf(refused.look, refused.word, refused.aside, refused.offer))
+        val typedOnly = VoiceShown.of(RenState(talk.take(1), Activity.Thinking, forceStopReason = why), null, false, false)
+        assertEquals(listOf("Microphone off", why, VoiceShown.TURN_ON_MIC), listOf(typedOnly.word, typedOnly.aside, typedOnly.offer))
         assertNull(VoiceShown.of(RenState(talk.take(1), Activity.Thinking), null, false, true).aside)
     }
 
