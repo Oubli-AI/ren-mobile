@@ -1,7 +1,6 @@
 # The hosts come from REN_HOST and REN_HOOKS_HOST (compose passes them from deploy/vm/.env), defaulting to the
-# owner's domains; any names whose DNS points at this server work, such as <ip-with-dashes>.sslip.io. Every site answers at
-# a second name too, REN_OTHER_HOST, so apps and services that still have another address keep working.
-{$REN_HOST:rivet.ron-ai.dev}, {$REN_OTHER_HOST:other.localhost} {
+# owner's domains; any names whose DNS points at this server work, such as <ip-with-dashes>.sslip.io.
+{$REN_HOST:rivet.ron-ai.dev} {
 	@computer path /computer/*
 	handle @computer {
 		@token header Authorization "Bearer {$EMRYS_COMPUTER_TOKEN}"
@@ -92,7 +91,7 @@
 # God's Eye View's whole app, behind Oubli's pass (the cookie Oubli desktop and the phone set for the whole domain, or the
 # pass as a header), as its SECURITY.md's "Behind a trusted reverse proxy" says: the original Host, and Caddy's
 # X-Forwarded-Host and Via left off. It trusts Caddy's address on the globe_proxy network (compose.yaml).
-globe.{$REN_HOST:rivet.ron-ai.dev}, globe.{$REN_OTHER_HOST:other.localhost} {
+globe.{$REN_HOST:rivet.ron-ai.dev} {
 	@pass {
 		not header X-Ren-Token {$EMRYS_GEMINI_TOKEN}
 		not header Authorization "Bearer {$EMRYS_GEMINI_TOKEN}"
@@ -109,20 +108,20 @@ globe.{$REN_HOST:rivet.ron-ai.dev}, globe.{$REN_OTHER_HOST:other.localhost} {
 	}
 }
 
-desktop.{$REN_HOST:rivet.ron-ai.dev}, desktop.{$REN_OTHER_HOST:other.localhost} {
+desktop.{$REN_HOST:rivet.ron-ai.dev} {
 	reverse_proxy laptop:3000
 }
 
-code.{$REN_HOST:rivet.ron-ai.dev}, code.{$REN_OTHER_HOST:other.localhost} {
+code.{$REN_HOST:rivet.ron-ai.dev} {
 	reverse_proxy code:3000
 }
 
-{$REN_HOOKS_HOST:hooks.oubliai.com}, hooks.{$REN_OTHER_HOST:other.localhost} {
+{$REN_HOOKS_HOST:hooks.oubliai.com} {
 	reverse_proxy hooks:8090
 }
 
 # Server jobs (deploy/vm/jobs) for cloud sessions with the deploy token: Ubuntu's webhook on the host, on the Docker
 # bridge (deploy/vm/host/deploy-hook.sh). The token is checked by the host's oubli-deploy.
-deploy.{$REN_HOST:rivet.ron-ai.dev}, deploy.{$REN_OTHER_HOST:other.localhost} {
+deploy.{$REN_HOST:rivet.ron-ai.dev} {
 	reverse_proxy 172.17.0.1:9000
 }
