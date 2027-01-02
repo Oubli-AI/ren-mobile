@@ -922,7 +922,8 @@ Owner, 2027-01-02: Oubli moves from the IONOS server to a Compute Engine machine
 
 The move is jobs, each on the server it names: `move-look` (old, read only), `safety-copy` (old: the locked copy, proved),
 `move-key` (new), `move-open` (old, with the new server's public key in it), `move-fetch` (new: files, images, volumes, while the
-old one runs), `move-try` (new: Oubli on the copies, cut off from the bucket, the schedules and the phone). At the switch:
+old one runs), `move-try` (new: Oubli on the copies, cut off from the bucket, the schedules and the phone), `move-picture`
+(new: the remote desktop as a phone shows it). At the switch:
 `move-last` (new), `move-stop` (old), `move-in` (new), then `move-pass-on` (old), after which nginx on the old server passes
 every connection on, still encrypted, and the addresses everyone has keep working; the old server's own jobs are at
 `https://old.<REN_HOST>/hooks/`. Going back: `move-stop` (new), then `move-back` (old). Two servers must never both run Oubli on the
