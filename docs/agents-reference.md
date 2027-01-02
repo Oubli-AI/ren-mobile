@@ -816,10 +816,17 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     returns to it, on a new chat, and when the provider, model, reasoning level, work folder or account changes; nothing
     waits for its answer. The long-press overlay starts with voice, so it announces nothing.
   - Text: Oubli's `POST /chat` with `device` `phone` (the phone's tools from the first message), `work` (work mode) and
-    the conversation as `session_id`; events from `GET /sessions/{id}/events` (W3C SSE, `Last-Event-ID`), snapshots
-    from `GET /sessions/{id}`, a message while Oubli works steers it (`POST /sessions/{id}/steer`), a reply to Oubli's
-    question answers it (`interrupt_response`), Stop cancels (`POST /sessions/{id}/cancel`). `ChatService`
-    (`foregroundServiceType="remoteMessaging"`) holds active turns when leaving the app.
+    the conversation as `session_id`; the answer is that request's own stream (W3C SSE). A message while Oubli works
+    steers it (`POST /sessions/{id}/steer`), a reply to Oubli's question answers it (`interrupt_response`), Stop cancels
+    (`POST /sessions/{id}/cancel`). `ChatService` (`foregroundServiceType="remoteMessaging"`) holds active turns when
+    leaving the app.
+  - No answer gets lost: after an answer, or when the line drops, `GET /sessions/{id}/events` goes on from the last event
+    shown, as Strands' guide "Streaming to the browser" has it
+    (https://strandsagents.com/docs/user-guide/sdk/streaming/streaming-to-the-browser-guide/). Ktor does it: its SSE client
+    reconnects with `Last-Event-ID` until the server's 204, and its `HttpRequestRetry` asks again while the server is away.
+    When the server no longer has those events (409 `replay_overflow`), the chat's snapshot (`GET /sessions/{id}`) says where
+    to go on and brings the whole turn. Messages and Stop go out in the order the user gave them; the server starts a
+    message sent after Stop once the stopped answer has ended.
   - Voice: Oubli's `/bidi` with `device=phone`, the same conversation as `session_id`, `work` and the Vibe voice (any of
     Google's preset voices): the same `BidiAgent` on Gemini Live 1 as Oubli desktop's Live, with the phone's tools and
     `end_conversation`. The phone sends `{"type":"context"}` (or its first message as `{"text"}`), then 16 kHz PCM as
