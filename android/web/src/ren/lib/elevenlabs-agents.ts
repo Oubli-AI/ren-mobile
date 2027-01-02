@@ -62,6 +62,8 @@ const modelSchema = z.object({
   supports_image_input: z.boolean(),
   available_reasoning_efforts: z.array(z.string()).nullish(),
   available_service_tiers: z.array(z.string()),
+  /** Who bills a model that ElevenLabs runs at its maker's own address, xAI for Grok. */
+  billed_by: z.string().nullish(),
 })
 export type ElevenLabsModel = z.infer<typeof modelSchema>
 
@@ -106,7 +108,9 @@ export const backupsFor = (id: string, order: string[]): string[] => order.some(
  * A person's settings with another model. The owner's model comes with the owner's level and speed. Any other keeps the
  * person's where it has them, and always gets a level, since ElevenLabs runs some models without thinking when none is
  * set: the highest for the text agent, as the owner's has, the lowest for a voice that has to answer at once
- * (elevenlabs.io/docs/eleven-agents/customization/llm). Backups the person never changed stay the owner's.
+ * (elevenlabs.io/docs/eleven-agents/customization/llm). Backups the person never changed stay the owner's, and those step
+ * in where ElevenLabs picks none itself: for a model at its maker's own address
+ * (elevenlabs.io/docs/eleven-agents/customization/llm/llm-cascading#custom-llms).
  */
 export function withModel({ models, realtime, default: owners, mine }: ElevenLabsAgent, kind: ElevenLabsKind, id: string): ElevenLabsSettings {
   const theirs = backupsOf(owners)
@@ -121,7 +125,9 @@ export function withModel({ models, realtime, default: owners, mine }: ElevenLab
   const levels = levelsOf(model)
   const level = levels.find((name) => name === mine.reasoning_effort) ?? levels.at(kind === 'voice' ? 0 : -1) ?? null
   const tier = model?.available_service_tiers.includes(mine.service_tier) ? mine.service_tier : 'standard'
-  return { ...kept, llm: id, reasoning_effort: level, service_tier: tier, realtime_model: null }
+  const backups: ElevenLabsSettings['backup_llm_config'] = model?.billed_by && mine.backup_llm_config.preference === 'default'
+    ? { preference: 'override', order: backupsFor(id, theirs) } : kept.backup_llm_config
+  return { ...kept, llm: id, reasoning_effort: level, service_tier: tier, backup_llm_config: backups, realtime_model: null }
 }
 
 /** A person's settings with a model tapped among the backups: last in their own order, or out of it. None left is off. */
