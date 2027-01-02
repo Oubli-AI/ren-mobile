@@ -162,8 +162,11 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   `request_approval` first, then replies through `notification_reply` or `sms_send`. A search in the browser
   (`search`), the chats with Oubli on the phone (`chat`, channel "Oubli on the phone") and, in each `[phone]` report, the
   calls and texts since the last one (`calls_recent` and `sms_list` rows, `Messaging.calls` and `texts`) go with the
-  apps and Oubli's actions. Twice a day the agent reviews its journal and, with OpenCode, recommends projects, apps and
-  agents. Contacts in Settings › What Oubli can use asks for `WRITE_CONTACTS` too. Not run live (owner tests).
+  apps and Oubli's actions. While the agent is already answering, what comes in is handed to that run (`POST
+  /sessions/{id}/steer`, ren PR #275), and what the user asks for (a question, a reply to send, an approved agent or app)
+  waits for its end and then gets a run and an answer of its own (ren PR #277); visits, searches and chats the server never
+  got, without a connection for one, wait and go out with the next ones (ren PR #276). Twice a day the agent reviews its journal and, with OpenCode, recommends
+  projects, apps and agents. Contacts in Settings › What Oubli can use asks for `WRITE_CONTACTS` too. Not run live (owner tests).
 - **The server reads the phone itself** (owner, 2026-12-24; ren `context_agent.check_phone`; owner 2026-12-26: "Every
   single event that is logged in my phone needs to go to the context agent"): `ActivityLog` keeps every notification
   as it arrives and as it goes away, with why (`RenNotificationListener`), every location fix any app gets (Android's
@@ -709,8 +712,11 @@ Oubli's server only lists ElevenLabs' models and keeps a person's pick with Elev
 - **`request_approval`** (client tool, `action_type` + `details`): shows the native approval sheet (`ui/ApprovalSheet.kt`)
   with what Emrys wants to do, an "Always allow" switch, Deny, and Approve behind biometrics or the screen lock. It
   answers `{"approved": …, "remember_decision": …}`; "Always allow" stores that `perm_<action>` as `granted` for later
-  sessions. While Emrys is in the background the request is also a notification. The SDK ends every client tool call
-  at 30 seconds, which withdraws an unanswered request (logged as expired).
+  sessions. While Emrys is in the background the request is also a notification. It waits as long as the user takes: the
+  SDK ends a client tool it runs itself after 30 seconds, so the two that can ask the user (`AgentTools.ASKING`:
+  `request_approval`, and `browser_type` for something from the vault) are left to the app, which answers with
+  `sendToolResult`, as the SDK's README has it for such tools ("Dynamic Client Tools"). A request still open when its
+  conversation ends leaves the sheet (logged as expired).
 - **Agents' own tools** (configured by the owner in the ElevenLabs dashboard, read 2026-10-31): both agents have the
   MCP servers `oubliai-telnyx` (https://oubli-catolabs.fastmcp.app/mcp) and `emrys-computer`
   (https://rivet.ron-ai.dev/computer/mcp, bearer-gated). The workspace also holds webhook tools that use the owner's
@@ -1127,6 +1133,12 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
   project's files (`hey-oubli-small-engine/`, with its build script and how it was made).
 - **Notifications** (`service/Notifications.kt`): approvals ("Emrys needs your OK: …", cleared when the app comes to
   the front) and reminders.
+- **Reminders** (`device/Reminders.kt`, kept in `reminders.json`): Android's alarms ring them, on time also while the
+  phone sleeps (`setExactAndAllowWhileIdle`), once the user allows Alarms & reminders in Settings › What Oubli can use
+  (Android's `SCHEDULE_EXACT_ALARM`; an app with Keep Oubli running on has it without). Until then Android may ring them
+  up to an hour late, and `reminder_create` tells the agent so. Android drops alarms at a restart, when the user stops
+  the app and when they take the access away: the app sets them again at a restart, whenever it starts and when the
+  access is given (https://developer.android.com/develop/background-work/services/alarms).
 - **Device access**: SMS, contacts, calendar, call log, notification listener (reply in any app), call screening (logs
   incoming calls), and the accessibility "app operator" that reads the screen and taps, types or scrolls.
   - Times are ISO-8601, as the tools' definitions say. Two numbers are the same by Android's dialing rules for the
