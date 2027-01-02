@@ -89,7 +89,7 @@ public data class AssistUi(
     val reply: String = "",
     /** The status in plain words, e.g. "Listening" or "Searching". */
     val status: String = "",
-    /** Why Oubli didn't finish, or what the user can do next. */
+    /** Why Oubli didn't finish or is starting over, or what the user can do next. */
     val note: String? = null,
     /** Actions waiting on the user's OK. */
     val waiting: Int = 0,
@@ -318,9 +318,11 @@ private fun Reply(ui: AssistUi, onReview: () -> Unit) {
                 style = Type.body, color = p.ink, modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState(), reverseScrolling = true),
             )
         }
-        if (ui.phase == AssistPhase.Failed && ui.note != null) {
+        if (ui.note != null) {
             Spacer(Modifier.size(12.dp))
             Text(ui.note, style = Type.body, color = p.ink)
+        }
+        if (ui.phase == AssistPhase.Failed) {
             Spacer(Modifier.size(6.dp))
             Text("Tap the mic to talk again, or type.", style = Type.body, color = p.ink2)
         }

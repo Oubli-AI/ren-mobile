@@ -271,6 +271,8 @@ export interface PanelState {
   /** What failed, as people read it (`failureText`); `errorDetails` keeps the raw payload when it says more. */
   error?: string | undefined
   errorDetails?: string | undefined
+  /** Why the latest model call failed (Strands' `force_stop_reason`), while the run starts over by itself; gone once it goes on. */
+  forceStopReason?: string | undefined
   stopReason?: string | undefined
   model?: string | undefined
   provider?: string | undefined
@@ -801,6 +803,7 @@ export function reducePanelEvent(state: PanelState, event: PanelEvent): PanelSta
   if (event.session_id !== state.sessionId || event.sequence <= state.sequence) return state
   let next: PanelState = { ...state, sequence: event.sequence, latestSequence: Math.max(state.latestSequence ?? 0, event.sequence) }
   const root = event.node_path.length === 0
+  if (root && event.type !== 'retry') next.forceStopReason = event.type === 'force_stop' ? failureText(event["force_stop_reason"]) : undefined
   if (root && event.type === 'run_started') {
     next = { ...next, runId: event.run_id, status: 'running', error: undefined, errorDetails: undefined,
       stopReason: undefined, interrupts: [], checkpoint: undefined,

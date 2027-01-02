@@ -10,6 +10,8 @@ public data class RenState(
     val approvals: List<ApprovalRequest> = emptyList(),
     val log: List<LogEntry> = emptyList(),
     val lastError: String? = null,
+    /** Why the model's last attempt failed (Strands' `force_stop_reason`), while Oubli starts over by itself. */
+    val forceStopReason: String? = null,
     /** A voice session is starting or on. */
     val voice: Boolean = false,
 )

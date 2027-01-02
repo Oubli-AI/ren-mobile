@@ -1070,8 +1070,8 @@ export function PanelRunNotices({ chat, fixer }: { chat: PanelChat; fixer?: { op
         : 'Replay gap: canonical history has been refreshed. Some live progress and nested events could not be recovered.'}
     </div>}
     {/* Bounded: a long provider error scrolls inside the alert instead of pushing the panel past the window. */}
-    {(chat.error || chat.transportError) && <div role="alert" className="mx-4 mb-3 max-h-48 shrink-0 overflow-y-auto rounded-xl border border-red-300/60 bg-red-50/80 p-3 text-xs text-red-800 scrollbar-thin dark:bg-red-950/30 dark:text-red-200">
-      <p className="whitespace-pre-wrap break-words">{chat.error || chat.transportError}</p>
+    {(chat.error || chat.transportError || chat.forceStopReason) && <div role="alert" className="mx-4 mb-3 max-h-48 shrink-0 overflow-y-auto rounded-xl border border-red-300/60 bg-red-50/80 p-3 text-xs text-red-800 scrollbar-thin dark:bg-red-950/30 dark:text-red-200">
+      <p className="whitespace-pre-wrap break-words">{chat.error || chat.transportError || chat.forceStopReason}</p>
       {chat.error && chat.transportError && <p className="mt-1">{chat.transportError}</p>}
       {chat.error && chat.errorDetails && <details className="mt-2">
         <summary className="cursor-pointer select-none font-medium">Details</summary>

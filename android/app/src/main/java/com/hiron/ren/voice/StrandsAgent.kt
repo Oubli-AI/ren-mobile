@@ -217,6 +217,7 @@ public class StrandsAgent(
         update {
             it.copy(
                 activity = if (it.activity == Activity.Listening || cancelConv != null) Activity.Idle else it.activity,
+                forceStopReason = null,
                 voice = false,
             )
         }
@@ -425,6 +426,8 @@ public class StrandsAgent(
     /** Takes the chat from its [snapshot]: while Oubli works (true), where to follow it from; once it is done, the whole turn. */
     private fun hydrate(gen: Int, snapshot: JSONObject): Boolean {
         val sequence = snapshot.optLong("sequence")
+        // A run the phone has shown nothing of answers the message it took for lost.
+        if (isNew(snapshot)) onMain(gen) { update { it.copy(lastError = null) } }
         lastRun = snapshot.optString("run_id")
         if (snapshot.optBoolean("active")) {
             lastEventId = lastEventId.coerceIn(snapshot.optLong("replay_after"), sequence)
@@ -669,7 +672,7 @@ public class StrandsAgent(
         // The user asking Oubli anything lifts a Stop they pressed on the app operator.
         ScreenOperator.resume()
         val message = ChatMessage("agent:" + UUID.randomUUID().toString().take(12), true, text)
-        update { it.copy(messages = it.messages + message, activity = Activity.Thinking, lastError = null) }
+        update { it.copy(messages = it.messages + message, activity = Activity.Thinking, lastError = null, forceStopReason = null) }
         return message.id
     }
 

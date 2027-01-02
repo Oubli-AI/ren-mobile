@@ -70,7 +70,7 @@ public object AssistModel {
                 shown.copy(phase = AssistPhase.Failed, status = "Didn't finish", note = state.lastError ?: "I couldn't finish that.")
             waiting > 0 -> shown.copy(phase = AssistPhase.Waiting, status = "Needs you")
             reply != null && !streaming -> shown.copy(phase = AssistPhase.Done, status = "Done")
-            else -> shown.copy(phase = AssistPhase.Working, status = working(state))
+            else -> shown.copy(phase = AssistPhase.Working, status = working(state), note = state.forceStopReason)
         }
     }
 

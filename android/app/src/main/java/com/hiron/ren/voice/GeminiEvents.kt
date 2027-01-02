@@ -31,6 +31,12 @@ public object GeminiEvents {
     /** The agents' private journal (Oubli's `journal` tool), which the chat never shows. */
     private const val JOURNAL = "journal"
 
+    /** What ends an attempt's failure: the model writes again, or its run is over. */
+    private val PAST_FAILURE = setOf("run_started", "reasoning_delta", "text_delta", "tool_input", "error", "run_finished")
+
+    /** A gRPC provider's own sentence inside its error's text (`… details = "Your team … spending limit." …`), as on Oubli desktop. */
+    private val GRPC_DETAILS = Regex("""\bdetails = "((?:[^"\\]|\\.)*)"""")
+
     /** [state] after [event]; events the chat doesn't show leave it unchanged. */
     public fun apply(state: RenState, event: JSONObject, now: Long = System.currentTimeMillis()): RenState = when {
         event.optInt("version", 0) == 1 && event.has("type") -> panel(state, event, now)
@@ -43,7 +49,7 @@ public object GeminiEvents {
     public fun applySnapshot(state: RenState, snapshot: JSONObject, now: Long = System.currentTimeMillis()): RenState {
         val status = snapshot.optString("status")
         val messages = snapshot.optJSONArray("messages")
-        var updated = settled(state, now)
+        var updated = settled(state, now).copy(forceStopReason = null)
         if (messages != null) {
             val all = (0 until messages.length()).mapNotNull(messages::optJSONObject)
             val lastUserIdx = all.indexOfLast { msg ->
@@ -85,10 +91,12 @@ public object GeminiEvents {
     }
 
     /** Applies a `PanelRuntimeManager` v1 SSE envelope (`agent/api/core/panel_runtime.py`). */
-    private fun panel(state: RenState, event: JSONObject, now: Long): RenState {
+    private fun panel(shown: RenState, event: JSONObject, now: Long): RenState {
         val nested = (event.optJSONArray("node_path")?.length() ?: 0) > 0
-        if (nested) return state
-        return when (event.optString("type")) {
+        if (nested) return shown
+        val type = event.optString("type")
+        val state = if (type in PAST_FAILURE) shown.copy(forceStopReason = null) else shown
+        return when (type) {
             "run_started" -> state.copy(activity = Activity.Thinking, lastError = null)
             "reasoning_delta" -> thought(state, event.optString("data"), now)
             "text_delta" -> streamed(settled(state, now), event.optString("data"))
@@ -109,7 +117,10 @@ public object GeminiEvents {
             }
             "citation" -> chain(state, citationFrom(event.optJSONObject("citation"))?.let(::listOf).orEmpty(), emptyList())
             "metadata" -> chain(state, emptyList(), callsFrom(event.optJSONObject("metadata")?.optJSONArray("serverToolCalls")))
-            "retry" -> if (event.optBoolean("silent", false)) discardStreamingReply(state) else state
+            // Strands' own event: a model call failed for good. The server starts over by itself.
+            "force_stop" -> state.copy(forceStopReason = TURN_FAILED + reason(event.opt("force_stop_reason")).orEmpty())
+            // A tool's retry has the tool's id; the model's answer stands.
+            "retry" -> if (event.has("id")) state else startedOver(state, event)
             "error" -> closeStreamingReply(settled(state, now)).copy(lastError = TURN_FAILED + reason(event.opt("error")).orEmpty(), activity = Activity.Failed)
             "run_finished" -> {
                 val closed = closeStreamingReply(settled(state, now))
@@ -126,14 +137,15 @@ public object GeminiEvents {
     }
 
     /**
-     * Why a run failed: the words of the exception the server sends as `{type, message}` in its `error` event and its snapshot.
-     * A run without one failed by what made the model stop, its `stop_reason`, as on Oubli desktop (`panel-stream.ts`).
+     * Why the model or its run failed: the words of the exception, as Strands has them (`force_stop_reason`) or as the server sends them,
+     * `{type, message}` in its `error` and `retry` events and its snapshot. A run without one failed by what made the model stop, its
+     * `stop_reason`, as on Oubli desktop (`panel-stream.ts`).
      */
     private fun reason(error: Any?): String? = when (error) {
         is JSONObject -> error.optString("message").ifBlank { error.optString("type") }
         is String -> error
         else -> null
-    }
+    }?.let { text -> GRPC_DETAILS.find(text)?.groupValues?.get(1)?.replace(Regex("""\\(.)"""), "$1") ?: text }
 
     /** A model call's citations and server-side tool calls join the Chain of Thought it already has, or start one. */
     private fun chain(state: RenState, citations: List<WebCitation>, calls: List<ServerToolCall>): RenState {
@@ -171,9 +183,15 @@ public object GeminiEvents {
         }
     }
 
-    private fun discardStreamingReply(state: RenState): RenState = RenStore.turn(state) { m ->
-        val last = m.parts.lastOrNull()
-        if (last is Reply && last.streaming) m.copy(parts = m.parts.dropLast(1)) else m
+    /**
+     * The model failed, and Strands (after a rate limit: `reason` is the exception) or the server (after `force_stop`) starts over by
+     * itself: the reply it was writing goes. A `silent` retry gives no reason of its own, as on Oubli desktop.
+     */
+    private fun startedOver(state: RenState, event: JSONObject): RenState {
+        val why = if (event.optBoolean("silent")) null else reason(event.optJSONObject("reason"))
+        val last = state.messages.lastOrNull()?.parts?.lastOrNull()
+        val kept = if (last is Reply && last.streaming) RenStore.turn(state) { m -> m.copy(parts = m.parts.dropLast(1)) } else state
+        return if (why == null) kept else kept.copy(forceStopReason = TURN_FAILED + why)
     }
 
     private fun ensureResultText(state: RenState, result: JSONObject?): RenState {

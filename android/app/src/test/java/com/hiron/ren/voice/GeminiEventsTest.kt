@@ -2,15 +2,19 @@ package com.hiron.ren.voice
 
 import com.hiron.ren.core.Activity
 import com.hiron.ren.core.ChainOfThought
+import com.hiron.ren.core.ChatMessage
 import com.hiron.ren.core.RenState
 import com.hiron.ren.core.Reply
 import com.hiron.ren.core.ToolState
 import com.hiron.ren.core.ServerToolCall
 import com.hiron.ren.core.ToolStep
 import com.hiron.ren.core.WebCitation
+import com.hiron.ren.ui.ChatPage
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -164,6 +168,89 @@ class GeminiEventsTest {
         assertEquals("Battery is 80%.", (reply as Reply).text)
         assertFalse(reply.streaming)
         assertEquals(Activity.Done, state.activity)
+    }
+
+    private val bill = """API error occurred: Status 402. Body: {"detail":"Payment required: your last payment failed."}"""
+    private val started = """{"version": 1, "sequence": 1, "type": "run_started", "node_path": []}"""
+    private val startsOver = """{"version": 1, "sequence": 4, "type": "retry", "node_path": [], "attempt": 2, "reason": "error", "cycle": "c1", "model_attempt": 1, "silent": true}"""
+    private val asked = RenState(messages = listOf(ChatMessage("m1", true, "Are you there?")), activity = Activity.Thinking)
+
+    private fun RenState.then(vararg events: String): RenState = events.map(::JSONObject).fold(this, GeminiEvents::apply)
+
+    /** What the chat says went wrong; null when it says nothing. */
+    private fun RenState.said(): String? = JSONObject(ChatPage.payload(this)).let { if (it.isNull("error")) null else it.getString("error") }
+
+    /** What the server sends when a provider refuses, recorded from its chat code with Mistral's own exception: Strands' event, then the restart. */
+    private fun RenState.refused(why: String): RenState = then(
+        JSONObject().put("version", 1).put("sequence", 3).put("type", "force_stop").put("node_path", JSONArray()).put("force_stop_reason", why).toString(),
+        startsOver,
+    )
+
+    @Test
+    fun aProviderThatRefusesIsSeenToRefuseWhileOubliStartsOver() {
+        val refusing = asked.then(started).refused(bill).refused(bill)
+        assertEquals("The agent couldn't answer: $bill", refusing.said())
+        assertEquals(asked.messages, refusing.messages)
+        assertTrue(ChatPage.working(refusing))
+
+        val answered = refusing.then("""{"version": 1, "sequence": 5, "type": "text_delta", "node_path": [], "data": "Here I am."}""")
+        assertNull(answered.said())
+        assertEquals("Here I am.", answered.messages.last().text)
+    }
+
+    @Test
+    fun aMessageThatDidntGoOutIsStillSaidWhileTheAnswerBeforeItGoesOn() {
+        val told = asked.then(started).copy(lastError = StrandsAgent.COULD_NOT_REACH)
+        assertEquals(StrandsAgent.COULD_NOT_REACH, told.refused(bill).said())
+        val goingOn = told.refused(bill).then("""{"version": 1, "sequence": 5, "type": "text_delta", "node_path": [], "data": "Here I am."}""")
+        assertEquals(StrandsAgent.COULD_NOT_REACH, goingOn.said())
+    }
+
+    @Test
+    fun aReplyCutShortByAFailureGoesAndTheChatSaysOubliIsWorking() {
+        val answering = asked.then(started, """{"version": 1, "sequence": 2, "type": "text_delta", "node_path": [], "data": "Here I"}""")
+        // xAI's errors are gRPC's, with the provider's own sentence inside.
+        val credits = answering.refused("<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.PERMISSION_DENIED\n\tdetails = \"Your team has used all available credits.\"\n>")
+        assertEquals("The agent couldn't answer: Your team has used all available credits.", credits.said())
+        assertEquals("", credits.messages.last().text)
+        assertTrue(ChatPage.working(credits))
+
+        // Strands' own retry, after a rate limit.
+        val limited = answering.then(
+            """{"version": 1, "sequence": 3, "type": "retry", "node_path": [], "attempt": 2, "reason": {"type": "ModelThrottledException", "message": "Rate limit exceeded: 60 requests per minute."}, "cycle": "c1", "model_attempt": 1, "silent": false}""",
+        )
+        assertEquals("The agent couldn't answer: Rate limit exceeded: 60 requests per minute.", limited.said())
+        assertEquals("", limited.messages.last().text)
+
+        // A restart of the server is no failure of the model, and a hook that recovered a full context is as silent.
+        val recovered = """{"version": 1, "sequence": 3, "type": "retry", "node_path": [], "attempt": 2, "reason": {"type": "ContextWindowOverflowException", "message": "prompt is too long"}, "cycle": "c1", "model_attempt": 1, "silent": true}"""
+        for (silent in listOf(startsOver, recovered)) {
+            val again = answering.then(silent)
+            assertNull(again.said())
+            assertEquals("", again.messages.last().text)
+            assertTrue(ChatPage.working(again))
+        }
+
+        // A tool's retry leaves the answer alone.
+        val tool = """{"version": 1, "sequence": 3, "type": "retry", "node_path": [], "attempt": 1, "reason": "tool hook retry", "id": "t1"}"""
+        assertEquals(answering, answering.then(tool))
+    }
+
+    @Test
+    fun aRefusalIsOverOnceTheRunIsOver() {
+        val refusing = asked.then(started).refused(bill)
+        // The answer was saved before the failure, so the fresh agent writes nothing more.
+        val done = refusing.then(
+            """{"version": 1, "sequence": 5, "type": "run_finished", "node_path": [], "stop_reason": "end_turn", "status": "completed", "result": {"message": {"role": "assistant", "content": [{"text": "Here I am."}]}}}""",
+        )
+        assertNull(done.said())
+        assertEquals("Here I am.", done.messages.last().text)
+        // Stopped on the computer.
+        assertNull(refusing.then("""{"version": 1, "sequence": 5, "type": "run_finished", "node_path": [], "stop_reason": "cancelled", "status": "cancelled", "result": null}""").said())
+        // The phone was away when the answer came.
+        val back = GeminiEvents.applySnapshot(refusing, JSONObject("""{"status": "completed", "active": false, "messages": [{"role": "user", "content": [{"text": "Are you there?"}]}, {"role": "assistant", "content": [{"text": "Here I am."}]}]}"""))
+        assertNull(back.said())
+        assertEquals("Here I am.", back.messages.last().text)
     }
 
     @Test
