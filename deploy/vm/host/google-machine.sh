@@ -30,6 +30,9 @@ main() {
   echo "Project $project, paid by billing account $payer (open: $open)"
   [ "$open" != False ] || stopped "that billing account is closed, so Google can switch the machine off."
   [ "$(machine scheduling.provisioningModel)" != SPOT ] || stopped "this is a Spot machine, which Google may stop at any time."
+  local system
+  system=$(machine 'disks[0].licenses[0].basename()')
+  case "$system" in debian-* | ubuntu-* | "") ;; *) stopped "its system is $system; first-start.sh knows Debian and Ubuntu." ;; esac
 
   local address network disk
   address=$(machine 'networkInterfaces[0].accessConfigs[0].natIP')
@@ -57,7 +60,7 @@ main() {
   [[ $(gcloud compute disks describe "$disk" --format='value(resourcePolicies)') == *oubli-daily* ]] \
     || gcloud compute disks add-resource-policies "$disk" --resource-policies=oubli-daily
 
-  echo "5/6 Taking your Google login off the machine, and room on its disk: $want_gb GB"
+  echo "5/6 Taking away the machine's own key to your Google account, and growing its disk to $want_gb GB"
   gcloud compute instances stop "$vm"
   gcloud compute instances set-service-account "$vm" --no-service-account --no-scopes  # compute/docs/instances/change-service-account
   [ "$(gcloud compute disks describe "$disk" --format='value(sizeGb)')" -ge "$want_gb" ] \
