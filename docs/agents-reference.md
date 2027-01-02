@@ -833,7 +833,7 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     exception in the server's `error` event, or the model's own `stop_reason`. A provider that refuses an attempt (a failed
     payment, a rate limit) is no failure of the answer: the server or Strands starts over, and the reason, Strands' own
     `force_stop_reason` (https://strandsagents.com/docs/user-guide/sdk/streaming/events/) or the exception in the `retry`
-    event, shows beside "Oubli is working" until the model writes again.
+    event, shows beside "Oubli is working" until the model writes again or its run is over.
   - Voice: Oubli's `/bidi` with `device=phone`, the same conversation as `session_id`, `work` and the Vibe voice (any of
     Google's preset voices): the same `BidiAgent` on Gemini Live 1 as Oubli desktop's Live, with the phone's tools and
     `end_conversation`. The phone sends `{"type":"context"}` (or its first message as `{"text"}`), then 16 kHz PCM as

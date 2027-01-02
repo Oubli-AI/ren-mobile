@@ -31,8 +31,8 @@ public object GeminiEvents {
     /** The agents' private journal (Oubli's `journal` tool), which the chat never shows. */
     private const val JOURNAL = "journal"
 
-    /** What the model writes of its turn. */
-    private val WRITTEN = setOf("reasoning_delta", "text_delta", "tool_input")
+    /** What ends an attempt's failure: the model writes again, or its run is over. */
+    private val PAST_FAILURE = setOf("run_started", "reasoning_delta", "text_delta", "tool_input", "error", "run_finished")
 
     /** A gRPC provider's own sentence inside its error's text (`… details = "Your team … spending limit." …`), as on Oubli desktop. */
     private val GRPC_DETAILS = Regex("""\bdetails = "((?:[^"\\]|\\.)*)"""")
@@ -49,7 +49,7 @@ public object GeminiEvents {
     public fun applySnapshot(state: RenState, snapshot: JSONObject, now: Long = System.currentTimeMillis()): RenState {
         val status = snapshot.optString("status")
         val messages = snapshot.optJSONArray("messages")
-        var updated = settled(state, now).copy(lastError = null)
+        var updated = settled(state, now).copy(forceStopReason = null)
         if (messages != null) {
             val all = (0 until messages.length()).mapNotNull(messages::optJSONObject)
             val lastUserIdx = all.indexOfLast { msg ->
@@ -95,9 +95,7 @@ public object GeminiEvents {
         val nested = (event.optJSONArray("node_path")?.length() ?: 0) > 0
         if (nested) return shown
         val type = event.optString("type")
-        // Why an attempt failed shows until the model writes again or its answer is complete.
-        val over = type in WRITTEN || (type == "run_finished" && event.optString("status") == "completed")
-        val state = if (over) shown.copy(lastError = null) else shown
+        val state = if (type in PAST_FAILURE) shown.copy(forceStopReason = null) else shown
         return when (type) {
             "run_started" -> state.copy(activity = Activity.Thinking, lastError = null)
             "reasoning_delta" -> thought(state, event.optString("data"), now)
@@ -120,7 +118,7 @@ public object GeminiEvents {
             "citation" -> chain(state, citationFrom(event.optJSONObject("citation"))?.let(::listOf).orEmpty(), emptyList())
             "metadata" -> chain(state, emptyList(), callsFrom(event.optJSONObject("metadata")?.optJSONArray("serverToolCalls")))
             // Strands' own event: a model call failed for good. The server starts over by itself.
-            "force_stop" -> state.copy(lastError = TURN_FAILED + reason(event.opt("force_stop_reason")).orEmpty())
+            "force_stop" -> state.copy(forceStopReason = TURN_FAILED + reason(event.opt("force_stop_reason")).orEmpty())
             // A tool's retry has the tool's id; the model's answer stands.
             "retry" -> if (event.has("id")) state else startedOver(state, event)
             "error" -> closeStreamingReply(settled(state, now)).copy(lastError = TURN_FAILED + reason(event.opt("error")).orEmpty(), activity = Activity.Failed)
@@ -187,13 +185,13 @@ public object GeminiEvents {
 
     /**
      * The model failed, and Strands (after a rate limit: `reason` is the exception) or the server (after `force_stop`) starts over by
-     * itself: the reply it was writing goes, and why it failed shows until it writes again.
+     * itself: the reply it was writing goes. A `silent` retry gives no reason of its own, as on Oubli desktop.
      */
     private fun startedOver(state: RenState, event: JSONObject): RenState {
-        val why = reason(event.optJSONObject("reason"))
+        val why = if (event.optBoolean("silent")) null else reason(event.optJSONObject("reason"))
         val last = state.messages.lastOrNull()?.parts?.lastOrNull()
         val kept = if (last is Reply && last.streaming) RenStore.turn(state) { m -> m.copy(parts = m.parts.dropLast(1)) } else state
-        return if (why == null) kept else kept.copy(lastError = TURN_FAILED + why)
+        return if (why == null) kept else kept.copy(forceStopReason = TURN_FAILED + why)
     }
 
     private fun ensureResultText(state: RenState, result: JSONObject?): RenState {

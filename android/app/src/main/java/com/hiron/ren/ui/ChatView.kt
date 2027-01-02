@@ -76,13 +76,13 @@ public object ChatPage {
 
     /** The user's message is in and nothing of Oubli's reply has arrived yet, or only its reasoning; or the model failed and Oubli starts over. */
     public fun working(state: RenState): Boolean = state.activity in BUSY &&
-        (state.lastError != null || state.messages.lastOrNull()?.let { it.fromUser || it.parts.isEmpty() } == true)
+        (state.forceStopReason != null || state.messages.lastOrNull()?.let { it.fromUser || it.parts.isEmpty() } == true)
 
     /** `window.renChat.show`'s argument. */
     public fun payload(state: RenState): String = JSONObject()
         .put("messages", JSONArray(state.messages.map(::message)))
         .put("working", working(state))
-        .put("error", state.lastError ?: JSONObject.NULL)
+        .put("error", state.lastError ?: state.forceStopReason ?: JSONObject.NULL)
         .toString()
 
     private fun message(m: ChatMessage): JSONObject = when {

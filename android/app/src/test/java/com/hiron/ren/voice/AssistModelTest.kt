@@ -80,7 +80,7 @@ class AssistModelTest {
 
     @Test
     fun aProviderThatRefusesIsSeenToRefuseWhileOubliStartsOver() {
-        val refused = AssistModel.ui(mine, sent().copy(lastError = GeminiEvents.TURN_FAILED + "Payment required"))
+        val refused = AssistModel.ui(mine, sent().copy(forceStopReason = GeminiEvents.TURN_FAILED + "Payment required"))
         assertEquals(AssistPhase.Working, refused.phase)
         assertEquals("The agent couldn't answer: Payment required", refused.note)
     }
