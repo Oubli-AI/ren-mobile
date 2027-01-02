@@ -395,7 +395,6 @@ function InterestsTab() {
   const nodeCount = useInterestsStore((state) => state.nodes.length)
   const watchBrowsing = useContextAgentStore((state) => state.watchBrowsing)
   const pending = useContextAgentStore((state) => state.visits.length + state.searches.length + state.chats.length)
-  const status = useContextAgentStore((state) => state.status)
   const { setWatchBrowsing, flushBrowsing } = useContextAgentStore.getState()
 
   return (
@@ -420,7 +419,7 @@ function InterestsTab() {
         </label>
         <div className="flex items-center gap-2">
           {watchBrowsing && <span className="tabular-nums">{pending ? `${pending} new page${pending === 1 ? '' : 's'}` : 'Up to date'}</span>}
-          <button type="button" disabled={!pending || status === 'running'} onClick={() => void flushBrowsing(true)}
+          <button type="button" disabled={!pending} onClick={() => void flushBrowsing(true)}
             className="inline-flex h-7 items-center rounded-lg px-2.5 text-[12px] font-semibold text-blurple-700 transition-colors duration-150 hover:bg-blurple-600/10 disabled:pointer-events-none disabled:opacity-40 dark:text-blurple-300 dark:hover:bg-blurple-400/15">Update now</button>
         </div>
       </div>
