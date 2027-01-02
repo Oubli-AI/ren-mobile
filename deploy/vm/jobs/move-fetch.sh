@@ -35,6 +35,8 @@ all="ren_data laptop_home python_sandbox_ssh quickwit_data quickwit_load"
 for volume in $all; do
   echo "$volume" && get --delete $signed_in "$old:$volumes$volume/_data/" "$volumes$volume/_data/"
 done
+# The desktop's own user owns its work folder. On the old server root does, so a task left open after a talk can't start there.
+chown 1000:1000 "${volumes}laptop_home/_data/workspace"
 # The certificates join the ones this server has.
 get "$old:${volumes}caddy_data/_data/" "${volumes}caddy_data/_data/"
 df -h / | tail -n 1
