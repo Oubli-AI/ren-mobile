@@ -12,21 +12,25 @@ cd /opt/emrys
 away=hf://buckets/IAMRonHIT/oubli-server-copy
 here=/opt/emrys/safety-copy
 volumes=/var/lib/docker/volumes
-hf() { docker compose run --rm --no-deps -T -u root -v /opt/emrys:/opt/emrys --entrypoint hf ren buckets "$@" < /dev/null; }
+hf() {
+  docker compose run --rm --no-deps -T -u root -e HF_HUB_DISABLE_PROGRESS_BARS=1 -v /opt/emrys:/opt/emrys --entrypoint hf \
+    ren buckets "$@" < /dev/null
+}
 restic() {
   docker run --rm --hostname oubli --env-file restic.env -v /opt:/opt -v /etc:/host/etc:ro -v /root:/host/root:ro \
     -v /home:/host/home:ro -v $volumes:$volumes:ro restic/restic:0.20.0 --no-cache -r "$@"
 }
 
 if [ "${1:-}" = prove ]; then
+  trap 'rm -rf /opt/emrys/proof' EXIT
   rm -rf proof && mkdir -p proof/copy
   hf sync $away /opt/emrys/proof/copy
   restic /opt/emrys/proof/copy check --read-data
   restic /opt/emrys/proof/copy restore latest:/opt/emrys --target /opt/emrys/proof/emrys --exclude '/backup-*'
   restic /opt/emrys/proof/copy restore latest:$volumes/emrys_ren_data/_data --target /opt/emrys/proof/ren_data
-  diff -rq --no-dereference -x 'backup-*' -x safety-copy -x bucket-copy -x move -x proof . proof/emrys
-  diff -rq --no-dereference $volumes/emrys_ren_data/_data proof/ren_data || echo "(changed since the copy was made)"
-  rm -rf proof
+  # Python environments (.venv) aren't in it: uv marks them as caches, which the copy leaves out.
+  diff -rq --no-dereference -x .venv -x 'backup-*' -x safety-copy -x bucket-copy -x move -x proof . proof/emrys
+  diff -rq --no-dereference -x .venv $volumes/emrys_ren_data/_data proof/ren_data || echo "(changed since the copy was made)"
   exit
 fi
 
