@@ -282,12 +282,15 @@ internal fun AgentChoice(
             var kept by remember { mutableStateOf(agent.mine.order) }
             val mine = agent.mine
             val own = mine.backups as? Backups.Mine ?: Backups.Mine(backupsFor(mine.model, kept.ifEmpty { agent.owners.order }))
+            // Only a model ElevenLabs runs itself can be a backup, or be given some by it (https://elevenlabs.io/docs/eleven-agents/customization/llm/llm-cascading#custom-llms).
+            val (hosted, outside) = agent.models.partition { it.biller == null }
+            val automatic = (Backups.Automatic to "Automatic").takeIf { outside.none { it.llm == mine.llm } }
             ModelSheet(
                 if (mode == AgentMode.Voice) "Backups for voice" else "Backups for chat", "Search backups", provider,
-                remember(agent.models) { mapOf(Provider.ElevenLabs to groupsOf(agent, realtime = false)) }, start = mine.order.firstOrNull(),
+                remember(agent.models) { mapOf(Provider.ElevenLabs to groupsOf(agent.copy(models = hosted), realtime = false)) }, start = mine.order.firstOrNull(),
                 empty = "No models here.", onDismiss = { list = null }, several = true,
                 top = {
-                    Segments(listOf(own to "My order", Backups.Automatic to "Automatic", Backups.Off to "Off"), mine.backups, Modifier.fillMaxWidth()) {
+                    Segments(listOfNotNull(own to "My order", automatic, Backups.Off to "Off"), mine.backups, Modifier.fillMaxWidth()) {
                         if (mine.order.isNotEmpty()) kept = mine.order
                         save(mine.copy(backups = it))
                     }
@@ -396,7 +399,7 @@ private fun ElevenLabsCard(agent: ElevenLabsAgent?, waits: Boolean, mode: AgentM
     val mine = agent.mine
     val model = agent.models.find { it.llm == mine.model }
     val facts = if (mine.realtime != null) listOfNotNull(REALTIME_MODELS[mine.realtime]?.about, "ElevenLabs sets its reasoning and speed.").joinToString(" ")
-    else listOfNotNull(model?.let { "${contextSize(it.context)} context" }, "Sees images".takeIf { model?.images == true }).joinToString(" · ")
+    else listOfNotNull(model?.let { "${contextSize(it.context)} context" }, "Sees images".takeIf { model?.images == true }, model?.biller?.let { "Billed by $it" }).joinToString(" · ")
     Card(makerOf(mine.model), nameOf(mine.model), facts, picked = mine != agent.owners, onReset = { onChange(agent.owners) }, more, onMore) {
         val p = LocalPalette.current
         if (waits) Text(if (mode == AgentMode.Voice) "Counts from your next talk." else "Counts from your next chat.", style = Type.caption, color = p.ink, modifier = Modifier.padding(top = 16.dp))

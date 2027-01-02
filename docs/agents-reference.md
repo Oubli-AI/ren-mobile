@@ -827,6 +827,12 @@ Oubli's server only lists ElevenLabs' models and keeps a person's pick with Elev
     owner's agent, which follows the owner's changes to it (https://elevenlabs.io/docs/eleven-agents/operate/versioning);
     somebody who picked nothing, or went back to Default, talks with the owner's agent. Picks follow the account between
     the phone and the desktop, and each goes out on its own after the one before it.
+  - **Grok** stands in the same list, under xAI (owner, 2027-01-02: "Grok models?"). ElevenLabs runs it at xAI's address
+    with the owner's xAI key, its own setting for that
+    (https://elevenlabs.io/docs/eleven-agents/customization/llm/custom-llm), so xAI bills it: Oubli's list says so
+    (`billed_by`) and the card shows it. Such a model can be no backup, and ElevenLabs picks no backups for it
+    (https://elevenlabs.io/docs/eleven-agents/customization/llm/llm-cascading#custom-llms), so the backups' list leaves it
+    out, and under it there is no Automatic: the owner's backups step in instead.
   - A pick never cuts a conversation off. With ElevenLabs it counts from the next chat or talk, and the card says so while
     one is open; with the other providers it counts from the next message. Looking through the providers' tabs over the
     composer changes nothing until the sheet closes.

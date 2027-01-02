@@ -57,6 +57,8 @@ internal data class ElevenLabsModel(
     @SerialName("supports_image_input") val images: Boolean,
     @SerialName("available_reasoning_efforts") val efforts: List<String>? = null,
     @SerialName("available_service_tiers") val speeds: List<String>,
+    /** Who bills a model that ElevenLabs runs at its maker's own address, xAI for Grok. */
+    @SerialName("billed_by") val biller: String? = null,
 ) {
     /** Its reasoning levels, least first. Models always think (Tim, 2026-12-04), so off and next to off aren't offered. */
     val levels: List<String> get() = efforts.orEmpty().filter { it != "none" && it != "minimal" }
@@ -74,7 +76,9 @@ internal data class ElevenLabsAgent(
      * The person's settings with another model. The owner's model comes with the owner's level and speed. Any other keeps
      * the person's where it has them, and always gets a level, since ElevenLabs runs some models without thinking when none
      * is set: the highest for the text agent, as the owner's has, the lowest for a voice that has to answer at once
-     * (https://elevenlabs.io/docs/eleven-agents/customization/llm). Backups the person never changed stay the owner's.
+     * (https://elevenlabs.io/docs/eleven-agents/customization/llm). Backups the person never changed stay the owner's, and
+     * those step in where ElevenLabs picks none itself: for a model at its maker's own address
+     * (https://elevenlabs.io/docs/eleven-agents/customization/llm/llm-cascading#custom-llms).
      */
     fun withModel(id: String, mode: AgentMode): ElevenLabsSettings {
         val order = if (mine.order == backupsFor(mine.model, owners.order)) owners.order else mine.order
@@ -87,6 +91,7 @@ internal data class ElevenLabsAgent(
             llm = id,
             effort = levels.find { it == mine.effort } ?: if (mode == AgentMode.Voice) levels.firstOrNull() else levels.lastOrNull(),
             speed = model?.speeds?.find { it == mine.speed } ?: STANDARD,
+            backups = if (model?.biller != null && mine.backups == Backups.Automatic) Backups.Mine(backupsFor(id, owners.order)) else kept.backups,
             realtime = null,
         )
     }
