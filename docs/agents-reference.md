@@ -902,6 +902,33 @@ reloads Caddy); `restore` goes back to the newest backup. When only Oubli deskto
 chats, Squad runs, tool repairs, large tool results and filed past chats unchanged for 14 days go, in one batch delete, with each
 deleted chat's title in Supabase's `threads` (owner, 2026-12-25; Hugging Face buckets have no expiry rules). The log `/hooks/log` returns is the last 100 kB.
 
+### The Google server and the move to it
+
+Owner, 2027-01-02: Oubli moves from the IONOS server to a Compute Engine machine of his. What makes a machine Oubli's server:
+
+- `host/google-machine.sh <machine> <disk GB> <commit>`, pasted once in the Cloud Shell, gives it what Google offers for
+  a server: a static address, its web ports, protection from deletion, a daily disk snapshot kept 14 days, a bigger disk, no service
+  account, and a startup script that runs `host/first-start.sh` until it has worked once (Docker, Caddy, the deploy hook). Its jobs
+  then answer at `https://deploy.<its address with dashes>.sslip.io/hooks/`, with the same token.
+- Every site answers at two names, `REN_HOST` and `REN_OTHER_HOST` (`/opt/emrys/.env`; the Caddyfile, the desktop's allowed
+  origins and the globe's allowed hosts), so apps and services that still have the other address keep working.
+- `host/daemon.json` gives Docker's networks Google's packet size, 1,460 bytes (docs.cloud.google.com/vpc/docs/mtu). The
+  desktop, Quickwit, the Python sandbox, Squad's rooms and the globe have memory ceilings (`mem_limit`, compose.yaml); Oubli has none.
+- `host/safety-copy.{sh,service,timer}`, every night at 10:00 UTC, an hour before the disk's snapshot: Oubli's bucket comes down to
+  `/opt/emrys/bucket-copy`, and the server's own files go out, encrypted by restic, to the private bucket
+  `IAMRonHIT/oubli-server-copy`. The password is in `/opt/emrys/restic.env` and in the project's files (`signing/restic.env`),
+  never in git. `safety-copy.sh prove` brings the copy back, reads all of it and compares it with the server; getting files back is
+  the same.
+
+The move is jobs, each on the server it names: `move-look` (old, read only), `safety-copy` (old: the locked copy, proved),
+`move-key` (new), `move-open` (old, with the new server's public key in it), `move-fetch` (new: files, images, volumes, while the
+old one runs), `move-try` (new: Oubli on the copies, cut off from the bucket, the schedules and the phone). At the switch:
+`move-last` (new), `move-stop` (old), `move-in` (new), then `move-pass-on` (old), after which nginx on the old server passes
+every connection on, still encrypted, and the addresses everyone has keep working; the old server's own jobs are at
+`https://old.<REN_HOST>/hooks/`. Going back: `move-stop` (new), then `move-back` (old). Two servers must never both run Oubli on the
+live bucket, and sign-ins (`connections/`, `firecrawl-oauth/`, the browsers' profiles) are copied only at the switch, because their
+keys change with use.
+
 ### Crawl4AI
 
 `crawl4ai` in compose is Crawl4AI's own server image, unchanged, on the compose network only, with a token made on the server (`crawl4ai.env`).

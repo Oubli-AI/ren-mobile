@@ -1,0 +1,9 @@
+[Unit]
+Description=A second copy of Oubli's chats and of this server's files, every night before the disk's own snapshot
+
+[Timer]
+OnCalendar=*-*-* 10:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

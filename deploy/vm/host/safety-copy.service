@@ -1,0 +1,8 @@
+[Unit]
+Description=A second copy of Oubli's chats and of this server's files (safety-copy.sh)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/emrys/safety-copy.sh

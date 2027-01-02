@@ -81,7 +81,8 @@ deploy/vm/ the workspace VM: compose.yaml, Caddyfile, computer/ (Desktop Command
            hub), globe/ (God's Eye View, unmodified, in Oubli's network: its globe and MCP server for every
            agent; see "God's Eye View" in the reference), browser/ (Oubli's own browser: Oubli desktop's window on the server desktop, for every agent not started on the desktop), ren/ (Oubli desktop's backend, the one Oubli for the phone and the desktop), quickwit/ (the search engine's index
            configs and loader; see "Oubli's search engine" in the reference), laptop/ (OpenCode config, workspace AGENTS.md),
-           host/ (the VM's Docker daemon, image prune timer, journald size and the deploy hook), jobs/ (what a cloud
+           host/ (the VM's Docker daemon, image prune timer, journald size, the deploy hook, the nightly safety copy and a
+           new machine's first start), jobs/ (what a cloud
            session runs on the server through the deploy hook; see "Deploying to the server" in the reference)
 docs/      design/ (OUBLI_DESIGN.md: Oubli Editorial on the phone; oubli-logotype.json)
 scripts/   dev-install.sh (install dev builds in place with adb install -r, exempt from restricted settings on updates)
