@@ -53,6 +53,16 @@ class ElevenLabsModelsTest {
     }
 
     @Test
+    fun theOwnersBackupsStepInForAModelElevenLabsPicksNoneFor() {
+        val grok = model("grok-4.7", listOf("low", "medium", "high", "xhigh")).copy(biller = "xAI")
+        fun picked(backups: Backups) = agent(owners.copy(backups = backups)).let { it.copy(models = it.models + grok) }.withModel(grok.llm, AgentMode.Text)
+        assertEquals(owners.copy(llm = grok.llm, effort = "xhigh"), picked(Backups.Automatic))
+        // A person's own order stays, and so does none at all.
+        assertEquals(Backups.Mine(listOf("claude-haiku-4-5")), picked(Backups.Mine(listOf("claude-haiku-4-5"))).backups)
+        assertEquals(Backups.Off, picked(Backups.Off).backups)
+    }
+
+    @Test
     fun backupsStepInInTheOrderTheyWereTappedAndNoneLeftIsOff() {
         val two = owners.copy(backups = Backups.Automatic).withBackup("gpt-5.5").withBackup("claude-haiku-4-5")
         assertEquals(listOf("gpt-5.5", "claude-haiku-4-5"), two.order)

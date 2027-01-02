@@ -148,12 +148,12 @@ class ModelPickerTest {
     @Test
     fun elevenLabsModelsForChatWithTheirReasoningSpeedAndBackups() {
         open(Provider.ElevenLabs)
-        until("All 52 models")
+        until("All 58 models")
         dial("Reasoning").assert(says("Max"))
         dial("Step in after").assert(says("15 seconds"))
         shot("picker-3-chat")
 
-        compose.onNodeWithText("All 52 models").performClick()
+        compose.onNodeWithText("All 58 models").performClick()
         shot("picker-4-chat-models")
         pick("Claude Opus 5.5")
         keeps("text", "llm", "claude-opus-5-5")
@@ -170,7 +170,7 @@ class ModelPickerTest {
     @Test
     fun backupsGoInTheOrderTheyAreTapped() {
         open(Provider.ElevenLabs)
-        until("All 52 models")
+        until("All 58 models")
         compose.onNode(hasContentDescription("Edit the backups")).performScrollTo().performClick()
         until("Backups for chat")
         scrollTo("GPT 6.2 Sol")
@@ -190,15 +190,35 @@ class ModelPickerTest {
     }
 
     @Test
+    fun grokIsBilledByXaiAndIsNoBackupItself() {
+        open(Provider.ElevenLabs)
+        until("All 58 models")
+        compose.onNodeWithText("All 58 models").performClick()
+        pick("Grok 4.7")
+        keeps("text", "llm", "grok-4.7")
+        compose.onNodeWithText("500K context · Billed by xAI").assertExists()
+        dial("Reasoning").assert(says("Extra high"))
+        shot("picker-20-grok")
+        compose.onNode(hasContentDescription("Edit the backups")).performScrollTo().performClick()
+        until("Backups for chat")
+        // ElevenLabs picks none for it either.
+        compose.onNodeWithText("My order").assertExists()
+        compose.onNodeWithText("Automatic").assertDoesNotExist()
+        shot("picker-21-grok-backups")
+        compose.onAllNodes(hasText("Search backups") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)).onLast().performTextInput("grok")
+        until("No models match.")
+    }
+
+    @Test
     fun aVoiceRunsOnARealtimeModelOrOnAnyOther() {
         open(Provider.ElevenLabs)
-        until("All 52 models")
+        until("All 58 models")
         compose.onNodeWithText("Voice").performClick()
-        until("All 54 models")
+        until("All 60 models")
         compose.onNodeWithText("Eleven Realtime v1 Max").assertExists()
         compose.onNodeWithText("ElevenLabs sets its reasoning and speed.", substring = true).assertExists()
         shot("picker-7-voice")
-        compose.onNodeWithText("All 54 models").performClick()
+        compose.onNodeWithText("All 60 models").performClick()
         compose.onAllNodes(hasText("Eleven Realtime v1 Max") and isSelectable()).onLast().assertIsSelected()
         shot("picker-8-voice-models")
         pick("Gemini 4 Argon")
@@ -243,7 +263,7 @@ class ModelPickerTest {
         until("All 10 models")
         shot("picker-16-settings")
         compose.onNode(hasText("ElevenLabs") and isSelectable()).performScrollTo().performClick()
-        until("All 52 models")
+        until("All 58 models")
         assertEquals(Provider.ElevenLabs, runtime.settings.provider)
         shot("picker-17-settings-elevenlabs")
     }
@@ -251,9 +271,9 @@ class ModelPickerTest {
     @Test
     fun itReadsInTheDark() {
         open(Provider.ElevenLabs, dark = true)
-        until("All 52 models")
+        until("All 58 models")
         shot("picker-12-dark")
-        compose.onNodeWithText("All 52 models").performClick()
+        compose.onNodeWithText("All 58 models").performClick()
         shot("picker-13-dark-models")
     }
 
@@ -261,9 +281,9 @@ class ModelPickerTest {
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun aLargeFontFitsTheNarrowestPhone() {
         open(Provider.ElevenLabs, fontScale = 1.3f)
-        until("All 52 models")
+        until("All 58 models")
         shot("picker-14-large-font")
-        compose.onNodeWithText("All 52 models").performClick()
+        compose.onNodeWithText("All 58 models").performClick()
         shot("picker-15-large-font-models")
     }
 }

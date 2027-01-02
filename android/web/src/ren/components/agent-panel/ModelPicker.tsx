@@ -79,10 +79,13 @@ export function ModelPicker({ open, onOpenChange, children, ...screen }: ModelPi
 interface Choice { provider: string; id: string; name: string; maker: ModelMaker; /** What sets it apart, in a few words. */ about: string }
 interface Group { id: string; name: string; maker: ModelMaker | null; choices: Choice[] }
 
-/** ElevenLabs' models for an agent, newest version first and fixed releases last; a voice's realtime models lead them. */
-function elevenLabsGroups({ models, realtime }: ElevenLabsAgent, kind: ElevenLabsKind): Group[] {
+/**
+ * ElevenLabs' models for an agent, newest version first and fixed releases last; a voice's realtime models lead them. Only
+ * a model it runs itself can be a backup (elevenlabs.io/docs/eleven-agents/customization/llm/llm-cascading#custom-llms).
+ */
+function elevenLabsGroups({ models, realtime }: ElevenLabsAgent, kind: ElevenLabsKind | 'backup'): Group[] {
   const version = (name: string) => Number(/\d+(\.\d+)?/.exec(name)?.[0] ?? Infinity)
-  const llms = models.map((model) => ({
+  const llms = models.filter((model) => kind !== 'backup' || !model.billed_by).map((model) => ({
     provider: ELEVENLABS_PROVIDER, id: model.llm, name: readableModelName(model.llm), maker: makerOf(model.llm), about: contextSize(model.max_context_limit), fixed: model.is_checkpoint,
   })).sort((a, b) => Number(a.fixed) - Number(b.fixed) || Math.sign(version(b.name) - version(a.name) || 0))
   const live = realtime.map((id) => ({
@@ -127,7 +130,7 @@ function Screen({ value, provider, effort = '', models = [], providers = {}, def
   const eleven = inUse.provider === ELEVENLABS_PROVIDER
   const used = eleven ? agent ? modelInUse(agent.mine) : '' : inUse.model
   const backing = side === 'backups' && agent
-  const groupsOf = (id: string): Group[] => id === ELEVENLABS_PROVIDER ? !agent ? [] : elevenLabsGroups(agent, backing ? 'text' : kind)
+  const groupsOf = (id: string): Group[] => id === ELEVENLABS_PROVIDER ? !agent ? [] : elevenLabsGroups(agent, backing ? 'backup' : kind)
     : makerGroups(models.filter((model) => model.provider === id)
       .map((model) => ({ provider: id, id: model.id, name: nameOf(model), maker: makerOf(model.id, model.owned_by || id), about: '' })))
   const listed = Object.keys(providers).filter((id) => providers[id] === true)
@@ -348,7 +351,7 @@ function ElevenLabsCard({ agent, kind, onChange, more }: { agent: ElevenLabsAgen
   const model = agent.models.find(({ llm }) => llm === id)
   const levels = levelsOf(model)
   const facts = mine.realtime_model ? [REALTIME_MODELS[id]?.about, 'ElevenLabs sets its reasoning and speed.']
-    : [model && `${contextSize(model.max_context_limit)} context`, model?.supports_image_input && 'Sees images']
+    : [model && `${contextSize(model.max_context_limit)} context`, model?.supports_image_input && 'Sees images', model?.billed_by && `Billed by ${model.billed_by}`]
   return <Card maker={makerOf(id)} name={nameOfChoice(id)} facts={facts.filter(Boolean).join(mine.realtime_model ? ' ' : ' · ')} more={more}
     picked={!sameSettings(mine, agent.default)} onReset={() => onChange(agent.default)}>
     {levels.length > 0 && !mine.realtime_model && <Dial className="mt-7" label="Reasoning" needle="bg-ember-400 dark:bg-ember-600" value={mine.reasoning_effort ?? ''}
@@ -385,16 +388,18 @@ function Backups({ settings, editing, onEdit, onChange }: { settings: ElevenLabs
 }
 
 /** Who picks the backups. */
-function BackupRules({ agent: { default: owners, mine }, kind, onChange, onDone }: { agent: ElevenLabsAgent; kind: ElevenLabsKind; onChange: (settings: ElevenLabsSettings) => void; onDone: () => void }) {
+function BackupRules({ agent: { models, default: owners, mine }, kind, onChange, onDone }: { agent: ElevenLabsAgent; kind: ElevenLabsKind; onChange: (settings: ElevenLabsSettings) => void; onDone: () => void }) {
   // The person's own order outlasts a look at the others.
   const order = useRef(backupsOf(mine))
   if (mine.backup_llm_config.preference === 'override') order.current = mine.backup_llm_config.order
+  // ElevenLabs picks none for a model it doesn't run itself.
+  const automatic = !models.find(({ llm }) => llm === mine.llm)?.billed_by
   return <div className={cn('flex shrink-0 flex-col gap-4 border-b px-5 py-4', RULE)}>
     <div className="flex items-baseline justify-between gap-3">
       <h2 className="font-display text-[22px] font-medium leading-none tracking-[-0.025em]">Backups for {kind === 'voice' ? 'voice' : 'chat'}</h2>
       <button type="button" onClick={onDone} className={cn(QUIET, INK, 'px-3.5')}>Done</button>
     </div>
-    <Segments label="Backups" value={mine.backup_llm_config.preference} options={[['override', 'My order'], ['default', 'Automatic'], ['disabled', 'Off']] as const}
+    <Segments label="Backups" value={mine.backup_llm_config.preference} options={[['override', 'My order'], ...automatic ? [['default', 'Automatic']] as const : [], ['disabled', 'Off']] as const}
       onChange={(next) => onChange({ ...mine, backup_llm_config: next === 'override' ? { preference: next, order: backupsFor(modelInUse(mine), order.current.length ? order.current : backupsOf(owners)) } : { preference: next } })} />
   </div>
 }
