@@ -116,9 +116,9 @@ public data class VoiceShown(
                 live && working -> show("thinking", "Thinking", "stop")
                 live && muted -> show("asleep", "Muted", "off", aside = "Tap the microphone when you want me.")
                 live -> show("listening", "Listening", "on")
-                !micAllowed -> show("idle", "Microphone off", "off", offer = TURN_ON_MIC)
+                !micAllowed -> show("idle", "Microphone off", "off", aside = state.forceStopReason, offer = TURN_ON_MIC)
                 state.activity == Activity.Failed && state.lastError != null -> show("asleep", "No connection", "off", aside = state.lastError, offer = TRY_AGAIN)
-                working -> show("thinking", "Thinking", "ready")
+                working -> show("thinking", "Thinking", "ready", aside = state.forceStopReason)
                 else -> show("idle", "Tap to talk", "ready")
             }
         }

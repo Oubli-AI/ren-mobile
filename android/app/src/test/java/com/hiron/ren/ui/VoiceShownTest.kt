@@ -8,6 +8,7 @@ import com.hiron.ren.core.RenState
 import com.hiron.ren.voice.Presence
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,6 +30,16 @@ class VoiceShownTest {
         assertEquals(Triple("idle", "Microphone off", "off"), shown(RenState(), mic = false))
         val failed = VoiceShown.of(RenState(activity = Activity.Failed, lastError = "ElevenLabs ended the session"), null, false, true)
         assertEquals(listOf("No connection", "ElevenLabs ended the session", VoiceShown.TRY_AGAIN), listOf(failed.word, failed.aside, failed.offer))
+    }
+
+    @Test
+    fun aTypedMessagesProviderThatRefusesIsSeenToRefuseWhileOubliStartsOver() {
+        val why = "The agent couldn't answer: Payment required"
+        val refused = VoiceShown.of(RenState(talk.take(1), Activity.Thinking, forceStopReason = why), null, false, true)
+        assertEquals(listOf("thinking", "Thinking", why, null), listOf(refused.look, refused.word, refused.aside, refused.offer))
+        val typedOnly = VoiceShown.of(RenState(talk.take(1), Activity.Thinking, forceStopReason = why), null, false, false)
+        assertEquals(listOf("Microphone off", why, VoiceShown.TURN_ON_MIC), listOf(typedOnly.word, typedOnly.aside, typedOnly.offer))
+        assertNull(VoiceShown.of(RenState(talk.take(1), Activity.Thinking), null, false, true).aside)
     }
 
     @Test
