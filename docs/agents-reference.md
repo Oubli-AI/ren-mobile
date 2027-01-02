@@ -930,6 +930,12 @@ every connection on, still encrypted, and the addresses everyone has keep workin
 live bucket, and sign-ins (`connections/`, `firecrawl-oauth/`, the browsers' profiles) are copied only at the switch, because their
 keys change with use.
 
+Its own address comes after the switch: `REN_HOST` becomes the new name and `REN_OTHER_HOST` the old one. The old name is also in
+ElevenLabs (the post-call webhook, `start_background_task`, the MCP servers), at Telnyx (calls and texts), in the phone's
+`workspaceHost` (`android/app/build.gradle.kts`) and in Oubli desktop (`ApplicationsSection.tsx`, `LibraryPage.tsx`, its `REN_HUB_URL`).
+`connections/` holds the client each provider registered for the old name, and Vercel knows Oubli by
+`https://<REN_HOST>/connections/client.json`: disconnect those accounts and sign in again before the old name goes.
+
 ### Crawl4AI
 
 `crawl4ai` in compose is Crawl4AI's own server image, unchanged, on the compose network only, with a token made on the server (`crawl4ai.env`).
