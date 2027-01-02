@@ -1,15 +1,14 @@
 package com.hiron.ren.device
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.util.AtomicFile
+import androidx.core.app.AlarmManagerCompat
 import androidx.core.util.readText
 import androidx.core.util.writeText
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
-import androidx.work.workDataOf
 import com.hiron.ren.core.ren
 import com.hiron.ren.service.Notifications
 import org.json.JSONArray
@@ -19,10 +18,14 @@ import java.io.FileNotFoundException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
-/** Reminders the user (through Oubli) sets on the phone, delivered by WorkManager even after a reboot. */
+/**
+ * Reminders the user (through Oubli) sets on the phone, rung by Android's alarms
+ * (https://developer.android.com/develop/background-work/services/alarms): on time, also while the phone sleeps, once the
+ * user allows Oubli "Alarms & reminders"; up to an hour late without it.
+ */
 public class Reminders(private val context: Context, private val store: ReminderStore) {
+    private val alarms = context.getSystemService(AlarmManager::class.java)
 
     public fun create(text: String, at: String): JSONObject {
         val due = Times.parse(at)
@@ -31,17 +34,14 @@ public class Reminders(private val context: Context, private val store: Reminder
         check(due >= now.truncatedTo(ChronoUnit.MINUTES).toEpochMilli()) { "That time (${Times.format(due)}) has already passed." }
         val id = UUID.randomUUID().toString().take(8)
         store.put(id, text, due)
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            work(id),
-            ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<ReminderWorker>()
-                .setInitialDelay((due - now.toEpochMilli()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
-                .setInputData(workDataOf(ReminderWorker.ID to id))
-                .addTag(TAG)
-                .build(),
-        )
-        return JSONObject().put("id", id).put("text", text).put("at", Times.format(due))
+        setAlarm(id, due)
+        return JSONObject().put("id", id).put("text", text).put("at", Times.format(due)).apply {
+            if (!AlarmManagerCompat.canScheduleExactAlarms(alarms)) put("note", LATE)
+        }
     }
+
+    /** Sets every pending reminder's alarm, where Android has dropped it or may now ring it on time. */
+    public fun schedule(): Unit = store.times().forEach(::setAlarm)
 
     public fun list(): JSONObject = JSONObject().put("reminders", store.all())
 
@@ -52,7 +52,7 @@ public class Reminders(private val context: Context, private val store: Reminder
 
     /** Takes the reminder [id] off the phone; false when there is none, such as one that has just been shown. */
     public fun remove(id: String): Boolean {
-        WorkManager.getInstance(context).cancelUniqueWork(work(id))
+        alarms.cancel(alarm(id))
         return store.remove(id)
     }
 
@@ -63,9 +63,21 @@ public class Reminders(private val context: Context, private val store: Reminder
         val _ = store.remove(id)
     }
 
-    public companion object {
-        public const val TAG: String = "ren-reminder"
-        public fun work(id: String): String = "reminder-$id"
+    private fun setAlarm(id: String, at: Long) {
+        if (AlarmManagerCompat.canScheduleExactAlarms(alarms)) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(id))
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(id))
+        }
+    }
+
+    /** The reminder [id]'s alarm; Android tells it from the others by the intent's identifier. */
+    private fun alarm(id: String): PendingIntent =
+        PendingIntent.getBroadcast(context, 0, Intent(context, ReminderReceiver::class.java).setIdentifier(id), PendingIntent.FLAG_IMMUTABLE)
+
+    private companion object {
+        const val LATE = "Android may show it up to an hour late. To have reminders on time, ask the user to open " +
+            "Oubli › Settings › What Oubli can use › Alarms & reminders and allow it."
     }
 }
 
@@ -98,6 +110,13 @@ public class ReminderStore(file: File) {
         return JSONArray(soonest.toList())
     }
 
+    /** When each pending reminder is due, by its id. */
+    @Synchronized
+    public fun times(): Map<String, Long> {
+        val all = load()
+        return all.keys().asSequence().associateWith { all.getJSONObject(it).getLong("at") }
+    }
+
     private fun load(): JSONObject = try {
         JSONObject(file.readText())
     } catch (_: FileNotFoundException) {
@@ -107,14 +126,12 @@ public class ReminderStore(file: File) {
     private fun save(o: JSONObject): Unit = file.writeText(o.toString())
 }
 
-public class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        applicationContext.ren.reminders.show(requireNotNull(inputData.getString(ID)))
-        return Result.success()
-    }
-
-    public companion object {
-        public const val ID: String = "id"
+/** Shows the reminder whose alarm rings; sets them all again after a restart, or once the user allows alarms on time. */
+public class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val reminders = context.ren.reminders
+        val id = intent.identifier
+        if (id == null) reminders.schedule() else reminders.show(id)
     }
 }
 

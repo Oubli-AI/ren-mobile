@@ -161,7 +161,8 @@ export function Vibe() {
             )}
             {mode === "voice" && (
               <div className="mx-auto size-40">
-                <Orb colors={["#8D98FE", "#5543FF"]} agentState={making ? "thinking" : null} />
+                {/* The Orb shows a colour darker than it is given; these two show as Oubli's orange, #FF832B and #F05206. */}
+                <Orb colors={["#FFBE72", "#F89A2A"]} agentState={making ? "thinking" : null} />
               </div>
             )}
             {(mode === "speech" || mode === "voice") && (

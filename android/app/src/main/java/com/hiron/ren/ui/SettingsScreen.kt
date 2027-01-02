@@ -40,12 +40,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationManager
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Language
@@ -458,7 +460,7 @@ private fun Account(runtime: RenRuntime, onOpen: (String) -> Unit) {
         }
         Row(Modifier.padding(horizontal = RowInset, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
-                !account.signedIn -> Keycap("Sign in to ren", { onOpen(SIGN_IN) }, tone = KeyTone.Accent)
+                !account.signedIn -> Keycap("Sign in to Oubli", { onOpen(SIGN_IN) }, tone = KeyTone.Accent)
                 !account.surveyComplete -> Keycap("Start the interview", { onOpen(INTERVIEW) }, tone = KeyTone.Accent)
             }
             if (account.signedIn) Keycap("Sign out", { runtime.contextWidget.signOut() })
@@ -546,7 +548,7 @@ private fun Permissions(context: Context, refresh: Int, onChanged: () -> Unit) {
 internal fun missingPermissions(context: Context): List<String> =
     PermissionGroups.ALL.flatMap { it.permissions }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
 
-/** Oubli's texts, contacts, calendar, phone, microphone and notifications, then app usage and call screening, each with whether it is on. */
+/** Oubli's texts, contacts, calendar, phone, microphone and notifications, then app usage, alarms and call screening, each with whether it is on. */
 @Composable
 internal fun RuntimeAccessRows(context: Context, refresh: Int, onChanged: () -> Unit) {
     val icons = mapOf(
@@ -570,8 +572,15 @@ internal fun RuntimeAccessRows(context: Context, refresh: Int, onChanged: () -> 
         }
     }
     val usage = remember(refresh) { AppUsage(context).allowed() }
-    PermissionRow(Access(Icons.Outlined.QueryStats, "App usage", "Which apps you use, for your ren context"), usage) {
+    PermissionRow(Access(Icons.Outlined.QueryStats, "App usage", "Which apps you use, for your Oubli context"), usage) {
         context.openSettingsPage(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
+    }
+    // Before Android 12 every app may ring at the exact minute.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val onTime = remember(refresh) { context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() }
+        PermissionRow(Access(Icons.Outlined.Alarm, "Alarms & reminders", "Reminders on time, also while the phone sleeps"), onTime) {
+            context.openSettingsPage(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null)))
+        }
     }
     val roles = context.getSystemService(RoleManager::class.java)
     val screening = remember(refresh) { roles?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true }

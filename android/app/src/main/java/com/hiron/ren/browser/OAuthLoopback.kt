@@ -48,8 +48,8 @@ internal class OAuthLoopback(private val packageName: String, private val receiv
     private fun page(): String {
         val back = "intent://home#Intent;package=$packageName;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end"
         val body = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>Oubli</title>" +
-            "<body style='font:16px system-ui;margin:48px 24px;text-align:center'><p>Signing in to ren.</p>" +
-            "<p><a href='$back' style='color:#5543FF;font-weight:600'>Return to Oubli</a></p></body>"
+            "<body style='font:16px system-ui;margin:48px 24px;text-align:center'><p>Signing in to Oubli.</p>" +
+            "<p><a href='$back' style='color:#111114;font-weight:600'>Return to Oubli</a></p></body>"
         return "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.toByteArray().size}\r\n" +
             "Cache-Control: no-store\r\nConnection: close\r\n\r\n$body"
     }

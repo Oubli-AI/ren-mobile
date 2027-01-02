@@ -121,7 +121,7 @@ public object Share {
                 val extension = body.contentType()?.takeIf { it.type == "image" }
                     ?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType("${it.type}/${it.subtype}") }
                 if (!response.isSuccessful || extension == null) return null
-                val file = File(File(context.cacheDir, DIR).apply { deleteRecursively(); mkdirs() }, "ren-image.$extension")
+                val file = File(File(context.cacheDir, DIR).apply { deleteRecursively(); mkdirs() }, "oubli-image.$extension")
                 file.sink().use { out -> val _ = body.source().readAll(out) }
                 return FileProvider.getUriForFile(context, authority(context), file)
             }

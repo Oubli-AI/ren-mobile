@@ -471,12 +471,12 @@ export function getCategoryColor(category: InterestCategory): string {
   const colors: Record<InterestCategory, string> = {
     technology: '#3B82F6',    // Blue
     design: '#EC4899',        // Pink
-    ai: '#8B5CF6',            // Purple
+    ai: '#FF6B1A',            // Electric Orange
     privacy: '#10B981',       // Green
     productivity: '#F59E0B',  // Amber
     learning: '#06B6D4',      // Cyan
     entertainment: '#EF4444', // Red
-    news: '#6366F1',          // Indigo
+    news: '#9A9791',          // Smoke
     other: '#6B7280'          // Gray
   }
   return colors[category]
