@@ -717,7 +717,11 @@ Oubli's server only lists ElevenLabs' models and keeps a person's pick with Elev
   ElevenLabs key.
 - **Background tasks** (`deploy/vm/computer/hooks.py`, the `hooks` container at `REN_HOOKS_HOST`; deployed 2026-11-03,
   live run the same day below). ElevenLabs' webhook is verified and read with its SDK (`webhooks.construct_event`, then
-  the SDK's conversation type), and what outlives a request is Starlette's background task on its response:
+  the SDK's conversation type), and what outlives a request is Starlette's background task on its response. Each of the
+  three agents names the webhook itself ("Ren post-call", `ad421102627346b69d9c9461c782a5e2`, transcripts only; the
+  workspace's own setting would send recordings too). ElevenLabs switches a webhook off when its address keeps failing:
+  that happened to the old VM's on 2026-12-04, and the agents named it until 2027-01-02. The server job `call-back-check`
+  checks the server's side for free:
   1. Either agent calls the async webhook tool `start_background_task`, and `POST /api/task` answers `started` at once.
      It takes `task` and `conversation_id` (from `system__conversation_id`), and `title`, `done_when` and the eight
      `perm_*` when the tool sends them; a missing `perm_*` asks first. The tool's description says Emrys phones the
@@ -1153,8 +1157,9 @@ cd deploy/vm/hub && uvx --python 3.12 --with fastmcp==3.4.0 --with mcp==1.26.0 -
 3. **VM leftovers:** `/opt/emrys/data`, `src/`, `brain.env` and the `emrys-brain:14bcf2b` image stay until the owner
    removes them.
 4. **Background tasks:** a callback the owner talks through past its opening line; a session that never started
-   still calls with an empty first message. Not checked since the 2026-11-03 config read: the voice agent's
-   `background_task` item and `job_dir` on both agents.
+   still calls with an empty first message. Not checked since the 2026-11-03 config read: `job_dir` on
+   both agents. The tasks' folder on the server (`/config/workspace`) belongs to root, so `hooks` can't write it and no
+   task starts (2027-01-02).
 5. **A stated result no tool returned:** on a phone call the voice agent called a phone tool that can't run there and
    then reported a result anyway (see Calls Emrys places). The prompt is the owner's.
 6. **Owner's backlog** (from the approved plan): the ElevenLabs UI chat rebuild (threads, Orb, music players,
