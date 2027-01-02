@@ -8,7 +8,7 @@
  * does, the run is followed through `GET /sessions/{id}/events?after=` (replay then follow).
  * Pure (fetch + relative imports, no React) so node:test can run it.
  */
-import { emptyPanelState, readPanelStream, reducePanelEvent, responseError, type PanelEvent, type PanelMessage, type PanelState, type ToolPart } from './panel-stream.ts'
+import { emptyPanelState, hydratePanelSession, readPanelStream, reducePanelEvent, responseError, shouldFollowPanel, type PanelEvent, type PanelMessage, type PanelState, type ToolPart } from './panel-stream.ts'
 import type { PromptAttachment } from './prompt-attachments.ts'
 import { normalizeWorkflow, type WorkflowGraph } from './workflow.ts'
 
@@ -29,6 +29,11 @@ export interface RonRunRequest {
   screenFrame?: string | undefined
   /** Optional request headers (e.g. Supabase bearer or guest workspace capability for workspace tools). */
   headers?: Record<string, string> | undefined
+  /** When the session's agent is on another run, instead of failing: `wait` for its end, so that the message gets a run
+   *  and an answer of its own, or `handOver` (`POST /sessions/{id}/steer`: that run reads it at its next model call). */
+  whenBusy?: 'wait' | 'handOver' | undefined
+  /** The server has the message: whatever happens to the run now, it is not to be sent again. */
+  onAccepted?: (() => void) | undefined
   signal?: AbortSignal | undefined
   onState?: ((state: PanelState) => void) | undefined
   fetcher?: typeof fetch | undefined
@@ -42,33 +47,56 @@ export function ronSessionId(prefix: string, key: string): string {
 }
 
 export async function runRon({
-  apiBase, destination, sessionId, userId, message, goal, promptAttachments, screenFrame, headers, signal, onState, fetcher = fetch,
+  apiBase, destination, sessionId, userId, message, goal, promptAttachments, screenFrame, headers, whenBusy, onAccepted, signal, onState, fetcher = fetch,
 }: RonRunRequest): Promise<PanelState> {
   let state = emptyPanelState(sessionId)
+  const session = `${apiBase}/sessions/${encodeURIComponent(sessionId)}`
   const accept = (event: PanelEvent): boolean | undefined => {
     if (signal?.aborted || event.session_id !== sessionId || event.sequence <= state.sequence) return false
     state = reducePanelEvent(state, event)
     onState?.(state)
     return undefined
   }
-  const response = await fetcher(`${apiBase}/chat`, {
+  const post = (url: string, body: object) => fetcher(url, {
     credentials: 'include',
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, ...(signal ? { signal } : {}),
-    body: JSON.stringify({
-      session_id: sessionId,
-      user_id: userId,
-      message,
-      destination,
-      ...(goal ? { options: { goal } } : {}),
-      ...(promptAttachments && promptAttachments.length > 0 ? { prompt_attachments: promptAttachments } : {}),
-      ...(screenFrame ? { screen_frame: screenFrame } : {}),
-    }),
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, ...(signal ? { signal } : {}), body: JSON.stringify(body),
   })
+  const events = (after: number) => fetcher(`${session}/events?user_id=${encodeURIComponent(userId)}&after=${after}`, { credentials: 'include', ...(signal ? { signal } : {}) })
+  const chat = () => post(`${apiBase}/chat`, {
+    session_id: sessionId,
+    user_id: userId,
+    message,
+    destination,
+    ...(goal ? { options: { goal } } : {}),
+    ...(promptAttachments && promptAttachments.length > 0 ? { prompt_attachments: promptAttachments } : {}),
+    ...(screenFrame ? { screen_frame: screenFrame } : {}),
+  })
+  let response = await chat()
+  let ended = false
+  while (response.status === 409 && whenBusy === 'wait') {
+    const loaded = await fetcher(`${session}?user_id=${encodeURIComponent(userId)}`, { credentials: 'include', ...(headers ? { headers } : {}), ...(signal ? { signal } : {}) })
+    if (!loaded.ok) throw await responseError(loaded)
+    const other = hydratePanelSession(sessionId, await loaded.json())
+    // A paused run has no end to wait for; the server's refusal says so.
+    if (other.status === 'interrupted' || other.status === 'checkpointed' || other.recoveryRequired) break
+    const going = shouldFollowPanel(other)
+    // Refused a second time with no run under way: the refusal is about something else, and asking again won't change it.
+    if (!going && ended) break
+    if (going) await readPanelStream(await events(other.latestSequence ?? other.sequence), () => undefined)
+    ended = !going
+    response = await chat()
+  }
+  if (response.status === 409 && whenBusy === 'handOver') {
+    const steered = await post(`${session}/steer`, { user_id: userId, message })
+    if (!steered.ok) throw await responseError(steered)
+    onAccepted?.()
+    return state
+  }
   if (!response.ok) throw await responseError(response)
+  onAccepted?.()
   let terminal = await readPanelStream(response, accept)
   for (let attempt = 0; !terminal && attempt < FOLLOW_ATTEMPTS && !signal?.aborted; attempt += 1) {
-    const follow = await fetcher(`${apiBase}/sessions/${encodeURIComponent(sessionId)}/events?user_id=${encodeURIComponent(userId)}&after=${state.sequence}`, { credentials: 'include', ...(signal ? { signal } : {}) })
-    terminal = await readPanelStream(follow, accept)
+    terminal = await readPanelStream(await events(state.sequence), accept)
   }
   if (!terminal && !signal?.aborted) throw new Error('Oubli’s answer was interrupted. Try again.')
   return state

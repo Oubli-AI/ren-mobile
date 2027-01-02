@@ -205,6 +205,8 @@ public class RenRuntime(private val app: Context, web: OkHttpClient = OkHttpClie
     internal val picks: Map<AgentMode, ElevenLabsPicks> = AgentMode.entries.associateWith { ElevenLabsPicks(it, settings, http, scope) }
 
     init {
+        // Android drops an app's alarms when the user stops it or takes "Alarms & reminders" away.
+        scope.launch(Dispatchers.IO) { reminders.schedule() }
         scope.launch(Dispatchers.IO) { publicSuffixList.prefetch().await() }
         browser.visited = contextWidget::visit
         browser.accountReported = contextWidget::accountChanged

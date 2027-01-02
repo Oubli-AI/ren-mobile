@@ -1118,7 +1118,8 @@ export function hydratePanelSession(sessionId: string, value: unknown): PanelSta
   state.model = typeof selection["model_id"] === 'string' ? selection["model_id"] : undefined
   state.provider = typeof selection["provider"] === 'string' ? selection["provider"] : undefined
   const agent = record(selection["agent"])
-  if (state.model && state.provider) state.configuration = { model: state.model, provider: state.provider,
+  // Until its first message a chat follows what the app shows, so the model it was opened with is not its configuration.
+  if (state.configurationLocked && state.model && state.provider) state.configuration = { model: state.model, provider: state.provider,
     effort: typeof selection["reasoning_effort"] === 'string' ? selection["reasoning_effort"] : '', options: record(snapshot["options"]),
     agent: (agent["kind"] === 'specialist' || agent["kind"] === 'project') && typeof agent["id"] === 'string' && agent["id"]
       ? { kind: agent["kind"], id: agent["id"] } : { kind: 'ron', id: '' } }
