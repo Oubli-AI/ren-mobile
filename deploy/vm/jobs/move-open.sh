@@ -8,6 +8,7 @@ host=$(sed -n 's/^REN_HOST=//p' .env)
 line="restrict,from=\"$new\",command=\"ionice -c 3 nice -n 19 $(command -v rrsync) -ro /\" NEW_KEY"
 grep -qF "$line" /root/.ssh/authorized_keys || printf '%s\n' "$line" >> /root/.ssh/authorized_keys
 cut -d ' ' -f 1-2 /etc/ssh/ssh_host_ed25519_key.pub
+systemctl list-units --type=service --state=running --plain --no-legend | awk '{printf "%s ", $1}'; echo
 
 cat > conf/passed-on.Caddyfile <<SITE
 # This server's own jobs, also once its web ports are passed on (jobs/move-pass-on.sh).
