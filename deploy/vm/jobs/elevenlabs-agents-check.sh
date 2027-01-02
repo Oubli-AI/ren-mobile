@@ -1,8 +1,11 @@
 # Asks ElevenLabs' real API what the model picker asks of it (ren's agent/api/endpoints/elevenlabs_agents.py, at the commit
 # below): whether Oubli's key may read the owner's two agents, and keep a person's pick, settle it with a change of the
 # owner's, and open a conversation on it. All but the reading happens on two agents made for this and deleted at the end.
-# Starts no conversation and prints no key, link or token.
-docker exec -i emrys-ren-1 python - <<'PY'
+# Starts no conversation and prints no key, link or token. The key is ren.env's, which ren itself may not run on yet
+# (elevenlabs-agents-key.sh).
+ELEVENLABS_AGENTS_API_KEY=$(sed -n 's/^ELEVENLABS_AGENTS_API_KEY=//p' ren.env)
+export ELEVENLABS_AGENTS_API_KEY
+docker exec -e ELEVENLABS_AGENTS_API_KEY -i emrys-ren-1 python - <<'PY'
 import asyncio
 import base64
 import sys
@@ -13,7 +16,7 @@ import urllib.request
 from elevenlabs.core.api_error import ApiError
 from elevenlabs.types import ConversationalConfig
 
-COMMIT = "f372990cb7de0e5545e96f783017086ba96b634b"
+COMMIT = "9f4d959e400aa62b0a9c94d9c7369e1d724f355a"
 SOURCE = f"https://raw.githubusercontent.com/Oubli-AI/ren/{COMMIT}/agent/api/endpoints/elevenlabs_agents.py"
 picker = types.ModuleType("elevenlabs_agents")
 sys.modules[picker.__name__] = picker
