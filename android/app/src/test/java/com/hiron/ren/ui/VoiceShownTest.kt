@@ -8,6 +8,7 @@ import com.hiron.ren.core.RenState
 import com.hiron.ren.voice.Presence
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,10 +37,7 @@ class VoiceShownTest {
         val why = "The agent couldn't answer: Payment required"
         val refused = VoiceShown.of(RenState(talk.take(1), Activity.Thinking, forceStopReason = why), null, false, true)
         assertEquals(listOf("thinking", "Thinking", why, null), listOf(refused.look, refused.word, refused.aside, refused.offer))
-        val page = JSONObject(refused.payload())
-        assertEquals(listOf(why, ""), listOf(page.getString("aside"), page.getJSONObject("said").getString("text")))
-        assertEquals("the transcript keeps the words", 1, page.getJSONArray("lines").length())
-        assertEquals(talk.first().text, VoiceShown.of(RenState(talk.take(1), Activity.Thinking), null, false, true).said?.text)
+        assertNull(VoiceShown.of(RenState(talk.take(1), Activity.Thinking), null, false, true).aside)
     }
 
     @Test

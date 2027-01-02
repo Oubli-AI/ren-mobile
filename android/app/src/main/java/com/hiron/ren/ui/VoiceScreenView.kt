@@ -76,8 +76,6 @@ public data class VoiceShown(
     val offer: String? = null,
     val more: List<Pair<String, String>> = emptyList(),
     val globe: String? = null,
-    /** What is being said, or was said last. */
-    val said: VoiceLine? = lines.lastOrNull(),
 ) {
     /** `window.renVoice.show`'s argument (android/web/src/voice). */
     public fun payload(): String {
@@ -85,7 +83,7 @@ public data class VoiceShown(
         return JSONObject()
             .put("look", look).put("word", word).put("mic", mic)
             .put("end", JSONObject().put("label", "End").put("disabled", !ending))
-            .put("said", said?.let(::line) ?: JSONObject.NULL)
+            .put("said", lines.lastOrNull()?.let(::line) ?: JSONObject.NULL)
             .put("lines", JSONArray(lines.map(::line)))
             .put("card", card?.let { JSONObject().put("id", it.id).put("action", it.action).put("details", it.details).put("always", true) } ?: JSONObject.NULL)
             .put("aside", aside ?: JSONObject.NULL)
@@ -111,9 +109,6 @@ public data class VoiceShown(
             val live = state.voice
             fun show(look: String, word: String, mic: String, aside: String? = null, offer: String? = null) =
                 VoiceShown(look, word, mic, live, lines, card, aside, offer, more, presence?.globe)
-            // A reason stands in the last words' place: the design has room for one line of them above its grey line.
-            fun why(look: String, word: String, mic: String, reason: String, offer: String? = null) =
-                show(look, word, mic, reason, offer).copy(said = VoiceLine("after ${lines.lastOrNull()?.id}", true, ""))
             return when {
                 live && (presence == null || presence.connecting) -> show("thinking", "Connecting", "ready")
                 card != null -> show("listening", "Tap to approve", "quiet")
@@ -122,9 +117,8 @@ public data class VoiceShown(
                 live && muted -> show("asleep", "Muted", "off", aside = "Tap the microphone when you want me.")
                 live -> show("listening", "Listening", "on")
                 !micAllowed -> show("idle", "Microphone off", "off", offer = TURN_ON_MIC)
-                state.activity == Activity.Failed && state.lastError != null -> why("asleep", "No connection", "off", state.lastError, TRY_AGAIN)
-                working && state.forceStopReason != null -> why("thinking", "Thinking", "ready", state.forceStopReason)
-                working -> show("thinking", "Thinking", "ready")
+                state.activity == Activity.Failed && state.lastError != null -> show("asleep", "No connection", "off", aside = state.lastError, offer = TRY_AGAIN)
+                working -> show("thinking", "Thinking", "ready", aside = state.forceStopReason)
                 else -> show("idle", "Tap to talk", "ready")
             }
         }
