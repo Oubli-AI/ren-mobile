@@ -819,7 +819,9 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     the conversation as `session_id`; the answer is that request's own stream (W3C SSE). A message while Oubli works
     steers it (`POST /sessions/{id}/steer`), a reply to Oubli's question answers it (`interrupt_response`), Stop cancels
     (`POST /sessions/{id}/cancel`). `ChatService` (`foregroundServiceType="remoteMessaging"`) holds active turns when
-    leaving the app.
+    leaving the app. It and `TalkService` end themselves with `stopSelf(startId)` at a request of their own, as Android's guide
+    (https://developer.android.com/develop/background-work/services#Stopping) and WorkManager's service have it: Android closes
+    an app that takes a service down before it came to the foreground, and an answer can end or fail that fast.
   - No answer gets lost: after an answer, or when the line drops, `GET /sessions/{id}/events` goes on from the last event
     shown, as Strands' guide "Streaming to the browser" has it
     (https://strandsagents.com/docs/user-guide/sdk/streaming/streaming-to-the-browser-guide/). Ktor does it: its SSE client

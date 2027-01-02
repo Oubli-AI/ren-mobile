@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
@@ -140,7 +141,7 @@ public class RenRuntime(private val app: Context) {
      * [TalkService], so it carries on with the screen off or another app in front, as Android's while-in-use rule for
      * audio capture requires.
      */
-    private val talking: StateFlow<Boolean> by lazy {
+    internal val talking: StateFlow<Boolean> by lazy {
         combine(state.map { it.voice }, browser.voice.map { it.isNotEmpty() }) { native, page -> native || page }
             .stateIn(scope, SharingStarted.Eagerly, false)
     }
@@ -215,13 +216,14 @@ public class RenRuntime(private val app: Context) {
             contextWidget.account.drop(1).collect { settings.oubliUserId = if (it.signedIn) it.userId else "" }
         }
         scope.launch {
-            talking.collect { if (it) TalkService.start(app) else TalkService.stop(app) }
+            talking.dropWhile { !it }.collect { if (it) TalkService.start(app) else TalkService.stop(app) }
         }
         // Active text turns hold a remoteMessaging foreground service so Android keeps the SSE stream alive when the
         // user leaves the app or turns off the screen.
         scope.launch {
             state.map { !it.voice && (it.activity == Activity.Thinking || it.activity == Activity.Searching || it.activity == Activity.Working || it.activity == Activity.Waiting) }
                 .distinctUntilChanged()
+                .dropWhile { !it }
                 .collect { if (it) ChatService.start(app) else ChatService.stop(app) }
         }
         RenNotificationListener.posted = contextWidget::notification
