@@ -93,7 +93,7 @@ class ApplicationsTest {
         ).build()
         val apps = Applications(app, http) { "tok" }.apply { userId = "u1" }
         val error = apps.install(RenApplication("app-2", "Streaks", true, "", ""))
-        assertEquals("ren answered 500 for Streaks", error)
+        assertEquals("Oubli answered 500 for Streaks", error)
         assertTrue(app.packageManager.packageInstaller.allSessions.isEmpty())
     }
 

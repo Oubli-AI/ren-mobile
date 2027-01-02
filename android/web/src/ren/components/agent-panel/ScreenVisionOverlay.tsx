@@ -18,8 +18,8 @@ export function ScreenVisionOverlay() {
           <svg className="absolute inset-0 w-full h-full">
             <defs>
               <linearGradient id="royal-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" style={{ stopColor: '#2D3B87', stopOpacity: 0.6 }} />
-                <stop offset="100%" style={{ stopColor: '#4A3B87', stopOpacity: 0.6 }} />
+                <stop offset="0%" style={{ stopColor: '#FF6B1A', stopOpacity: 0.6 }} />
+                <stop offset="100%" style={{ stopColor: '#C93E04', stopOpacity: 0.6 }} />
               </linearGradient>
             </defs>
 

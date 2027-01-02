@@ -41,7 +41,7 @@ public class Connections(private val http: OkHttpClient, private val token: () -
             http.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 if (response.isSuccessful) Result.success(text)
-                else Result.failure(IOException(runCatching { JSONObject(text).optString("detail") }.getOrNull().orEmpty().ifBlank { "ren answered ${response.code}" }))
+                else Result.failure(IOException(runCatching { JSONObject(text).optString("detail") }.getOrNull().orEmpty().ifBlank { "Oubli answered ${response.code}" }))
             }
         } catch (error: IOException) {
             Result.failure(error)

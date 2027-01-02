@@ -17,10 +17,12 @@ import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.mcp.BrowserTools
 import com.hiron.ren.mcp.PhoneTools
 import io.elevenlabs.ClientTool
+import io.elevenlabs.ClientToolRegistry
 import io.elevenlabs.ClientToolResult
 import io.elevenlabs.ConversationClient
 import io.elevenlabs.ConversationConfig
 import io.elevenlabs.ConversationSession
+import io.elevenlabs.models.ConversationEvent
 import io.elevenlabs.models.ConversationMode
 import io.elevenlabs.models.ConversationStatus
 import io.elevenlabs.models.DisconnectionDetails
@@ -29,10 +31,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -66,6 +71,9 @@ public class RenAgent(
     private var session: ConversationSession? = null
     private var starting: Job? = null
     private var queued = mutableListOf<String>()
+
+    /** The session's calls that wait for the user ([answer]); they end with it. */
+    private val asked = SupervisorJob()
 
     override val presence: VoicePresence = VoicePresence()
 
@@ -142,6 +150,7 @@ public class RenAgent(
         generation++
         starting?.cancel()
         starting = null
+        asked.cancelChildren()
         val ending = session
         session = null
         mode = null
@@ -170,6 +179,10 @@ public class RenAgent(
     private fun config(mode: AgentMode, gen: Int, connected: CompletableDeferred<Unit>, version: ElevenLabsSession?): ConversationConfig {
         val voice = mode == AgentMode.Voice
         var heard: ConversationMode? = null
+        val tools = AgentTools.build(::runOnPhone) + (AgentTools.REQUEST_APPROVAL to AgentTools.approval(approve)) + browse +
+            search?.let { SearchTools.build(it, update) }.orEmpty()
+        val asking = ClientToolRegistry()
+        tools.filterKeys { it in AgentTools.ASKING }.forEach { (name, tool) -> asking.registerTool(name, tool) }
         return ConversationConfig(
             agentId = if (version == null) AGENTS.getValue(mode) else null,
             signedUrl = version?.signedUrl,
@@ -177,8 +190,8 @@ public class RenAgent(
             userId = settings.userId,
             dynamicVariables = settings.permissionVariables() + ("user_id" to settings.userId),
             textOnly = !voice,
-            clientTools = AgentTools.build(::runOnPhone) + (AgentTools.REQUEST_APPROVAL to AgentTools.approval(approve)) + browse +
-                search?.let { SearchTools.build(it, update) }.orEmpty(),
+            clientTools = tools - AgentTools.ASKING,
+            onUnhandledClientToolCall = { call -> onMain(gen) { answer(call, asking) } },
             onConnect = {
                 connected.complete(Unit)
                 if (voice) onMain(gen) { presence.connected() }
@@ -230,6 +243,28 @@ public class RenAgent(
             onMessage = { source, message -> if (source == "ai") chat(gen, message) },
             onError = { code, message -> note("ElevenLabs error $code${message?.let { ": $it" }.orEmpty()}") },
         )
+    }
+
+    /**
+     * Runs one of [AgentTools.ASKING] for as long as the user takes, and sends the agent the result. The SDK gives a tool
+     * it runs itself 30 seconds; a tool it doesn't know is the app's to answer with `sendToolResult`
+     * (https://github.com/elevenlabs/elevenlabs-android/blob/v0.13.0/README.md, "Dynamic Client Tools").
+     */
+    private fun answer(call: ConversationEvent.ClientToolCall, tools: ClientToolRegistry) {
+        scope.launch(asked + Dispatchers.Main) {
+            val result = tools.executeTool(call.toolName, call.parameters, timeoutMs = Long.MAX_VALUE)
+            // The agent can call before the SDK has handed over the session it calls in.
+            starting?.join()
+            val live = session
+            if (result == null || live == null || !call.expectsResponse) return@launch
+            // A voice session that lost the network comes back by itself, and takes nothing until it has.
+            live.status.first { it.isActive }
+            try {
+                live.sendToolResult(call.toolCallId, result.error ?: result.result, isError = !result.success)
+            } catch (_: IllegalStateException) {
+                // The conversation ended just now, and `onDisconnect` says so.
+            }
+        }
     }
 
     private fun chat(gen: Int, message: String) {
@@ -291,6 +326,9 @@ public object AgentTools {
     public val NAMES: List<String> = PhoneTools.all.map { it.name }
 
     public const val REQUEST_APPROVAL: String = "request_approval"
+
+    /** The tools that can wait for the user on the approval sheet: an approval, and typing something from the vault. */
+    public val ASKING: Set<String> = setOf(REQUEST_APPROVAL, "browser_type")
 
     public fun build(run: suspend (String, JSONObject) -> String): Map<String, ClientTool> = NAMES.associateWith { name ->
         object : ClientTool {

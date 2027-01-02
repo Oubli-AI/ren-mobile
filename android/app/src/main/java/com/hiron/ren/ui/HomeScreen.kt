@@ -413,7 +413,7 @@ private fun ComposerField(
     )
 }
 
-/** Oubli desktop's attachment card: a paste's ink tile or the kind's icon, the title, its meta line, and remove. */
+/** Oubli desktop's attachment card: a paste's orange tile or the kind's icon, the title, its meta line, and remove. */
 @Composable
 private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
     val p = LocalPalette.current
@@ -426,7 +426,7 @@ private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
         val pasted = item.kind == PromptAttachments.PASTED
         Box(
             Modifier.size(32.dp).clip(tile).then(
-                if (pasted) Modifier.background(Brush.linearGradient(listOf(Color(0xFF8D98FE), Color(0xFF5543FF), Color(0xFF3429A7))))
+                if (pasted) Modifier.background(Brush.linearGradient(listOf(Color(0xFFFF9933), Color(0xFFFF6B1A), Color(0xFFC93E04))))
                 else Modifier.background(p.cardHi),
             ),
             contentAlignment = Alignment.Center,
@@ -438,7 +438,7 @@ private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
                 "event" -> Icons.Outlined.CalendarToday
                 else -> Icons.Outlined.Description
             }
-            Icon(icon, null, Modifier.size(16.dp), tint = if (pasted) Color.White else p.ink2)
+            Icon(icon, null, Modifier.size(16.dp), tint = if (pasted) Color(0xFF101115) else p.ink2)
         }
         Column(Modifier.weight(1f, fill = false).padding(start = 10.dp)) {
             Text(item.title, style = Type.caption.copy(fontWeight = FontWeight.SemiBold), color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)

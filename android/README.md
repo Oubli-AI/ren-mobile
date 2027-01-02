@@ -62,7 +62,7 @@ These are checked on a real phone:
       `screen_act`.
 - [ ] `request_approval` (once the owner attaches it to an agent): the approval sheet, Approve behind biometrics,
       Deny, "Always allow", and the notification while Oubli is in the background.
-- [ ] A reminder notification arrives and survives killing the app.
+- [ ] A reminder arrives on time, also while the phone sleeps, and survives killing the app and a restart.
 - [ ] The default-assistant overlay listens over another app and sends to the text agent; it is locked out on a
       secured lock screen.
 - [ ] The search-bar and panel widgets and the launcher shortcuts open the right screens.
