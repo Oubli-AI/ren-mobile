@@ -10,6 +10,10 @@ echo "== the desktop's home" && (cd $volumes/emrys_laptop_home/_data && du -sh -
 for name in laptop computer code hub; do
   echo "== files only $name's container holds" && docker diff "emrys-$name-1" | sed -n 's/^[AC] //p' | grep -vE '^/(run|tmp|proc|dev|var/(log|cache|tmp|lib/apt))(/|$)|/\.cache(/|$)|__pycache__' | head -n 60 || true
 done
+echo "== the most memory each has had since it started, its file cache included"
+docker ps --no-trunc --format '{{.ID}} {{.Names}}' | while read -r id name; do
+  echo "$(cat "/sys/fs/cgroup/system.slice/docker-$id.scope/memory.peak" || echo unknown) $name"
+done | sort -rn | numfmt --to=iec --invalid=ignore
 echo "== outside /opt/emrys" && ls -la /root /home /opt /opt/oubli-deploy && du -sh /root /opt/oubli-deploy /var/log/journal
 crontab -l 2> /dev/null || echo "no crontab"
 systemctl list-timers --all --no-pager | cut -c 1-160
