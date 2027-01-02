@@ -59,8 +59,10 @@ public class TalkService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_END) {
-            ren.agent.stop()
+        if (intent?.action == ACTION_END) ren.agent.stop()
+        if (intent?.action != null) {
+            // After End, a conversation in one of Oubli's pages can still be on.
+            if (!ren.talking.value) stopSelf(startId)
             return START_NOT_STICKY
         }
         val end = PendingIntent.getService(this, 0, Intent(this, TalkService::class.java).setAction(ACTION_END), PendingIntent.FLAG_IMMUTABLE)
@@ -83,6 +85,7 @@ public class TalkService : Service() {
     public companion object {
         private const val NOTIFICATION_ID = 994
         private const val ACTION_END = "com.hiron.ren.action.END_TALK"
+        private const val ACTION_DONE = "com.hiron.ren.action.TALK_DONE"
 
         @Volatile
         internal var running: Boolean = false
@@ -97,8 +100,13 @@ public class TalkService : Service() {
             }
         }
 
+        /** Ends it once the conversation is over, as [ChatService.stop] does. */
         public fun stop(context: Context) {
-            context.stopService(Intent(context, TalkService::class.java))
+            try {
+                val _ = context.startService(Intent(context, TalkService::class.java).setAction(ACTION_DONE))
+            } catch (_: IllegalStateException) {
+                return
+            }
         }
     }
 }

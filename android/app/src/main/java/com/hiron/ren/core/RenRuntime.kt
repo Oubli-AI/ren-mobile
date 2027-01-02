@@ -44,6 +44,7 @@ import com.hiron.ren.voice.StrandsAgent
 import com.hiron.ren.voice.SearchTools
 import com.hiron.ren.voice.TalkService
 import com.hiron.ren.widget.RenWidgets
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
@@ -140,7 +142,7 @@ public class RenRuntime(private val app: Context) {
      * [TalkService], so it carries on with the screen off or another app in front, as Android's while-in-use rule for
      * audio capture requires.
      */
-    private val talking: StateFlow<Boolean> by lazy {
+    internal val talking: StateFlow<Boolean> by lazy {
         combine(state.map { it.voice }, browser.voice.map { it.isNotEmpty() }) { native, page -> native || page }
             .stateIn(scope, SharingStarted.Eagerly, false)
     }
@@ -215,13 +217,14 @@ public class RenRuntime(private val app: Context) {
             contextWidget.account.drop(1).collect { settings.oubliUserId = if (it.signedIn) it.userId else "" }
         }
         scope.launch {
-            talking.collect { if (it) TalkService.start(app) else TalkService.stop(app) }
+            talking.dropWhile { !it }.collect { if (it) TalkService.start(app) else TalkService.stop(app) }
         }
         // Active text turns hold a remoteMessaging foreground service so Android keeps the SSE stream alive when the
         // user leaves the app or turns off the screen.
         scope.launch {
-            state.map { !it.voice && (it.activity == Activity.Thinking || it.activity == Activity.Searching || it.activity == Activity.Working || it.activity == Activity.Waiting) }
+            state.map { !it.voice && (it.activity == Activity.Thinking || it.activity == Activity.Searching || it.activity == Activity.Working) }
                 .distinctUntilChanged()
+                .dropWhile { !it }
                 .collect { if (it) ChatService.start(app) else ChatService.stop(app) }
         }
         RenNotificationListener.posted = contextWidget::notification
@@ -401,8 +404,12 @@ public class RenRuntime(private val app: Context) {
         note("approval", RenStore.answer(request, answer))
     }
 
-    /** A phone tool's answer with every vault value taken out. */
-    private suspend fun runTool(name: String, input: JSONObject): String = vault.scrub(tools.run(name, input).toString())
+    /** Runs a phone tool for any agent and puts how it went in the activity log: its answer with every vault value taken out. */
+    private suspend fun runTool(name: String, input: JSONObject): String =
+        runCatching { vault.scrub(tools.run(name, input).toString()) }
+            .onSuccess { note("device", "$name: done") }
+            .onFailure { if (it !is CancellationException) note("device", "$name: ${it.message}") }
+            .getOrThrow()
 
     /** Whether a tool may use [item] for what [details] says: at once when the user lets it, else when they approve. */
     private suspend fun useVault(item: VaultItem, details: String): Boolean =
@@ -419,16 +426,14 @@ public class RenRuntime(private val app: Context) {
         pending[request.id] = answer
         var answered = false
         return try {
-            update { it.copy(approvals = it.approvals + request, activity = Activity.Waiting) }
+            update { it.copy(approvals = it.approvals + request) }
             if (!visible) Notifications.approval(app, request)
             answer.await().also { answered = true }
         } finally {
             pending.remove(request.id)
             Notifications.clearApproval(app, request.id)
             update { s ->
-                val approvals = s.approvals.filterNot { it.id == request.id }
-                val activity = if (s.activity == Activity.Waiting && approvals.isEmpty()) Activity.Working else s.activity
-                val next = s.copy(approvals = approvals, activity = activity)
+                val next = s.copy(approvals = s.approvals.filterNot { it.id == request.id })
                 if (answered) next else RenStore.note(next, now(), "approval", RenStore.EXPIRED)
             }
         }

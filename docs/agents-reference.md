@@ -117,7 +117,8 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
   opens `ren://discover#signin` or `#onboarding`, and signs out). As on the desktop it hears the pages the browser
   loads (`observeVisit`, `[browsing]`), and at most every three minutes, when the app comes to the front, what the
   user did on the phone: the apps they used, from usage access (Settings › What Oubli can use › App usage,
-  `PACKAGE_USAGE_STATS`), and what Oubli did (the activity log's `device`, `approval` and `call` lines), as the Context
+  `PACKAGE_USAGE_STATS`), and what Oubli did (the activity log's `device`, `approval` and `call` lines; every agent's phone
+  tools are in it, through the hub and as ElevenLabs client tools), as the Context
   Agent's `[phone]` turn (`reportPhone`, Oubli desktop PR #6). The record starts at sign-in. The account is ren
   desktop's: the same Supabase sign-in, and the VM's backend on Oubli desktop's storage (`PANEL_STORAGE: huggingface`,
   `HF_BUCKET_ID` `IAMRonHIT/RonBrowserRebuildBucket`). A user can start on either device (owner, 2026-11-15): the
@@ -816,10 +817,20 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
     returns to it, on a new chat, and when the provider, model, reasoning level, work folder or account changes; nothing
     waits for its answer. The long-press overlay starts with voice, so it announces nothing.
   - Text: Oubli's `POST /chat` with `device` `phone` (the phone's tools from the first message), `work` (work mode) and
-    the conversation as `session_id`; events from `GET /sessions/{id}/events` (W3C SSE, `Last-Event-ID`), snapshots
-    from `GET /sessions/{id}`, a message while Oubli works steers it (`POST /sessions/{id}/steer`), a reply to Oubli's
-    question answers it (`interrupt_response`), Stop cancels (`POST /sessions/{id}/cancel`). `ChatService`
-    (`foregroundServiceType="remoteMessaging"`) holds active turns when leaving the app.
+    the conversation as `session_id`; the answer is that request's own stream (W3C SSE). A message while Oubli works
+    steers it (`POST /sessions/{id}/steer`), a reply to Oubli's question answers it (`interrupt_response`), Stop cancels
+    (`POST /sessions/{id}/cancel`). `ChatService` (`foregroundServiceType="remoteMessaging"`) holds active turns when
+    leaving the app. It and `TalkService` end themselves with `stopSelf(startId)` at a request of their own, as Android's guide
+    (https://developer.android.com/develop/background-work/services#Stopping) and WorkManager's service have it: Android closes
+    an app that takes a service down before it came to the foreground, and an answer can end or fail that fast.
+  - No answer gets lost: after an answer, or when the line drops, `GET /sessions/{id}/events` goes on from the last event
+    shown, as Strands' guide "Streaming to the browser" has it
+    (https://strandsagents.com/docs/user-guide/sdk/streaming/streaming-to-the-browser-guide/). Ktor does it: its SSE client
+    reconnects with `Last-Event-ID` until the server's 204, and its `HttpRequestRetry` asks again while the server is away.
+    When the server no longer has those events (409 `replay_overflow`), the chat's snapshot (`GET /sessions/{id}`) says where
+    to go on and brings the whole turn. Messages and Stop go out in the order the user gave them; the server starts a
+    message sent after Stop once the stopped answer has ended. An answer that fails says why, as on Oubli desktop: the
+    exception in the server's `error` event, or the model's own `stop_reason`.
   - Voice: Oubli's `/bidi` with `device=phone`, the same conversation as `session_id`, `work` and the Vibe voice (any of
     Google's preset voices): the same `BidiAgent` on Gemini Live 1 as Oubli desktop's Live, with the phone's tools and
     `end_conversation`. The phone sends `{"type":"context"}` (or its first message as `{"text"}`), then 16 kHz PCM as

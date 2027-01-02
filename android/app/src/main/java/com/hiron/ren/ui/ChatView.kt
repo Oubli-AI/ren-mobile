@@ -72,7 +72,7 @@ public object ChatPage {
     private const val PICTURES = 6
     private const val VIDEOS = 4
 
-    private val BUSY = setOf(Activity.Thinking, Activity.Searching, Activity.Working, Activity.Texting, Activity.Emailing, Activity.Waiting)
+    private val BUSY = setOf(Activity.Thinking, Activity.Searching, Activity.Working, Activity.Texting, Activity.Emailing)
 
     /** The user's message is in and nothing of Oubli's reply has arrived yet, or only its reasoning, still streaming. */
     public fun working(state: RenState): Boolean = state.activity in BUSY &&

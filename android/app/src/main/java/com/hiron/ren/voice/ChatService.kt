@@ -24,9 +24,9 @@ public class ChatService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            ren.agent.stop()
-            stopSelf()
+        if (intent?.action == ACTION_STOP) ren.agent.stop()
+        if (intent?.action != null) {
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         val open = PendingIntent.getActivity(
@@ -66,6 +66,7 @@ public class ChatService : Service() {
     public companion object {
         private const val NOTIFICATION_ID = 993
         private const val ACTION_STOP = "com.hiron.ren.action.STOP_CHAT"
+        private const val ACTION_DONE = "com.hiron.ren.action.CHAT_DONE"
 
         /** Starts holding the active text stream, unless Android refuses a foreground service right now. */
         public fun start(context: Context) {
@@ -76,8 +77,18 @@ public class ChatService : Service() {
             }
         }
 
+        /**
+         * Ends it the way WorkManager ends its own foreground service: with a request it gets after the one that started it, since
+         * Android closes an app that takes a service down before it came to the foreground. It stops by that request's number, so
+         * one for a newer turn keeps it (https://developer.android.com/develop/background-work/services#Stopping).
+         */
         public fun stop(context: Context) {
-            val _ = context.stopService(Intent(context, ChatService::class.java))
+            try {
+                val _ = context.startService(Intent(context, ChatService::class.java).setAction(ACTION_DONE))
+            } catch (_: IllegalStateException) {
+                // Android refused to start it in the first place.
+                return
+            }
         }
     }
 }

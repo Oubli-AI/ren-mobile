@@ -103,7 +103,7 @@ class HomeScreenTest {
 
     @Test
     fun waitingApprovalsShowABannerAndALargeFontStillFits() {
-        home(mutableStateOf(RenState(activity = RenActivity.Waiting, approvals = listOf(approval, approval.copy(id = "a2")))), fontScale = 1.3f)
+        home(mutableStateOf(RenState(activity = RenActivity.Working, approvals = listOf(approval, approval.copy(id = "a2")))), fontScale = 1.3f)
         compose.onNodeWithText("Oubli is waiting on 2 actions").assertExists()
         compose.onAllNodesWithText("Review").assertCountEquals(1)
         shot("g2-home-approvals-large-font")

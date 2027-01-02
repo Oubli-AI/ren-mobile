@@ -77,8 +77,8 @@ public object GeminiEvents {
             "completed", "cancelled" -> closeStreamingReply(updated).copy(activity = Activity.Done)
             "interrupted" -> ended(closeStreamingReply(updated), extractInterruptReasons(snapshot.optJSONArray("interrupts")))
             "error", "failed" -> {
-                val err = snapshot.opt("error")?.toString().orEmpty().ifBlank { "Run failed" }
-                closeStreamingReply(updated).copy(lastError = TURN_FAILED + err, activity = Activity.Failed)
+                val why = reason(snapshot.opt("error")) ?: snapshot.optJSONObject("result")?.optString("stop_reason").orEmpty()
+                closeStreamingReply(updated).copy(lastError = TURN_FAILED + why, activity = Activity.Failed)
             }
             else -> updated
         }
@@ -110,16 +110,12 @@ public object GeminiEvents {
             "citation" -> chain(state, citationFrom(event.optJSONObject("citation"))?.let(::listOf).orEmpty(), emptyList())
             "metadata" -> chain(state, emptyList(), callsFrom(event.optJSONObject("metadata")?.optJSONArray("serverToolCalls")))
             "retry" -> if (event.optBoolean("silent", false)) discardStreamingReply(state) else state
-            "error" -> {
-                val err = event.opt("error")?.toString().orEmpty().ifBlank { "Run failed" }
-                closeStreamingReply(settled(state, now)).copy(lastError = TURN_FAILED + err, activity = Activity.Failed)
-            }
+            "error" -> closeStreamingReply(settled(state, now)).copy(lastError = TURN_FAILED + reason(event.opt("error")).orEmpty(), activity = Activity.Failed)
             "run_finished" -> {
                 val closed = closeStreamingReply(settled(state, now))
                 val status = event.optString("status")
                 if (status == "error" || status == "failed") {
-                    val err = event.opt("error")?.toString().orEmpty().ifBlank { "Run failed" }
-                    return closed.copy(lastError = TURN_FAILED + err, activity = Activity.Failed)
+                    return closed.copy(lastError = closed.lastError ?: (TURN_FAILED + event.optString("stop_reason")), activity = Activity.Failed)
                 }
                 val withFallbackText = ensureResultText(closed, event.optJSONObject("result"))
                 val interrupts = event.optJSONArray("interrupts") ?: event.optJSONObject("result")?.optJSONArray("interrupts")
@@ -127,6 +123,16 @@ public object GeminiEvents {
             }
             else -> state
         }
+    }
+
+    /**
+     * Why a run failed: the words of the exception the server sends as `{type, message}` in its `error` event and its snapshot.
+     * A run without one failed by what made the model stop, its `stop_reason`, as on Oubli desktop (`panel-stream.ts`).
+     */
+    private fun reason(error: Any?): String? = when (error) {
+        is JSONObject -> error.optString("message").ifBlank { error.optString("type") }
+        is String -> error
+        else -> null
     }
 
     /** A model call's citations and server-side tool calls join the Chain of Thought it already has, or start one. */

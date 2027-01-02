@@ -141,7 +141,7 @@ public fun Capsule(text: String, color: Color, modifier: Modifier = Modifier) {
 
 private data class Status(val text: String, val color: Color, val live: Boolean = false)
 
-private fun status(state: RenState, p: Palette): Status = when (state.activity) {
+private fun status(state: RenState, p: Palette): Status = if (state.approvals.isNotEmpty()) Status("Needs your OK", p.amb, live = true) else when (state.activity) {
     Activity.Idle -> Status("Ready", p.ok)
     Activity.Listening -> Status("Listening", p.danger, live = true)
     Activity.Thinking -> Status("Thinking", p.mark, live = true)
@@ -149,7 +149,6 @@ private fun status(state: RenState, p: Palette): Status = when (state.activity) 
     Activity.Working -> Status("Working", p.mark, live = true)
     Activity.Texting -> Status("Texting", p.mark, live = true)
     Activity.Emailing -> Status("Emailing", p.mark, live = true)
-    Activity.Waiting -> Status("Needs your OK", p.amb, live = true)
     Activity.Done -> Status("Done", p.ok)
     Activity.Failed -> Status("Didn't finish", p.danger)
 }

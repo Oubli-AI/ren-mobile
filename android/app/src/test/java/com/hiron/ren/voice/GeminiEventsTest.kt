@@ -82,10 +82,30 @@ class GeminiEventsTest {
     }
 
     @Test
-    fun aTurnTheProviderFailsShowsItsReason() {
-        val state = replay("""{"version": 1, "sequence": 1, "type": "error", "node_path": [], "error": "ModelThrottledException: You exceeded your current quota"}""")
+    fun anAnswerThatFailsSaysWhy() {
+        // As the server sends them: the exception in the `error` event, then the run's end without it.
+        val error = """{"version": 1, "sequence": 1, "type": "error", "node_path": [], "error": {"type": "ValueError", "message": "TELNYX_API_KEY is not set"}, "recovery_required": false}"""
+        val finished = """{"version": 1, "sequence": 2, "type": "run_finished", "node_path": [], "stop_reason": "error", "status": "error"}"""
+        val state = replay(error, finished)
         assertEquals(Activity.Failed, state.activity)
-        assertEquals(GeminiEvents.TURN_FAILED + "ModelThrottledException: You exceeded your current quota", state.lastError)
+        assertEquals(GeminiEvents.TURN_FAILED + "TELNYX_API_KEY is not set", state.lastError)
+
+        val snapshot = JSONObject("""{"status": "error", "error": {"type": "ValueError", "message": "TELNYX_API_KEY is not set"}, "result": null}""")
+        assertEquals(state.lastError, GeminiEvents.applySnapshot(RenState(), snapshot).lastError)
+    }
+
+    @Test
+    fun aModelThatStopsShortSaysWhatStoppedIt() {
+        val result = """{"message": {"role": "assistant", "content": []}, "stop_reason": "content_filtered"}"""
+        val state = replay(
+            """{"version": 1, "sequence": 1, "type": "run_started", "node_path": []}""",
+            """{"version": 1, "sequence": 2, "type": "run_finished", "node_path": [], "stop_reason": "content_filtered", "status": "error", "result": $result}""",
+        )
+        assertEquals(Activity.Failed, state.activity)
+        assertEquals(GeminiEvents.TURN_FAILED + "content_filtered", state.lastError)
+
+        val snapshot = JSONObject("""{"status": "error", "error": null, "result": $result}""")
+        assertEquals(state.lastError, GeminiEvents.applySnapshot(RenState(), snapshot).lastError)
     }
 
     @Test

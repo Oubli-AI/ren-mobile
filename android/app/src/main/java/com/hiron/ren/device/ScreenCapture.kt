@@ -76,8 +76,8 @@ public class ScreenCapture(private val app: Context) {
 
     /** The user said yes: [ScreenCaptureService] is in the foreground, where Android lets the app take the projection. */
     internal fun granted(id: String, consent: Intent, screen: Rect) {
-        val share = shares[id] ?: return ended(id)
-        val projection = app.getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, consent) ?: return ended(id)
+        val share = shares[id] ?: return release(id)
+        val projection = app.getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, consent) ?: return release(id)
         val worker = Handler(HandlerThread("ren-screen").apply { start() }.looper)
         share.stop = { val _ = worker.post(projection::stop) }
         val frames = ScreenFrames(
@@ -87,17 +87,22 @@ public class ScreenCapture(private val app: Context) {
                 val made = image.hardwareBuffer?.use { Bitmap.wrapHardwareBuffer(it, null)?.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, jpeg) }
                 if (made == true) share.page.postMessage(WebMessageCompat(jpeg.toByteArray()))
             },
-            ended = { app.mainExecutor.execute { ended(id) } },
+            ended = { app.mainExecutor.execute { release(id) } },
         )
         val _ = worker.post { frames.start(projection, screen.width(), screen.height(), app.resources.configuration.densityDpi) }
     }
 
-    /** A share is over: Android stopped its projection, or the user said no. */
+    /** A share is over: the user said no, or the page no longer wants it. */
     internal fun ended(id: String) {
         shares.remove(id)?.page?.run {
             postMessage(WebMessageCompat("ended"))
             close()
         }
+    }
+
+    /** A share that had come to [ScreenCaptureService] is over, and the last one takes the service with it, in the foreground by then. */
+    private fun release(id: String) {
+        ended(id)
         if (shares.isEmpty()) app.stopService(Intent(app, ScreenCaptureService::class.java))
     }
 

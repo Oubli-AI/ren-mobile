@@ -16,23 +16,29 @@ import com.hiron.ren.core.Settings
 import com.hiron.ren.device.ScreenOperator
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpRequestRetry
+import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.plugins.sse.SSE
 import io.ktor.client.plugins.sse.SSEClientException
 import io.ktor.client.plugins.sse.sse
+import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import kotlinx.coroutines.CancellationException
+import io.ktor.sse.ServerSentEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -60,9 +66,10 @@ public data class Catalogue(val models: List<TextModel>, val default: String)
 /**
  * Oubli on the server, with the text model on Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx or xAI:
  * - Text is the server's one Oubli, the same agent Oubli desktop talks to (Oubli's `POST /chat` with `device` `phone`, so
- *   the phone's tools are its own from the first message), streamed through Ktor's W3C SSE client
- *   (`GET /sessions/{id}/events` with `Last-Event-ID`, and `GET /sessions/{id}` snapshot hydration), while
- *   [ChatService] holds the active turn in the background. A message while Oubli works steers it
+ *   the phone's tools are its own from the first message), while [ChatService] holds the active turn in the background. The
+ *   answer comes back as the message's own stream. After it, or when the line drops, `GET /sessions/{id}/events` brings the
+ *   rest, as Strands' guide has it (https://strandsagents.com/docs/user-guide/sdk/streaming/streaming-to-the-browser-guide/):
+ *   Ktor's SSE client reconnects with `Last-Event-ID` until the server's 204. A message while Oubli works steers it
  *   (`POST /sessions/{id}/steer`); a reply to Oubli's question answers it (`interrupt_response`).
  * - Voice is the same Oubli's Live agent, a `BidiAgent` on Gemini Live (Oubli's `/bidi` with `device` `phone`, on the same
  *   conversation as text), with this phone's microphone and speaker ([GeminiAudio]).
@@ -93,11 +100,18 @@ public class StrandsAgent(
     override val muted: StateFlow<Boolean> = _muted.asStateFlow()
     private var speaker: MediaPlayer? = null
 
-    // Ktor's native SSE clients: POST starts never auto-replay; GET /events uses W3C Last-Event-ID reconnection.
-    private val startSse = HttpClient(CIO) { install(SSE) }
-    private val resumeSse = HttpClient(CIO) {
-        install(SSE) {
-            maxReconnectionAttempts = Int.MAX_VALUE
+    // Ktor's own clients for the chat. [once] posts a message, which never goes out twice. [again] asks again while the server is
+    // away (HttpRequestRetry: no connection, a gateway's 502 to 504, or any failure to read) and, when a stream drops, goes on from
+    // the last event with Last-Event-ID until the server's 204 (SSE).
+    private val once = HttpClient(CIO) { install(SSE) }
+    private val again = HttpClient(CIO) {
+        install(SSE) { maxReconnectionAttempts = 1 }
+        install(HttpRequestRetry) {
+            retryIf(maxRetries = Int.MAX_VALUE) { request, response ->
+                response.status.value in (if (request.method == HttpMethod.Get) 500..599 else 502..504)
+            }
+            retryOnException(retryOnTimeout = true)
+            constantDelay()
         }
     }
 
@@ -107,7 +121,13 @@ public class StrandsAgent(
     /** The chat after this one: a new one, or what the next message starts once the model or the work folder was changed. */
     private var nextConversation = UUID.randomUUID().toString()
     private var lastEventId = 0L
+
+    /** The run the last event shown is from. */
+    private var lastRun = ""
     private var inFlight = false
+
+    /** What the user did last, until the server has it: what they do next, a message or Stop, goes out after it. */
+    private var sending: Job? = null
 
     // The questions Oubli is waiting on (Strands interrupts); the user's next message answers them.
     @Volatile
@@ -151,27 +171,27 @@ public class StrandsAgent(
         if (inFlight) {
             val conv = conversation
             val uid = currentUserId()
-            scope.launch(Dispatchers.IO) {
-                if (runCatching { steer(conv, uid, text) }.getOrDefault(false)) return@launch
-                onMain(gen) { inFlight = true; launchTextTurn(gen, text) }
+            val before = sending
+            sending = scope.launch(Dispatchers.IO) {
+                before?.join()
+                val steered = runCatching { steer(conv, uid, text) }.getOrNull()
+                onMain(gen) {
+                    if (steered == null) {
+                        launchTextTurn(gen, text)
+                    } else if (steered.optString("status") == "applied") {
+                        // The run was over by then, and the message started the next one.
+                        val previous = textJob
+                        textJob = scope.launch(Dispatchers.IO) {
+                            previous?.cancel()
+                            follow(gen, conv, uid)
+                        }
+                    }
+                }
             }
             return id
         }
-        inFlight = true
         launchTextTurn(gen, text)
         return id
-    }
-
-    /** Reattaches an in-flight text turn via W3C `Last-Event-ID` or hydrates from the native snapshot on resume. */
-    public fun syncIfActive() {
-        scope.launch(Dispatchers.Main) {
-            if (mode == AgentMode.Text && inFlight && textJob?.isActive != true) {
-                val gen = generation
-                val conv = conversation
-                val uid = currentUserId()
-                textJob = scope.launch(Dispatchers.IO) { followOrHydrate(gen, conv, uid) }
-            }
-        }
     }
 
     override fun switchMode(mode: AgentMode) {
@@ -182,7 +202,7 @@ public class StrandsAgent(
         val cancelConv = if (mode == AgentMode.Text && inFlight) conversation else null
         val cancelUid = if (cancelConv != null) currentUserId() else null
         generation++
-        textJob?.cancel()
+        val answer = textJob
         textJob = null
         inFlight = false
         val ending = socket
@@ -200,8 +220,13 @@ public class StrandsAgent(
                 voice = false,
             )
         }
-        if (cancelConv != null && cancelUid != null) {
-            scope.launch(Dispatchers.IO) { val _ = runCatching { cancelRun(cancelConv, cancelUid) } }
+        val before = sending
+        sending = scope.launch(Dispatchers.IO) {
+            before?.join()
+            answer?.cancel()
+            if (cancelConv != null && cancelUid != null) {
+                val _ = runCatching { tell(cancelConv, "cancel", JSONObject().put("user_id", cancelUid)) }
+            }
         }
     }
 
@@ -212,6 +237,7 @@ public class StrandsAgent(
         conversationConfig = null
         lastEventId = 0L
         inFlight = false
+        sending = null
         pendingInterrupts = emptyList()
     }
 
@@ -298,18 +324,17 @@ public class StrandsAgent(
             }
         }
 
-        textJob?.cancel()
-        textJob = scope.launch(Dispatchers.IO) {
-            var finished = false
-            var reachedServer = false
-            // The message isn't in the chat: the user reads why, and a question it answered still waits.
-            fun undelivered(error: String) = onMain(gen) {
-                inFlight = false
-                pendingInterrupts = answering
-                failed(error)
-            }
+        inFlight = true
+        val before = sending
+        val previous = textJob
+        val taken = Job()
+        sending = taken
+        val turn = scope.launch(Dispatchers.IO) {
+            before?.join()
+            // The one before shows nothing more from here on. Joining it too would wait for Ktor's next try to connect, up to 3 seconds.
+            previous?.cancel()
             try {
-                startSse.sse(
+                once.sse(
                     urlString = "$REN/chat",
                     request = {
                         method = HttpMethod.Post
@@ -318,125 +343,117 @@ public class StrandsAgent(
                         setBody(payload.toString())
                     },
                 ) {
-                    reachedServer = true
-                    incoming.collect { sseEvent ->
-                        sseEvent.id?.toLongOrNull()?.let { if (it > lastEventId) lastEventId = it }
-                        val raw = sseEvent.data ?: return@collect
-                        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return@collect
-                        if (handlePanelEvent(gen, json)) finished = true
-                    }
+                    val _ = taken.complete()
+                    incoming.collect { show(gen, it) }
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
             } catch (e: SSEClientException) {
                 val status = e.response?.status?.value
-                if (status != null && status in 400..499 && status != 409) {
-                    undelivered(ENDED_BY_WORKSPACE + "HTTP $status")
-                    return@launch
+                val delivered = taken.isCompleted || when (status) {
+                    // Oubli is at work on the chat already: the message goes to it, like any other written meanwhile.
+                    409 -> runCatching { steer(conv, uid, text) }.isSuccess
+                    in 400..499 -> false
+                    // The line went before the answer came. The server has the message if the chat has a run the phone hasn't seen.
+                    else -> runCatching { isNew(snapshot(once, conv, uid)) }.getOrDefault(false)
                 }
-            } catch (_: Exception) {
-                // Transient transport drop: follow via W3C Last-Event-ID or hydrate from snapshot below.
-            }
-            if (!finished && isActive) {
-                if (reachedServer) {
-                    followOrHydrate(gen, conv, uid)
-                } else {
-                    // The server can have the chat, announced or from before, with nothing new in it.
-                    val saved = runCatching { snapshot(conv, uid) }.getOrNull()
-                    if (saved == null || (!saved.optBoolean("active") && saved.optLong("sequence") <= lastEventId)) {
-                        undelivered(COULD_NOT_REACH)
-                    } else if (hydrate(gen, saved)) {
-                        followOrHydrate(gen, conv, uid)
+                val _ = taken.complete()
+                if (!delivered) {
+                    // As far as the phone can tell, the message isn't in the chat: the user reads why, and a question it answered still waits.
+                    onMain(gen) {
+                        inFlight = status == 409
+                        pendingInterrupts = answering
+                        failed(if (status in 400..499) ENDED_BY_WORKSPACE + "HTTP $status" else COULD_NOT_REACH)
                     }
+                    // Once the server answers again, it can turn out to have it, or to be at work still on what came before.
+                    val chat = runCatching { snapshot(again, conv, uid) }.getOrNull() ?: return@launch
+                    if (!chat.optBoolean("active") && !isNew(chat)) return@launch
                 }
             }
+            follow(gen, conv, uid)
         }
+        val _ = turn.invokeOnCompletion { taken.complete() }
+        textJob = turn
     }
 
-    /** Follows an in-flight run over W3C SSE (`Last-Event-ID`), falling back to native snapshot hydration on gap or end. */
-    private suspend fun followOrHydrate(gen: Int, conv: String, uid: String) {
-        while (scope.isActive) {
-            var finished = false
-            var replayOverflow = false
-            val eventsUrl = REN.toHttpUrl().newBuilder()
-                .addPathSegment("sessions")
-                .addPathSegment(conv)
-                .addPathSegment("events")
-                .addQueryParameter("user_id", uid)
-                .build()
-                .toString()
-            try {
-                resumeSse.sse(
-                    urlString = eventsUrl,
-                    request = {
-                        header(REN_TOKEN, settings.geminiToken)
-                        if (lastEventId > 0L) header("Last-Event-ID", lastEventId.toString())
-                    },
-                ) {
-                    incoming.collect { sseEvent ->
-                        sseEvent.id?.toLongOrNull()?.let { if (it > lastEventId) lastEventId = it }
-                        val raw = sseEvent.data ?: return@collect
-                        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return@collect
-                        if (handlePanelEvent(gen, json)) finished = true
+    /**
+     * Follows the chat from the last event shown until the server has nothing more to come: the rest of a run whose stream
+     * dropped, and the run that a message Oubli hadn't read yet starts next (`GET /sessions/{conversation}/events`).
+     */
+    private suspend fun follow(gen: Int, conv: String, uid: String) {
+        var whole = true
+        try {
+            do {
+                try {
+                    again.sse(
+                        urlString = "$REN/sessions/$conv/events",
+                        request = {
+                            header(REN_TOKEN, settings.geminiToken)
+                            parameter("user_id", uid)
+                            parameter("after", lastEventId)
+                        },
+                    ) {
+                        // 204 is the server's word that nothing more comes. Ktor heeds it only from its second request on.
+                        if (call.response.status != HttpStatusCode.NoContent) incoming.collect { show(gen, it) }
                     }
+                } catch (_: SSEClientException) {
+                    // Refused: the server no longer has what came after that event (409 `replay_overflow`). The chat's snapshot says
+                    // where to go on, and brings the whole turn at its end.
+                    whole = false
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: SSEClientException) {
-                val status = e.response?.status?.value
-                if (status == 410) {
-                    replayOverflow = true
-                } else if (status == 404) {
-                    onMain(gen) { inFlight = false }
-                    return
+            } while (!whole && hydrate(gen, snapshot(again, conv, uid)))
+        } catch (refused: ResponseException) {
+            onMain(gen) {
+                if (inFlight) {
+                    inFlight = false
+                    failed(ENDED_BY_WORKSPACE + "HTTP ${refused.response.status.value}")
                 }
-            } catch (_: Exception) {
-                // Network drop while backgrounded or switching radios: check snapshot once back.
-                return
             }
-            if (finished) return
-            val stillActive = runCatching { hydrate(gen, snapshot(conv, uid)) }.getOrNull() ?: return
-            if (!stillActive) return
-            if (!replayOverflow && !scope.isActive) return
         }
     }
 
     /** The chat as the server has it (`GET /sessions/{conversation}`). */
-    private suspend fun snapshot(conv: String, uid: String): JSONObject = get(
-        REN.toHttpUrl().newBuilder().addPathSegment("sessions").addPathSegment(conv).addQueryParameter("user_id", uid).build(),
+    private suspend fun snapshot(client: HttpClient, conv: String, uid: String): JSONObject = JSONObject(
+        client.get("$REN/sessions/$conv") {
+            header(REN_TOKEN, settings.geminiToken)
+            parameter("user_id", uid)
+            expectSuccess = true
+        }.bodyAsText(),
     )
 
-    /** Hydrates the turn from the chat's [snapshot]; returns true if the server run is still active. */
-    private suspend fun hydrate(gen: Int, snapshot: JSONObject): Boolean {
-        val seq = snapshot.optLong("sequence", 0L)
-        if (seq > lastEventId) lastEventId = seq
-        val active = snapshot.optBoolean("active", false)
-        if (!active) pendingInterrupts = interruptIds(snapshot.optJSONArray("interrupts"))
+    /** Whether the chat's last run, in its [snapshot], is one the phone has shown nothing of. */
+    private fun isNew(snapshot: JSONObject): Boolean = !snapshot.isNull("run_id") && snapshot.optString("run_id") != lastRun
+
+    /** Takes the chat from its [snapshot]: while Oubli works (true), where to follow it from; once it is done, the whole turn. */
+    private fun hydrate(gen: Int, snapshot: JSONObject): Boolean {
+        val sequence = snapshot.optLong("sequence")
+        lastRun = snapshot.optString("run_id")
+        if (snapshot.optBoolean("active")) {
+            lastEventId = lastEventId.coerceIn(snapshot.optLong("replay_after"), sequence)
+            return true
+        }
+        lastEventId = sequence
         onMain(gen) {
-            if (!active) inFlight = false
+            pendingInterrupts = interruptIds(snapshot.optJSONArray("interrupts"))
+            if (inFlight && snapshot.optString("status") == "completed") speak(gen, snapshot.optJSONObject("result"))
+            inFlight = false
             update { GeminiEvents.applySnapshot(it, snapshot) }
         }
-        if (!active && snapshot.optString("status") == "completed") {
-            maybeSpeak(gen, extractReplyText(snapshot.optJSONObject("result")))
-        }
-        return active
+        return false
     }
 
-    private fun handlePanelEvent(gen: Int, event: JSONObject): Boolean {
+    private fun show(gen: Int, sent: ServerSentEvent) {
+        sent.id?.toLongOrNull()?.let { lastEventId = it }
+        val event = runCatching { JSONObject(sent.data.orEmpty()) }.getOrNull() ?: return
+        lastRun = event.optString("run_id")
         val type = event.optString("type")
-        val seq = event.optLong("sequence", 0L)
-        if (seq > lastEventId) lastEventId = seq
-        if (type == "interrupt") pendingInterrupts = interruptIds(event.optJSONArray("interrupts"))
-        val terminal = type == "run_finished"
         onMain(gen) {
-            if (terminal) inFlight = false
+            if (type == "interrupt") pendingInterrupts = interruptIds(event.optJSONArray("interrupts"))
+            if (type == "run_started") inFlight = true
+            if (type == "run_finished") {
+                inFlight = false
+                if (event.optString("status") == "completed") speak(gen, event.optJSONObject("result"))
+            }
             update { GeminiEvents.apply(it, event) }
         }
-        if (terminal && event.optString("status") == "completed") {
-            val reply = extractReplyText(event.optJSONObject("result"))
-            if (reply.isNotBlank()) scope.launch(Dispatchers.IO) { maybeSpeak(gen, reply) }
-        }
-        return terminal
     }
 
     private fun interruptIds(interrupts: JSONArray?): List<String> =
@@ -450,8 +467,10 @@ public class StrandsAgent(
             .trim()
     }
 
-    private suspend fun maybeSpeak(gen: Int, reply: String) {
+    /** Reads the reply in [result] aloud, when the voice chosen in Vibe isn't one of Gemini Live's. */
+    private fun speak(gen: Int, result: JSONObject?) {
         val chosen = voice(AgentMode.Text) ?: return
+        val reply = extractReplyText(result)
         if (reply.isBlank()) return
         val body = JSONObject()
             .put("voice_provider", chosen.provider)
@@ -462,27 +481,30 @@ public class StrandsAgent(
             .header(REN_TOKEN, settings.geminiToken)
             .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
-        val bytes = runCatching {
-            http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) null else response.body?.bytes()
-            }
-        }.getOrNull() ?: return
-        onMain(gen) { playAudio(bytes) }
+        scope.launch(Dispatchers.IO) {
+            val bytes = runCatching {
+                http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) null else response.body?.bytes()
+                }
+            }.getOrNull() ?: return@launch
+            onMain(gen) { playAudio(bytes) }
+        }
     }
 
-    private fun cancelRun(conv: String, uid: String) {
-        http.newCall(sessionPost(conv, "cancel", JSONObject().put("user_id", uid))).execute().close()
-    }
+    /** Gives Oubli [text] while it works on [conv]: it reads it at its next step, or starts the next run with it (`applied`). */
+    private suspend fun steer(conv: String, uid: String, text: String): JSONObject = tell(
+        conv, "steer", JSONObject().put("user_id", uid).put("message", text).put("steering_id", UUID.randomUUID().toString()),
+    )
 
-    /** Sends [text] to Oubli while it works on [conv]; false when no run is going (the text starts a turn instead). */
-    private fun steer(conv: String, uid: String, text: String): Boolean =
-        http.newCall(sessionPost(conv, "steer", JSONObject().put("user_id", uid).put("message", text))).execute().use { it.isSuccessful }
-
-    private fun sessionPost(conv: String, action: String, body: JSONObject): Request = Request.Builder()
-        .url(REN.toHttpUrl().newBuilder().addPathSegment("sessions").addPathSegment(conv).addPathSegment(action).build())
-        .header(REN_TOKEN, settings.geminiToken)
-        .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
-        .build()
+    /** Posts [body] to the chat's [action] until the server answers: it takes a steer once, by its id, and Stop can be said twice. */
+    private suspend fun tell(conv: String, action: String, body: JSONObject): JSONObject = JSONObject(
+        again.post("$REN/sessions/$conv/$action") {
+            header(REN_TOKEN, settings.geminiToken)
+            contentType(ContentType.Application.Json)
+            setBody(body.toString())
+            expectSuccess = true
+        }.bodyAsText(),
+    )
 
     private suspend fun get(url: HttpUrl): JSONObject = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url)
