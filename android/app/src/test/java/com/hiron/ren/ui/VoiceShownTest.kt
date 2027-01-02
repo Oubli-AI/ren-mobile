@@ -32,6 +32,17 @@ class VoiceShownTest {
     }
 
     @Test
+    fun aTypedMessagesProviderThatRefusesIsSeenToRefuseWhileOubliStartsOver() {
+        val why = "The agent couldn't answer: Payment required"
+        val refused = VoiceShown.of(RenState(talk.take(1), Activity.Thinking, forceStopReason = why), null, false, true)
+        assertEquals(listOf("thinking", "Thinking", why, null), listOf(refused.look, refused.word, refused.aside, refused.offer))
+        val page = JSONObject(refused.payload())
+        assertEquals(listOf(why, ""), listOf(page.getString("aside"), page.getJSONObject("said").getString("text")))
+        assertEquals("the transcript keeps the words", 1, page.getJSONArray("lines").length())
+        assertEquals(talk.first().text, VoiceShown.of(RenState(talk.take(1), Activity.Thinking), null, false, true).said?.text)
+    }
+
+    @Test
     fun followsTheConversation() {
         val on = RenState(voice = true, activity = Activity.Listening)
         assertEquals(Triple("thinking", "Connecting", "ready"), shown(on, Presence()))
