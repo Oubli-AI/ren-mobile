@@ -916,7 +916,10 @@ Owner, 2027-01-02: Oubli moves from the IONOS server to a Compute Engine machine
   a server: a static address, its web ports, protection from deletion, a daily disk snapshot kept 14 days, a bigger disk, no service
   account, and a startup script that runs `host/first-start.sh` until it has worked once (Docker, Caddy, the deploy hook). Its jobs
   then answer at `https://deploy.<its address with dashes>.sslip.io/hooks/`, with the same token.
-- `host/daemon.json` gives Docker's networks Google's packet size, 1,460 bytes (docs.cloud.google.com/vpc/docs/mtu).
+- Every site answers at two names, `REN_HOST` and `REN_OTHER_HOST` (`/opt/emrys/.env`; the Caddyfile, the desktop's allowed
+  origins and the globe's allowed hosts), so apps and services that still have the other address keep working.
+- `host/daemon.json` gives Docker's networks Google's packet size, 1,460 bytes (docs.cloud.google.com/vpc/docs/mtu). The
+  desktop, Quickwit, the Python sandbox, Squad's rooms and the globe have memory ceilings (`mem_limit`, compose.yaml); Oubli has none.
 - `host/safety-copy.{sh,service,timer}`, every night at 10:00 UTC, an hour before the disk's snapshot: Oubli's bucket comes down to
   `/opt/emrys/bucket-copy`, and the server's own files go out, encrypted by restic, to the private bucket
   `IAMRonHIT/oubli-server-copy`. The password is in `/opt/emrys/restic.env` and in the project's files (`signing/restic.env`),

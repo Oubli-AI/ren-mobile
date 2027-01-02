@@ -29,7 +29,7 @@ oubli="docker compose --profile rooms --profile load"
 $oubli stop $($oubli config --services | grep -vx caddy)
 $oubli create --no-build --no-recreate
 volumes=/var/lib/docker/volumes/emrys_
-signed_in="--exclude /connections --exclude /firecrawl-oauth --exclude /.config/chromium"
+signed_in="--exclude /connections --exclude /firecrawl-oauth --exclude /.config/chromium --exclude /.config/chromium-headless"
 all="ren_data laptop_home python_sandbox_ssh quickwit_data quickwit_load"
 [ "${MOVE:-}" != all ] || { signed_in="" && all="$all browser_profile"; }
 for volume in $all; do

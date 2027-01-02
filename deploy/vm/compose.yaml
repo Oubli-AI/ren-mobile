@@ -10,6 +10,7 @@ services:
     environment:
       REN_HOST: ${REN_HOST:-rivet.ron-ai.dev}
       REN_HOOKS_HOST: ${REN_HOOKS_HOST:-hooks.oubliai.com}
+      REN_OTHER_HOST: ${REN_OTHER_HOST:-other.localhost}
     volumes:
       - ./conf:/etc/caddy
       - caddy_data:/data
@@ -37,7 +38,8 @@ services:
     environment:
       PUID: "1000"
       PGID: "1000"
-      SELKIES_ALLOWED_ORIGINS: "https://desktop.${REN_HOST:-rivet.ron-ai.dev}"
+      SELKIES_ALLOWED_ORIGINS: "https://desktop.${REN_HOST:-rivet.ron-ai.dev},https://desktop.${REN_OTHER_HOST:-other.localhost}"
+    mem_limit: 8g
     volumes:
       - laptop_home:/config
       - x11:/tmp/.X11-unix
@@ -215,6 +217,7 @@ services:
       - ren.env
     environment:
       RON_DEEP_RESEARCH_ARTIFACTS_DIR: /home/ren/data/deep-research/artifacts
+    mem_limit: 4g
     volumes:
       - ren_data:/home/ren/data
 
@@ -230,6 +233,7 @@ services:
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
+    mem_limit: 4g
     volumes:
       - type: volume
         source: ren_data
@@ -246,6 +250,7 @@ services:
     image: quickwit/quickwit@sha256:b51ce0fcea2c5c207d094ba06e0247769c0c3409c785dd9eb55760874ca2de8a
     command: run
     restart: unless-stopped
+    mem_limit: 8g
     volumes:
       - quickwit_data:/quickwit/qwdata
 
@@ -326,7 +331,7 @@ services:
         required: false
     environment:
       HOST: 0.0.0.0
-      GEV_ALLOWED_HOSTS: globe.${REN_HOST:-rivet.ron-ai.dev}
+      GEV_ALLOWED_HOSTS: globe.${REN_HOST:-rivet.ron-ai.dev},globe.${REN_OTHER_HOST:-other.localhost}
       # Caddy's address on the globe_proxy network.
       GEV_TRUSTED_PROXY_IPS: 10.73.73.2
       # The pages that may show its embed page (?embed=1, its docs/TOOLS.md "Embed mode"): Oubli desktop's own (ron-app:
@@ -335,6 +340,7 @@ services:
       # Oubli's own Gemini models for its Gemini voice and typed chat (owner, 2026-12-26: "with the agent's keys").
       GEMINI_LIVE_MODEL: gemini-live-1
       GEMINI_CHAT_MODEL: gemini-4-hydrogen
+    mem_limit: 4g
     depends_on:
       - ren
 
