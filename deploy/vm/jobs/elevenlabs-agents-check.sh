@@ -16,7 +16,7 @@ import urllib.request
 from elevenlabs.core.api_error import ApiError
 from elevenlabs.types import ConversationalConfig
 
-COMMIT = "9f4d959e400aa62b0a9c94d9c7369e1d724f355a"
+COMMIT = "76f30800ca40adec65b59d75103e439aae56d3b2"
 SOURCE = f"https://raw.githubusercontent.com/Oubli-AI/ren/{COMMIT}/agent/api/endpoints/elevenlabs_agents.py"
 picker = types.ModuleType("elevenlabs_agents")
 sys.modules[picker.__name__] = picker
@@ -63,7 +63,11 @@ async def check() -> None:
             print(f"{kind}: {len(before.models)} models, realtime {before.realtime}, nothing picked yet {before.mine == before.default}")
             for wanted in [*picks, before.default.model_dump()]:
                 settings = picker.Settings.model_validate(wanted)
-                await picker.pick(kind, picker.Pick(user_id="check", settings=settings))
+                try:
+                    await picker.pick(kind, picker.Pick(user_id="check", settings=settings))
+                except ApiError as error:
+                    print(f"{kind}: pick of {settings.realtime_model or settings.llm} refused: {error.status_code} {error.body}")
+                    continue
                 kept = (await picker.agent(kind, "check")).mine
                 print(f"{kind}: pick of {settings.realtime_model or settings.llm} kept {kept == settings}", "" if kept == settings else f"{settings!r} became {kept!r}")
             version = await picker._version(kind, "check")
