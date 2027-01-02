@@ -107,6 +107,10 @@ class AssistOverlayTest {
         compose.onNodeWithText("Thinking").assertIsDisplayed()
         shot("assist-working")
 
+        ui = AssistModel.ui(mine, sent.copy(lastError = GeminiEvents.TURN_FAILED + "Payment required: your last payment failed."))
+        compose.onNodeWithText("The agent couldn't answer: Payment required: your last payment failed.").assertIsDisplayed()
+        shot("assist-refused")
+
         ui = AssistModel.ui(
             mine,
             sent.copy(
