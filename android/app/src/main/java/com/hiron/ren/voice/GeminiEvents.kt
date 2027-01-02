@@ -119,6 +119,8 @@ public object GeminiEvents {
             }
             "citation" -> chain(state, citationFrom(event.optJSONObject("citation"))?.let(::listOf).orEmpty(), emptyList())
             "metadata" -> chain(state, emptyList(), callsFrom(event.optJSONObject("metadata")?.optJSONArray("serverToolCalls")))
+            // Strands' own event: a model call failed for good. The server starts over by itself.
+            "force_stop" -> state.copy(lastError = TURN_FAILED + reason(event.opt("force_stop_reason")).orEmpty())
             // A tool's retry has the tool's id; the model's answer stands.
             "retry" -> if (event.has("id")) state else startedOver(state, event)
             "error" -> closeStreamingReply(settled(state, now)).copy(lastError = TURN_FAILED + reason(event.opt("error")).orEmpty(), activity = Activity.Failed)
@@ -137,8 +139,9 @@ public object GeminiEvents {
     }
 
     /**
-     * Why a run failed: the words of the exception the server sends as `{type, message}` in its `error` and `retry` events and its
-     * snapshot. A run without one failed by what made the model stop, its `stop_reason`, as on Oubli desktop (`panel-stream.ts`).
+     * Why the model or its run failed: the words of the exception, as Strands has them (`force_stop_reason`) or as the server sends them,
+     * `{type, message}` in its `error` and `retry` events and its snapshot. A run without one failed by what made the model stop, its
+     * `stop_reason`, as on Oubli desktop (`panel-stream.ts`).
      */
     private fun reason(error: Any?): String? = when (error) {
         is JSONObject -> error.optString("message").ifBlank { error.optString("type") }
@@ -183,14 +186,14 @@ public object GeminiEvents {
     }
 
     /**
-     * The model failed, and Strands (`reason` is the exception) or the server (`silent`, with its `error`) starts over by itself:
-     * the reply it was writing goes, and why it failed shows until it writes again.
+     * The model failed, and Strands (after a rate limit: `reason` is the exception) or the server (after `force_stop`) starts over by
+     * itself: the reply it was writing goes, and why it failed shows until it writes again.
      */
     private fun startedOver(state: RenState, event: JSONObject): RenState {
-        val why = reason(event.optJSONObject(if (event.optBoolean("silent")) "error" else "reason"))
+        val why = reason(event.optJSONObject("reason"))
         val last = state.messages.lastOrNull()?.parts?.lastOrNull()
         val kept = if (last is Reply && last.streaming) RenStore.turn(state) { m -> m.copy(parts = m.parts.dropLast(1)) } else state
-        return kept.copy(lastError = why?.let { TURN_FAILED + it })
+        return if (why == null) kept else kept.copy(lastError = TURN_FAILED + why)
     }
 
     private fun ensureResultText(state: RenState, result: JSONObject?): RenState {
