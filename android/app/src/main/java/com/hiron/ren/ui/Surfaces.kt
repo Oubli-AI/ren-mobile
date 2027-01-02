@@ -67,7 +67,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -285,6 +287,13 @@ public fun InfoStrip(text: String, modifier: Modifier = Modifier, icon: ImageVec
 /** The page's side margins: 20dp, and 16dp on phones under 360dp wide. */
 @Composable
 internal fun gutter(): Dp = if (LocalWindowInfo.current.containerDpSize.width < 360.dp) 16.dp else 20.dp
+
+/** Runs a part of a page to the screen's edges, past the page's side [margin]s. */
+internal fun Modifier.toTheEdges(margin: Dp): Modifier = layout { measurable, constraints ->
+    val side = margin.roundToPx()
+    val part = measurable.measure(constraints.offset(horizontal = 2 * side))
+    layout(part.width - 2 * side, part.height) { part.place(-side, 0) }
+}
 
 /** Entrance: fade in and rise 8dp, delayed by [index] steps; runs once for the composable's lifetime. */
 @Composable

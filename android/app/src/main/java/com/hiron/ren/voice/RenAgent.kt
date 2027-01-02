@@ -36,14 +36,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
 import java.util.UUID
 
 /**
  * Oubli's ElevenLabs agents, connected straight through the ElevenLabs Android SDK: [start] a voice or text
  * session, [sendText], [switchMode], [stop]. Every session starts with the user's id and their `perm_*` grants
  * as dynamic variables; the agents call the phone tools, `request_approval`, Oubli's browser ([browse]) and, with a
- * [search], the search tools ([SearchTools]) as client tools. The chat is built from the session's server messages
- * ([ChatEvents]).
+ * [search], the search tools ([SearchTools]) as client tools. It opens on the owner's agent, or on the person's own version
+ * of it ([own]), which ElevenLabs opens with a signed link or a token
+ * (https://elevenlabs.io/docs/eleven-agents/customization/authentication). The chat is built from the session's server
+ * messages ([ChatEvents]).
  */
 public class RenAgent(
     private val context: Context,
@@ -54,6 +57,7 @@ public class RenAgent(
     private val scope: CoroutineScope,
     private val search: BraveSearch?,
     private val browse: Map<String, ClientTool>,
+    private val own: suspend (AgentMode) -> ElevenLabsSession?,
     private val connect: suspend (ConversationConfig, Context) -> ConversationSession = { config, context -> ConversationClient.startSession(config, context) },
 ) : Assistant {
     // Set on the main thread. Every start and stop moves [generation] on, so a stale start or callback can tell.
@@ -87,8 +91,14 @@ public class RenAgent(
                     fail(gen, NEEDS_MICROPHONE)
                     return@launch
                 }
+                val version = try {
+                    own(mode)
+                } catch (e: IOException) {
+                    fail(gen, e.message ?: COULD_NOT_START)
+                    return@launch
+                }
                 val connected = CompletableDeferred<Unit>()
-                started = connect(config(mode, gen, connected), context)
+                started = connect(config(mode, gen, connected, version), context)
                 ensureActive()
                 if (messages.isNotEmpty()) {
                     connected.await()
@@ -157,11 +167,13 @@ public class RenAgent(
         scope.launch(Dispatchers.Main) { val _ = runCatching { ending.endSession() } }
     }
 
-    private fun config(mode: AgentMode, gen: Int, connected: CompletableDeferred<Unit>): ConversationConfig {
+    private fun config(mode: AgentMode, gen: Int, connected: CompletableDeferred<Unit>, version: ElevenLabsSession?): ConversationConfig {
         val voice = mode == AgentMode.Voice
         var heard: ConversationMode? = null
         return ConversationConfig(
-            agentId = AGENTS.getValue(mode),
+            agentId = if (version == null) AGENTS.getValue(mode) else null,
+            signedUrl = version?.signedUrl,
+            conversationToken = version?.conversationToken,
             userId = settings.userId,
             dynamicVariables = settings.permissionVariables() + ("user_id" to settings.userId),
             textOnly = !voice,

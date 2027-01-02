@@ -6,9 +6,9 @@ import { toNavigableUrl } from '@/lib/navigable-url'
 import { useVoiceAwake } from '@/lib/voice-awake'
 import { useSearchStore } from '@/stores/searchStore'
 import type { PanelMessage, ToolPart } from '@/lib/panel-stream'
-import {
-  approvalResult, BROWSER_TOOLS, sessionVariables, TEXT_AGENT_ID, VOICE_AGENT_ID,
-} from '@/lib/elevenlabs-agents'
+import { AGENT_IDS, approvalResult, BROWSER_TOOLS, ELEVENLABS_MODEL, ELEVENLABS_PROVIDER, sessionVariables } from '@/lib/elevenlabs-agents'
+import { useElevenLabsStore } from '@/stores/elevenLabsStore'
+import { ModelPicker } from './ModelPicker'
 import { VoiceScreen } from './VoiceScreen'
 
 interface Approval { id: string; action: string; details: string }
@@ -33,7 +33,8 @@ function address(parameters: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * The owner's ElevenLabs agents in the agent panel, through ElevenLabs' own SDK and nothing between: typing talks to
- * the text agent (a text-only session, opened by the first message), the voice view to the voice agent. The desktop
+ * the text agent (a text-only session, opened by the first message), the voice view to the voice agent, each on the
+ * models the person picked for it (`elevenLabsStore`). The desktop
  * answers the client tools it can: the 12 `browser_*` tools on this window's tabs, and `request_approval` as a card. The
  * phone's tools stay unregistered, so the SDK tells the agent they aren't
  * defined here. `tools` adds a page's own client tools for the conversation's `sessionId` (Build's project files).
@@ -50,6 +51,9 @@ export function useElevenLabsAgents(
   const [approval, setApproval] = useState<Approval | null>(null)
   const [running, setRunning] = useState<ReadonlySet<string>>(new Set())
   const [voice, setVoice] = useState(false)
+  // A start first waits for what opens it. `starts` counts them, so one still waiting ends with its conversation.
+  const [opening, setOpening] = useState(false)
+  const starts = useRef(0)
   const spoken = useRef(false)
   const queued = useRef<string[]>([])
   const answer = useRef<((approved: boolean) => void) | null>(null)
@@ -126,9 +130,19 @@ export function useElevenLabsAgents(
     spoken.current = isVoice
     const extraEntries = Object.entries(tools?.(sessionId) ?? {}).map(([name, call]) => [name, shown(name, call)] as const)
     const clientTools: ClientTools | undefined = extraEntries.length ? Object.fromEntries(extraEntries) : undefined
-    startSession({
-      agentId: isVoice ? VOICE_AGENT_ID : TEXT_AGENT_ID, textOnly: !isVoice, userId, dynamicVariables: sessionVariables(userId),
-      ...(clientTools ? { clientTools } : {}), stripAudioTags: true,
+    const kind = isVoice ? 'voice' : 'text'
+    const started = ++starts.current
+    setOpening(true)
+    void useElevenLabsStore.getState().session(kind, userId).then((own) => {
+      if (started !== starts.current) return
+      startSession({
+        ...(own ?? { agentId: AGENT_IDS[kind] }), textOnly: !isVoice, userId, dynamicVariables: sessionVariables(userId),
+        ...(clientTools ? { clientTools } : {}), stripAudioTags: true,
+      })
+    }).catch((failure: unknown) => {
+      if (started === starts.current) setError(failure instanceof Error ? failure.message : String(failure))
+    }).finally(() => {
+      if (started === starts.current) setOpening(false)
     })
   }, [startSession, userId, tools, sessionId, shown])
 
@@ -137,12 +151,14 @@ export function useElevenLabsAgents(
     add('user', text)
     if (status === 'connected') { sendRef.current(text); return }
     queued.current.push(text)
-    if (status === 'connecting') return
+    if (opening || status === 'connecting') return
     start(false)
-  }, [add, status, start])
+  }, [add, opening, status, start])
 
   const end = useCallback(() => {
     queued.current = []
+    starts.current += 1
+    setOpening(false)
     endSession()
   }, [endSession])
   /** A new chat: the session ends and the conversation clears. */
@@ -152,15 +168,15 @@ export function useElevenLabsAgents(
     setMessages([])
     setError('')
   }, [end])
-  useEffect(() => () => endSession(), [endSession])
-  useVoiceAwake(voice && (status === 'connected' || status === 'connecting'))
+  useEffect(() => () => { starts.current += 1; endSession() }, [endSession])
+  useVoiceAwake(voice && (opening || status === 'connected' || status === 'connecting'))
 
   const speaking = voice && status === 'connected' && isSpeaking
 
   /** How loud whoever is talking is: the agent while it speaks, else the microphone (ElevenLabs' own meters). */
   const level = useCallback(() => isSpeaking ? getOutputVolume() : getInputVolume(), [isSpeaking, getInputVolume, getOutputVolume])
 
-  return { sessionId, messages, status, error, voice, approval, decide, send, sendContextualUpdate, start, end, reset, speaking, working: running.size > 0, muted: isMuted, setMuted, level }
+  return { sessionId, messages, status: opening ? 'connecting' as const : status, error, voice, approval, decide, send, sendContextualUpdate, start, end, reset, speaking, working: running.size > 0, muted: isMuted, setMuted, level }
 }
 
 export type ElevenLabsAgents = ReturnType<typeof useElevenLabsAgents>
@@ -199,8 +215,12 @@ export function ElevenLabsApproval({ agents }: { agents: ElevenLabsAgents }) {
 /** The text of a message, as the voice screen shows it. */
 const said = (message: PanelMessage) => message.parts.flatMap((part) => part.kind === 'text' ? [part.text] : []).join(' ').trim()
 
-/** The voice view for the ElevenLabs voice agent: Oubli's voice screen, with `tools` (its tool cards) in the drawer. */
+/**
+ * The voice view for the ElevenLabs voice agent: Oubli's voice screen, with `tools` (its tool cards) in the drawer, whose
+ * Voice tile opens the model picker on what the agent talks with. A pick counts from the next conversation.
+ */
 export function ElevenLabsVoice({ agents, tools }: { agents: ElevenLabsAgents; tools: ReactNode }) {
+  const [picking, setPicking] = useState(false)
   const live = agents.voice && (agents.status === 'connected' || agents.status === 'connecting')
   const connected = live && agents.status === 'connected'
   const offline = !live && Boolean(agents.error)
@@ -229,8 +249,10 @@ export function ElevenLabsVoice({ agents, tools }: { agents: ElevenLabsAgents; t
       } : null}
       aside={screen.word === 'Muted' ? 'Tap the microphone when you want me.' : offline ? agents.error : undefined}
       offer={offline ? { label: 'Try again', onClick: () => agents.start(true) } : null}
-      tools={{ screen: none, camera: none, page: none, voice: none }}
+      tools={{ screen: none, camera: none, page: none, voice: { label: 'Voice', disabled: live, onClick: () => setPicking(true) } }}
       onSend={connected ? (text) => { agents.send(text); return true } : undefined}
       more={<div className="dark flex flex-col gap-3 text-ink-inverse">{tools}</div>} />
+    <ModelPicker voice open={picking} onOpenChange={setPicking} value={ELEVENLABS_MODEL} provider={ELEVENLABS_PROVIDER}
+      providers={{ [ELEVENLABS_PROVIDER]: true }} onChange={() => {}} />
   </div>
 }

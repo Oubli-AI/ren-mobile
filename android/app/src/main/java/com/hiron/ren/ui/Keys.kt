@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -40,7 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -156,21 +159,47 @@ public fun TextKey(text: String, onClick: () -> Unit, modifier: Modifier = Modif
 
 /** A pill filter chip: an ink fill when selected, a quiet fill otherwise. */
 @Composable
-public fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+public fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, leading: Painter? = null) {
     val p = LocalPalette.current
     val haptics = LocalHapticFeedback.current
     val pill = RoundedCornerShape(50)
     val fill by animateColorAsState(if (selected) p.ink else p.tile, tween(Motion.BASE, easing = Motion.Emphasized), label = "chip")
-    Box(
+    val ink = if (selected) p.accentInk else p.ink2
+    Row(
         modifier.height(40.dp).clip(pill).background(fill)
             .selectable(selected, role = Role.RadioButton) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onClick()
             }
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
     ) {
-        Text(text, style = Type.caption, color = if (selected) p.accentInk else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (leading != null) Icon(leading, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
+        Text(text, style = Type.caption, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** One choice of a few, side by side on one track: the chosen one is the raised segment. */
+@Composable
+public fun <T> Segments(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, height: Dp = 44.dp, onSelect: (T) -> Unit) {
+    val p = LocalPalette.current
+    val haptics = LocalHapticFeedback.current
+    val pill = RoundedCornerShape(50)
+    Row(modifier.height(height).clip(pill).background(p.tile).padding(3.dp).selectableGroup()) {
+        options.forEach { (value, label) ->
+            val on = value == selected
+            val fill by animateColorAsState(if (on) p.high else Color.Transparent, tween(Motion.BASE, easing = Motion.Emphasized), label = "segment")
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(pill).background(fill).selectable(on, role = Role.RadioButton) {
+                    if (!on) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onSelect(value)
+                    }
+                },
+                contentAlignment = Alignment.Center,
+            ) { Text(label, style = Type.caption, color = if (on) p.ink else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
     }
 }
 

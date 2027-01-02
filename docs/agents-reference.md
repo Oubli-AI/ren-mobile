@@ -666,10 +666,13 @@ What the overhaul added, on the branch `claude/project-thread-tnj6xo` (PR #14) a
 
 The app connects straight to the owner's two ElevenLabs agents with the official ElevenLabs Android SDK (0.13.0) and
 answers their client tools on the phone. Nothing sits in between: no backend, no gateway, no wrapper around the agents.
+Oubli's server only lists ElevenLabs' models and keeps a person's pick with ElevenLabs, which takes the owner's API key
+(see "The model picker").
 
 - **Session start** (`voice/RenAgent.kt`): `ConversationConfig(agentId, userId, dynamicVariables, textOnly, clientTools, …)`.
   - Voice agent `agent_2901m620nzwrev2r7ekqpydcxe25`, text agent `agent_9601m623qa72ffs9cyy3ezc0p6tb` (public agents,
-    so `agentId` alone starts a session; no API key on the phone).
+    so `agentId` alone starts a session; no API key on the phone). Somebody who picked a model opens their own version
+    of the agent with a `signedUrl` (text) or a `conversationToken` (voice) from Oubli's server in the `agentId`'s place.
   - `userId` is a UUID made once per install (`Settings.userId`) and also sent as the `user_id` dynamic variable.
   - Eight `perm_*` dynamic variables (`perm_use_apps`, `perm_send_messages`, `perm_read_messages`, `perm_purchases`,
     `perm_install_apps`, `perm_cloud_coding`, `perm_deploy`, `perm_create_music`), each `granted` or `prompt`, from
@@ -698,7 +701,8 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
   fingerprint as the approval sheet does, and Always allow is the sheet's. The centre button mutes (ElevenLabs'
   `setMicMuted`; Gemini Live stops sending the microphone) and cuts Oubli off while it speaks (Gemini Live drops what
   hasn't played; the ElevenLabs Android SDK has no way to).
-  The drawer's Screen, Camera, This page and Voice tiles do nothing on the phone. The long-press assistant shows the
+  The drawer's Screen, Camera, This page and Voice tiles do nothing on the phone. Between talks with the ElevenLabs voice
+  agent the drawer also names the model it talks with, which opens the model picker on Voice. The long-press assistant shows the
   same screen (a locked phone keeps its unlock panel); there Approve opens the app for the fingerprint, and the drawer
   offers Open Oubli. The voice agent's `matrix_show` client tool is still set in ElevenLabs (the owner's to remove);
   the app no longer answers it. Not run live.
@@ -804,6 +808,28 @@ answers their client tools on the phone. Nothing sits in between: no backend, no
 - **Transcript:** agent replies are shown without their expressive audio tags (`[warmly]`, `[surprised]`), which the
   voice still performs. `AgentTools.withoutAudioTags` uses the pattern from ElevenLabs' own widget (convai-widget-core
   `stripAudioTags`), so markdown links stay.
+- **The model picker** (owner, 2027-01-02: "a lot nicer", ElevenLabs' own models for its chats and its voice, with their
+  backups, "as much freedom as possible"): one piece (`ui/ModelPicker.kt`) in a sheet over the composer, in the voice
+  screen's drawer between talks, and on Settings › Agents, with the rules, words and look of Oubli desktop's
+  (`ModelPicker.tsx`, `src/lib/model-names.ts`). From top to bottom: the providers as tabs with how many models each has,
+  the model in use, its reasoning as a dial (`ui/Dial.kt`, a Material `Slider`) and, with ElevenLabs, a Chat and Voice
+  switch, its speed, its backups in order and how long a model has before they step in. The list stands under each
+  model's maker, and a search goes through every provider. Names, makers and the makers' logos come from the model's id
+  (`voice/ModelNames.kt`, `res/drawable/maker_*.xml`), since no provider's list has them.
+  - **ElevenLabs** (`voice/ElevenLabsPicks.kt`, `voice/ElevenLabsModels.kt`; Oubli's `GET` and `PUT /elevenlabs/text` and
+    `/elevenlabs/voice`): the models are ElevenLabs' own list (https://elevenlabs.io/docs/api-reference/llm/list), and for
+    the voice also its two realtime ones (https://elevenlabs.io/docs/eleven-agents/customization/realtime-models), for
+    which ElevenLabs sets the reasoning, the speed and the wait itself. A pick is kept on the person's own branch of the
+    owner's agent, which follows the owner's changes to it (https://elevenlabs.io/docs/eleven-agents/operate/versioning);
+    somebody who picked nothing, or went back to Default, talks with the owner's agent. Picks follow the account between
+    the phone and the desktop, and each goes out on its own after the one before it.
+  - A pick never cuts a conversation off. With ElevenLabs it counts from the next chat or talk, and the card says so while
+    one is open; with the other providers it counts from the next message. Looking through the providers' tabs over the
+    composer changes nothing until the sheet closes.
+  - ElevenLabs takes a level and never "Auto": its own default turns thinking off on some models. A model keeps the
+    person's level where it offers it; otherwise a chat starts at its highest and a voice at its lowest that still thinks.
+  - Tests: `ModelPickerTest` (every tap, on the lists as the providers gave them, with pictures in
+    `build/screens/picker-*.png`), `ElevenLabsPicksTest`, `ElevenLabsModelsTest`, `ModelNamesTest`. Not run in a live chat.
 - **Oubli on the server: Gemini, NVIDIA NIM, Mistral, Telnyx and xAI** (Settings › Agents, beside the ElevenLabs agents;
   owner 2026-12-18: one Oubli on the server for the phone and the desktop). The phone's separate Strands service
   (`deploy/vm/gemini`) is gone: every Strands conversation from the phone is the server's one Oubli, Oubli desktop's own

@@ -30,6 +30,7 @@ import {
   useAgentModels,
   type AgentModelSelection,
 } from '@/components/agent-panel/ModelSelector'
+import { Dial } from '@/components/agent-panel/Dial'
 import { ComposerAttachmentTray } from '@/components/agent-panel/PromptAttachments'
 import { useComposerAttachments } from '@/components/agent-panel/useComposerAttachments'
 import { useContextSources } from '@/components/agent-panel/useContextSources'
@@ -572,31 +573,19 @@ export function DeepResearchHero({
                   onChange={(model, provider, effort) => onModelChange({ model, provider, effort })}
                   onOpen={refreshModels}
                   footer={
-                    <div
-                      role="radiogroup"
-                      aria-label="Research depth"
-                      className="flex shrink-0 flex-wrap items-center gap-1 border-t border-surface-200 px-2 py-2 dark:border-surface-700"
-                    >
-                      <span className="mr-auto px-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-inverse-muted">
-                        Research depth
+                    <div className="px-1">
+                      <Dial
+                        label="Research depth"
+                        stops={DEPTH_METADATA.filter((item) => depths.includes(item.id))}
+                        value={depth}
+                        onChange={(id) => {
+                          const next = depths.find((item) => item === id)
+                          if (next) onDepthChange(next)
+                        }}
+                      />
+                      <span className="mt-2.5 block text-[12.5px] leading-relaxed text-ink-muted dark:text-ink-inverse-muted">
+                        {DEPTH_METADATA.find((item) => item.id === depth)?.description}
                       </span>
-                      {DEPTH_METADATA.filter((item) => depths.includes(item.id)).map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={depth === item.id}
-                          onClick={() => onDepthChange(item.id)}
-                          title={item.description}
-                          className={cn(
-                            'rounded-md px-2 py-1 text-[11px] font-medium transition-colors hover:bg-surface-100 dark:hover:bg-surface-800',
-                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blurple-600 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-surface-900',
-                            depth === item.id && 'bg-blurple-600 dark:bg-blurple-400 text-white dark:text-ink hover:bg-blurple-600 dark:hover:bg-blurple-400',
-                          )}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
                     </div>
                   }
                   className="h-8 min-w-0 max-w-[210px] rounded-full border-surface-200 bg-surface-50 px-3 font-sans text-[12px] font-medium shadow-none dark:border-surface-700 dark:bg-surface-800/70"

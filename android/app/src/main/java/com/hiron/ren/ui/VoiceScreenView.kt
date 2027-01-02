@@ -19,11 +19,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hiron.ren.core.ApprovalAnswer
 import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.device.ScreenOperator
 import com.hiron.ren.voice.AgentMode
+import com.hiron.ren.voice.Provider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -160,7 +162,8 @@ public fun VoiceScreenView(shown: VoiceShown, level: Flow<Float>, onTap: (VoiceT
  * screen over the whole panel, under the phone's own status bar. Its centre button starts the conversation ([listen],
  * which asks for the microphone first), mutes and unmutes it, or cuts Oubli off; a card's Approve asks for the
  * fingerprint, as the approval sheet does; typing goes to the text agent, as the composer does. The drawer also offers
- * to set up screen access while Oubli can't see the screen, as the panel's banner does.
+ * to set up screen access while Oubli can't see the screen, as the panel's banner does, and between talks with the
+ * ElevenLabs voice agent the model it talks with.
  */
 @Composable
 public fun VoiceHome(runtime: RenRuntime, state: RenState, listen: () -> Unit, modifier: Modifier = Modifier) {
@@ -171,7 +174,18 @@ public fun VoiceHome(runtime: RenRuntime, state: RenState, listen: () -> Unit, m
     val offReason = remember(operator) { if (operator) null else ScreenOperator.offReason(context) }
     var setup by rememberSaveable { mutableStateOf(false) }
     if (setup) ScreenAccessSheet(onDismiss = { setup = false })
-    val more = if (operator) emptyList() else listOf(SCREEN to (offReason ?: "Oubli can't see your screen"))
+    var picking by rememberSaveable { mutableStateOf(false) }
+    if (picking) ModelPickerSheet(runtime, voice = true) { picking = false }
+    // What the person picked on Oubli desktop, before they talk.
+    LifecycleStartEffect(Unit) {
+        runtime.readPicks()
+        onStopOrDispose { }
+    }
+    val model = voiceModelInUse(runtime)
+    val more = listOfNotNull(
+        if (operator) null else SCREEN to (offReason ?: "Oubli can't see your screen"),
+        if (state.voice || runtime.settings.provider != Provider.ElevenLabs) null else MODEL to if (model == null) "Model" else "Model · $model",
+    )
     val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     val shown = VoiceShown.of(state, presence, muted, allowed, more)
     // Ask Oubli's voice talks with Gemini Live 1 Duplex whatever the provider; the screen follows whichever is on.
@@ -198,12 +212,13 @@ public fun VoiceHome(runtime: RenRuntime, state: RenState, listen: () -> Unit, m
                 if (!tap.yes) runtime.answer(tap.id, ApprovalAnswer(false))
                 else (context as? FragmentActivity)?.let { authenticate(it, onOk = { runtime.answer(tap.id, ApprovalAnswer(true, tap.always)) }, onError = {}) }
             is VoiceTap.Send -> { val _ = runtime.send(tap.text) }
-            is VoiceTap.More -> if (tap.id == SCREEN) setup = true
+            is VoiceTap.More -> if (tap.id == SCREEN) setup = true else if (tap.id == MODEL) picking = true
         }
     }, modifier)
 }
 
 private const val SCREEN = "screen"
+private const val MODEL = "model"
 
 /** The voice page's WebView: it loads only the app's assets and talks back only through the `RenVoice` listener. */
 private class VoiceHost(context: Context, private val onTap: (VoiceTap) -> Unit, onGone: () -> Unit) {

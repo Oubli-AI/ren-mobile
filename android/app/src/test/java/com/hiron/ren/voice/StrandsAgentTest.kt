@@ -3,10 +3,12 @@ package com.hiron.ren.voice
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hiron.ren.core.Settings
+import com.hiron.ren.testing.OubliServer
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -17,13 +19,14 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** What the phone tells Oubli's server of a chat before its first message (`POST /chat`, `action` `prepare`). */
+/** What the phone tells Oubli's server of a chat before its first message (`POST /chat`, `action` `prepare`), and the models it reads from it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class StrandsAgentTest {
@@ -89,5 +92,26 @@ class StrandsAgentTest {
         settings.provider = Provider.DeepSeek
         assertEquals("deepseek", announced().getString("provider"))
         assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun everyProvidersModelsAreKeptWithWhyOnesCouldNotBeRead() = runBlocking {
+        val server = OubliServer()
+        val agent = StrandsAgent(app, settings, OkHttpClient.Builder().addInterceptor(server).build(), {}, this) { "" }
+        assertNull(agent.catalogue.value)
+        agent.readModels()
+        val read = checkNotNull(agent.catalogue.value)
+        assertEquals(TextModel("mistral-5-flash", "mistralai", Provider.Mistral), read.models.single { it.id == read.defaults[Provider.Mistral] })
+        assertEquals(33, read.models.count { it.provider == Provider.Nim })
+        assertEquals(mapOf(Provider.Telnyx to "Model list failed: 401 Authentication failed"), read.errors)
+        assertEquals(listOf("low", "medium", "high"), agent.efforts(Provider.Nim, "z-ai/glm-5.3-flash"))
+
+        // Without a connection the models it had stay, and every provider says why they may be old.
+        server.down = true
+        agent.readModels()
+        val stale = checkNotNull(agent.catalogue.value)
+        assertEquals(read.models, stale.models)
+        assertEquals(Provider.entries.toSet() - Provider.ElevenLabs, stale.errors.keys)
+        assertEquals(setOf(StrandsAgent.COULD_NOT_REACH), stale.errors.values.toSet())
     }
 }

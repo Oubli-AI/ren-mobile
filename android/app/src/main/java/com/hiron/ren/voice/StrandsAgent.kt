@@ -33,6 +33,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.sse.ServerSentEvent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,10 +59,10 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /** One model in a provider's live catalogue on the workspace VM. */
-public data class TextModel(val id: String, val ownedBy: String)
+public data class TextModel(val id: String, val ownedBy: String, val provider: Provider)
 
-/** A provider's live models and the model the VM runs when none is chosen. */
-public data class Catalogue(val models: List<TextModel>, val default: String)
+/** Every provider's live models, the model each runs when none is chosen, and why a provider's could not be read. */
+public data class Catalogue(val models: List<TextModel>, val defaults: Map<Provider, String>, val errors: Map<Provider, String>)
 
 /**
  * Oubli on the server, with the text model on Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx or xAI:
@@ -245,14 +246,33 @@ public class StrandsAgent(
     override fun hasMicrophone(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    /** The [provider]'s live models, as Oubli lists them from each provider itself (Oubli's `GET /models`). */
-    public suspend fun models(provider: Provider): Catalogue {
-        val json = get("$REN/models".toHttpUrl())
+    private val _catalogue = MutableStateFlow<Catalogue?>(null)
+
+    /** Every provider's models as [readModels] last found them; null until it has. */
+    public val catalogue: StateFlow<Catalogue?> = _catalogue.asStateFlow()
+
+    /**
+     * Reads every provider's live models, as Oubli lists them from each provider itself (Oubli's `GET /models`). When it can't,
+     * the ones it found before stay, with the reason under every provider.
+     */
+    public suspend fun readModels() {
+        _catalogue.value = try {
+            catalogue(get("$REN/models".toHttpUrl()))
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            val reason = e.message ?: COULD_NOT_REACH
+            (_catalogue.value ?: Catalogue(emptyList(), emptyMap(), emptyMap())).copy(errors = Provider.entries.filter { it.strands != null }.associateWith { reason })
+        }
+    }
+
+    private fun catalogue(json: JSONObject): Catalogue {
         val models = json.getJSONArray("data")
+        fun of(name: String) = Provider.entries.find { it.strands == name }
+        fun named(key: String) = json.optJSONObject(key)?.let { all -> all.keys().asSequence().mapNotNull { id -> of(id)?.let { it to all.getString(id) } }.toMap() }.orEmpty()
         return Catalogue(
-            (0 until models.length()).map { models.getJSONObject(it) }.filter { it.optString("provider") == provider.strands }
-                .map { TextModel(it.getString("id"), it.optString("owned_by")) },
-            json.getJSONObject("defaults").getString(provider.strands.orEmpty()),
+            (0 until models.length()).map { models.getJSONObject(it) }
+                .mapNotNull { model -> of(model.optString("provider"))?.let { TextModel(model.getString("id"), model.optString("owned_by"), it) } },
+            named("defaults"), named("errors"),
         )
     }
 
@@ -513,9 +533,14 @@ public class StrandsAgent(
         val request = Request.Builder().url(url)
             .header(REN_TOKEN, settings.geminiToken)
             .build()
-        http.newCall(request).execute().use { response ->
+        val answer = try {
+            http.newCall(request).execute()
+        } catch (e: IOException) {
+            throw IOException(COULD_NOT_REACH, e)
+        }
+        answer.use { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IOException("The workspace answered ${response.code}")
+            if (!response.isSuccessful) throw IOException(runCatching { JSONObject(body).getString("detail") }.getOrDefault("The workspace answered ${response.code}"))
             JSONObject(body)
         }
     }
@@ -688,7 +713,7 @@ public class StrandsAgent(
     public companion object {
         /** Oubli on the server, the one agent Oubli desktop talks to; it checks Oubli's pass in `X-Ren-Token`. */
         public val REN: String = "https://${BuildConfig.WORKSPACE_HOST}"
-        private const val REN_TOKEN = "X-Ren-Token"
+        internal const val REN_TOKEN: String = "X-Ren-Token"
 
         private const val DUPLEX = "gemini-live-duplex-1"
 
