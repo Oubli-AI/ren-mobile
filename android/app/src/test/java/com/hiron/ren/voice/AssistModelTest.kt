@@ -88,7 +88,7 @@ class AssistModelTest {
 
     @Test
     fun anApprovalWaitsOnTheUser() {
-        val ui = AssistModel.ui(mine, sent().copy(activity = Activity.Waiting, approvals = listOf(textApproval())))
+        val ui = AssistModel.ui(mine, sent().copy(activity = Activity.Working, approvals = listOf(textApproval())))
         assertEquals(AssistPhase.Waiting, ui.phase)
         assertEquals(1, ui.waiting)
         assertEquals("Needs you", ui.status)

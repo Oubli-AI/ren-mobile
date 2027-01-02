@@ -117,7 +117,7 @@ public fun ActivityScreen(runtime: RenRuntime, state: RenState) {
 }
 
 /** What Oubli is doing while an agent works on a request. */
-private val WORKING = setOf(Activity.Thinking, Activity.Working, Activity.Waiting)
+private val WORKING = setOf(Activity.Thinking, Activity.Working)
 
 /** Reminders Oubli has set, soonest first, each with a cancel key. */
 @Composable

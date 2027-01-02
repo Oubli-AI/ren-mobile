@@ -44,6 +44,7 @@ import com.hiron.ren.voice.StrandsAgent
 import com.hiron.ren.voice.SearchTools
 import com.hiron.ren.voice.TalkService
 import com.hiron.ren.widget.RenWidgets
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -221,7 +222,7 @@ public class RenRuntime(private val app: Context) {
         // Active text turns hold a remoteMessaging foreground service so Android keeps the SSE stream alive when the
         // user leaves the app or turns off the screen.
         scope.launch {
-            state.map { !it.voice && (it.activity == Activity.Thinking || it.activity == Activity.Searching || it.activity == Activity.Working || it.activity == Activity.Waiting) }
+            state.map { !it.voice && (it.activity == Activity.Thinking || it.activity == Activity.Searching || it.activity == Activity.Working) }
                 .distinctUntilChanged()
                 .dropWhile { !it }
                 .collect { if (it) ChatService.start(app) else ChatService.stop(app) }
@@ -403,8 +404,12 @@ public class RenRuntime(private val app: Context) {
         note("approval", RenStore.answer(request, answer))
     }
 
-    /** A phone tool's answer with every vault value taken out. */
-    private suspend fun runTool(name: String, input: JSONObject): String = vault.scrub(tools.run(name, input).toString())
+    /** Runs a phone tool for any agent and puts how it went in the activity log: its answer with every vault value taken out. */
+    private suspend fun runTool(name: String, input: JSONObject): String =
+        runCatching { vault.scrub(tools.run(name, input).toString()) }
+            .onSuccess { note("device", "$name: done") }
+            .onFailure { if (it !is CancellationException) note("device", "$name: ${it.message}") }
+            .getOrThrow()
 
     /** Whether a tool may use [item] for what [details] says: at once when the user lets it, else when they approve. */
     private suspend fun useVault(item: VaultItem, details: String): Boolean =
@@ -421,16 +426,14 @@ public class RenRuntime(private val app: Context) {
         pending[request.id] = answer
         var answered = false
         return try {
-            update { it.copy(approvals = it.approvals + request, activity = Activity.Waiting) }
+            update { it.copy(approvals = it.approvals + request) }
             if (!visible) Notifications.approval(app, request)
             answer.await().also { answered = true }
         } finally {
             pending.remove(request.id)
             Notifications.clearApproval(app, request.id)
             update { s ->
-                val approvals = s.approvals.filterNot { it.id == request.id }
-                val activity = if (s.activity == Activity.Waiting && approvals.isEmpty()) Activity.Working else s.activity
-                val next = s.copy(approvals = approvals, activity = activity)
+                val next = s.copy(approvals = s.approvals.filterNot { it.id == request.id })
                 if (answered) next else RenStore.note(next, now(), "approval", RenStore.EXPIRED)
             }
         }

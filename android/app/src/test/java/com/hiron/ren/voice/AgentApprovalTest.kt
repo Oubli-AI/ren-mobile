@@ -1,5 +1,6 @@
 package com.hiron.ren.voice
 
+import com.hiron.ren.core.Activity
 import com.hiron.ren.core.ApprovalAnswer
 import com.hiron.ren.core.RenStore
 import com.hiron.ren.core.PermAction
@@ -57,6 +58,13 @@ class AgentApprovalTest {
         assertTrue(runtime.settings.granted(PermAction.SendMessages))
         assertEquals("granted", runtime.settings.permissionVariables()["perm_send_messages"])
         assertTrue(runtime.state.value.approvals.isEmpty())
+    }
+
+    /** An agent on another device asks too: the chat here says only what its own agent does. */
+    @Test
+    fun aRequestLeavesTheChatsStateAlone() = runBlocking {
+        val _ = answered(ApprovalAnswer(true))
+        assertEquals(Activity.Idle, runtime.state.value.activity)
     }
 
     @Test

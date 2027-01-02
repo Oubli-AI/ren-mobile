@@ -232,12 +232,7 @@ public class RenAgent(
         scope.launch(Dispatchers.Main) { if (gen == generation) block() }
     }
 
-    /** Runs a phone tool for the agent and puts how it went in the activity log. */
-    private suspend fun runOnPhone(name: String, input: JSONObject): String =
-        runCatching { withContext(Dispatchers.Default) { run(name, input) } }
-            .onSuccess { note("$name: done", kind = "device") }
-            .onFailure { if (it !is CancellationException) note("$name: ${it.message}", kind = "device") }
-            .getOrThrow()
+    private suspend fun runOnPhone(name: String, input: JSONObject): String = withContext(Dispatchers.Default) { run(name, input) }
 
     override fun hasMicrophone(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -253,7 +248,7 @@ public class RenAgent(
 
     private fun activity(activity: Activity) = update { it.copy(activity = activity) }
 
-    private fun note(text: String, kind: String = "agent") = update { RenStore.note(it, System.currentTimeMillis(), kind, text) }
+    private fun note(text: String) = update { RenStore.note(it, System.currentTimeMillis(), "agent", text) }
 
     private fun fail(gen: Int, error: String) {
         if (gen != generation) return

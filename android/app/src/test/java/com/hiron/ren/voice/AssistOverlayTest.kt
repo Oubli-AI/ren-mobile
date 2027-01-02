@@ -73,7 +73,7 @@ class AssistOverlayTest {
 
     /** Text Dana, waiting on the approval the text agent asked for. */
     private val texting = RenState(
-        activity = Activity.Waiting,
+        activity = Activity.Working,
         messages = listOf(ChatMessage("m2", true, "Text Dana that Friday at 9 works")),
         approvals = listOf(textApproval()),
     )

@@ -15,7 +15,7 @@ public data class RenState(
 )
 
 /** What Oubli is doing right now; drives the robot's moves. */
-public enum class Activity { Idle, Listening, Thinking, Searching, Working, Texting, Emailing, Waiting, Done, Failed }
+public enum class Activity { Idle, Listening, Thinking, Searching, Working, Texting, Emailing, Done, Failed }
 
 public data class ChatMessage(
     val id: String,

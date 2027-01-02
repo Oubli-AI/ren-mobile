@@ -7,6 +7,7 @@ import com.hiron.ren.browser.BrowserStore
 import com.hiron.ren.browser.Favorites
 import com.hiron.ren.browser.SearchLevel
 import com.hiron.ren.core.Crashes
+import com.hiron.ren.core.ren
 import com.hiron.ren.testing.chase
 import com.hiron.ren.testing.vault
 import com.hiron.ren.voice.AgentTools
@@ -120,6 +121,10 @@ class HubLinkTest {
             calls += tool to input.toString()
             answer()
         }
+        serve(server, withToken)
+    }
+
+    private fun serve(server: PhoneMcpServer, withToken: String = token) {
         val port = runBlocking { hub.engine.resolvedConnectors().first().port }
         link = HubLink(scope, { "ws://127.0.0.1:$port" }, { withToken }) { server.build() }
         link.start()
@@ -204,6 +209,18 @@ class HubLinkTest {
         val failed = client().callTool("device_status", emptyMap())
         assertEquals(true, failed.isError)
         assertEquals(listOf("Error executing tool device_status: This phone cannot send SMS."), failed.content.filterIsInstance<TextContent>().map { it.text })
+    }
+
+    @Test
+    fun whatAnAgentDoesOnThePhoneThroughTheHubIsInTheActivityLog() = runBlocking {
+        val runtime = ApplicationProvider.getApplicationContext<Context>().ren
+        serve(runtime.phoneServer)
+        val listed = client().callTool("reminders_list", emptyMap())
+        val failed = client().callTool("reminder_create", mapOf("text" to "Water the plants", "at" to "soon"))
+        assertNotEquals(true, listed.isError)
+        assertEquals(true, failed.isError)
+        val why = failed.content.filterIsInstance<TextContent>().single().text.removePrefix("Error executing tool reminder_create: ")
+        assertEquals(listOf("device" to "reminders_list: done", "device" to "reminder_create: $why"), runtime.state.value.log.map { it.kind to it.text })
     }
 
     @Test
