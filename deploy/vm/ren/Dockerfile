@@ -2,7 +2,7 @@
 # `python agent/api/main.py`): Oubli's own code (github.com/Oubli-AI/ren, was ImRonAI/TheBrowser) at one commit, unmodified, with its pinned
 # Strands source and requirements. compose.yaml sets what Oubli's deploy/ron.env.example leaves to the host.
 FROM python:3.14-slim-bookworm
-ARG REN_COMMIT=629f878c4998000f81ef748d10ba093fd6726497
+ARG REN_COMMIT=5b3601072c2a851bbce31ee41709b0c916e186ca
 RUN apt-get update && apt-get install -y --no-install-recommends git build-essential socat curl xz-utils openssh-client && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.7.12 /uv /uvx /usr/local/bin/
 # Node 26 + pnpm installed before app code so code updates keep this layer cached.
