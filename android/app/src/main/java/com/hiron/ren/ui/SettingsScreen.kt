@@ -381,14 +381,18 @@ private fun permissionStatusLabel(name: String, status: SitePermissions.Status):
     SitePermissions.Status.NO_DECISION -> null
 }
 
-/** Who runs the agents, the text model and its reasoning, and the talk key. */
+/** The model picker, which says who runs the agents and on what, and the talk key. */
 @Composable
 private fun Agents(runtime: RenRuntime, refresh: Int) {
     val s = runtime.settings
     var provider by remember(refresh) { mutableStateOf(s.provider) }
     var voiceModel by remember(refresh) { mutableStateOf(s.voiceModel) }
+    val margin = gutter()
+    AgentChoice(runtime, provider, refresh, Modifier.toTheEdges(margin), inset = margin) {
+        provider = it
+        runtime.choose(it)
+    }
     RenCard(padding = PaddingValues(0.dp)) {
-        AgentChoice(runtime, refresh, Modifier.padding(horizontal = RowInset, vertical = 20.dp)) { provider = it }
         Toggle("Talk key", voiceModel, detail = "Shows the mic key, so you can talk to Oubli out loud.") {
             voiceModel = it
             s.voiceModel = it

@@ -154,6 +154,8 @@ public class RenSession(context: Context) :
         registry.currentState = Lifecycle.State.RESUMED
         val locked = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
         local.value = AssistLocal(locked = locked)
+        // Brings in what the person picked on Oubli desktop meanwhile.
+        runtime.readPicks()
         if (!locked) talk()
     }
 

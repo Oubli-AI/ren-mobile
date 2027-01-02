@@ -34,9 +34,11 @@ import com.hiron.ren.mcp.HubLink
 import com.hiron.ren.mcp.PhoneMcpServer
 import com.hiron.ren.service.Notifications
 import com.hiron.ren.ui.Plain
+import com.hiron.ren.voice.AgentMode
 import com.hiron.ren.voice.AgentTools
 import com.hiron.ren.voice.Assistant
 import com.hiron.ren.voice.ChatService
+import com.hiron.ren.voice.ElevenLabsPicks
 import com.hiron.ren.voice.Presence
 import com.hiron.ren.voice.RenAgent
 import com.hiron.ren.voice.Provider
@@ -94,7 +96,7 @@ public val Context.ren: RenRuntime get() = (applicationContext as RenApp).runtim
  * The rendered [state], the phone tools, the agents ([agent], ElevenLabs or Strands) and the
  * approvals they ask for with `request_approval`.
  */
-public class RenRuntime(private val app: Context) {
+public class RenRuntime(private val app: Context, web: OkHttpClient = OkHttpClient()) {
     public val settings: Settings = Settings(app)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Any()
@@ -135,7 +137,7 @@ public class RenRuntime(private val app: Context) {
         !settings.isShieldsEnabledFor(host)
     }
 
-    internal val http: OkHttpClient = OkHttpClient.Builder().dns(browserDns).build()
+    internal val http: OkHttpClient = web.newBuilder().dns(browserDns).build()
 
     /**
      * Whether a voice conversation is on: the app's (on any provider) or one in Oubli's pages. It holds the microphone in
@@ -199,6 +201,9 @@ public class RenRuntime(private val app: Context) {
     /** The apps OpenCode built for the Oubli account, on Home. */
     public val applications: Applications = Applications(app, http) { settings.geminiToken }
 
+    /** What the owner's ElevenLabs agents run on for the person here, for talking and for typing. */
+    internal val picks: Map<AgentMode, ElevenLabsPicks> = AgentMode.entries.associateWith { ElevenLabsPicks(it, settings, http, scope) }
+
     init {
         scope.launch(Dispatchers.IO) { publicSuffixList.prefetch().await() }
         browser.visited = contextWidget::visit
@@ -214,7 +219,10 @@ public class RenRuntime(private val app: Context) {
         // The signed-in account, kept for the server's reads of the phone with the app closed (`activity_since`). The
         // first value is the empty one the widget starts with, before any page has reported.
         scope.launch {
-            contextWidget.account.drop(1).collect { settings.oubliUserId = if (it.signedIn) it.userId else "" }
+            contextWidget.account.drop(1).collect {
+                settings.oubliUserId = if (it.signedIn) it.userId else ""
+                readPicks()
+            }
         }
         scope.launch {
             talking.dropWhile { !it }.collect { if (it) TalkService.start(app) else TalkService.stop(app) }
@@ -312,6 +320,7 @@ public class RenRuntime(private val app: Context) {
     private val elevenLabs = RenAgent(
         app, settings, ::runTool, ::approve, ::update, scope, braveSearch,
         browse = AgentTools.browser(browserTools),
+        own = { picks.getValue(it).session() },
     )
     /** Gemini, NVIDIA NIM, Mistral, DeepSeek, Telnyx and xAI in Strands on the workspace VM. */
     public val strands: StrandsAgent = StrandsAgent(app, settings, http, ::update, scope) {
@@ -357,6 +366,27 @@ public class RenRuntime(private val app: Context) {
         if (provider == settings.provider) agent.stop()
         settings.setEffort(provider, effort)
         if (provider == settings.provider) answerCalls()
+    }
+
+    /**
+     * Whether the ElevenLabs conversation that is on for [mode] opened on something else than what is picked now. It goes on
+     * as it opened, since a new one would know nothing of it; the next one opens on the pick.
+     */
+    internal fun pickWaits(mode: AgentMode): Boolean =
+        elevenLabs.mode == mode && picks.getValue(mode).let { it.opened != null && it.opened != it.state.value.agent?.mine }
+
+    /**
+     * Before the user has typed or talked: the server builds the chat's agent, and what the person picked for the ElevenLabs
+     * agents on Oubli desktop comes in.
+     */
+    internal fun prepare() {
+        strands.prepare()
+        readPicks()
+    }
+
+    /** Brings in what the person picked for the ElevenLabs agents on Oubli desktop, before a conversation opens on it. */
+    internal fun readPicks() {
+        if (settings.provider == Provider.ElevenLabs) picks.values.forEach { scope.launch { it.load() } }
     }
 
     /** Oubli's number answers with the provider, model and reasoning chosen here, like the agent panel. */

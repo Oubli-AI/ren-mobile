@@ -17,6 +17,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -32,6 +34,7 @@ import com.hiron.ren.core.ren
 import com.hiron.ren.testing.textApproval
 import com.hiron.ren.testing.shot
 import com.hiron.ren.testing.withoutPass
+import com.hiron.ren.voice.Provider
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -120,9 +123,9 @@ class HomeScreenTest {
         compose.onNodeWithTag(CHAT_TAG).assertExists()
         compose.onNodeWithText(Quick.CatchUp.label).assertDoesNotExist()
         compose.onNodeWithTag(COMPOSER_TAG).assertExists()
-        // The model pill stays over the composer mid-chat, and opens Provider, Model and Reasoning Effort.
-        compose.onNodeWithText(compose.activity.ren.settings.provider.label, substring = true).performClick()
-        compose.onNodeWithText("Provider").assertExists()
+        // The model pill stays over the composer mid-chat, and opens the model picker.
+        compose.onNodeWithTag(MODEL_TAG).performClick()
+        Provider.entries.forEach { compose.onNode(hasText(it.label) and isSelectable()).assertExists() }
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.hiron.ren.browser.DnsMode
 import com.hiron.ren.browser.SearchEngine
 import com.hiron.ren.browser.SearchLevel
 import com.hiron.ren.ui.ThemeChoice
+import com.hiron.ren.voice.AgentMode
 import com.hiron.ren.voice.Provider
 import org.json.JSONObject
 import java.util.UUID
@@ -176,6 +177,11 @@ public class Settings(context: Context) {
     public fun effort(provider: Provider): String = prefs.getString("effort_${provider.name}", null) ?: AUTO
 
     public fun setEffort(provider: Provider, effort: String): Unit = prefs.edit().putString("effort_${provider.name}", effort).apply()
+
+    /** What the ElevenLabs agent for [mode] runs on for the person here, as [com.hiron.ren.voice.ElevenLabsPicks] writes it. */
+    internal fun elevenLabs(mode: AgentMode): String? = prefs.getString("elevenlabs_${mode.name}", null)
+
+    internal fun setElevenLabs(mode: AgentMode, state: String): Unit = prefs.edit().putString("elevenlabs_${mode.name}", state).apply()
 
     /**
      * Work mode: the folder on the user's own computer that the Strands agents work in, through Desktop Commander on

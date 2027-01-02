@@ -91,6 +91,7 @@ import com.hiron.ren.core.PromptAttachment
 import com.hiron.ren.core.PromptAttachments
 import com.hiron.ren.core.RenRuntime
 import com.hiron.ren.core.RenState
+import com.hiron.ren.voice.Maker
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -161,7 +162,7 @@ public fun HomeScreen(
         // chat, and when what the agent runs on, or whose chat it is, changes.
         val account by runtime.contextWidget.account.collectAsStateWithLifecycle()
         LifecycleStartEffect(chatting, picked, work, account) {
-            runtime.strands.prepare()
+            runtime.prepare()
             onStopOrDispose { }
         }
         if (picking) {
@@ -191,7 +192,7 @@ public fun HomeScreen(
             onListen = onListen,
             work = if (runtime.settings.provider.strands != null) work.orEmpty() else null,
             onWork = { choosing = true },
-            model = modelLabel(runtime, picked),
+            model = modelInUse(runtime, picked),
             onModel = { picking = true },
         )
     }
@@ -275,7 +276,7 @@ public const val ATTACHMENTS_TAG: String = "attachments"
 
 public const val WORK_TAG: String = "work"
 
-/** The composer's model pill, which opens Provider, Model and Reasoning Effort. */
+/** The composer's model pill, which opens the model picker. */
 public const val MODEL_TAG: String = "model"
 
 /**
@@ -318,9 +319,9 @@ private fun WorkDialog(folder: String?, onDone: (String?) -> Unit) {
     )
 }
 
-/** A pill on the dock: the model and Work, a flat fill with its touch area kept at 48dp; ink while [on]. */
+/** A pill on the dock: the model, led by its maker's [logo], and Work; a flat fill with its touch area kept at 48dp, ink while [on]. */
 @Composable
-private fun QuickPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false) {
+private fun QuickPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, logo: Maker? = null) {
     val p = LocalPalette.current
     val haptics = LocalHapticFeedback.current
     val source = remember { MutableInteractionSource() }
@@ -334,10 +335,13 @@ private fun QuickPill(text: String, onClick: () -> Unit, modifier: Modifier = Mo
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Row(
             Modifier.fillMaxWidth().height(36.dp).clip(pill).background(if (on) p.accent else if (pressed) p.cardHi else p.card).padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) { Text(text, style = Type.caption, color = if (on) p.accentInk else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (logo != null) Logo(logo, p.ink, 14.dp)
+            Text(text, style = Type.caption, color = if (on) p.accentInk else p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -448,9 +452,9 @@ private fun AttachmentCard(item: PromptAttachment, onRemove: () -> Unit) {
 }
 
 /**
- * The dock: the quick requests as cards when [quick], the model pill ([model], which [onModel] opens), Work, the composer's
- * attachment cards (a paste, what Ask Oubli opened), then the composer with its talk or send key. A paste becomes a card,
- * as in Oubli desktop's composer.
+ * The dock: the quick requests as cards when [quick], the model pill ([model]: whose mark it goes by, and its name; [onModel]
+ * opens the picker), Work, the composer's attachment cards (a paste, what Ask Oubli opened), then the composer with its talk
+ * or send key. A paste becomes a card, as in Oubli desktop's composer.
  */
 @Composable
 private fun Dock(
@@ -465,7 +469,7 @@ private fun Dock(
     onListen: () -> Unit,
     work: String?,
     onWork: () -> Unit,
-    model: String,
+    model: Pair<Maker, String>,
     onModel: () -> Unit,
 ) {
     val p = LocalPalette.current
@@ -500,7 +504,7 @@ private fun Dock(
         val working = !work.isNullOrEmpty()
         // The model and Work share one row, two thirds and one; the model has it all where there is no work mode.
         Row(Modifier.fillMaxWidth().padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickPill(model, onModel, Modifier.weight(2f).testTag(MODEL_TAG))
+            QuickPill(model.second, onModel, Modifier.weight(2f).testTag(MODEL_TAG), logo = model.first)
             if (work != null) QuickPill(if (working) "Work · $work" else "Work", onWork, Modifier.weight(1f).testTag(WORK_TAG), on = working)
         }
         if (attachments.isNotEmpty()) {
